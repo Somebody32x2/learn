@@ -1,7 +1,8 @@
 /**
- * Sample interlude beats for #/kit: one of every kind and every answer type, with small linear-algebra and logic
- * examples. Default export: an array of plain interlude beats (render each with renderInterlude).
+ * Sample interlude beats for #/kit: one of every kind and every answer type, with small linear-algebra, logic and
+ * calculus examples. Default export: an array of plain interlude beats (render each with renderInterlude).
  */
+import { arcLength } from '../core/calc.js';
 
 const det2 = (a, b, c, d) => a * d - b * c;
 
@@ -266,6 +267,162 @@ export default [
         solution: [`$(${a})(${d}) - (${b})(${c}) = ${det2(a, b, c, d)}$.`],
       };
     },
+  },
+
+  // ---------------------------------------------------------------- calculus answers (typed expressions)
+  {
+    id: 'kit-calc-number',
+    kind: 'try',
+    title: 'Your turn',
+    say: 'Give the exact arc length.',
+    prompt: 'Find the length of the helix $\\vec r(t) = \\langle \\cos t, \\sin t, t \\rangle$ for $0 \\le t \\le 2\\pi$. Give the exact value (try `2pi sqrt(2)` or `2π√2`).',
+    // the key is computed, never typed: any exact form equal to it passes
+    answer: { type: 'number', value: arcLength((t) => [Math.cos(t), Math.sin(t), t], 0, 2 * Math.PI), exact: true },
+    hint: 'The speed $|\\vec r\\,\'(t)|$ is constant.',
+    solution: ['$|\\vec r\\,\'(t)| = |\\langle -\\sin t, \\cos t, 1 \\rangle| = \\sqrt{2}$.', 'Length $= \\int_0^{2\\pi} \\sqrt{2}\\,dt = 2\\pi\\sqrt{2}$.'],
+  },
+  {
+    id: 'kit-calc-expr',
+    kind: 'try',
+    title: 'Your turn',
+    say: 'Take the partial derivative with respect to x.',
+    prompt: 'Find $f_x$ for $f(x, y) = x^2 y + \\sin(xy)$.',
+    answer: { type: 'expr', value: '2xy + y cos(xy)', vars: ['x', 'y'] },
+    hint: 'Treat $y$ as a constant; the chain rule handles $\\sin(xy)$.',
+    solution: ['$\\frac{\\partial}{\\partial x}(x^2 y) = 2xy$ and $\\frac{\\partial}{\\partial x}\\sin(xy) = y\\cos(xy)$.'],
+  },
+  {
+    id: 'kit-calc-vector',
+    kind: 'try',
+    title: 'Your turn',
+    say: 'Write down the gradient.',
+    prompt: 'Find $\\nabla f$ for $f(x, y) = x^2 y + y^3$.',
+    answer: { type: 'vector', value: ['2xy', 'x^2 + 3y^2'], vars: ['x', 'y'] },
+    solution: ['$\\nabla f = \\langle f_x, f_y \\rangle = \\langle 2xy,\\; x^2 + 3y^2 \\rangle$.'],
+  },
+  {
+    id: 'kit-calc-parallel',
+    kind: 'try',
+    title: 'Your turn',
+    say: 'Any normal vector will do.',
+    prompt: 'Give a normal vector to the plane $2x - y + 3z = 5$ (any nonzero multiple is fine).',
+    answer: { type: 'vector', value: ['2', '-1', '3'], parallel: true },
+    solution: ['The coefficients of $x, y, z$ form a normal vector: $\\langle 2, -1, 3 \\rangle$.'],
+  },
+  {
+    id: 'kit-calc-equation',
+    kind: 'try',
+    title: 'Your turn',
+    say: 'Write the tangent plane.',
+    prompt: 'Find the tangent plane to $z = x^2 + y^2$ at $(1, 2, 5)$.',
+    answer: { type: 'equation', value: 'z = 2x + 4y - 5', vars: ['x', 'y', 'z'] },
+    hint: '$z - z_0 = f_x(x_0, y_0)(x - x_0) + f_y(x_0, y_0)(y - y_0)$.',
+    solution: ['$f_x = 2x = 2$ and $f_y = 2y = 4$ at $(1, 2)$.', '$z - 5 = 2(x - 1) + 4(y - 2)$, so $z = 2x + 4y - 5$.'],
+  },
+  {
+    id: 'kit-calc-line',
+    kind: 'try',
+    title: 'Your turn',
+    say: 'Parametrize the line.',
+    prompt: 'Parametrize the line through $(1, 2, 3)$ parallel to $\\langle 2, 0, -1 \\rangle$.',
+    answer: { type: 'line', point: [1, 2, 3], dir: [2, 0, -1] },
+    solution: ['$\\vec r(t) = \\langle 1, 2, 3 \\rangle + t\\langle 2, 0, -1 \\rangle = \\langle 1 + 2t,\\; 2,\\; 3 - t \\rangle$.'],
+  },
+  {
+    id: 'kit-calc-points',
+    kind: 'try',
+    title: 'Your turn',
+    say: 'List every critical point.',
+    prompt: 'Find all critical points of $f(x, y) = x^3 - 3x + y^2$.',
+    answer: { type: 'points', value: [['1', '0'], ['-1', '0']] },
+    hint: 'Solve $f_x = 3x^2 - 3 = 0$ and $f_y = 2y = 0$.',
+    solution: ['$f_x = 0$ gives $x = \\pm 1$; $f_y = 0$ gives $y = 0$.', 'Critical points: $(1, 0)$ and $(-1, 0)$.'],
+  },
+  {
+    id: 'kit-calc-point',
+    kind: 'try',
+    title: 'Your turn',
+    say: 'Convert to rectangular coordinates.',
+    prompt: 'Convert the spherical point $(\\rho, \\theta, \\phi) = (2, \\tfrac{\\pi}{2}, \\tfrac{\\pi}{4})$ to $(x, y, z)$.',
+    answer: { type: 'point', value: ['0', 'sqrt(2)', 'sqrt(2)'] },
+    solution: ['$x = \\rho\\cos\\theta\\sin\\phi = 0$, $y = \\rho\\sin\\theta\\sin\\phi = \\sqrt{2}$, $z = \\rho\\cos\\phi = \\sqrt{2}$.'],
+  },
+  {
+    id: 'kit-calc-blanks',
+    kind: 'blanks',
+    title: 'Fill in the blanks',
+    say: 'Set up the bounds, then the Jacobian.',
+    prompt: 'The region between $y = x^2$ and $y = 2x$; then the Jacobian matrix of polar coordinates.',
+    lines: [
+      [
+        '\\iint_R f\\,dA = ',
+        {
+          tex: '\\int_{0}^{2} \\int_{\\blank{lo}}^{\\blank{hi}} f(x, y)\\,dy\\,dx',
+          blanks: {
+            lo: { answer: { type: 'expr', value: 'x^2', vars: ['x'] }, width: 2.6, hint: 'The lower curve.' },
+            hi: { answer: { type: 'expr', value: '2x', vars: ['x'] }, width: 2.6, hint: 'The upper curve: $2x \\ge x^2$ on $[0, 2]$.' },
+          },
+        },
+      ],
+      [
+        '\\frac{\\partial(x, y)}{\\partial(r, \\theta)} = ',
+        {
+          matrix: [
+            [{ id: 'j11', answer: { type: 'expr', value: 'cos(theta)', vars: ['r', 'theta'] } }, { id: 'j12', answer: { type: 'expr', value: '-r sin(theta)', vars: ['r', 'theta'] } }],
+            [{ id: 'j21', answer: { type: 'expr', value: 'sin(theta)', vars: ['r', 'theta'] } }, { id: 'j22', answer: { type: 'expr', value: 'r cos(theta)', vars: ['r', 'theta'] } }],
+          ],
+        },
+      ],
+      // chip blanks whose choices are fractions (and roots: KaTeX's root SVG is far wider than it draws), inside TeX
+      [{ tex: '\\int_0^1 x^2\\,dx = \\blank{area}', blanks: { area: { chips: ['\\frac{1}{3}', '\\frac{1}{2}', '\\frac{2}{3}'], answer: '\\frac{1}{3}', hint: '$\\left[\\frac{x^3}{3}\\right]_0^1$' } } }],
+      [{ tex: '\\hat u = \\blank{k}\\,\\langle 2, -8, 1 \\rangle', blanks: { k: { chips: ['\\frac{1}{\\sqrt{69}}', '\\frac{1}{69}', '\\frac{1}{13}'], answer: '\\frac{1}{\\sqrt{69}}', hint: 'Divide by the length itself, not its square.' } } }],
+    ],
+    solution: ['On $[0, 2]$ the line $y = 2x$ lies above the parabola $y = x^2$.', '$x = r\\cos\\theta$, $y = r\\sin\\theta$: the columns are the partials in $r$ and in $\\theta$.', '$\\int_0^1 x^2\\,dx = \\frac13$, and $|\\langle 2, -8, 1 \\rangle| = \\sqrt{69}$.'],
+  },
+  {
+    id: 'kit-calc-hessian',
+    kind: 'workout',
+    title: 'Work it out',
+    say: 'Compute the Hessian matrix.',
+    prompt: 'Find the Hessian matrix of $f(x, y) = x^2 y + e^y$.',
+    answer: { type: 'matrix', value: [['2y', '2x'], ['2x', 'e^y']], vars: ['x', 'y'] },
+    hints: ['$f_x = 2xy$, $f_y = x^2 + e^y$.', 'Differentiate each again; the mixed partials agree.'],
+    solution: ['$f_{xx} = 2y$, $f_{xy} = f_{yx} = 2x$, $f_{yy} = e^y$.'],
+  },
+  {
+    id: 'kit-calc-potential',
+    kind: 'workout',
+    title: 'Work it out',
+    say: 'Find a potential function.',
+    prompt: 'Find $f$ with $\\nabla f = \\langle 2xy,\\; x^2 + 1 \\rangle$ (any constant works).',
+    answer: { type: 'expr', value: 'x^2 y + y', vars: ['x', 'y'], upToConstant: true },
+    hints: ['Integrate $2xy$ in $x$: $f = x^2 y + g(y)$.', 'Match $f_y = x^2 + g\'(y)$ with $x^2 + 1$.'],
+    solution: ['$f = x^2 y + g(y)$ and $g\'(y) = 1$, so $f = x^2 y + y + C$.'],
+  },
+  {
+    id: 'kit-calc-setup',
+    kind: 'workout',
+    title: 'Work it out',
+    say: 'Set up the integral, no need to evaluate it.',
+    prompt: 'Set up $\\iint_R xy\\,dA$ over the region between $y = x^2$ and $y = 2x$ with $dx\\,dy$ order.',
+    answer: { type: 'proof', noun: 'setup' },
+    hints: ['Solve each curve for $x$: $x = \\sqrt{y}$ and $x = y/2$.'],
+    solution: ['For $0 \\le y \\le 4$, $x$ runs from $y/2$ to $\\sqrt{y}$.', '$$\\int_0^4 \\int_{y/2}^{\\sqrt{y}} xy\\,dx\\,dy$$'],
+    rubric: ['Outer bounds are constants: $0 \\le y \\le 4$', 'Inner bounds are functions of $y$: $y/2 \\le x \\le \\sqrt{y}$', 'The integrand and $dx\\,dy$ order match'],
+  },
+  {
+    id: 'kit-calc-choice-math',
+    kind: 'try',
+    title: 'Your turn',
+    say: 'Pick the gradient.',
+    prompt: 'Which is $\\nabla f$ for $f(x, y) = x^2 y$?',
+    answer: { type: 'choice', value: 'a' },
+    choices: [
+      { id: 'a', label: '$\\langle 2xy, x^2 \\rangle$' },
+      { id: 'b', label: '$\\langle 2x, 1 \\rangle$', why: 'Keep the other variable as a constant factor.' },
+      { id: 'c', label: '$2xy + x^2$', why: 'The gradient is a vector, not a sum.' },
+    ],
+    solution: ['$f_x = 2xy$ and $f_y = x^2$.'],
   },
 
   // ---------------------------------------------------------------- explain

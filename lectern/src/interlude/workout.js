@@ -6,46 +6,44 @@
  * Answer input per beat.answer.type: matrix (grid; ± rows/cols when `free`), vector, number, text, set, choice,
  * multi, solution (particular + direction vectors), basis/span (a growable list of vectors), proof (a large
  * textarea with a math preview, then 'Compare with a model proof' shows the solution and the `rubric` as a
- * self-check). An optional 'Show your work' textarea previews $math$ live.
+ * self-check; `{ type: 'proof', noun: 'setup' }` words it as "Your setup" / "Compare with a model setup" for
+ * written answers that are not proofs). An optional 'Show your work' textarea previews $math$ live.
  *
  * Buttons: Check answer · Hint (one at a time) · Show solution · Skip for now (status 'banked': it waits in the
  * bank, ready resolves) · New numbers (when beat.generate exists: a variant from rng(seed), seed stored).
- * With ctx.bridge (private tutor): Have the tutor grade it (bridge.grade; the main path for proofs) and
- * Help me through it (bridge.help, which opens the tutor panel).
+ * With ctx.bridge (private tutor): Have the tutor grade it (the main path for proofs) and Help me through it. Both
+ * run inline as a conversation in the card (tutor/thread.js, above the buttons; the tutor panel never opens):
+ * grading shows the verdict as a chip on the tutor's feedback and then takes follow-up questions ('Ask about this
+ * feedback…'); help is a guided conversation, one step per tutor reply, the learner answering in the card.
  *
  * Store: `wo:<lecture>/<beat>` { status: 'open'|'solved'|'banked'|'revealed', answer, work, hintsShown, verdict,
- * feedback, seed, rubric: [bool], tries, grading, thread, since, everSolved, bankedAt, lastCheck: { ok, why,
- * wrongAt } (cleared by editing the answer; a wrong one is shown again after a reload) }.
+ * feedback, verdictFor, seed, rubric: [bool], tries, chat: { kind: 'grade'|'help', thread, since, turns, log },
+ * everSolved, bankedAt, lastCheck: { ok, why, wrongAt } (cleared by editing the answer; a wrong one is shown again
+ * after a reload) }.
  * Progress: store.mark(id, ok) on each check (true sticks), false when the solution is revealed unsolved,
  * true/false from a tutor verdict. ready: solved, revealed, banked (also when restored in that state).
  * ctx.onDone() fires on every live completion (solved, revealed, banked). ctx.inBank and ctx.inLecture hide
  * 'Skip for now' (in a lecture the player's gate offers banking). `everSolved: true` is set on solving and survives
- * 'New numbers', so solved counts never go down. Tutor replies and hints render above the buttons and scroll into
- * view; while grading, the grade button shows a spinner and 'Grading…'.
+ * 'New numbers', so solved counts never go down. Tutor conversations and hints render above the buttons and scroll
+ * into view; while grading, the grade button shows a spinner and 'Grading…'.
  * Typing saves drafts that never write `status` (only default it to 'open'), so a 'solved' from another device
  * survives.
  *
- * Grading: bridge.grade gets an AbortSignal (aborted by destroy() / New numbers); thread/since from its updates are
- * stored even after leaving, and with `grading` still set the next render polls the optional extension
- * `bridge.lastReplyAfter({ thread, since })` (every 4 s, up to 30 times) until the reply is done.
+ * Tutor conversations: one per card at a time (a new grading or help request replaces the shown one). `chat` is
+ * stored as soon as the message is in the chat (even after leaving), so a reload resumes the same conversation and
+ * never resends; a verdict is applied once per grading request (`verdictFor` = its `since`).
  */
 import { check } from '../core/answer.js';
 import { el, nextId, reducedMotion } from '../core/dom.js';
 import { md } from '../core/md.js';
 import { rng } from '../core/hash.js';
+import { tutorThread } from '../tutor/thread.js';
 import { makeCard, button, setLabel, hintView, solutionView, answerInput, emptyValue, responseText, answerMd, deferred, ids, revealIn } from './common.js';
 
 const VERDICT = {
   correct: { label: 'Correct', tone: 'ok' },
   partial: { label: 'Partly there', tone: 'warn' },
   incorrect: { label: 'Not yet', tone: 'bad' },
-};
-const PROGRESS = {
-  sending: 'Sending your work to the tutor…',
-  waiting: 'The tutor is reading your work…',
-  talking: 'The tutor is writing feedback…',
-  grading: 'The tutor is grading…',
-  busy: 'The tutor is busy with another message; it will get to this next.',
 };
 
 export function renderWorkout(beat, ctx) {
@@ -57,6 +55,7 @@ export function renderWorkout(beat, ctx) {
   let saved = ctx.store.get(woKey) ?? {};
   let current = null; // { card, destroy() }
   let destroyed = false;
+  let chatGen = 0; // bumped when a tutor conversation is replaced: the old one's late saves are dropped
 
   const put = (patch) => (saved = { ...ctx.store.put(woKey, patch) });
   /** Saves what the learner typed. Never writes `status` (another device may have solved it); only defaults it. */
@@ -84,26 +83,27 @@ export function renderWorkout(beat, ctx) {
     const p = problem();
     const spec = p.answer ?? { type: 'proof' };
     const proof = spec.type === 'proof';
+    // what the written answer is called: a proof by default, `noun: 'setup'` (or 'explanation', …) otherwise
+    const noun = (proof && spec.noun) || 'proof';
     const card = makeCard(p, 'workout', { prompt: p.prompt });
     const cleanups = [() => card.destroy()];
-    let pollTimer = 0;
-    let gradeCtl = null;
-    cleanups.push(() => clearTimeout(pollTimer), () => gradeCtl?.abort());
+    let chat = null; // the shown tutor conversation: { kind, thread }
+    cleanups.push(() => chat?.thread.destroy());
 
     const hints = hintView(p.hints ?? (p.hint ? [p.hint] : []));
-    const sol = solutionView({ steps: p.solution, answer: answerMd(spec, p.choices ?? []), label: proof ? 'A model proof' : 'Solution' });
+    const sol = solutionView({ steps: p.solution, answer: answerMd(spec, p.choices ?? []), label: proof ? `A model ${noun}` : 'Solution' });
     const rubricBox = el('div', { class: 'ix-rubric', hidden: true });
-    const tutorBox = el('div', { class: 'ix-tutor', hidden: true, 'aria-live': 'polite' });
+    const tutorSlot = el('div', { class: 'ix-tutor-slot', hidden: true });
 
     // ---- answer ----
     let input = null;
     let proofArea = null;
     if (proof) {
       const id = nextId('ix-proof');
-      proofArea = el('textarea', { class: 'ix-in ix-area ix-proof', id, rows: 10, placeholder: 'Write your proof. Use $…$ for math, e.g. $n = 2k + 1$.', spellcheck: 'true' });
+      proofArea = el('textarea', { class: ['ix-in', 'ix-area', 'ix-proof', noun !== 'proof' && 'is-written'], id, rows: 10, placeholder: noun === 'proof' ? 'Write your proof. Use $…$ for math, e.g. $n = 2k + 1$.' : `Write your ${noun}. Use $…$ for math.`, spellcheck: 'true' });
       proofArea.value = typeof saved.answer === 'string' ? saved.answer : '';
       const preview = livePreview(proofArea, 'Preview');
-      card.body.append(el('label', { class: 'ix-label', for: id, text: 'Your proof' }), proofArea, preview);
+      card.body.append(el('label', { class: 'ix-label', for: id, text: `Your ${noun}` }), proofArea, preview);
       proofArea.addEventListener('input', () => draft({ answer: proofArea.value }));
     } else {
       input = answerInput(spec, {
@@ -148,7 +148,7 @@ export function renderWorkout(beat, ctx) {
     // ---- buttons ----
     const checkBtn = !proof ? button('Check answer', { variant: 'primary', icon: 'check', onclick: () => doCheck() }) : null;
     const gradeBtn = bridge ? button('Have the tutor grade it', { variant: proof ? 'primary' : 'ghost', icon: 'spark', onclick: () => grade() }) : null;
-    const compareBtn = proof ? button('Compare with a model proof', { variant: bridge ? 'ghost' : 'primary', icon: 'eye', onclick: () => reveal(true) }) : null;
+    const compareBtn = proof ? button(`Compare with a model ${noun}`, { variant: bridge ? 'ghost' : 'primary', icon: 'eye', onclick: () => reveal(true) }) : null;
     const hintBtn = hints.count ? button('Hint', { variant: 'ghost', icon: 'hint', onclick: () => showHints((saved.hintsShown ?? 0) + 1, true) }) : null;
     const helpBtn = bridge ? button('Help me through it', { variant: 'ghost', icon: 'chat', onclick: () => help() }) : null;
     const solBtn = !proof && p.solution ? button('Show solution', { variant: 'quiet', icon: 'eye', onclick: () => reveal(true) }) : null;
@@ -160,7 +160,7 @@ export function renderWorkout(beat, ctx) {
       el('div', { class: 'ix-actions-more' }, !proof ? gradeBtn : null, helpBtn, solBtn, newBtn, skipBtn),
     );
     // responses sit right above the buttons that asked for them (below them they land off-screen on phones)
-    card.actions.before(tutorBox, hints.node);
+    card.actions.before(tutorSlot, hints.node);
     card.extra.append(sol.node, rubricBox);
     /** Brings a fresh response into view, clear of the control bar (scroll-margin in CSS). */
     const reveal_ = (node) => node.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
@@ -255,7 +255,7 @@ export function renderWorkout(beat, ctx) {
         });
         return el('label', { class: 'ix-checkitem' }, box, el('span', { class: 'ix-md', html: md(text, { inline: true }) }));
       });
-      rubricBox.replaceChildren(el('div', { class: 'ix-label', text: 'Check your proof: does it…' }), ...boxes);
+      rubricBox.replaceChildren(el('div', { class: 'ix-label', text: `Check your ${noun}: does it…` }), ...boxes);
       rubricBox.hidden = false;
       revealIn(boxes, { animate: live });
     }
@@ -271,143 +271,112 @@ export function renderWorkout(beat, ctx) {
       const seed = Math.floor(Math.random() * 2 ** 31);
       const keep = saved.status === 'banked' ? 'banked' : 'open';
       // everSolved survives new numbers: the solved count never goes down
-      put({ seed, answer: null, work: '', hintsShown: 0, verdict: null, feedback: null, rubric: null, revealed: false, grading: false, tries: 0, lastCheck: null, status: keep, everSolved: saved.everSolved === true || saved.status === 'solved' });
+      put({ seed, answer: null, work: '', hintsShown: 0, verdict: null, feedback: null, verdictFor: null, chat: null, rubric: null, revealed: false, tries: 0, lastCheck: null, status: keep, everSolved: saved.everSolved === true || saved.status === 'solved' });
+      chatGen++;
       build(true);
     }
 
     // ---- tutor ----
-    const showProgress = (status, live = true) => {
-      tutorBox.hidden = false;
-      tutorBox.className = 'ix-tutor is-pending';
-      tutorBox.replaceChildren(el('span', { class: 'ix-spinner', 'aria-hidden': 'true' }), el('span', { text: PROGRESS[status] ?? PROGRESS.grading }));
-      if (live) reveal_(tutorBox);
+    const builtAt = performance.now();
+    /** What the learner has, as the tutor reads it. */
+    const attempt = () => {
+      const value = proof ? proofArea.value : input.get();
+      const empty = emptyValue(proof ? { type: 'text' } : spec, value);
+      return { value, empty, text: empty ? '' : proof ? value : responseText(spec, value, p.choices ?? []) };
     };
-    const showVerdict = (verdict, feedback, live) => {
-      const v = VERDICT[verdict];
-      tutorBox.hidden = false;
-      tutorBox.className = `ix-tutor is-${v?.tone ?? 'info'}`;
-      tutorBox.replaceChildren(...[
-        el('div', { class: 'ix-tutor-head' }, el('span', { class: 'ix-label', text: 'Tutor' }), v ? el('span', { class: `ix-verdict is-${v.tone}`, text: v.label }) : null),
-        feedback ? el('div', { class: 'ix-tutor-text ix-md', html: md(feedback) }) : null,
-      ].filter(Boolean));
-      if (live) {
-        revealIn(tutorBox);
-        reveal_(tutorBox);
-      }
+    const about = () => ({ course: I.course, lecture: I.lecture, beat: I.beat, title: p.title ?? '', prompt: p.prompt ?? '', source: I.source });
+    const CONTEXT = {
+      grade: () => ({
+        ...about(),
+        answer: attempt().text,
+        work: workArea ? workArea.value : '',
+        reference: { answer: proof ? '' : answerMd(spec, p.choices ?? []), solution: [p.solution].flat().filter(Boolean), rubric: [p.rubric].flat().filter(Boolean) },
+      }),
+      help: () => {
+        const { text } = attempt();
+        return { ...about(), work: [workArea?.value, text && `My answer so far: ${text}`].filter(Boolean).join('\n\n') };
+      },
     };
-    const showError = (message) => {
-      tutorBox.hidden = false;
-      tutorBox.className = 'ix-tutor is-bad';
-      tutorBox.replaceChildren(el('div', { class: 'ix-tutor-text ix-md', html: md(`The tutor could not grade this right now${message ? `: ${message}` : '.'} Try again in a moment.`) }));
-    };
-    const applyGrade = (res, live) => {
+    const HEAD = { grade: 'The tutor\u2019s feedback', help: 'Working through it with the tutor' };
+
+    /** Shows a tutor conversation above the buttons (replacing the one shown); `stored` resumes a saved one. */
+    function openChat(kind, stored = null) {
+      chat?.thread.destroy();
+      const gen = chatGen;
+      const thread = tutorThread({
+        bridge,
+        kind,
+        context: CONTEXT[kind],
+        saved: stored,
+        lead: kind === 'help' ? 'Help me through this one.' : null,
+        badge: kind === 'grade' ? (v) => VERDICT[v?.verdict ?? saved.verdict] ?? null : null,
+        placeholder: kind === 'grade' ? 'Ask about this feedback…' : 'Your answer to the tutor…',
+        // stored even after leaving the page (a reload resumes it), unless a newer conversation replaced it
+        onSave: (patch) => gen === chatGen && put({ chat: { ...(ctx.store.get(woKey)?.chat ?? {}), ...patch, kind } }),
+        onView: (v) => !destroyed && current?.card === card && chat?.thread === thread && onChatView(kind, v),
+      });
+      const close = button('', { variant: 'icon', icon: 'cross', class: 'ix-tutor-close', 'aria-label': 'Close the conversation', onclick: () => closeChat() });
+      tutorSlot.replaceChildren(el('div', { class: 'ix-tutor-head' }, el('span', { class: 'ix-label', text: HEAD[kind] }), close), thread.node);
+      tutorSlot.hidden = false;
+      chat = { kind, thread };
+      return thread;
+    }
+
+    function closeChat() {
+      chat?.thread.destroy();
+      chat = null;
+      chatGen++;
+      put({ chat: null });
+      tutorSlot.hidden = true;
+      tutorSlot.replaceChildren();
       setGrading(false);
-      if (res?.verdict && VERDICT[res.verdict]) {
-        put({ verdict: res.verdict, feedback: res.feedback ?? '', grading: false });
-        showVerdict(res.verdict, res.feedback, live);
-        if (res.verdict === 'correct' && saved.status !== 'solved') solved(live, '**The tutor marked it correct.**');
-        else if (res.verdict !== 'correct' && saved.status !== 'solved') ctx.store.mark(I.id, false);
-      } else {
-        put({ grading: false });
-        if (res?.feedback) showVerdict(null, res.feedback, live);
-        else showError(res?.error);
-      }
-    };
+      (gradeBtn ?? helpBtn)?.focus();
+    }
 
-    async function grade() {
-      const value = proof ? proofArea.value : input.get();
-      if (emptyValue(proof ? { type: 'text' } : spec, value)) {
-        card.feedback.show('info', proof ? 'Write your proof first.' : 'Enter your answer first.', { animate: false });
+    function onChatView(kind, v) {
+      if (kind !== 'grade') return;
+      setGrading(['sending', 'waiting', 'writing', 'busy'].includes(v.status));
+      if (!v.verdict || saved.verdictFor === v.since || !VERDICT[v.verdict]) return;
+      const live = performance.now() - builtAt > 600;
+      put({ verdict: v.verdict, feedback: v.feedback ?? '', verdictFor: v.since });
+      if (v.verdict === 'correct' && saved.status !== 'solved') solved(live, '**The tutor marked it correct.**');
+      else if (v.verdict !== 'correct' && saved.status !== 'solved') ctx.store.mark(I.id, false);
+    }
+
+    function startChat(kind) {
+      chatGen++;
+      put({ chat: null, ...(kind === 'grade' ? { verdict: null, feedback: null, verdictFor: null } : {}) });
+      const thread = openChat(kind);
+      thread.start();
+      requestAnimationFrame(() => reveal_(tutorSlot));
+    }
+
+    function grade() {
+      const { value, empty } = attempt();
+      if (empty) {
+        card.feedback.show('info', proof ? `Write your ${noun} first.` : 'Enter your answer first.', { animate: false });
         return;
       }
-      setGrading(true);
       card.feedback.clear();
-      showProgress('sending');
-      draft({ answer: value, grading: true, verdict: null, feedback: null, thread: null, since: null });
-      const reference = {
-        answer: proof ? '' : answerMd(spec, p.choices ?? []),
-        solution: [p.solution].flat().filter(Boolean),
-        rubric: [p.rubric].flat().filter(Boolean),
-      };
-      let res;
-      gradeCtl?.abort();
-      const ctl = (gradeCtl = new AbortController());
-      try {
-        res = await bridge.grade({
-          course: I.course,
-          lecture: I.lecture,
-          beat: I.beat,
-          title: p.title ?? '',
-          prompt: p.prompt ?? '',
-          answer: proof ? value : responseText(spec, value, p.choices ?? []),
-          work: workArea ? workArea.value : '',
-          reference,
-          source: I.source,
-          signal: ctl.signal,
-          onUpdate: (u) => {
-            // keep the mark even after leaving the page: a reload recovers the verdict from it
-            if (u?.thread || (u?.since !== undefined && u?.since !== null)) put({ thread: u.thread ?? saved.thread, since: u.since ?? saved.since });
-            if (destroyed || ctl.signal.aborted || current?.card !== card) return;
-            if (u?.status && u.status !== 'error') showProgress(u.status, false);
-          },
-        });
-      } catch (err) {
-        res = { verdict: null, error: err?.message ?? String(err) };
-      }
-      if (gradeCtl === ctl) gradeCtl = null;
-      // left the page or took new numbers: keep `grading` so the next visit picks the reply up
-      if (destroyed || ctl.signal.aborted || current?.card !== card) return;
-      applyGrade(res, true);
+      draft({ answer: value });
+      setGrading(true);
+      startChat('grade');
     }
 
-    function resumeGrade(tries = 0) {
-      if (typeof bridge?.lastReplyAfter !== 'function' || !saved.thread) {
-        put({ grading: false });
-        setGrading(false);
+    function help() {
+      // a guided conversation already under way: back to its reply box instead of starting over
+      if (chat?.kind === 'help') {
+        reveal_(tutorSlot);
+        chat.thread.focus();
         return;
       }
-      const giveUp = () => {
-        put({ grading: false });
-        tutorBox.hidden = true;
-        setGrading(false);
-      };
-      const again = () => {
-        if (tries < 30) pollTimer = setTimeout(() => resumeGrade(tries + 1), 4000);
-        else giveUp();
-      };
-      showProgress('waiting', false);
-      setGrading(true);
-      bridge
-        .lastReplyAfter({ thread: saved.thread, since: saved.since })
-        .then((r) => {
-          if (destroyed || current?.card !== card) return;
-          if (r?.done) applyGrade(r, false);
-          else again(); // { done: false } (still writing) or null (no reply yet / unreachable)
-        })
-        .catch(() => {
-          if (!destroyed && current?.card === card) again();
-        });
-    }
-
-    async function help() {
-      helpBtn.disabled = true;
-      const value = proof ? proofArea.value : input.get();
-      const started = !emptyValue(proof ? { type: 'text' } : spec, value);
-      const answerText = started ? (proof ? value : responseText(spec, value, p.choices ?? [])) : '';
-      const work = [workArea?.value, answerText && `My answer so far: ${answerText}`].filter(Boolean).join('\n\n');
-      try {
-        const r = await bridge.help({ course: I.course, lecture: I.lecture, beat: I.beat, title: p.title ?? '', prompt: p.prompt ?? '', work, source: I.source });
-        if (r && r.ok === false) card.feedback.show('info', md(`The tutor is not available right now${r.error ? `: ${r.error}` : '.'}`), { animate: false });
-      } catch (err) {
-        card.feedback.show('info', md(`The tutor is not available right now: ${err?.message ?? err}`), { animate: false });
-      } finally {
-        helpBtn.disabled = false;
-      }
+      startChat('help');
     }
 
     // ---- restore ----
     showHints(saved.hintsShown ?? 0, false);
-    if (saved.verdict) showVerdict(saved.verdict, saved.feedback, false);
+    if (bridge && saved.chat?.thread) openChat(saved.chat.kind === 'help' ? 'help' : 'grade', saved.chat);
+    else if (bridge && saved.verdict) openChat('grade', { log: [{ role: 'tutor', text: saved.feedback ?? '' }] });
     if (saved.status === 'solved') {
       lock();
       if (input) input.mark({ ok: true });
@@ -422,7 +391,6 @@ export function renderWorkout(beat, ctx) {
     }
     paintStatus();
     if (['solved', 'revealed', 'banked'].includes(saved.status)) finish(false);
-    if (saved.grading && bridge) resumeGrade();
 
     node.replaceChildren(card.node);
     current = { card, destroy: () => cleanups.forEach((fn) => fn()) };

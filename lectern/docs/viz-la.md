@@ -107,6 +107,7 @@ const x = p.vector([2, 1], { color: C.yellow, label: '\\mathbf{x}', visible: fal
 `s.space({ x = 480, y = 300, size = 440, range = 3, yaw = -35, pitch = 20, axes = true, names = ['x_1', 'x_2', 'x_3'], visible })`
 → `Space`: orthographic view of the box [−range, range]³, x₃ up. `size` is the on-stage length of one axis.
 Objects are depth-sorted (far first) whenever the camera moves. `sp.draw()` *anim* grows the axes.
+For Calc III (`s.space3d`: x, y, z axes, surfaces, curves, solids, fields, drag-to-orbit) see `viz-calc3d.md`.
 
 | Method | Returns |
 | --- | --- |

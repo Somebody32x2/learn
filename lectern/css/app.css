@@ -484,6 +484,18 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; color: var(--ink-stron
 @media (hover: hover) and (pointer: fine) {
   .lx-btn.ghost:disabled:hover { background: var(--surface); border-color: var(--line-strong); }
 }
+/* a card taller than the screen scrolls under its gate, which stays in view just above the control bar, so
+   Continue (and Skip / Bank it) are always visible and reachable at every viewport size */
+.lx-lecture { --gate-h: 72px; }
+.lx-view-interlude > .lx-gate { position: sticky; bottom: var(--bar-space); z-index: 3; box-shadow: var(--shadow); }
+/* anything scrolled into view inside an interlude (a tutor reply, a hint, the reply box) clears the bar and the gate */
+.lx-view-interlude :is(.tt-msg, .tt-status, .tt-error, .tt-reply, .ix-tutor-slot, .ix-tutor, .ix-hint, .ix-hints, .ix-feedback, .ix-passed) {
+  scroll-margin-bottom: calc(var(--bar-space) + var(--gate-h) + 12px);
+}
+/* typing on a touch screen: the bar steps aside for the keyboard and the gate goes back into the flow */
+@media (pointer: coarse) {
+  body:has(.lx-view-interlude :is(input, textarea, [contenteditable='true']):focus) .lx-view-interlude > .lx-gate { position: static; box-shadow: none; }
+}
 
 /* ---------- control bar (phones first: full width, two rows) ---------- */
 @media (max-width: 899px) { :root { --bar-h: 96px; } }
@@ -848,6 +860,120 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; color: var(--ink-stron
 .lx-audit-beat code { font: 12px var(--mono); color: var(--muted); }
 .lx-audit-beat .k-error code, .lx-audit-beat .k-bounds code { color: var(--bad); }
 
+/* ---------- tutor, inline (private mode only: src/tutor/thread.js, the workout's tutor slot, the Ask box) ----------
+   A conversation inside the lecture: the learner's turns as quiet sunk boxes on the right, the tutor's as text with
+   a rule on the left (like a professor's margin note), a status line with Stop, a reply box. */
+.tt[hidden], .tt [hidden], .lx-ask-box [hidden], .ix-tutor-slot[hidden] { display: none !important; }
+/* the explain card's pass confirmation spans the card, under the conversation */
+.ix-body > .ix-passed { justify-self: stretch; }
+.tt { width: 100%; display: grid; gap: 10px; font-family: var(--sans); }
+.tt-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.tt-log:empty { display: none; }
+.tt-msg { display: grid; justify-items: start; gap: 4px; min-width: 0; font-size: 0.97rem; line-height: 1.55; color: var(--ink-strong); overflow-wrap: anywhere; }
+.tt-msg > .tt-text { width: 100%; min-width: 0; }
+.tt-who { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.tt-msg.is-tutor { padding: 1px 0 1px 14px; border-left: 2px solid var(--line-strong); }
+.tt-msg.is-learner { justify-self: end; max-width: min(100%, 560px); padding: 9px 14px 10px; border-radius: var(--radius-sm); background: var(--sunk); color: var(--ink); }
+.tt-msg.is-error .tt-text { color: var(--muted); }
+/* a reply that has not written anything yet: the status line speaks for it */
+.tt-msg.is-tutor.is-writing:has(.tt-text:empty) { display: none; }
+/* the reply still being written ends in a soft caret */
+.tt-msg.is-writing .tt-text > :last-child::after {
+  content: '';
+  display: inline-block;
+  width: 0.42em;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: -0.14em;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.3;
+  animation: tt-caret 1.1s steps(2, start) infinite;
+}
+@keyframes tt-caret { to { visibility: hidden; } }
+.tt-in { animation: ix-enter 240ms var(--ease-out) both; }
+.tt-effect { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.875rem; color: var(--muted); }
+.tt-effect .ix-btn { min-height: 36px; padding: 0 8px; font-size: 0.875rem; color: var(--accent); }
+
+.tt-status { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--muted); font-size: 0.9375rem; }
+.tt-status .tt-stop { margin-left: auto; }
+.tt-status.is-quiet .ix-spinner { display: none; }
+.tt-status .ix-btn-quiet { min-height: 40px; }
+.tt-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--warn-bg); color: var(--ink-strong); font-size: 0.9375rem; line-height: 1.45; }
+.tt-error > .ix-icon { color: var(--warn); }
+.tt-error-text { flex: 1 1 220px; min-width: 0; }
+.tt-error-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.tt-reply { display: flex; align-items: flex-end; gap: 8px; width: 100%; }
+/* .ix-in (interlude.css, loaded later) sets a mono font and 44px rows: the reply box reads as prose */
+.ix-in.tt-input { flex: 1; min-width: 0; min-height: 44px; max-height: 168px; padding: 10px 12px; font: max(16px, 1rem)/1.45 var(--sans); resize: none; overflow-y: auto; }
+.tt-reply.is-waiting .tt-input { background: var(--sunk); }
+.ix-btn.tt-send { flex: none; width: 44px; padding: 0; }
+.tt-send .ix-icon { width: 18px; height: 18px; stroke-width: 2; }
+
+/* workout: the conversation sits right above the card's buttons */
+.ix-card > .ix-tutor-slot { margin: 14px 18px 0; padding: 10px 14px 14px; display: grid; gap: 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
+.ix-tutor-slot > .ix-tutor-head { justify-content: space-between; }
+.ix-btn.ix-tutor-close { margin: -4px -8px -4px 0; border-color: transparent; }
+
+/* the lecture player: Ask beside the step count, the Ask box under the caption */
+.lx-player-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.lx-ask-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px 0 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-strong);
+  font: 500 13.5px var(--sans);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.lx-ask-btn > svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.lx-ask-btn:active { transform: var(--press); }
+.lx-ask-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lx-ask-btn[aria-expanded='true'] { background: var(--accent-bg); border-color: transparent; color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .lx-ask-btn:hover { border-color: var(--ink-strong); } }
+@media (pointer: coarse) { .lx-ask-btn { min-height: 44px; } }
+.lx-figure:not([data-mode='scene']) .lx-ask-btn { display: none; }
+.lx-ask-box {
+  margin-top: 6px;
+  padding: 12px 16px 16px;
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-family: var(--sans);
+  scroll-margin-bottom: calc(var(--bar-space) + 12px);
+}
+.lx-ask-box :is(.tt-msg, .tt-status, .tt-error, .tt-reply) { scroll-margin-bottom: calc(var(--bar-space) + 12px); }
+.lx-ask-in { animation: ix-enter 240ms var(--ease-out) both; }
+.lx-ask-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lx-ask-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.lx-ask-where { font-size: 0.875rem; color: var(--muted); overflow-wrap: anywhere; }
+.ix-btn.lx-ask-close { margin: -6px -10px -6px 0; border-color: transparent; }
+.lx-ask-first { display: grid; gap: 8px; justify-items: start; }
+.ix-btn.lx-ask-again { min-height: 40px; font-size: 0.875rem; }
+@media (max-width: 520px) {
+  .ix-card > .ix-tutor-slot { margin-left: 14px; margin-right: 14px; padding: 8px 12px 12px; }
+  .tt-msg.is-learner { max-width: 92%; }
+  .lx-ask-box { padding: 10px 14px 14px; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .lx-figure:not([data-mode='interlude']) > .lx-ask-box { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-in, .lx-ask-in { animation-name: ix-fade; }
+  .tt-msg.is-writing .tt-text > :last-child::after { animation: none; }
+  .lx-ask-btn:active { transform: none; }
+}
+
 /* ---------- narrow ---------- */
 @media (max-width: 720px) {
   .lx-main { --pad: 20px; }
@@ -887,6 +1013,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; color: var(--ink-stron
   .lx-card-lede { font-size: 19px; }
   .lx-kit .player { padding-top: 12px; }
   .lx-gate { padding: 10px 12px; }
+  .lx-lecture { --gate-h: 112px; } /* note above a full-width Continue */
   .lx-gate-actions { width: 100%; }
   .lx-gate-actions .lx-go-on { flex: 1; }
 }

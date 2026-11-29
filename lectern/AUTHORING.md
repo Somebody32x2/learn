@@ -148,7 +148,21 @@ If it is wrong, add a respelling to `LEX` or a phoneme fix to `PHONEME_FIXES` (R
   with the matrix it produces, as a markdown list:
   ``steps.map((st) => `- $${texRowOp(st)}$: $${texMat(st.after, { augment })}$`).join('\n')``. Hints must match the
   route the solution takes (if a hint says "swap rows 2 and 3", pass that op list instead of rref's steps).
+  A written answer that isn't a proof (an integral setup, a sketch description) is `{ type: 'proof', noun: 'setup' }`:
+  the card then says "Your setup" / "Compare with a model setup"; give it a `rubric` like a proof.
 - **explain**: exactly one per lecture near the end; `points` are the 3–5 ideas a good answer contains.
+- **Calculus answers** (typed expressions; specs in the `core/answer.js` header and CONTRACT.md): use
+  `{ type: 'expr', value, vars }`, `number` with an exact value (`'3pi/2'`), `vector` with `vars` (⟨ ⟩ cells),
+  `point`, `points`, `equation`, `line`, `matrix` with `vars`. Grading is numeric at seeded points, so any equal
+  form passes; give `domain` when the answer only lives on part of the plane (`sqrt(x)`: `domain: [0, 4]`), and
+  `upToConstant: true` for potentials and antiderivatives. A typed blank needs a spec object (`answer: 'x^2'` is
+  read as text). Compute keys with `core/calc.js` (`integrate2`, `gradient`, `arcLength`, …) and show them with
+  `texNum` / `texVec`; a computed float as `value` must be typed in its exact form (`2π√2`). Decimals are refused for
+  any key that doesn't terminate (exam rules; the learner is told the value is right and to give it exactly): add
+  `approx: true` for estimates and numerical answers, or `tol`. The lecture tests type a computed key the way a
+  learner must (its `texNum` form), so a key with no recognizable exact form needs a symbolic value or `approx`.
+  Learners see a live "Reads …" echo of their input, so write prompts
+  that say what to enter ("a normal vector, any nonzero multiple").
 - Display math in prompts: `$$…$$` (md.js); an `aligned` system: `\\begin{aligned} … &= … \\end{aligned}`.
 
 ## Pitfalls I hit

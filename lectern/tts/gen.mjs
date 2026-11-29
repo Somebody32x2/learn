@@ -29,7 +29,7 @@ const TTS = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(TTS, '..', '..');
 const WORK = join(TTS, '.work');
 const PYTHON = join(TTS, '.venv', 'bin', 'python');
-const SUBJECTS = ['matrix', 'foundations'];
+const SUBJECTS = ['matrix', 'foundations', 'calc3'];
 const SPEED = 1.0;
 const ENCODING = { rate: 24000, bitrate: '48k' };
 

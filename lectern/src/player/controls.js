@@ -38,6 +38,7 @@ export const icon = {
   blanks: S('<path d="M2 5h12M2 11h3.5M10.5 11H14M7 11h2"/>'),
   workout: S('<path d="M4 1.75h5.5L12.5 4.75v9.5H4z"/><path d="M9.25 1.75v3.25h3.25M6 8.5h4.5M6 11h3"/>'),
   explain: S('<path d="M2.5 3.25h11v7.5h-6L4.5 13.25v-2.5h-2z"/>'),
+  ask: S('<path d="M2.5 3.25h11v7.5h-6L4.5 13.25v-2.5h-2z"/><path d="M6.6 5.9a1.45 1.45 0 1 1 1.9 1.38c-.32.12-.5.4-.5.74v.18M8 9.6h.01"/>'),
   scene: S('<rect x="1.75" y="3" width="12.5" height="10" rx="1.5"/>'),
   dot: S('<circle class="fill" cx="8" cy="8" r="3"/>'),
 };
@@ -446,7 +447,8 @@ export class Controls {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
     if ((this.drawer.open && !this.closing) || typing(e.target)) return;
     const p = this.player;
-    const inInterlude = e.target?.closest?.('.lx-view-interlude');
+    // an interlude card or the tutor's Ask box under the slide keeps its keys (arrows move between its controls)
+    const inInterlude = e.target?.closest?.('.lx-view-interlude, .lx-ask-box');
     const k = e.key;
     if (k === ' ' || k === 'Spacebar') {
       if (e.target?.closest?.('button, a, summary, [role="slider"], [role="menuitemradio"]') || inInterlude) return;

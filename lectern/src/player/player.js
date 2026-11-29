@@ -14,7 +14,9 @@
  *   p.destroy()
  *
  * Page: `<article class="page">` → `<figure class="lx-figure">` with `h2.fig-title` (beat title, a tutor anchor),
- * `.lx-screen` (the stage, an interlude, or the title / end card) and `.player` (`.caption`, `.count`).
+ * `.lx-screen` (the stage, an interlude, or the title / end card) and `.player` (`.caption`, `.count`). Private mode
+ * (a tutor bridge) adds an **Ask** button beside the count: `openAsk()` puts `section.lx-ask-box` under the caption
+ * (an inline tutor thread about the slide and step on screen; narration pauses), `closeAsk()` removes it.
  *
  * Positions: b = beat index (-1 = title card, beats.length = end card); n = steps of beat b already done, which is
  * also the index of the step that runs next (or is running). An interlude counts as one step. Seeking rebuilds a
@@ -32,6 +34,7 @@ import { renderInterlude } from '../interlude/index.js';
 import { bankItems } from '../pages/bank.js';
 import { Narrator, captionText } from './narrator.js';
 import { Controls, icon, KIND_LABEL, LOCK_HINT, isInterlude } from './controls.js';
+import { tutorThread, tutorIcon } from '../tutor/thread.js';
 
 const FADE_MS = 320;
 
@@ -99,8 +102,14 @@ export class LecturePlayer {
     this.caption = el('p', { class: 'caption', 'aria-live': 'polite' });
     this.caption.addEventListener('scroll', () => this.markScroll(), { passive: true });
     this.count = el('span', { class: 'count' });
+    // private mode: ask the tutor about the slide on screen (an inline box under the caption)
+    this.askBtn = typeof this.bridge?.conversation === 'function'
+      ? el('button', { class: 'lx-ask-btn', type: 'button', 'aria-expanded': 'false', 'aria-label': 'Ask the tutor about this slide', title: 'Ask the tutor about this slide', html: `${icon.ask}<span>Ask</span>` })
+      : null;
+    this.askBtn?.addEventListener('click', () => (this.ask ? this.closeAsk() : this.openAsk()));
+    const side = this.askBtn ? el('div', { class: 'lx-player-side' }, this.count, this.askBtn) : this.count;
     this.figure = el('figure', { class: ['lx-figure', !this.captions && 'captions-off'] },
-      this.title, this.screen, el('div', { class: 'player' }, this.caption, this.count));
+      this.title, this.screen, el('div', { class: 'player' }, this.caption, side));
     this.article.replaceChildren(this.figure);
 
     removeEventListener('keydown', this.onEarlyKey);
@@ -243,6 +252,8 @@ export class LecturePlayer {
     const beat = this.beats[this.b];
     this.mode = this.b < 0 ? 'title' : this.b >= this.len ? 'end' : isInterlude(beat) ? 'interlude' : 'scene';
     this.figure.dataset.mode = this.mode;
+    // the Ask box belongs under a slide; it stays while the lecture moves on (the learner may still be reading)
+    if (this.ask && this.mode !== 'scene') this.closeAsk({ focus: false });
     this.title.innerHTML = inlineMath(
       this.mode === 'title' ? this.lecture.title : this.mode === 'end' ? 'Lecture complete' : beat.title ?? KIND_LABEL[beat.kind] ?? '',
     );
@@ -519,6 +530,98 @@ export class LecturePlayer {
     });
   }
 
+  // ---------- ask the tutor (private mode) ----------
+
+  /**
+   * Opens the Ask box under the caption for the slide and step on screen: narration pauses, the learner types a
+   * question (or picks 'Explain this step another way'), the answer streams in below with a reply box for
+   * follow-ups. The tutor's own effects (pointing, drawing a scene under the figure) land on the page as usual.
+   */
+  openAsk() {
+    const beat = this.beats?.[this.b];
+    if (this.ask || !this.askBtn || this.mode !== 'scene' || !beat) return;
+    this.pause();
+    const steps = beat.steps?.length ?? 0;
+    const shown = this.state.shown;
+    const step = Math.max(0, Math.min(steps - 1, shown < 0 ? 0 : shown));
+    const slug = this.course.slug ?? '';
+    let question = '';
+    const thread = tutorThread({
+      bridge: this.bridge,
+      kind: 'ask',
+      context: () => ({
+        course: this.course,
+        lecture: this.id,
+        beat: beat.id,
+        title: beat.title ?? '',
+        step,
+        steps,
+        caption: captionText(beat.steps?.[step]?.say ?? ''),
+        question,
+        source: `${slug}/lectures/${this.id}.js`,
+      }),
+      placeholder: 'Ask a follow-up…',
+      // the tutor answering: the narration keeps quiet
+      onView: (v) => (v.status === 'sending' || v.status === 'writing') && this.pause(),
+    });
+    const input = el('textarea', { class: 'ix-in tt-input', rows: 1, placeholder: 'What is unclear on this slide?', enterkeyhint: 'send', 'aria-label': 'Your question about this slide' });
+    const send = (text) => {
+      if (first.hidden) return; // the first question went out already; follow-ups use the thread's reply box
+      question = text.trim();
+      first.hidden = true;
+      thread.setLead(question || 'Explain this step another way.');
+      thread.start();
+      this.pause();
+      requestAnimationFrame(() => thread.focus());
+    };
+    const sendBtn = el('button', { class: 'ix-btn ix-btn-primary tt-send', type: 'button', 'aria-label': 'Ask the tutor', title: 'Ask (Enter)' }, tutorIcon('send'));
+    sendBtn.addEventListener('click', () => (input.value.trim() ? send(input.value) : input.focus()));
+    const again = el('button', { class: 'ix-btn ix-btn-ghost lx-ask-again', type: 'button', text: 'Explain this step another way' });
+    again.addEventListener('click', () => send(''));
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        if (input.value.trim()) send(input.value);
+      }
+    });
+    input.addEventListener('input', () => {
+      input.style.height = 'auto';
+      input.style.height = `${Math.min(input.scrollHeight + 2, 168)}px`;
+    });
+    const first = el('div', { class: 'lx-ask-first' }, el('div', { class: 'tt-reply' }, input, sendBtn), again);
+    const close = el('button', { class: 'ix-btn ix-btn-icon lx-ask-close', type: 'button', 'aria-label': 'Close', title: 'Close (Esc)' }, tutorIcon('close'));
+    close.addEventListener('click', () => this.closeAsk());
+    const where = steps > 1 ? `Step ${step + 1} of ${steps}` : '';
+    const id = `lx-ask-${this.id}`;
+    const node = el('section', { class: 'lx-ask-box', id, 'aria-label': 'Ask the tutor about this slide' },
+      el('div', { class: 'lx-ask-head' },
+        el('span', { class: 'lx-ask-title' }, el('span', { class: 'ix-label', text: 'Ask the tutor' }), el('span', { class: 'lx-ask-where', html: inlineMath([beat.title, where].filter(Boolean).join(' · ')) })),
+        close),
+      first, thread.node);
+    node.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault();
+        this.closeAsk();
+      }
+    });
+    this.figure.append(node);
+    this.ask = { node, thread };
+    this.askBtn.setAttribute('aria-expanded', 'true');
+    this.askBtn.setAttribute('aria-controls', id);
+    if (!reducedMotion()) replay(node, 'lx-ask-in');
+    input.focus({ preventScroll: true });
+    requestAnimationFrame(() => node.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }));
+  }
+
+  closeAsk({ focus = true } = {}) {
+    if (!this.ask) return;
+    this.ask.thread.destroy();
+    this.ask.node.remove();
+    this.ask = null;
+    this.askBtn?.setAttribute('aria-expanded', 'false');
+    if (focus) this.askBtn?.focus({ preventScroll: true });
+  }
+
   // ---------- running ----------
 
   kick() {
@@ -731,6 +834,7 @@ export class LecturePlayer {
     this.loopId++;
     this.epoch++;
     removeEventListener('learn:pause-narration', this.onPauseRequest);
+    this.ask?.thread.destroy();
     removeEventListener('keydown', this.onEarlyKey);
     if (this.figure) this.leave(false);
     this.controls?.destroy();

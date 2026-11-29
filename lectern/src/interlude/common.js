@@ -19,7 +19,11 @@
  * Answer inputs (all restore from a value and report every edit)
  *   answerInput(spec, { value, onChange(value), onSubmit(), choices, label, free }) → {
  *     node, get(), set(value), mark(result), unmark(), disable(on), focus()
- *   }  types: number, text, set, vector, matrix (free: ± rows/cols), basis, span, solution, choice, multi
+ *  }  types: number, text, set, vector, matrix (free: ± rows/cols), basis, span, solution, choice, multi, and the
+ *     calculus types (expr, equation, line, point, points; vector / matrix with expression cells; symbolic numbers):
+ *     a text keyboard, phone keys (^ ( ) √ π) and a live KaTeX echo under the field of how the input was read
+ *   exprPreview() → { node, update(spec, text, label?), showTex(tex, label?), clear() }   that echo line
+ *   texWords(tex) → rough words for TeX ("P or not P"): accessible names of math labels (choices, chips)
  *   choiceList(choices, { mode: 'answer'|'select'|'multi', value, onPick(id) }) → {
  *     node, get(), select(ids), mark(id, 'right'|'wrong'|'missed'), clearMarks(), disable(on), focus()
  *   }
@@ -38,7 +42,8 @@ import { el, svg, nextId, replay, haptic, reducedMotion } from '../core/dom.js';
 import { md } from '../core/md.js';
 import { Stage } from '../core/stage.js';
 import { rng } from '../core/hash.js';
-import { answerTex } from '../core/answer.js';
+import { answerTex, isExprSpec, previewTex, cellSpec, exprRevealText, wantsExact } from '../core/answer.js';
+import { katexHtml } from '../core/mobject.js';
 
 // ---------------------------------------------------------------- input modality
 
@@ -284,16 +289,17 @@ export function makeCard(beat, kind, { prompt = beat.prompt } = {}) {
 const NUM_TYPES = new Set(['number', 'vector', 'matrix', 'basis', 'span', 'solution']);
 
 /** One numeric cell. `last`: Enter submits here (the keyboard shows "done"), elsewhere it moves on ("next"). */
-function numCell({ value = '', label, onInput, onEnter, last = true }) {
+function numCell({ value = '', label, onInput, onEnter, last = true, expr = false, placeholder }) {
   const input = el('input', {
-    class: 'ix-in ix-num',
+    class: ['ix-in', expr ? 'ix-expr' : 'ix-num'],
     type: 'text',
-    inputmode: 'decimal',
+    inputmode: expr ? 'text' : 'decimal',
     autocomplete: 'off',
     autocapitalize: 'off',
     autocorrect: 'off',
     spellcheck: 'false',
     enterkeyhint: last ? 'done' : 'next',
+    placeholder,
     'aria-label': label,
   });
   input.value = value ?? '';
@@ -309,6 +315,72 @@ function numCell({ value = '', label, onInput, onEnter, last = true }) {
     }
   });
   return input;
+}
+
+/**
+ * The live echo of a typed expression: KaTeX of how it was read, or why it can't be read yet. Small and quiet;
+ * hidden while there is nothing to show (empty input, a plain number).
+ */
+export function exprPreview() {
+  const body = el('span', { class: 'ix-expr-body' });
+  const lead = el('span', { class: 'ix-expr-lead' });
+  const node = el('div', { class: 'ix-expr-preview', hidden: true }, lead, body);
+  return {
+    node,
+    update(spec, text, label = '') {
+      const p = previewTex(spec, text);
+      node.hidden = !p;
+      if (!p) return;
+      node.classList.toggle('is-error', !!p.error);
+      node.classList.remove('is-note');
+      lead.textContent = p.error ? (label ? `${label}: ` : '') : `${label ? `${label} reads` : 'Reads'} `;
+      if (p.error) body.textContent = p.error;
+      else body.innerHTML = katexHtml(p.tex || '\\;', { display: false });
+    },
+    showTex(tex, label = '') {
+      node.hidden = false;
+      node.classList.remove('is-error', 'is-note');
+      lead.textContent = `${label ? `${label} reads` : 'Reads'} `;
+      body.innerHTML = katexHtml(tex, { display: false });
+    },
+    /** A quiet note in place of the echo (e.g. "Exact value …" while a blank is still empty). */
+    note(text) {
+      node.hidden = false;
+      node.classList.remove('is-error');
+      node.classList.add('is-note');
+      lead.textContent = '';
+      body.textContent = text;
+    },
+    clear() {
+      node.hidden = true;
+    },
+  };
+}
+
+/** Phone keys for typed expressions: ^ ( ) √ π, inserted at the caret of the focused field (coarse pointers only). */
+function exprKeys(group) {
+  let target = null;
+  group.addEventListener('focusin', (e) => {
+    if (e.target.matches?.('input.ix-expr')) target = e.target;
+  });
+  const keep = (e) => e.preventDefault(); // keep the keyboard open
+  const key = (text, label) =>
+    button(text, {
+      variant: 'key',
+      'aria-label': label,
+      onpointerdown: keep,
+      onclick: (e) => {
+        const input = target && group.contains(target) ? target : group.querySelector('input.ix-expr:not(:disabled)');
+        if (!input || input.disabled) return;
+        const s = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? s;
+        input.setRangeText(text === '√' ? 'sqrt(' : text, s, end, 'end');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+        e.preventDefault();
+      },
+    });
+  return el('div', { class: 'ix-keys' }, key('^', 'Power'), key('(', 'Open parenthesis'), key(')', 'Close parenthesis'), key('√', 'Square root'), key('π', 'Pi'), key('/', 'Divide'));
 }
 
 /** "±" and "/" keys for numeric inputs (decimal keypads on phones lack them). Shown on coarse pointers. */
@@ -362,6 +434,14 @@ function matrixInput(spec, { value, onChange, onSubmit, label = 'Matrix', free =
   const wrap = el('div', { class: 'ix-matrix' }, grid);
   let cells = [];
   let disabled = false;
+  // expression cells (Df, Jacobians, Hessians): a text keyboard and the echo of the focused cell
+  const expr = isExprSpec(spec);
+  const preview = expr ? exprPreview() : null;
+  if (expr) {
+    const echo = (e) => e.target.matches?.('input') && preview.update(cellSpec(spec), e.target.value);
+    grid.addEventListener('focusin', echo);
+    grid.addEventListener('input', echo);
+  }
 
   const read = () => (vals = cells.map((row) => row.map((c) => c.value)));
   const draw = () => {
@@ -372,6 +452,7 @@ function matrixInput(spec, { value, onChange, onSubmit, label = 'Matrix', free =
           value: v,
           label: `${label}, row ${i + 1}, column ${j + 1}`,
           last: i === vals.length - 1 && j === row.length - 1,
+          expr,
           onInput: () => (read(), onChange?.(vals)),
           onEnter: () => {
             const next = cells[i]?.[j + 1] ?? cells[i + 1]?.[0];
@@ -409,7 +490,7 @@ function matrixInput(spec, { value, onChange, onSubmit, label = 'Matrix', free =
         sizeLabel,
       )
     : null;
-  const node = el('div', { class: 'ix-input ix-input-matrix' }, wrap, controls, signKeys(wrap));
+  const node = el('div', { class: ['ix-input', 'ix-input-matrix', expr && 'is-expr'] }, wrap, controls, expr ? [exprKeys(wrap), preview.node] : signKeys(wrap));
   return {
     node,
     get: () => read(),
@@ -473,6 +554,61 @@ function vectorInput(spec, { value, onChange, onSubmit, label = 'Vector' }) {
       node.classList.toggle('is-locked', on);
     },
     focus: () => col.cells[0]?.focus(),
+  };
+}
+
+/**
+ * A row of expression cells in brackets: ⟨ , , ⟩ for vectors (expression mode), ( , ) for points. The echo
+ * under it shows the whole tuple as read, or the first cell that can't be read.
+ */
+function tupleInput(spec, { value, onChange, onSubmit, label = spec.type === 'point' ? 'Point' : 'Vector' }) {
+  const n = spec.value?.length ?? spec.n ?? 3;
+  const point = spec.type === 'point';
+  const preview = exprPreview();
+  const cell = cellSpec(spec);
+  const exact = wantsExact(spec);
+  const echo = () => {
+    const vals = cells.map((c) => c.value);
+    if (vals.every((v) => !v.trim())) return preview.clear();
+    const parts = vals.map((v) => (v.trim() ? previewTex(cell, v) ?? { tex: v.trim() } : { tex: '\\square' }));
+    const bad = parts.findIndex((p) => p.error);
+    if (bad >= 0) return preview.update(cell, vals[bad], `Entry ${bad + 1}`);
+    const tex = parts.map((p) => p.tex).join(',\\ ');
+    preview.showTex(point ? `\\left(${tex}\\right)` : `\\left\\langle ${tex} \\right\\rangle`);
+  };
+  const cells = Array.from({ length: n }, (_, i) =>
+    numCell({
+      value: value?.[i] ?? '',
+      label: `${label}, ${point ? 'coordinate' : 'component'} ${i + 1}${exact ? ', exact value' : ''}`,
+      last: i === n - 1,
+      expr: true,
+      placeholder: exact ? 'exact' : undefined,
+      onInput: () => {
+        echo();
+        onChange?.(cells.map((c) => c.value));
+      },
+      onEnter: () => (i < n - 1 ? cells[i + 1].focus() : onSubmit?.()),
+    }),
+  );
+  const parts = [el('span', { class: 'ix-tuple-br', 'aria-hidden': 'true', text: point ? '(' : '⟨' })];
+  cells.forEach((c, i) => parts.push(c, el('span', { class: 'ix-tuple-sep', 'aria-hidden': 'true', text: i < n - 1 ? ',' : point ? ')' : '⟩' })));
+  const row = el('div', { class: 'ix-tuple', role: 'group', 'aria-label': label }, parts);
+  const node = el('div', { class: 'ix-input ix-input-tuple' }, row, exprKeys(row), preview.node);
+  echo();
+  return {
+    node,
+    get: () => cells.map((c) => c.value),
+    set(v) {
+      cells.forEach((c, i) => (c.value = v?.[i] ?? ''));
+      echo();
+    },
+    mark: (result) => markCells(cells, result),
+    unmark: () => cells.forEach((c) => (c.classList.remove('is-right', 'is-wrong'), c.removeAttribute('aria-invalid'))),
+    disable(on) {
+      cells.forEach((c) => (c.disabled = on));
+      node.classList.toggle('is-locked', on);
+    },
+    focus: () => cells[0]?.focus(),
   };
 }
 
@@ -566,10 +702,29 @@ function solutionInput(spec, { value, onChange, onSubmit }) {
   };
 }
 
+/** Example input for the placeholder of a typed calculus answer. */
+function exprPlaceholder(spec) {
+  const v = String(spec.vars?.[0] ?? 'x');
+  if (spec.type === 'number' || (spec.type === 'expr' && !spec.vars?.length)) return wantsExact(spec) ? 'exact value, e.g. 3π/2 or √2' : 'e.g. 3π/2 or sqrt(2)/2';
+  switch (spec.type) {
+    case 'equation':
+      return 'e.g. 2x - y + 3z = 5';
+    case 'line': {
+      const t = spec.param ?? 't';
+      return (spec.point?.length ?? 3) === 2 ? `e.g. <1, 2> + ${t}<3, -1>` : `e.g. <1, 2, 3> + ${t}<2, 0, -1>`;
+    }
+    case 'points':
+      return wantsExact(spec) ? 'exact, e.g. (0, √2), (π, 1)' : 'e.g. (0, 0), (1, -1)';
+    default:
+      return `e.g. 2${v}^2 + sin(${v})`;
+  }
+}
+
 function lineInput(spec, { value, onChange, onSubmit, label = 'Your answer' }) {
-  const numeric = spec.type === 'number';
+  const expr = isExprSpec(spec);
+  const numeric = spec.type === 'number' && !expr;
   const input = el('input', {
-    class: ['ix-in', 'ix-line', numeric && 'ix-num'],
+    class: ['ix-in', 'ix-line', numeric && 'ix-num', expr && 'ix-expr', expr && spec.type !== 'number' && 'is-wide'],
     type: 'text',
     inputmode: numeric ? 'decimal' : 'text',
     autocomplete: 'off',
@@ -577,13 +732,17 @@ function lineInput(spec, { value, onChange, onSubmit, label = 'Your answer' }) {
     autocorrect: 'off',
     spellcheck: 'false',
     enterkeyhint: 'done',
-    placeholder: numeric ? 'e.g. -3/4' : spec.type === 'set' ? 'e.g. 1, 2, 3' : 'Type your answer',
-    'aria-label': label,
+    placeholder: expr ? exprPlaceholder(spec) : numeric ? 'e.g. -3/4' : spec.type === 'set' ? 'e.g. 1, 2, 3' : 'Type your answer',
+    'aria-label': wantsExact(spec) ? `${label}, exact value` : label,
   });
   input.value = value ?? '';
+  // plain-number questions echo too, but only once the input is more than a plain number (e.g. "sqrt(9)/4")
+  const preview = expr || spec.type === 'number' ? exprPreview() : null;
+  const echo = () => preview?.update(spec, input.value);
   input.addEventListener('input', () => {
     input.classList.remove('is-wrong', 'is-right');
     input.removeAttribute('aria-invalid');
+    echo();
     onChange?.(input.value);
   });
   input.addEventListener('keydown', (e) => {
@@ -594,10 +753,16 @@ function lineInput(spec, { value, onChange, onSubmit, label = 'Your answer' }) {
   });
   const node = el('div', { class: 'ix-input ix-input-line' }, input);
   if (numeric) node.append(signKeys(node));
+  if (expr) node.append(exprKeys(node));
+  if (preview) node.append(preview.node);
+  echo();
   return {
     node,
     get: () => input.value,
-    set: (v) => (input.value = v ?? ''),
+    set: (v) => {
+      input.value = v ?? '';
+      echo();
+    },
     mark(result) {
       input.classList.toggle('is-right', !!result.ok);
       input.classList.toggle('is-wrong', !result.ok);
@@ -612,6 +777,56 @@ function lineInput(spec, { value, onChange, onSubmit, label = 'Your answer' }) {
   };
 }
 
+const TEX_WORDS = {
+  lor: 'or', vee: 'or', land: 'and', wedge: 'and', neg: 'not', lnot: 'not', to: 'implies', implies: 'implies', rightarrow: 'implies',
+  Rightarrow: 'implies', iff: 'if and only if', leftrightarrow: 'if and only if', Leftrightarrow: 'if and only if', equiv: 'is equivalent to',
+  forall: 'for all', exists: 'there exists', in: 'in', notin: 'not in', subset: 'subset of', subseteq: 'subset of', cup: 'union',
+  cap: 'intersect', setminus: 'minus', emptyset: 'empty set', varnothing: 'empty set', le: 'less than or equal to', leq: 'less than or equal to',
+  ge: 'greater than or equal to', geq: 'greater than or equal to', ne: 'not equal to', neq: 'not equal to', approx: 'approximately', cdot: 'times', times: 'times', pm: 'plus or minus',
+  infty: 'infinity', nabla: 'del', partial: 'partial', int: 'integral', iint: 'double integral', iiint: 'triple integral',
+  oint: 'closed integral', sum: 'sum', lim: 'limit', langle: 'vector', rangle: '', mid: 'such that', circ: 'composed with',
+  det: 'det', ldots: 'and so on', cdots: 'and so on', dots: 'and so on', perp: 'perpendicular to', parallel: 'parallel to',
+};
+const TEX_SILENT = new Set(['left', 'right', 'big', 'Big', 'bigl', 'bigr', 'displaystyle', 'textstyle', 'mathbf', 'mathrm', 'mathit', 'text', 'operatorname', 'boldsymbol', 'quad', 'qquad']);
+
+/** Rough words for TeX (accessible names of math-only labels): "\frac{1}{2} x^2" → "1 over 2 x squared". */
+export function texWords(tex) {
+  let s = String(tex);
+  for (let k = 0; k < 8; k++) {
+    const before = s;
+    s = s
+      .replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, ' $1 over $2 ')
+      .replace(/\\sqrt\{([^{}]*)\}/g, ' square root of $1 ')
+      .replace(/\\vec\{([^{}]*)\}/g, ' vector $1 ')
+      .replace(/\^\{?2\}?(?![\d{])/g, ' squared ')
+      .replace(/\^\{?3\}?(?![\d{])/g, ' cubed ')
+      .replace(/\^\{([^{}]*)\}/g, ' to the $1 ')
+      .replace(/_\{([^{}]*)\}/g, ' sub $1 ');
+    if (s === before) break;
+  }
+  return s
+    .replace(/\^(\w)/g, ' to the $1 ')
+    .replace(/_(\w)/g, ' sub $1 ')
+    .replace(/\\begin\{\w*matrix\}/g, ' matrix ')
+    .replace(/\\end\{\w*matrix\}/g, ' ')
+    .replace(/\\\\/g, '; ')
+    .replace(/&/g, ', ')
+    .replace(/\\([A-Za-z]+)/g, (_, w) => (TEX_SILENT.has(w) ? ' ' : ` ${TEX_WORDS[w] ?? w} `))
+    .replace(/\\./g, ' ')
+    .replace(/[{}]/g, ' ')
+    .replace(/\s*=\s*/g, ' equals ')
+    .replace(/\s*\+\s*/g, ' plus ')
+    .replace(/(^|[\s(])-\s*/g, '$1minus ')
+    .replace(/\s+-\s*/g, ' minus ')
+    .replace(/\s*<\s*/g, ' less than ')
+    .replace(/\s*>\s*/g, ' greater than ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Markdown with $math$ → plain words (accessible names). */
+const mdWords = (text) => String(text).replace(/\$([^$]+)\$/g, (_, t) => ` ${texWords(t)} `).replace(/\*\*?|`/g, '').replace(/\s+/g, ' ').trim();
+
 /**
  * Choice cards. mode 'answer': a tap answers at once (onPick(id)); 'select': radio-like; 'multi': checkboxes.
  * Letter keys (A, B, …) pick while focus is inside the list.
@@ -625,7 +840,10 @@ export function choiceList(choices, { mode = 'answer', value, onPick } = {}) {
     const props = { type: 'button', class: 'ix-choice', dataset: { id: c.id } };
     if (multi) props.role = 'checkbox';
     else if (mode === 'select') props.role = 'radio';
-    const b = el('button', props, el('span', { class: 'ix-letter', 'aria-hidden': 'true', text: LETTERS[i] }), el('span', { class: 'ix-choice-label', html: md(c.label ?? c.id, { inline: true }) }));
+    // KaTeX renders HTML only: a label with math gets a spoken-style name
+    const label = String(c.label ?? c.id);
+    if (label.includes('$')) props['aria-label'] = mdWords(label);
+    const b = el('button', props, el('span', { class: 'ix-letter', 'aria-hidden': 'true', text: LETTERS[i] }), el('span', { class: 'ix-choice-label', html: md(label, { inline: true }) }));
     b.addEventListener('click', () => {
       if (b.disabled) return;
       if (multi) picked.has(c.id) ? picked.delete(c.id) : picked.add(c.id);
@@ -702,7 +920,11 @@ export function answerInput(spec, opts = {}) {
     case 'matrix':
       return matrixInput(spec, opts);
     case 'vector':
-      return vectorInput(spec, opts);
+      return isExprSpec(spec) ? tupleInput(spec, opts) : vectorInput(spec, opts);
+    case 'point':
+      return tupleInput(spec, opts);
+    case 'expr':
+      return Array.isArray(spec.value) ? tupleInput(spec, opts) : lineInput(spec, opts);
     case 'basis':
     case 'span':
       return basisInput(spec, opts);
@@ -726,7 +948,10 @@ export function emptyValue(spec, value) {
   const blank = (x) => x === undefined || x === null || String(x).trim() === '';
   switch (spec.type) {
     case 'vector':
+    case 'point':
       return !Array.isArray(value) || value.every(blank);
+    case 'expr':
+      return Array.isArray(spec.value) ? !Array.isArray(value) || value.every(blank) : blank(value);
     case 'matrix':
       return !Array.isArray(value) || value.flat().every(blank);
     case 'basis':
@@ -781,7 +1006,7 @@ export function revealValue(spec) {
     case 'vector':
       return `(${spec.value.join(', ')})`;
     default:
-      return '';
+      return exprRevealText(spec);
   }
 }
 

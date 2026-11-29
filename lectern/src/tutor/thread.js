@@ -1,0 +1,317 @@
+/**
+ * An inline conversation with the tutor, inside the lecture (private mode only: it needs the tutor bridge).
+ * Used by the explain-back checkpoint, the workout's grading and help, and the player's "Ask about this slide".
+ *
+ *   const t = tutorThread({ bridge, kind, context, saved, lead, badge, placeholder, onView, onSave });
+ *   t.node                      the thread: messages, a status line (Stop), errors (Try again), a reply box
+ *   t.start()                   sends the first message (bridge.conversation(…).start())
+ *   t.view                      the latest view from the bridge (null before the first)
+ *   t.setReplyOpen(on)          shows / hides the reply box (hidden after a pass, for instance)
+ *   t.focus()                   focuses the reply box
+ *   t.destroy()                 stops listening (a send in flight still reports its mark through onSave)
+ *
+ * kind / context: as bridge.conversation (context may be a function, read when the message is sent).
+ * saved: { thread, since, turns, log } from onSave: shows `log` at once and resumes watching (no resend); without
+ *   a mark nothing is sent until start().
+ * lead: Markdown shown as the learner's first message (their explanation, their question), or null.
+ * badge(view, message) → { label, tone } | null: a chip on the first tutor reply (the workout's verdict).
+ * onView(view): every update. onSave({ thread, since, turns, log }): where the conversation is, and its finished
+ *   messages (log: [{ role, text, error }], capped), to restore it after a reload.
+ *
+ * Streaming replies render through md() at most every 50 ms, with an unfinished $…$ held back so half-typed
+ * math never flashes. Finished replies are announced (polite live region); the status line is role=status.
+ * Enter sends, Shift+Enter is a new line, Escape in the reply box stops a running reply.
+ */
+import { el, svg, reducedMotion, nextId } from '../core/dom.js';
+import { md } from '../core/md.js';
+
+const LOG_MAX = 16;
+const TEXT_MAX = 6000;
+const STATUS = {
+  sending: 'Sending…',
+  waiting: 'The tutor is thinking…',
+  writing: '',
+  busy: '',
+};
+
+const ICONS = {
+  send: 'M12 19V5M6 11l6-6 6 6',
+  stop: 'M7.5 7.5h9v9h-9z',
+  retry: 'M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.5H8',
+  info: 'M12 8v.5M12 11v5',
+  figure: 'M4 6.5h16v11H4zM8 14l3-3 2.5 2.5L16 11l2 2',
+  close: 'M7 7l10 10M17 7L7 17',
+};
+/** The thread's icons (send, stop, retry, info, figure, close) as `.ix-icon` SVGs, for the player's Ask box too. */
+export const tutorIcon = (name) => svg('svg', { class: 'ix-icon', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, svg('path', { d: ICONS[name] }));
+const ico = tutorIcon;
+const btn = (label, variant, iconName, onclick, extra = {}) =>
+  el('button', { ...extra, type: 'button', class: ['ix-btn', `ix-btn-${variant}`, extra.class], onclick }, iconName ? ico(iconName) : null, el('span', { text: label }));
+
+/** The text with an unfinished trailing $…$ / $$…$$ cut off (it is still being written). */
+export function streamSafe(text) {
+  let s = String(text ?? '');
+  const doubles = s.match(/(?<!\\)\$\$/g)?.length ?? 0;
+  if (doubles % 2) s = s.slice(0, s.lastIndexOf('$$'));
+  const singles = s.replace(/(?<!\\)\$\$[\s\S]*?\$\$/g, '').match(/(?<!\\)\$/g)?.length ?? 0;
+  if (singles % 2) s = s.slice(0, s.lastIndexOf('$'));
+  return s;
+}
+
+const plain = (text) => String(text ?? '').replace(/\$\$?([^$]*)\$\$?/g, '$1').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
+
+export function tutorThread({ bridge, kind, context, saved = null, lead = null, badge = null, placeholder = 'Reply to the tutor…', onView, onSave }) {
+  const log = el('ol', { class: 'tt-log', 'aria-label': 'Conversation with the tutor' });
+  const announcer = el('div', { class: 'ix-sr', 'aria-live': 'polite' });
+  const statusText = el('span', { class: 'tt-status-text' });
+  const stopBtn = btn('Stop', 'quiet', 'stop', () => conv?.stop(), { class: 'tt-stop' });
+  const status = el('div', { class: 'tt-status', role: 'status', hidden: true }, el('span', { class: 'ix-spinner', 'aria-hidden': 'true' }), statusText, stopBtn);
+  const errorText = el('span', { class: 'tt-error-text' });
+  const retryBtn = btn('Try again', 'ghost', 'retry', () => {
+    // starting over: the old conversation's cached messages give way to the new one
+    if (view?.retry === 'start') cached = [];
+    conv?.retry();
+  });
+  const openBtn = btn('Open the chat', 'quiet', null, () => bridge.open?.());
+  const errorRow = el('div', { class: 'tt-error', hidden: true }, ico('info'), errorText, el('span', { class: 'tt-error-actions' }, retryBtn, openBtn));
+  const inputId = nextId('tt-in');
+  const input = el('textarea', { class: 'ix-in tt-input', id: inputId, rows: 1, placeholder, enterkeyhint: 'send', autocomplete: 'off' });
+  const sendBtn = btn('', 'primary', 'send', () => submit(), { class: 'tt-send', 'aria-label': 'Send to the tutor', title: 'Send (Enter)' });
+  const form = el('form', { class: 'tt-reply', hidden: true }, el('label', { class: 'ix-sr', for: inputId, text: placeholder.replace(/…$/, '') }), input, sendBtn);
+  const node = el('div', { class: 'tt', hidden: true }, log, status, errorRow, form, announcer);
+
+  const rows = new Map(); // id → { li, body, text, done, badge }
+  let conv = null;
+  let view = null;
+  let replyOpen = true;
+  let timer = 0;
+  let dirty = new Set();
+  let destroyed = false;
+  let lastStatus = '';
+  let cached = Array.isArray(saved?.log) ? saved.log : [];
+
+  // ---- rendering ----
+
+  function row(key, role, live) {
+    let r = rows.get(key);
+    if (r) return r;
+    const body = el('div', { class: 'tt-text ix-md' });
+    const li = el('li', { class: ['tt-msg', `is-${role}`] }, el('span', { class: 'tt-who', text: role === 'tutor' ? 'Tutor' : 'You' }), body);
+    r = { li, body, text: null, done: true, role, chip: null, extra: null };
+    rows.set(key, r);
+    if (live && !reducedMotion()) li.classList.add('tt-in');
+    return r;
+  }
+
+  function paintRow(r, msg, live) {
+    r.li.classList.toggle('is-writing', !msg.done);
+    r.li.classList.toggle('is-error', !!msg.error && !msg.text);
+    const text = msg.text || (msg.error ? `*${msg.error}*` : '');
+    if (r.text !== text || r.done !== msg.done) {
+      r.text = text;
+      r.done = msg.done;
+      r.body.innerHTML = md(msg.done ? text : streamSafe(text));
+      if (live && msg.done && msg.role === 'tutor' && msg.text) announcer.textContent = `Tutor: ${plain(msg.text).slice(0, 600)}`;
+    }
+    const chipSpec = msg.badge ?? null;
+    const chipKey = chipSpec ? `${chipSpec.label}|${chipSpec.tone}` : '';
+    if ((r.chip?.dataset.key ?? '') !== chipKey) {
+      r.chip?.remove();
+      r.chip = chipSpec ? el('span', { class: `ix-verdict is-${chipSpec.tone}`, text: chipSpec.label, dataset: { key: chipKey } }) : null;
+      if (r.chip) r.li.querySelector('.tt-who').after(r.chip);
+    }
+    const effects = (msg.effects ?? []).includes('figure');
+    if (effects && !r.extra) {
+      r.extra = el('div', { class: 'tt-effect' }, ico('figure'), el('span', { text: 'The tutor drew a figure under the lecture.' }), btn('Show it', 'quiet', null, () => bridge.reveal?.()));
+      r.li.append(r.extra);
+    }
+  }
+
+  function messagesFor(v) {
+    const out = [];
+    if (lead) out.push({ key: 'lead', role: 'learner', text: lead, done: true });
+    const live = v?.messages?.length ? v.messages : null;
+    const source = live ?? cached;
+    source.forEach((m, i) => {
+      const key = live ? `m${m.id}` : `c${i}`;
+      out.push({ ...m, key, done: m.done !== false });
+    });
+    const firstTutor = out.find((m) => m.role === 'tutor');
+    if (firstTutor && badge) firstTutor.badge = badge(v, firstTutor);
+    return out;
+  }
+
+  function render(live = true) {
+    timer = 0;
+    if (destroyed) return;
+    const msgs = messagesFor(view);
+    const keep = new Set(msgs.map((m) => m.key));
+    for (const [key, r] of rows) {
+      if (!keep.has(key)) {
+        r.li.remove();
+        rows.delete(key);
+      }
+    }
+    let added = false;
+    msgs.forEach((m, i) => {
+      const fresh = !rows.has(m.key);
+      const r = row(m.key, m.role, live);
+      if (fresh) added = true;
+      if (fresh || dirty.has(m.key) || !m.done || r.done !== m.done) paintRow(r, m, live);
+      // document order follows the messages (cached rows give way to live ones); a row in place is never moved,
+      // which would restart its entrance
+      if (log.children[i] !== r.li) log.insertBefore(r.li, log.children[i] ?? null);
+    });
+    dirty.clear();
+    paintStatus(live);
+    node.hidden = msgs.length === 0 && (!view || view.status === 'idle');
+    if (added && live) keepInView(log.lastElementChild);
+  }
+
+  function schedule() {
+    // a short timer rather than a frame: the server batches stream updates (~150 ms), and a thread in a tab
+    // without frames (hidden, headless) still keeps up
+    if (!timer) timer = setTimeout(() => render(true), 50);
+  }
+
+  function paintStatus(live) {
+    const s = view?.status ?? (cached.length ? 'ready' : 'idle');
+    const pending = s === 'sending' || s === 'waiting' || s === 'busy';
+    const label = s === 'busy' ? view.error : view?.activity || STATUS[s] || '';
+    status.hidden = !(pending || s === 'writing');
+    status.classList.toggle('is-quiet', s === 'writing');
+    statusText.textContent = s === 'writing' ? 'The tutor is writing…' : label;
+    stopBtn.hidden = !(s === 'waiting' || s === 'writing' || s === 'busy') || (s === 'waiting' && !view?.thread);
+    setText(stopBtn, s === 'busy' ? 'Cancel' : 'Stop');
+    const err = s === 'error' ? view?.error ?? '' : '';
+    errorRow.hidden = !err;
+    errorText.textContent = err;
+    retryBtn.hidden = !view?.retry;
+    setText(retryBtn, view?.retry === 'start' && view?.moved ? 'Start again' : 'Try again');
+    openBtn.hidden = !view?.moved && !(view?.activity && /in the chat/.test(view.activity));
+    if (view?.activity && /in the chat/.test(view.activity)) {
+      // the tutor waits on an answer only the chat can take: offer the chat right in the status line
+      if (!status.contains(openBtn)) status.append(openBtn);
+    } else if (!errorRow.contains(openBtn)) errorRow.querySelector('.tt-error-actions').append(openBtn);
+    const canReply = !!conv && replyOpen && (s === 'ready' || (s === 'error' && view?.retry === 'reply'));
+    const wasHidden = form.hidden;
+    form.hidden = !(replyOpen && (canReply || pending || s === 'writing') && (view?.thread || cached.length));
+    input.disabled = !canReply;
+    sendBtn.disabled = !canReply;
+    form.classList.toggle('is-waiting', !canReply);
+    if (live && s !== lastStatus) {
+      if (s === 'error' && err) announcer.textContent = err;
+      // the learner's turn: back to the reply box, when they were typing in it a moment ago
+      // (not on touch screens, where focusing would pop the keyboard over the reply)
+      if (s === 'ready' && document.activeElement === document.body && !wasHidden && matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
+    }
+    lastStatus = s;
+  }
+
+  /** Brings a fresh message into view; its scroll-margin (CSS) keeps it clear of the control bar and the gate. */
+  function keepInView(target) {
+    if (target?.isConnected) target.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
+
+  // ---- persistence ----
+
+  function save(v) {
+    if (!v?.thread) return;
+    const done = v.messages.filter((m) => m.done !== false);
+    const out = { thread: v.thread, since: v.since, turns: v.turns };
+    if (v.messages.length) out.log = done.slice(-LOG_MAX).map((m) => ({ role: m.role, text: String(m.text ?? '').slice(0, TEXT_MAX), error: m.error || '' }));
+    onSave?.(out);
+  }
+
+  // ---- the conversation ----
+
+  function connect(resume) {
+    conv?.close();
+    conv = bridge.conversation({
+      kind,
+      context,
+      saved: resume,
+      onMark: (mark) => onSave?.(mark),
+      onUpdate: (v) => {
+        view = v;
+        if (v.messages.length) {
+          for (const m of v.messages) dirty.add(`m${m.id}`);
+          if (v.status === 'ready' || (v.status === 'error' && !v.moved)) {
+            cached = [];
+            save(v);
+          }
+        }
+        if (!v.moved && v.messages.length) cached = [];
+        onView?.(v);
+        schedule();
+      },
+    });
+  }
+
+  function submit() {
+    const text = input.value.trim();
+    if (!text || input.disabled) return;
+    input.value = '';
+    autosize();
+    conv?.reply(text);
+  }
+
+  function autosize() {
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(input.scrollHeight + 2, 168)}px`;
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    submit();
+  });
+  input.addEventListener('input', autosize);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      submit();
+    } else if (e.key === 'Escape' && (view?.status === 'waiting' || view?.status === 'writing')) {
+      e.preventDefault();
+      e.stopPropagation();
+      conv?.stop();
+    }
+  });
+
+  const mark = saved?.thread && saved.since !== null && saved.since !== undefined ? saved : null;
+  if (mark) connect({ thread: mark.thread, since: mark.since, turns: mark.turns ?? [] });
+  render(false);
+
+  return {
+    node,
+    get view() {
+      return view;
+    },
+    start() {
+      cached = [];
+      if (!conv) connect(null);
+      return conv.start();
+    },
+    setLead(text) {
+      lead = text;
+      dirty.add('lead');
+      schedule();
+    },
+    setReplyOpen(on) {
+      replyOpen = on;
+      paintStatus(false);
+    },
+    focus() {
+      if (!form.hidden && !input.disabled) input.focus();
+    },
+    destroy() {
+      destroyed = true;
+      clearTimeout(timer);
+      conv?.close();
+    },
+  };
+}
+
+function setText(button, text) {
+  const span = button.querySelector('span');
+  if (span) span.textContent = text;
+}

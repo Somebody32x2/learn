@@ -6,3 +6,5 @@ import './space.js';
 import './logic.js';
 import './sets.js';
 import './common.js';
+import './fields.js';
+import './surface.js';

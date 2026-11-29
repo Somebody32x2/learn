@@ -32,25 +32,28 @@ This file is the contract every module is written against. Read it fully before 
 lectern/
   CONTRACT.md            this file
   AUTHORING.md           how to write a lecture well
-  docs/                  component references: viz-common.md, viz-la.md, viz-logic.md, scene-player.md
+  docs/                  component references: viz-common.md, viz-la.md, viz-logic.md, viz-calc2d.md,
+                         viz-calc3d.md, scene-player.md
   vendor/katex/          KaTeX 0.16 (MIT)
   css/                   tokens.css (variables, stage base), stage.css, stage-logic.css, app.css, interlude.css
   src/core/              dom.js (el, svg, helpers), tween.js (Clock, ease), stage.js (Stage, C, FILL, extend),
                          mobject.js (Mob, Tex, Text, Group, katexHtml, inlineMath), frac.js, linalg.js, answer.js,
+                         expr.js (safe expression reader), calc.js (numeric calculus for answer keys),
                          hash.js (fnv64, clipKey, rng), md.js
   src/viz/               common.js (cards, stamps, scratch, strike, ring, symbols), shapes.js, matrix.js, plane.js,
-                         space.js, logic.js, sets.js; index.js registers them all; demos*.js feed #/kit
+                         fields.js (2D calculus on planes), space.js (3D, canvas-backed), surface.js (surfaces,
+                         curves, solids, fields in 3D), logic.js, sets.js; index.js registers them all; demos*.js feed #/kit
   src/interlude/         index.js (renderInterlude), try.js, blanks.js, workout.js, explain.js, common.js, samples.js
   src/player/            player.js (LecturePlayer), narrator.js, controls.js
   src/pages/             home.js, bank.js, kit.js, audit.js
   src/progress/store.js  Store
-  src/tutor/detect.js    getBridge()
+  src/tutor/             detect.js (getBridge()), thread.js (inline tutor conversations)
   src/app.js             boot(course): shell and router
   src/scene-player.js    Player for the tutor's show_scene
   tests/*.test.js        node:test (pure modules and structural checks of every lecture)
   tts/                   Kokoro narration generator: gen.mjs, speech.mjs, kokoro_say.py (not deployed)
 lectern-tutor/           PRIVATE (served only by the tutor): bridge.js, prompts.js
-matrix/, foundations/    subjects: index.html, course.js, lectures/*.js, audio/, PLAN.md
+matrix/, foundations/, calc3/   subjects: index.html, course.js, lectures/*.js, audio/, PLAN.md
 dev/serve.mjs            dev server (private repo only): public :5173, tutor emulation :5174
 ```
 
@@ -104,6 +107,7 @@ export default {
 (`prompt`, hints and solutions are Markdown + `$math$`; `figure` builds a small static stage).
 
 - `try`: `answer` (core/answer.js spec), `choices: [{ id, label, why? }]` for choice/multi, `hint`, `solution: [md]`.
+  A label with `$math$` gets a spoken-style accessible name (`texWords`: "P or not P"), since KaTeX renders HTML only.
 - `blanks`: `lines: [line, …]`, `solution`. A line is an array of pieces:
   - TeX strings and inline blanks `{ id, chips: [TeX], answer: TeX, hint? }` (chip blank) or
     `{ id, answer: spec | number | string, hint? }` (typed blank);
@@ -112,7 +116,46 @@ export default {
   - `{ tex: '…\\blank{a}…', blanks: { a: { answer, chips?, hint?, width? } } }`: blanks anywhere inside TeX.
 - `workout`: `answer` (any spec, incl. `{ type: 'proof' }`), `hints: [md]`, `solution: [md]`, `rubric: [md]` (shown as
   a self-check for proofs), `generate(rand) → { prompt, answer, solution, … }` (optional: 'New numbers' variants).
+  A written answer that isn't a proof names itself: `{ type: 'proof', noun: 'setup' }` → "Your setup", "Compare
+  with a model setup", "Check your setup: does it…".
 - `explain`: `points: [md]` (the key ideas; the public self-check list, never sent to the tutor).
+
+### Answer specs (src/core/answer.js)
+
+`check(spec, response) → { ok, why?, wrongAt? }`; `answerTex(spec)` is the "show answer" TeX. Exact types:
+`number` (fractions, decimals; `tol`), `vector`, `matrix` (`free`), `basis`, `span`, `solution`, `text` (`accept`),
+`choice`, `multi`, `set`, `proof` (never graded). Fractions stay exact Fracs (core/frac.js) wherever the spec holds
+plain numbers.
+
+Calculus types take typed expressions, read by `core/expr.js` (`parse(text, { vars })`, `evaluate`, `compile`,
+`toTex`; no eval): numbers, declared variables (Greek letters spelled out or typed: θ = `theta`), `pi`/π, `e`,
+`+ - * / ^`, implicit products (`2x`, `xy`, `3sin(x)`), sin … arctan, sinh/cosh/tanh, exp, ln, log, sqrt, abs,
+unicode (−, ·, √, ², π) and LaTeX-ish input (`\frac{1}{2}`, `\sqrt{2}`, `x^{2}`). Equivalence is numeric at 12
+seeded points of the domain (relative and absolute tolerance; points where the expected answer is undefined are
+skipped):
+
+- `{ type: 'number', value: '15pi/8' }`: exact symbolic values (`'4sqrt(2)/3'`, `'(e^2-1)/2'`, `'ln 2'`) or a computed
+  float; any equal expression passes.
+- Decimals follow exam rules in every number-valued answer (`number`, numeric `vector` / `point` / `points`): a key
+  that is a terminating decimal or integer (`3/4`, `0.125`, `7`) takes equal decimals; any other key (`4/3`, `15pi/8`,
+  a computed float) does not, and a decimal that is right to its shown digits gets "That's the right value as a
+  decimal. Give it exactly …". `approx: true` accepts such decimals (≥ 3 significant digits); `tol: ε` accepts
+  anything within ε. (`exact: true` is the default and may be left out.) Inputs for such keys say so up front
+  (`wantsExact(spec)`): placeholder "exact value, e.g. 3π/2 or √2" (cells: "exact"; blanks inside TeX: the echo line).
+- `{ type: 'expr', value: 'x^2 y + 3', vars: ['x', 'y'], domain?, upToConstant? }`: `domain` `[lo, hi]` or
+  `{ x: [lo, hi] }` (default [-2.5, 2.5]); without vars it is a number, with an array value a vector.
+- `{ type: 'vector', value: ['2x', 'y^2', '0'], vars, parallel?, unit? }`: expression components (also with
+  `vars: []`); typed per cell or as `<a, b, c>`; `parallel` accepts any nonzero multiple, `unit` wants length 1.
+- `{ type: 'point', value: ['0', 'pi'] }`; `{ type: 'points', value: [['0', '0'], ['1', '1']] }` (unordered).
+- `{ type: 'equation', value: 'x + 2y - z = 4', vars }`: the same equation up to a nonzero multiple of lhs − rhs.
+- `{ type: 'line', point: [1, 2, 3], dir: [2, 0, -1], param? }`: any parametrization of the same line.
+- `{ type: 'matrix', value: [['2x', '1'], …], vars }`: expression cells (Df, Jacobians, Hessians).
+
+`why` names the near miss: the sign, a constant factor, an additive constant, the right normal but the wrong
+constant, the right direction through the wrong point. These inputs use a text keyboard, phone keys (^ ( ) √ π /)
+and a live KaTeX "Reads …" echo of how the input was read (`previewTex(spec, text)`). `core/calc.js` computes keys
+and figures (integrate/integrate2/integrate3, diff, partial, gradient, hessian, jacobian, newton, bisect, newtonN,
+arcLength, line/surface integrals, flux, marchingSquares, vec helpers, texNum, texVec): see its header.
 
 ## Progress (src/progress/store.js)
 
@@ -125,10 +168,10 @@ localStorage, namespace = course slug. Only the three `.v1` keys are synced by t
     the end reached.
   - `q:<lecture>/<beat>` (try, blanks) `{ value, results, ok, revealed, tries, hint? }`.
   - `wo:<lecture>/<beat>` `{ status: 'open'|'solved'|'banked'|'revealed', answer, work, hintsShown, verdict,
-    feedback, seed, rubric: [bool], tries, grading, thread, since, everSolved, bankedAt, lastCheck: { ok, why,
-    wrongAt } }`. `everSolved` survives 'New numbers'.
-  - `cp:<lecture>/<beat>` `{ status: 'open'|'talking'|'passed', text, thread, since, reply, later, compared,
-    checks: [bool] }`.
+    feedback, verdictFor, seed, rubric: [bool], tries, chat: { kind: 'grade'|'help', thread, since, turns, log },
+    everSolved, bankedAt, lastCheck: { ok, why, wrongAt } }`. `everSolved` survives 'New numbers'.
+  - `cp:<lecture>/<beat>` `{ status: 'open'|'talking'|'passed', text, thread, since, turns, log: [{ role, text,
+    error }], later, compared, checks: [bool] }` (`log`: the inline conversation's finished messages, capped).
 - `<ns>.prefs` `{ rate, captions, sound, autoAdvance }`: device-only.
 
 ```js
@@ -166,17 +209,27 @@ is a written self-check against `points`.
 ## Tutor bridge (private side)
 
 `getBridge()` (src/tutor/detect.js, cached) → null unless `window.__tutor` is set, then imports
-`<__tutor.root>lectern-tutor/bridge.js` (null on failure). API (details in lectern-tutor/bridge.js):
+`<__tutor.root>lectern-tutor/bridge.js` (null on failure). Every AI feature runs **inline**, in the lecture; the
+bridge never opens the tutor panel (only `open()` does, on the learner's request). API (details in
+lectern-tutor/bridge.js):
 
 ```js
-bridge.open() → boolean
-bridge.explainBack({ course, lecture, beat, title, prompt, source, saved, onUpdate }) → { stop() }
-  // onUpdate({ status: 'sending'|'waiting'|'talking'|'passed'|'busy'|'error', reply, error, thread, since })
-bridge.grade({ course, lecture, beat, title, prompt, answer, work, reference, source, onUpdate, signal })
-  → Promise<{ verdict: 'correct'|'partial'|'incorrect'|null, feedback, error }>
-bridge.help({ course, lecture, beat, title, prompt, work, source }) → Promise<{ ok, error }>
-bridge.lastReplyAfter({ thread, since }) → Promise<{ done, reply, verdict, feedback, error } | null>   // optional
+bridge.open() → boolean                 // the tutor panel, for the full chat history
+bridge.reveal() → boolean               // scrolls to the newest figure the tutor drew on the page
+bridge.conversation({ kind: 'explain'|'grade'|'help'|'ask', context, saved, onUpdate, onMark }) → {
+  start(), reply(text), retry(), stop(), close()      // start/reply/retry → Promise<{ ok, error }>
+}
+  // onUpdate({ status: 'idle'|'sending'|'waiting'|'writing'|'ready'|'busy'|'error', activity, messages:
+  //   [{ id, role: 'tutor'|'learner', text, done, error, asking, effects }], passed, verdict, feedback, error,
+  //   retry, moved, thread, since, turns }); onMark({ thread, since, turns }) → store it, pass it back as `saved`
 ```
+
+`src/tutor/thread.js` `tutorThread({ bridge, kind, context, saved, lead, badge, placeholder, onView, onSave })`
+renders a conversation inside a card (streaming Markdown + math, Stop, errors with Try again, a reply box, a polite
+live region). Explain-back runs its whole conversation in the checkpoint card (stored in `cp:` as `thread`,
+`since`, `turns`, `log`); a workout shows grading (verdict chip, then follow-up questions) or help (a guided
+conversation) above its buttons (stored in `wo:` as `chat`); the player's **Ask** button (private only) opens
+`section.lx-ask-box` under the caption for the slide and step on screen.
 
 ## Player and routes
 

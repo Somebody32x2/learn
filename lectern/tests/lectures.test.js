@@ -12,14 +12,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { check } from '../src/core/answer.js';
+import { check, exprRevealText } from '../src/core/answer.js';
 import { rng } from '../src/core/hash.js';
+import { texNum } from '../src/core/calc.js';
 import { spoken, pieces } from '../tts/speech.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const SUBJECTS = ['matrix', 'foundations'];
+const SUBJECTS = ['matrix', 'foundations', 'calc3'];
 const KINDS = ['try', 'blanks', 'workout', 'explain'];
-const SPEC_TYPES = ['number', 'vector', 'matrix', 'basis', 'span', 'solution', 'text', 'choice', 'multi', 'set', 'proof'];
+const SPEC_TYPES = ['number', 'vector', 'matrix', 'basis', 'span', 'solution', 'text', 'choice', 'multi', 'set', 'proof', 'expr', 'point', 'points', 'equation', 'line'];
 
 const nonEmpty = (x) => typeof x === 'string' && x.trim().length > 0;
 const strs = (xs) => xs.map(String);
@@ -37,7 +38,8 @@ function unspokenMath(say) {
 function selfResponse(spec) {
   switch (spec.type) {
     case 'number':
-      return String(spec.value);
+      // a computed key (a float no fraction string matches) is typed the way a learner must: its exact form (texNum)
+      return typeof spec.value === 'number' && Math.abs(spec.value * 1e9 - Math.round(spec.value * 1e9)) >= 1e-6 && !spec.approx && spec.tol === undefined ? texNum(spec.value) : String(spec.value);
     case 'vector':
       return strs(spec.value);
     case 'matrix':
@@ -55,6 +57,12 @@ function selfResponse(spec) {
       return spec.accept[0];
     case 'set':
       return spec.value.join(', ');
+    case 'expr':
+    case 'equation':
+    case 'point':
+    case 'points':
+    case 'line':
+      return exprRevealText(spec);
     default:
       return undefined;
   }
@@ -65,12 +73,14 @@ function assertSpec(spec, where) {
   assert.ok(SPEC_TYPES.includes(spec.type), `${where}: unknown answer type ${spec.type}`);
   if (spec.type === 'text') assert.ok(Array.isArray(spec.accept) && spec.accept.length && spec.accept.every(nonEmpty), `${where}: text needs accept[]`);
   if (spec.type === 'solution') assert.ok(Array.isArray(spec.particular), `${where}: solution needs particular`);
+  else if (spec.type === 'line') assert.ok(Array.isArray(spec.point) && Array.isArray(spec.dir ?? spec.direction), `${where}: line needs point and dir`);
   else if (!['text', 'proof'].includes(spec.type)) assert.ok(spec.value !== undefined && spec.value !== null, `${where}: spec needs value`);
-  if (['multi', 'set', 'vector', 'matrix', 'basis', 'span'].includes(spec.type)) assert.ok(Array.isArray(spec.value), `${where}: value must be an array`);
+  if (['multi', 'set', 'vector', 'matrix', 'basis', 'span', 'point', 'points'].includes(spec.type)) assert.ok(Array.isArray(spec.value), `${where}: value must be an array`);
   const response = selfResponse(spec);
   if (response === undefined) return;
   const r = check(spec, response);
-  assert.equal(r.ok, true, `${where}: the spec does not accept its own value ${JSON.stringify(response)} (${r.why ?? 'no reason'})`);
+  const computed = spec.type === 'number' && typeof spec.value === 'number' ? '; a computed key needs a value texNum recognizes (p/q, p/q·π, p/q·√k), a symbolic value, or approx: true' : '';
+  assert.equal(r.ok, true, `${where}: the spec does not accept its own value ${JSON.stringify(response)} (${r.why ?? 'no reason'}${computed})`);
 }
 
 function assertChoices(beat, where) {

@@ -184,6 +184,20 @@
 @media (pointer: coarse) { .ix-keys { display: flex; } }
 .ix-input.is-locked .ix-keys { display: none; }
 
+/* typed expressions (calculus answers): wider lines, ⟨ , ⟩ tuples, the quiet "reads" echo under the field */
+.ix-line.is-wide { width: min(100%, 460px); }
+.ix-tuple { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; width: min(100%, 520px); }
+.ix-tuple .ix-in { flex: 1 1 4.5em; min-width: 4.5em; max-width: 10em; padding: 0 8px; text-align: center; }
+.ix-tuple-br, .ix-tuple-sep { font: 1.5rem var(--serif); color: var(--ink-strong); }
+.ix-tuple-sep { margin-left: -2px; }
+.ix-expr-preview { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; flex-basis: 100%; min-height: 1.75em; max-width: 100%; overflow-x: auto; color: var(--muted); }
+.ix-expr-lead { font: 12px var(--sans); color: var(--faint); }
+.ix-expr-body { font-size: 1.05rem; color: var(--ink); }
+.ix-expr-preview.is-error .ix-expr-body, .ix-expr-preview.is-note .ix-expr-body { font: 0.8125rem/1.4 var(--sans); color: var(--muted); }
+.ix-blines + .ix-expr-preview { margin-top: 2px; }
+.ix-input-matrix.is-expr .ix-grid { grid-template-columns: repeat(var(--cols, 2), minmax(4.5em, 7.5em)); }
+.ix-blank.is-cell .ix-blank-in.ix-expr { width: 6.5em; }
+
 /* ---------------------------------------------------------------- choices */
 .ix-choices { display: grid; gap: 8px; width: 100%; }
 .ix-choice {

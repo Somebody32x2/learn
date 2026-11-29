@@ -98,6 +98,21 @@ export const subjects = [
     ],
     art: '<svg viewBox="0 0 160 72" aria-hidden="true"><circle cx="34" cy="36" r="24" style="fill:none" /><circle cx="60" cy="36" r="24" style="fill:none" /><path d="M47 16a24 24 0 0 1 0 40a24 24 0 0 1 0-40z" class="dot" /><path d="M96 14h56M96 30h40M96 46h48M104 62h20" style="fill:none" /><rect x="140" y="56" width="10" height="10" class="dot" /></svg>',
   },
+  {
+    slug: 'calc3',
+    title: 'Calculus III',
+    course: 'MATH 2130 \u00b7 WashU',
+    short: 'Calc III',
+    blurb:
+      'Multivariable calculus you can turn in your hands: surfaces sliced into contour maps, tangent planes, gradients, solids swept by slabs, vector fields and flux, built in 3D while a professor talks you through them. Every few slides you work an exam-style problem; skipped ones wait in a bank.',
+    repo: 'https://github.com/Somebody32x2/learn/tree/main/calc3',
+    topics: [
+      { title: 'All lectures', href: 'calc3/', meta: 'workbook, chapters 1\u20135', blurb: 'Geometry of R\u00b3, curves and surfaces, partial derivatives and optimization, multiple integrals, vector calculus and the big theorems.', storage: 'calc3' },
+      { title: 'Problem bank', href: 'calc3/#/bank', meta: 'skipped problems', blurb: 'The work-it-out problems you skipped, ready when you are.' },
+    ],
+    // Line-art mark: a saddle drawn by its slices, and a gradient arrow on the floor.
+    art: '<svg viewBox="0 0 160 72" aria-hidden="true"><path d="M10 30c14 10 30 10 44 0M10 30c10 -12 26 -16 44 0M32 14c-4 14 -4 30 0 44M54 30c4 12 4 22 0 28M10 30c2 12 4 20 10 28" style="fill:none" /><circle cx="32" cy="36" r="5" class="dot" /><path d="M86 60c16 -4 34 -18 46 -44M86 60h66M86 60V10" style="fill:none" /><path d="M110 44l22 -18M126 26h6v6" style="fill:none" /><circle cx="110" cy="44" r="5" class="dot" /></svg>',
+  },
 ];
 
 /** Study tools that live elsewhere on the same site. Absolute paths: they are not under the hub. */

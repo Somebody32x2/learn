@@ -224,9 +224,9 @@ export class Plane extends Shape {
     const [x0, , , y1] = this.range;
     return [this.view.x + (p[0] - x0) * this.ux, this.view.y + (y1 - p[1]) * this.uy];
   }
-  /** Where an object's model point is drawn (its own map applied). */
+  /** Where an object's model point is drawn: its nonlinear `warp` (set by fields.js applyMap), then its map applied. */
   project(p, obj) {
-    return this.px(app(obj?.T ?? I2, p));
+    return this.px(app(obj?.T ?? I2, obj?.warp ? obj.warp(p) : p));
   }
   /** Keeps a kid's label anchor inside the plane's rectangle (used by Shape.sync). */
   clampPoint(x, y) {

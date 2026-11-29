@@ -1,5 +1,6 @@
 /**
- * Scene player: step-through figures the learn tutor draws on Matrix Algebra and Foundations pages (show_scene).
+ * Scene player: step-through figures the learn tutor draws on Matrix Algebra, Foundations and Calculus III pages
+ * (show_scene).
  *
  *   import { Player } from '../lectern/src/scene-player.js';
  *   const p = new Player(host, { frames, view: { height } });
@@ -16,7 +17,8 @@
  *   a new id comes in. Back (and keyboard steps) jump without animation.
  * - Give every object a stable "id" (without one, the n-th object of a kind matches the n-th of that kind).
  * - Shorthand: an object with an id from the previous frame and NO "kind" repeats that object, replacing only the
- *   props given ({ "id": "M", "rows": [[1, 2], [0, 1]] }); null removes a prop ({ "id": "M", "note": null }).
+ *   props given ({ "id": "M", "rows": [[1, 2], [0, 1]] }); null removes a prop ({ "id": "M", "note": null }). A list
+ *   prop given (surfaces, vectors…) replaces the whole list: repeat every item that stays, with the same id.
  *   An object not listed in a frame (in full or by shorthand) disappears.
  * - Coordinates are stage px: x 0…960 to the right, y 0…600 down; (x, y) is an object's CENTER (default 480, 300),
  *   except proof (top center). Text sizes ≥ 30 (smaller is raised). Keep objects inside the stage and apart; the
@@ -24,6 +26,9 @@
  * - Colors are names: ink (default), muted, blue, red, green, yellow, purple, teal, orange.
  * - TeX is KaTeX; in JSON escape backslashes ("\\frac{1}{2}"). "caption", "text" and proof text use $…$ for math.
  * - Unknown kinds and props, and bad values, are skipped with a short warning under the caption (never an error).
+ * - Formulas are strings, read safely (never eval): "x^2 - y^2", "sin(2x)", "sqrt(4 - x^2)", "e^(-x^2 - y^2)",
+ *   "1 + cos theta"; implicit products (2x, x y), pi, e, sin cos tan sec ln log exp sqrt abs arcsin arctan sinh….
+ *   Each prop says its variables. Numbers in ranges and positions may be constants: "2pi", "pi/2", "sqrt(2)".
  *
  * KINDS (prop=default)
  * tex        tex (required), x, y, size=44, color, align=center|left|right (the end of the formula placed at x).
@@ -49,10 +54,44 @@
  *            polygons [{ id, points: [[a, b], …], color }]. Plane coordinates; with a matrix, v/p are INPUTS
  *            (drawn at matrix·v) unless fixed: true. Change: vectors and points move, lines and polygons morph, and a
  *            new matrix animates the whole grid from the old map to the new one.
+ *            Calculus on the plane (each takes one object or a list; plane coordinates):
+ *            functions [{ id, f: "sin x" (y = f(x)), domain: [a, b], color, label, dash, area: [a, b] (shaded
+ *              under f), areaColor, tangent: x0 }], parametric [{ id, r: ["cos t", "sin t"], t: [a, b], color,
+ *            arrows: n, label }], polar [{ id, r: "1 + cos theta", theta=[0, 2pi], color, ray (sweeps with the ray) }],
+ *            contours { f: "x^2 + y^2", levels: [c, …] or a count, labels, fill, color (else colored by level),
+ *            highlight: c }, gradient { f, step=1, normalize, maxLen, color }, vectorField { P: "-y", Q: "x", step,
+ *            normalize, maxLen, color }, streamlines { P, Q, n }, critical [{ at: [x, y], kind: min|max|saddle, label }],
+ *            region [{ id, x: [a, b], y: ["x^2", "x"] } (type I, bounds in x) | { y: [c, d], x: ["y", "sqrt(y)"] }
+ *            (type II, bounds in y) | { theta: [a, b], r: [r1, "2cos theta"] } (polar) | { pieces: [ … ] } (union),
+ *            tex { a, b, lo, hi } (TeX labels of the limits), color, open (dashed edge), strip: s (the strip at x = s,
+ *            y = s or θ = s) }], riemann { region: { …as region }, n: 4 | [nx, ny], f: "x y" (colors the cells),
+ *            rule: mid|ll|ur, readout: { x, y } (stage px of "Σ f ΔA ≈ …") }.
+ *            Change: a new f morphs (area and tangent follow), the tangent slides, the area grows, region bounds
+ *            redraw (redescribe it in the other order and its strip follows), the strip slides, riemann n refines,
+ *            new P/Q (or gradient f) blends the arrows, a contour highlight moves; anything else redraws the item.
  * space      3-D axes: x, y, size=440 (one axis on stage), range=3, yaw=-35, pitch=20, axes=true, names,
  *            vectors [{ id, v: [a, b, c], tail, color, label }], points [{ id, p: [a, b, c], color, label }],
  *            lines [{ id, through, dir, color, dash }], planes [{ id, u: […], v: […] } or { id, normal: […], d }, color].
  *            Change: the camera turns (yaw/pitch), vectors and points move.
+ * space3d    Calculus III 3-D space (the learner can drag it to turn when nothing plays): x, y, size=440,
+ *            range=3 | [[x0, x1], [y0, y1], [z0, z1]], aspect=equal|cube, yaw=-35, pitch=20, perspective=0 (else 4–6),
+ *            ticks=1, tickLabels, floor, box, axes, names,
+ *            surfaces [{ id, z: "x^2 - y^2" over domain: [x0, x1, y0, y1] | { disk: r } | { annulus: [r0, r1] } |
+ *              { theta: [a, b], r: [r0, "f(theta)"] } | { x: [a, b], y: ["g1 in x", "g2 in x"] } (default: the box),
+ *              OR parametric r: ["x(u,v)", "y(u,v)", "z(u,v)"], u: [a, b], v: [c, d]; color, colorBy: "height",
+ *              opacity, mesh (lines per direction, or false), res (≤ 40), outline, and on the surface:
+ *              slice { axis: x|y|z, value }, contours { levels: [c, …], dropped (on the floor), labels },
+ *              tangentPlane { at: [a, b], extent=1, normal }, point [a, b], normal [a, b], gradient [a, b] (∇f, z graphs) }],
+ *            curves [{ id, r: ["cos t", "sin t", "t/4"], t: [a, b], color, width, arrows: n, dash, marker: t0 (a dot on
+ *              it) with velocity, acceleration, tangent (true: draw r′, r″, T there), shadow: "xy"|"xz"|"yz" }],
+ *            vectors, points, lines (as in space), planes [{ id, normal, d | u, v; center, color, opacity, extent }],
+ *            labels [{ id, p: [x, y, z], tex, color }], field { P, Q, R (formulas in x, y, z), grid=4, normalize, color },
+ *            solids [{ id, top: "f(x, y)", bottom=0 (number or formula), domain, color, opacity }],
+ *            columns { f, domain, n } (Riemann boxes under z = f).
+ *            Change: yaw/pitch turn the camera; a surface (same domain or u, v) or curve (same t) with a new formula
+ *            morphs, slices and contours ride along; slice values, tangent-plane and point positions, markers, vectors
+ *            and labels move; contours drop/raise; field P/Q/R blend; columns n refines. Changing the space's own
+ *            props (range, size, floor…) or a surface's domain redraws it.
  * arrow      from [x, y], to [x, y] (stage px), color, width=4, dash, label (TeX beside its middle).
  * box        rounded outline: x, y, w, h (center and size), or around: "id" | ["id", …] (drawn after those objects
  *            settle; for a matrix also row: i | col: j | cell: [i, j]); pad=10, color=yellow, radius=12, width=3, dash.
@@ -87,6 +126,16 @@
  *     "objects": [ { "id": "M", "pivots": [[0, 0], [1, 1]] },
  *                  { "id": "tag", "kind": "text", "text": "unique solution", "y": 480, "color": "green" } ] }
  * ]
+ *
+ * EXAMPLE (Calculus III): a bowl, its tangent plane, the plane sliding down.
+ * [
+ *   { "caption": "The bowl $z = x^2 + y^2$.", "objects": [ { "id": "S", "kind": "space3d", "range": [[-2, 2], [-2, 2], [0, 3]],
+ *       "surfaces": [ { "id": "f", "z": "x^2 + y^2", "domain": { "disk": 1.6 }, "colorBy": "height", "opacity": 0.7 } ] } ] },
+ *   { "caption": "The tangent plane at $(1, 0.5)$.", "objects": [ { "id": "S", "surfaces": [ { "id": "f", "z": "x^2 + y^2",
+ *       "domain": { "disk": 1.6 }, "colorBy": "height", "opacity": 0.7, "tangentPlane": { "at": [1, 0.5] } } ] } ] },
+ *   { "caption": "Toward the bottom the plane levels off.", "objects": [ { "id": "S", "pitch": 35, "surfaces": [ { "id": "f",
+ *       "z": "x^2 + y^2", "domain": { "disk": 1.6 }, "colorBy": "height", "opacity": 0.7, "tangentPlane": { "at": [0.4, 0.2] } } ] } ] }
+ * ]
  */
 import './viz/index.js';
 import { Stage, C } from './core/stage.js';
@@ -96,6 +145,8 @@ import { ease } from './core/tween.js';
 import { F, Frac, parseFrac } from './core/frac.js';
 import { texRowOp } from './core/linalg.js';
 import { compileRegion } from './viz/sets.js';
+import { grad } from './viz/fields.js';
+import { compile } from './core/expr.js';
 
 const COLORS = ['ink', 'muted', 'blue', 'red', 'green', 'yellow', 'purple', 'teal', 'orange'];
 const MIN_TEXT = 30;
@@ -111,6 +162,8 @@ const dropMob = (m) => m.fadeOut().then(() => m.remove());
 // ---------------------------------------------------------------- validation
 
 const BAD = Symbol('bad');
+/** A value a checker already warned about (pick drops it silently). */
+const SKIP = Symbol('skip');
 
 function toNum(v) {
   if (typeof v === 'number') return Number.isFinite(v) ? v : BAD;
@@ -142,10 +195,62 @@ function pick(obj, schema, c, ignore = []) {
     }
     const v = test(value, c.sub(k));
     if (v === BAD) c.warn(`"${k}" must be ${test.hint ?? 'valid'}; ignored`);
-    else out[k] = v;
+    else if (v !== SKIP) out[k] = v;
   }
   return out;
 }
+
+// ---------------------------------------------------------------- expressions (core/expr.js, never eval)
+
+const XY = ['x', 'y'];
+const XYZ = ['x', 'y', 'z'];
+const exprCache = new Map();
+/** A numeric function of `vars` (positional) for an expression string; NaN where it is undefined. Throws ExprError. */
+function exprFn(text, vars) {
+  const key = `${vars.join(',')}|${text}`;
+  let f = exprCache.get(key);
+  if (!f) {
+    const g = compile(String(text), vars);
+    f = (...a) => {
+      try {
+        const v = g(...a);
+        return typeof v === 'number' ? v : NaN;
+      } catch {
+        return NaN;
+      }
+    };
+    exprCache.set(key, f);
+  }
+  return f;
+}
+const exprMsg = (err) => String(err?.message ?? err).replace(/\s*The answer uses[\s\S]*$/, '');
+/** A number, or a constant expression ("2pi", "sqrt(2)/2") → number; else BAD. */
+function constOf(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : BAD;
+  if (typeof v !== 'string' || !v.trim()) return BAD;
+  try {
+    const x = exprFn(v, [])();
+    return Number.isFinite(x) ? x : BAD;
+  } catch {
+    return BAD;
+  }
+}
+/** A bound: a number (constants are evaluated) or an expression string in `vars`; BAD, or SKIP after a warning. */
+function boundOf(v, vars, c) {
+  const k = constOf(v);
+  if (k !== BAD) return k;
+  if (typeof v !== 'string' || !v.trim()) return BAD;
+  try {
+    exprFn(v, vars);
+    return v;
+  } catch (err) {
+    c.warn(`cannot read "${v}" (variables: ${vars.join(', ') || 'none'}): ${exprMsg(err)}`);
+    return SKIP;
+  }
+}
+/** Runtime form of a bound: a number, or the compiled function. */
+const fnOf = (b, vars) => (typeof b === 'number' ? b : exprFn(b, vars));
+const exprHint = (vars) => `an expression string in ${vars.join(', ')}`;
 
 const check = {
   num: hint(toNum, 'a number'),
@@ -205,6 +310,29 @@ const check = {
       }
       return BAD;
     }, tests.map((t) => t.hint).join(', or ')),
+  /** A number or a constant expression ("2pi"). */
+  cnum: hint(constOf, 'a number (or a constant string like "2pi")'),
+  cnums: (n) =>
+    hint((v) => {
+      if (!Array.isArray(v) || (n && v.length !== n) || !v.length) return BAD;
+      const out = v.map(constOf);
+      return out.includes(BAD) ? BAD : out;
+    }, n ? `${n} numbers` : 'a list of numbers'),
+  /** An expression string in `vars` (numbers allowed); kept as text, compiled when drawn. */
+  expr: (vars) =>
+    hint((v, c) => {
+      const r = boundOf(v, vars, c);
+      return r === BAD || r === SKIP ? r : String(r);
+    }, exprHint(vars)),
+  exprs: (n, vars) =>
+    hint((v, c) => {
+      if (!Array.isArray(v) || v.length !== n) return BAD;
+      const out = v.map((x) => boundOf(x, vars, c));
+      if (out.includes(SKIP)) return SKIP;
+      return out.includes(BAD) ? BAD : out.map(String);
+    }, `${n} expression strings in ${vars.join(', ')}`),
+  /** Anything (checked by the kind's fix). */
+  any: hint((v) => v, 'valid'),
 };
 
 const minSize = (size, c, min = MIN_TEXT) => {
@@ -257,10 +385,11 @@ function kidEntries(spec, table) {
 function syncKids(inst, table, b, delay) {
   const jobs = [];
   const want = kidEntries(b, table);
+  const drop = (kid) => (kid.def.drop ?? dropMob)(kid.obj);
   for (const [k, kid] of inst.kids) {
     if (want.has(k)) continue;
     inst.kids.delete(k);
-    jobs.push(dropMob(kid.obj));
+    jobs.push(drop(kid));
   }
   for (const [k, { def, item }] of want) {
     const kid = inst.kids.get(k);
@@ -272,19 +401,19 @@ function syncKids(inst, table, b, delay) {
         jobs.push(job);
         continue;
       }
-      jobs.push(dropMob(kid.obj));
+      jobs.push(drop(kid));
     }
     const obj = def.make(inst, item);
-    inst.kids.set(k, { obj, item });
-    jobs.push(def.enter(obj, delay));
+    inst.kids.set(k, { obj, item, def });
+    jobs.push(def.enter(obj, delay, item));
   }
   return jobs;
 }
 
 function makeKids(inst, table, spec) {
-  for (const [k, { def, item }] of kidEntries(spec, table)) inst.kids.set(k, { obj: def.make(inst, item), item });
+  for (const [k, { def, item }] of kidEntries(spec, table)) inst.kids.set(k, { obj: def.make(inst, item), item, def });
 }
-const enterKids = (inst, delay) => [...inst.kids.values()].map(({ obj }) => (obj.grow ? obj.grow({ delay }) : obj.draw({ delay })));
+const enterKids = (inst, delay) => [...inst.kids.values()].map(({ obj, item, def }) => def.enter(obj, delay, item));
 
 const recolorKid = (obj, color) => Promise.all([obj.recolor(color), obj.label?.recolor(color)]);
 
@@ -366,6 +495,360 @@ const SPACE_KIDS = {
     make: (inst, s) => (s.normal ? inst.mob.plane({ normal: s.normal, d: s.d ?? 0 }, { color: col(s.color, 'blue'), extent: s.extent }) : inst.mob.plane(s.u, s.v, { color: col(s.color, 'blue'), extent: s.extent })),
     update: () => null,
     enter: (obj, delay) => obj.draw({ delay }),
+  },
+};
+
+// ---------------------------------------------------------------- calculus: regions, domains, sub-objects
+
+const TWO_PI = 2 * Math.PI;
+const defined = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+/** True when specs a and b differ only in `keys`. */
+const onlyIn = (a, b, keys) => [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => keys.includes(k) || sig(a[k]) === sig(b[k]));
+const drawIn = (o, delay) => (o.grow ? o.grow({ delay }) : o.draw({ delay }));
+
+/**
+ * One region piece, checked: { type: 'I', x: [a, b], y: [g1, g2] } (g in x), { type: 'II', y: [c, d], x: [h1, h2] }
+ * (h in y) or { theta: [α, β], r: [r1, r2] } (r in theta). Numbers stay numbers, formulas stay strings.
+ */
+function pieceSpec(raw, c) {
+  if (!isObj(raw)) return c.warn('a region piece must be an object like { "x": [0, 1], "y": [0, "x"] }'), null;
+  const consts = (v) => (Array.isArray(v) && v.length === 2 && v.every((x) => constOf(x) !== BAD) ? v.map(constOf) : null);
+  const bounds = (v, vars, lens) => {
+    if (!Array.isArray(v) || !lens.includes(v.length)) return null;
+    const out = v.map((x) => boundOf(x, vars, c));
+    return out.includes(BAD) || out.includes(SKIP) ? null : out;
+  };
+  const tex = isObj(raw.tex) ? Object.fromEntries(['a', 'b', 'lo', 'hi'].filter((k) => typeof raw.tex[k] === 'string').map((k) => [k, raw.tex[k]])) : undefined;
+  if (raw.theta !== undefined || raw.r !== undefined) {
+    const theta = consts(raw.theta ?? [0, TWO_PI]);
+    const r = bounds(raw.r, ['theta'], [1, 2]);
+    if (!theta || !r) return c.warn('a polar piece needs "theta": [a, b] (numbers) and "r": [r1, r2] or [r2] (numbers or formulas in theta)'), null;
+    return defined({ theta, r: r.length === 1 ? [0, r[0]] : r, tex });
+  }
+  if (raw.x === undefined || raw.y === undefined) return c.warn('a region needs "x" and "y" (or "theta" and "r")'), null;
+  const xs = raw.type === 'II' ? null : consts(raw.x);
+  if (xs) {
+    const y = bounds(raw.y, ['x'], [2]);
+    if (!y) return c.warn('"y" must be [lower, upper]: numbers or formulas in x'), null;
+    return defined({ type: 'I', x: xs, y, tex });
+  }
+  const ys = consts(raw.y);
+  const x = bounds(raw.x, ['y'], [2]);
+  if (!ys || !x) return c.warn('a type II region needs "y": [c, d] (numbers) and "x": [left, right] (numbers or formulas in y)'), null;
+  return defined({ type: 'II', y: ys, x, tex });
+}
+const pieceJS = (p) =>
+  p.theta
+    ? { theta: p.theta, r: p.r.map((b) => fnOf(b, ['theta'])), tex: p.tex }
+    : p.type === 'I'
+      ? { type: 'I', x: p.x, y: p.y.map((b) => fnOf(b, ['x'])), tex: p.tex }
+      : { type: 'II', y: p.y, x: p.x.map((b) => fnOf(b, ['y'])), tex: p.tex };
+
+const PIECE_KEYS = ['x', 'y', 'theta', 'r', 'type', 'tex'];
+/** The pieces of a region item: its own x/y (or theta/r) fields, or `pieces` (a union). null after a warning. */
+function regionPieces(item, c) {
+  const raws = item.pieces !== undefined ? [item.pieces].flat() : [Object.fromEntries(PIECE_KEYS.filter((k) => item[k] !== undefined).map((k) => [k, item[k]]))];
+  const out = raws.map((r) => pieceSpec(isObj(r) && item.tex && !r.tex ? { ...r, tex: item.tex } : r, c));
+  return out.length && !out.includes(null) ? out : null;
+}
+const regionJS = (pieces) => (pieces.length === 1 ? pieceJS(pieces[0]) : pieces.map(pieceJS));
+
+/** A surface / solid domain (viz/surface.js domainOf), checked; undefined (after a warning) when unusable. */
+function domainSpec(raw, c) {
+  if (raw === undefined) return undefined;
+  const v4 = Array.isArray(raw) && raw.length === 4 ? raw.map(constOf) : null;
+  if (v4 && !v4.includes(BAD)) return v4;
+  const fail = () => c.warn('domain must be [x0, x1, y0, y1], { "disk": r }, { "annulus": [r0, r1] }, { "theta": [a, b], "r": [r0, r1] } or { "x": [a, b], "y": [g1, g2] }; using the box');
+  if (!isObj(raw)) return fail(), undefined;
+  const center = raw.center === undefined ? undefined : check.cnums(2)(raw.center);
+  if (center === BAD) return fail(), undefined;
+  if (raw.disk !== undefined) {
+    const r = constOf(raw.disk);
+    return r !== BAD && r > 0 ? defined({ disk: r, center }) : (fail(), undefined);
+  }
+  if (raw.annulus !== undefined) {
+    const r = check.cnums(2)(raw.annulus);
+    return r !== BAD && r[1] > r[0] && r[0] >= 0 ? defined({ annulus: r, center }) : (fail(), undefined);
+  }
+  const polar = isObj(raw.polar) ? raw.polar : raw.theta !== undefined || raw.r !== undefined ? raw : null;
+  if (polar) {
+    const p = pieceSpec({ theta: polar.theta, r: polar.r }, c);
+    return p ? defined({ polar: { theta: p.theta, r: p.r }, center }) : undefined;
+  }
+  const p = pieceSpec({ x: raw.x, y: raw.y, type: raw.type }, c);
+  return p ?? undefined;
+}
+function domainJS(d) {
+  if (!d || Array.isArray(d) || d.disk !== undefined || d.annulus) return d;
+  if (d.polar) return defined({ polar: { theta: d.polar.theta, r: d.polar.r.map((b) => fnOf(b, ['theta'])) }, center: d.center });
+  const { tex, ...p } = pieceJS(d);
+  return p;
+}
+
+/**
+ * Sub-objects kept on `host.parts` (a graph's tangent, a surface's slice, a curve's marker…). `defs`: key →
+ * { make(host, spec), move(old, a, b) → Promise | null (null: replace), enter(obj, delay) }. A and B map keys to the
+ * previous and new sub-specs (undefined = none); keys in `replace` are rebuilt even when unchanged.
+ */
+function syncParts(host, defs, A, B, { delay = 0, replace = [] } = {}) {
+  const jobs = [];
+  for (const [k, def] of Object.entries(defs)) {
+    const old = host.parts[k];
+    const a = A[k], b = B[k];
+    const again = replace.includes(k);
+    if (!again && (old ? sig(a) === sig(b) : b === undefined)) continue;
+    if (old && b !== undefined && !again && def.move) {
+      const job = def.move(old, a, b);
+      if (job) {
+        jobs.push(job);
+        continue;
+      }
+    }
+    if (old) {
+      host.parts[k] = null;
+      jobs.push(dropMob(old));
+    }
+    if (b !== undefined) {
+      const fresh = def.make(host, b);
+      host.parts[k] = fresh;
+      jobs.push((def.enter ?? drawIn)(fresh, delay));
+    }
+  }
+  return Promise.all(jobs);
+}
+function makeParts(host, defs, B) {
+  host.parts = {};
+  for (const [k, def] of Object.entries(defs)) if (B[k] !== undefined) host.parts[k] = def.make(host, B[k]);
+}
+const enterParts = (host, defs, delay) => Object.entries(host.parts).filter(([, o]) => o).map(([k, o]) => (defs[k].enter ?? drawIn)(o, delay));
+const dropWithParts = (host) => Promise.all([host, ...Object.values(host.parts ?? {})].filter(Boolean).map(dropMob));
+
+// ---------------------------------------------------------------- calculus on a plane (viz/fields.js)
+
+const field2 = (s) => {
+  const P = exprFn(s.P, XY), Q = exprFn(s.Q, XY);
+  return (x, y) => [P(x, y), Q(x, y)];
+};
+const fieldOpts = (s) => defined({ step: s.step, normalize: s.normalize, maxLen: s.maxLen, colorBy: s.color ? null : undefined, color: s.color && col(s.color) });
+
+const GRAPH_PARTS = {
+  area: {
+    make: (g, s) => g.area(s.span[0], s.span[1], defined({ color: s.color && col(s.color) })),
+    move: (o, a, b) => (a.span[0] === b.span[0] && a.color === b.color ? o.growTo(b.span[1]) : null),
+  },
+  tangent: { make: (g, x) => g.tangent(x), move: (o, a, b) => o.slideTo(b) },
+};
+const graphParts = (s) => ({ area: s.area && defined({ span: s.area, color: s.areaColor }), tangent: s.tangent });
+
+/** Removes or slides a region's representative strip (creating it when needed). */
+function stripTo(R, s) {
+  const st = R.parts.strip;
+  if (st && s !== undefined) return st.slideTo(s);
+  if (st) {
+    R.parts.strip = null;
+    if (R.activeStrip === st) R.activeStrip = null;
+    return dropMob(st);
+  }
+  if (s === undefined) return Promise.resolve();
+  R.parts.strip = R.strip(s);
+  return R.parts.strip.draw();
+}
+
+const PLANE_CALC = {
+  functions: {
+    make(inst, s) {
+      const g = onPlane(inst, inst.mob.graph(exprFn(s.f, ['x']), defined({ domain: s.domain, color: col(s.color, 'blue'), dash: s.dash, width: s.width, label: s.label })));
+      makeParts(g, GRAPH_PARTS, graphParts(s));
+      return g;
+    },
+    enter: (g, delay) => Promise.all([g.draw({ delay }), ...enterParts(g, GRAPH_PARTS, delay + 900)]),
+    update(g, a, b) {
+      if (!onlyIn(a, b, ['f', 'area', 'areaColor', 'tangent'])) return null;
+      if (a.f === b.f) return syncParts(g, GRAPH_PARTS, graphParts(a), graphParts(b));
+      // the area and tangent are rebuilt on the new function once the graph has morphed
+      return g.morphTo(exprFn(b.f, ['x'])).then(() => syncParts(g, GRAPH_PARTS, graphParts(a), graphParts(b), { replace: Object.keys(GRAPH_PARTS) }));
+    },
+    drop: dropWithParts,
+  },
+  parametric: {
+    make(inst, s) {
+      const [fx, fy] = s.r.map((e) => exprFn(e, ['t']));
+      return onPlane(inst, inst.mob.parametric((t) => [fx(t), fy(t)], defined({ t: s.t ?? [0, 1], color: col(s.color, 'blue'), width: s.width, dash: s.dash, arrows: s.arrows, label: s.label })));
+    },
+    update: () => null,
+    enter: (o, delay) => o.draw({ delay }),
+  },
+  polar: {
+    make: (inst, s) => onPlane(inst, inst.mob.polarCurve(exprFn(s.r, ['theta']), defined({ theta: s.theta ?? [0, TWO_PI], color: col(s.color, 'blue'), width: s.width, ray: s.ray, label: s.label }))),
+    update: () => null,
+    enter: (o, delay, s) => (s?.ray ? o.sweep({ delay }) : o.draw({ delay })),
+  },
+  contours: {
+    make: (inst, s) => inst.mob.contours(exprFn(s.f, XY), s.levels ?? 7, defined({ labels: s.labels, fill: s.fill, ramp: s.color ? false : undefined, color: s.color && col(s.color), width: s.width })),
+    enter: (o, delay, s) => o.draw({ delay }).then(() => (s?.highlight !== undefined ? o.highlight(s.highlight) : undefined)),
+    update(o, a, b) {
+      if (!onlyIn(a, b, ['highlight'])) return null;
+      return (a.highlight !== undefined ? o.unhighlight() : Promise.resolve()).then(() => (b.highlight !== undefined ? o.highlight(b.highlight) : undefined));
+    },
+  },
+  gradient: {
+    make: (inst, s) => inst.mob.gradientField(exprFn(s.f, XY), fieldOpts(s)),
+    update(o, a, b) {
+      if (!onlyIn(a, b, ['f'])) return null;
+      const f = exprFn(b.f, XY);
+      return o.setField((x, y) => grad(f, x, y));
+    },
+    enter: (o, delay) => o.draw({ delay }),
+  },
+  vectorField: {
+    make: (inst, s) => inst.mob.vectorField(field2(s), { ...fieldOpts(s), ...defined({ center: s.center }) }),
+    update: (o, a, b) => (onlyIn(a, b, ['P', 'Q']) ? o.setField(field2(b)) : null),
+    enter: (o, delay) => o.draw({ delay }),
+  },
+  streamlines: {
+    make: (inst, s) => inst.mob.streamlines(field2(s), defined({ n: s.n, length: s.length, seeds: s.seeds, color: s.color && col(s.color) })),
+    update: () => null,
+    enter: (o, delay) => o.draw({ delay }),
+  },
+  region: {
+    make(inst, s) {
+      const R = inst.mob.region(regionJS(s.pieces), defined({ color: s.color && col(s.color), open: s.open }));
+      R.parts = {};
+      if (s.strip !== undefined) R.parts.strip = R.strip(s.strip);
+      return R;
+    },
+    enter: (R, delay) => Promise.all([R.draw({ delay }), R.parts.strip?.draw({ delay: delay + 1000 })]),
+    update(R, a, b) {
+      if (!onlyIn(a, b, ['pieces', 'strip'])) return null;
+      if (sig(a.pieces) === sig(b.pieces)) return stripTo(R, b.strip);
+      // the same set described another way (or new bounds): old edges fade, new ones draw, a strip follows along
+      return R.switchTo(regionJS(b.pieces)).then(() => {
+        R.parts.strip = R.activeStrip;
+        return stripTo(R, b.strip);
+      });
+    },
+    drop: dropWithParts,
+  },
+  riemann: {
+    make: (inst, s) =>
+      inst.mob.riemann(regionJS(s.pieces), defined({ n: s.n, f: s.f && exprFn(s.f, XY), rule: s.rule, color: s.color && col(s.color), readout: s.readout === true ? { x: 790, y: 70 } : s.readout || undefined })),
+    update: (o, a, b) => (onlyIn(a, b, ['n']) ? o.refine(b.n ?? 4) : null),
+    enter: (o, delay) => o.draw({ delay }),
+  },
+  critical: {
+    make: (inst, s) => inst.mob.critical(s.at, s.kind ?? 'min', defined({ label: s.label, color: s.color && col(s.color) })),
+    update: () => null,
+    enter: (o, delay) => o.draw({ delay }),
+  },
+};
+Object.assign(PLANE_KIDS, PLANE_CALC);
+
+// ---------------------------------------------------------------- 3-D calculus (viz/space.js canvas + viz/surface.js)
+
+const phiOf = (r) => {
+  const [a, b, c] = r.map((e) => exprFn(e, ['u', 'v']));
+  return (u, v) => [a(u, v), b(u, v), c(u, v)];
+};
+const curveOf = (r) => {
+  const [a, b, c] = r.map((e) => exprFn(e, ['t']));
+  return (t) => [a(t), b(t), c(t)];
+};
+const field3 = (s) => {
+  const [P, Q, R] = [s.P ?? '0', s.Q ?? '0', s.R ?? '0'].map((e) => exprFn(e, XYZ));
+  return (x, y, z) => [P(x, y, z), Q(x, y, z), R(x, y, z)];
+};
+
+const SURFACE_PARTS = {
+  slice: { make: (S, p) => S.slice(p.axis ?? 'x', p.value ?? 0), move: (o, a, b) => ((a.axis ?? 'x') === (b.axis ?? 'x') ? o.moveTo(b.value ?? 0) : null) },
+  contours: { make: (S, p) => S.contours(p.levels, defined({ dropped: p.dropped, labels: p.labels })), move: (o, a, b) => (onlyIn(a, b, ['dropped']) ? (b.dropped ? o.drop() : o.raise()) : null) },
+  tangentPlane: { make: (S, p) => S.owner.tangentPlane(S, p.at, defined({ extent: p.extent, normal: p.normal })), move: (o, a, b) => (onlyIn(a, b, ['at']) ? o.moveTo(b.at) : null) },
+  point: { make: (S, ab) => S.point(ab[0], ab[1]), move: (o, a, b) => o.slide(b), enter: (o, delay) => o.draw({ delay }) },
+  normal: { make: (S, ab) => S.normalAt(ab[0], ab[1], { length: 1.2 }), move: (o, a, b) => o.slide(b) },
+  gradient: { make: (S, ab) => S.owner.gradient(S.f, ab), move: (o, a, b) => o.moveAt(b) },
+};
+const surfaceParts = (s) => ({ slice: s.slice, contours: s.contours, tangentPlane: s.tangentPlane, point: s.point, normal: s.normal, gradient: s.gradient });
+
+const CURVE_PARTS = {
+  marker: {
+    make: (cv, m) => cv.marker(m.t, defined({ velocity: m.velocity, acceleration: m.acceleration, tangent: m.tangent })),
+    move: (o, a, b) => (onlyIn(a, b, ['t']) ? o.moveT(b.t) : null),
+    enter: (o, delay) => o.draw({ delay }),
+  },
+  shadow: { make: (cv, plane) => cv.projection(plane, { drops: 4 }), enter: (o, delay) => o.draw({ delay }) },
+};
+const curveParts = (s) => ({ marker: s.marker === undefined ? undefined : defined({ t: s.marker, velocity: s.velocity, acceleration: s.acceleration, tangent: s.tangent }), shadow: s.shadow });
+const plane3 = (inst, s) => {
+  const o = defined({ color: col(s.color, 'blue'), extent: s.extent, opacity: s.opacity, center: s.center });
+  return s.normal ? inst.mob.plane({ normal: s.normal, d: s.d ?? 0 }, o) : inst.mob.plane(s.u, s.v, o);
+};
+
+const SPACE3D_KIDS = {
+  surfaces: {
+    make(inst, s) {
+      const o = defined({ color: col(s.color, 'blue'), colorBy: s.colorBy, opacity: s.opacity, mesh: s.mesh, res: s.res, outline: s.outline });
+      const S = s.z !== undefined ? inst.mob.surface(exprFn(s.z, XY), { ...o, ...defined({ domain: domainJS(s.domain) }) }) : inst.mob.parametric(phiOf(s.r), { ...o, u: s.u ?? [0, 1], v: s.v ?? [0, 1] });
+      makeParts(S, SURFACE_PARTS, surfaceParts(s));
+      return S;
+    },
+    enter: (S, delay) => Promise.all([S.grow({ delay }), ...enterParts(S, SURFACE_PARTS, delay + 1200)]),
+    update(S, a, b) {
+      if (!onlyIn(a, b, ['z', 'r', 'opacity', 'color', ...Object.keys(SURFACE_PARTS)]) || (a.z === undefined) !== (b.z === undefined)) return null;
+      const jobs = [];
+      if (a.opacity !== b.opacity) jobs.push(S.setOpacity(b.opacity ?? 1));
+      if (a.color !== b.color) jobs.push(S.recolor(col(b.color, 'blue')));
+      const morphs = b.z !== undefined ? a.z !== b.z : sig(a.r) !== sig(b.r);
+      if (!morphs) jobs.push(syncParts(S, SURFACE_PARTS, surfaceParts(a), surfaceParts(b)));
+      else {
+        // same grid, new formula: slices and contours ride along; points, normals, tangent planes and gradients are
+        // rebuilt on the new surface once it lands
+        const morph = S.setFn(b.z !== undefined ? exprFn(b.z, XY) : phiOf(b.r));
+        jobs.push(morph.then(() => syncParts(S, SURFACE_PARTS, surfaceParts(a), surfaceParts(b), { replace: ['tangentPlane', 'point', 'normal', 'gradient'] })));
+      }
+      return Promise.all(jobs);
+    },
+    drop: dropWithParts,
+  },
+  curves: {
+    make(inst, s) {
+      const cv = inst.mob.curve(curveOf(s.r), defined({ t: s.t ?? [0, 1], color: col(s.color, 'blue'), width: s.width, arrows: s.arrows, dash: s.dash }));
+      makeParts(cv, CURVE_PARTS, curveParts(s));
+      return cv;
+    },
+    enter: (cv, delay) => Promise.all([cv.trace({ delay }), ...enterParts(cv, CURVE_PARTS, delay + 1800)]),
+    update(cv, a, b) {
+      if (!onlyIn(a, b, ['r', 'color', 'marker', 'velocity', 'acceleration', 'tangent', 'shadow'])) return null;
+      const jobs = [];
+      if (a.color !== b.color) jobs.push(cv.recolor(col(b.color, 'blue')));
+      if (sig(a.r) === sig(b.r)) jobs.push(syncParts(cv, CURVE_PARTS, curveParts(a), curveParts(b)));
+      else jobs.push(cv.setFn(curveOf(b.r)).then(() => syncParts(cv, CURVE_PARTS, curveParts(a), curveParts(b), { replace: Object.keys(CURVE_PARTS) })));
+      return Promise.all(jobs);
+    },
+    drop: dropWithParts,
+  },
+  vectors: SPACE_KIDS.vectors,
+  points: SPACE_KIDS.points,
+  lines: SPACE_KIDS.lines,
+  planes: { make: plane3, update: () => null, enter: drawIn },
+  labels: {
+    make: (inst, s) => inst.mob.label3d(s.p, s.tex, defined({ color: s.color && col(s.color), size: s.size, backing: true })),
+    update: (o, a, b) => (onlyIn(a, b, ['p']) ? o.moveTo(b.p) : null),
+    enter: (o, delay) => o.draw({ delay }),
+  },
+  field: {
+    make: (inst, s) => inst.mob.field(field3(s), defined({ grid: s.grid, normalize: s.normalize, color: s.color && col(s.color) })),
+    update: (o, a, b) => (onlyIn(a, b, ['P', 'Q', 'R']) ? o.setFn(field3(b)) : null),
+    enter: (o, delay) => o.grow({ delay }),
+  },
+  solids: {
+    make: (inst, s) =>
+      inst.mob.solid(defined({ domain: domainJS(s.domain), top: exprFn(s.top, XY), bottom: s.bottom === undefined ? undefined : fnOf(s.bottom, XY), color: s.color && col(s.color), opacity: s.opacity })),
+    update: () => null,
+    enter: (o, delay) => o.draw({ delay }),
+  },
+  columns: {
+    make: (inst, s) => inst.mob.columns(exprFn(s.f, XY), defined({ domain: domainJS(s.domain), n: s.n, color: s.color && col(s.color), colorBy: s.colorBy })),
+    update: (o, a, b) => (onlyIn(a, b, ['n']) ? o.refine(b.n ?? 4) : null),
+    enter: (o, delay) => o.grow({ delay }),
   },
 };
 
@@ -578,7 +1061,7 @@ const KINDS = {
       y: check.num,
       width: check.num,
       height: check.num,
-      range: check.nums(4),
+      range: check.cnums(4),
       step: check.num,
       grid: check.bool,
       axes: check.bool,
@@ -594,6 +1077,16 @@ const KINDS = {
         return check.list({ id: check.str, v: check.nums(2), color: check.color }, 'v')(items, c);
       }, '[a, b] or a list of { v: [a, b], color }'),
       polygons: check.list({ id: check.str, points: check.pts, color: check.color, fixed: check.bool }, 'points'),
+      functions: check.list({ id: check.str, f: check.expr(['x']), domain: check.cnums(2), color: check.color, width: check.num, dash: check.bool, label: check.str, area: check.cnums(2), areaColor: check.color, tangent: check.cnum }, 'f'),
+      parametric: check.list({ id: check.str, r: check.exprs(2, ['t']), t: check.cnums(2), color: check.color, width: check.num, dash: check.bool, arrows: check.int, label: check.str }, 'r'),
+      polar: check.list({ id: check.str, r: check.expr(['theta']), theta: check.cnums(2), color: check.color, width: check.num, ray: check.bool, label: check.str }, 'r'),
+      contours: check.list({ id: check.str, f: check.expr(XY), levels: check.either(check.int, check.cnums()), labels: check.bool, fill: check.bool, color: check.color, width: check.num, highlight: check.cnum }, 'f'),
+      gradient: check.list({ id: check.str, f: check.expr(XY), step: check.num, normalize: check.bool, maxLen: check.num, color: check.color }, 'f'),
+      vectorField: check.list({ id: check.str, P: check.expr(XY), Q: check.expr(XY), step: check.num, normalize: check.bool, maxLen: check.num, color: check.color, center: check.bool }),
+      streamlines: check.list({ id: check.str, P: check.expr(XY), Q: check.expr(XY), n: check.int, length: check.num, seeds: hint((v) => (Array.isArray(v) && v.length && v.every((p) => check.cnums(2)(p) !== BAD) ? v.map((p) => check.cnums(2)(p)) : BAD), 'a list of points [x, y]'), color: check.color }),
+      region: check.list({ id: check.str, x: check.any, y: check.any, theta: check.any, r: check.any, type: check.one('I', 'II'), pieces: check.any, tex: check.obj({ a: check.str, b: check.str, lo: check.str, hi: check.str }), color: check.color, open: check.bool, strip: check.cnum }),
+      riemann: check.list({ id: check.str, region: check.any, n: check.either(check.int, check.ints), f: check.expr(XY), rule: check.one('mid', 'll', 'ur'), color: check.color, readout: check.either(check.bool, check.obj({ x: check.num, y: check.num })) }),
+      critical: check.list({ id: check.str, at: check.cnums(2), kind: check.one('min', 'max', 'saddle'), label: check.str, color: check.color }, 'at'),
     },
     fix(s, c) {
       s.x ??= 480;
@@ -614,6 +1107,29 @@ const KINDS = {
       s.lines = (s.lines ?? []).filter((l, k) => (l.dir && (l.dir[0] || l.dir[1])) || (!l.dir && (l.a || l.b)) || c.warn(`line ${k} needs "dir" (with "through") or "a", "b", "c"; skipped`));
       s.span = need(s.span, 'v', c, 'span');
       s.polygons = need(s.polygons, 'points', c, 'polygon');
+      s.functions = need(s.functions, 'f', c, 'function');
+      s.parametric = need(s.parametric, 'r', c, 'parametric curve');
+      s.polar = need(s.polar, 'r', c, 'polar curve');
+      s.contours = need(s.contours, 'f', c, 'contour map');
+      s.gradient = need(s.gradient, 'f', c, 'gradient field');
+      s.vectorField = need(need(s.vectorField, 'P', c, 'vector field'), 'Q', c, 'vector field');
+      s.streamlines = need(need(s.streamlines, 'P', c, 'streamlines'), 'Q', c, 'streamlines');
+      s.region = (s.region ?? [])
+        .map((it, k) => {
+          const pieces = regionPieces(it, c.sub(`region.${k}`));
+          return pieces && defined({ id: it.id, pieces, color: it.color, open: it.open, strip: it.strip });
+        })
+        .filter(Boolean);
+      s.riemann = (s.riemann ?? [])
+        .map((it, k) => {
+          const sc = c.sub(`riemann.${k}`);
+          if (!isObj(it.region) && !Array.isArray(it.region)) return sc.warn('needs "region", like { "x": [0, 2], "y": [0, "x"] }; skipped'), null;
+          const pieces = regionPieces(Array.isArray(it.region) ? { pieces: it.region } : it.region, sc);
+          const { region, ...rest } = it;
+          return pieces && { ...rest, pieces };
+        })
+        .filter(Boolean);
+      s.critical = need(s.critical, 'at', c, 'critical point');
       return s;
     },
     create(ctx, s) {
@@ -687,6 +1203,122 @@ const KINDS = {
       if (a.x !== b.x || a.y !== b.y) jobs.push(sp.animate({ x: b.x - inst.x0, y: b.y - inst.y0 }));
       if (a.yaw !== b.yaw || a.pitch !== b.pitch) jobs.push(sp.rotate(b.yaw, b.pitch));
       jobs.push(...syncKids(inst, SPACE_KIDS, b, 200));
+      return Promise.all(jobs);
+    },
+  },
+
+  space3d: {
+    schema: {
+      x: check.num,
+      y: check.num,
+      size: check.num,
+      range: hint((v) => {
+        const k = constOf(v);
+        if (k !== BAD) return k > 0 ? k : BAD;
+        if (!Array.isArray(v) || v.length !== 3) return BAD;
+        const out = v.map((r) => {
+          const n = constOf(r);
+          if (n !== BAD) return n > 0 ? n : BAD;
+          const p = check.cnums(2)(r);
+          return p !== BAD && p[1] > p[0] ? p : BAD;
+        });
+        return out.includes(BAD) ? BAD : out;
+      }, 'a number r (the cube [-r, r]³) or [[x0, x1], [y0, y1], [z0, z1]]'),
+      aspect: check.one('equal', 'cube'),
+      yaw: check.num,
+      pitch: check.num,
+      perspective: check.num,
+      ticks: check.num,
+      tickLabels: check.either(check.bool, check.num),
+      floor: check.bool,
+      box: check.bool,
+      axes: check.bool,
+      names: check.strs(3, 3),
+      surfaces: check.list(
+        {
+          id: check.str,
+          z: check.expr(XY),
+          r: check.exprs(3, ['u', 'v']),
+          u: check.cnums(2),
+          v: check.cnums(2),
+          domain: check.any,
+          color: check.color,
+          colorBy: check.one('height'),
+          opacity: check.num,
+          mesh: check.either(check.bool, check.int),
+          res: check.int,
+          outline: check.bool,
+          slice: check.obj({ axis: check.one('x', 'y', 'z'), value: check.cnum }),
+          contours: check.obj({ levels: check.cnums(), dropped: check.bool, labels: check.bool }),
+          tangentPlane: check.obj({ at: check.cnums(2), extent: check.num, normal: check.bool }),
+          point: check.cnums(2),
+          normal: check.cnums(2),
+          gradient: check.cnums(2),
+        },
+        'z',
+      ),
+      curves: check.list({ id: check.str, r: check.exprs(3, ['t']), t: check.cnums(2), color: check.color, width: check.num, arrows: check.int, dash: check.bool, marker: check.cnum, velocity: check.bool, acceleration: check.bool, tangent: check.bool, shadow: check.one('xy', 'xz', 'yz') }, 'r'),
+      vectors: check.list({ id: check.str, v: check.cnums(3), tail: check.cnums(3), color: check.color, label: check.str }, 'v'),
+      points: check.list({ id: check.str, p: check.cnums(3), color: check.color, label: check.str }, 'p'),
+      lines: check.list({ id: check.str, through: check.cnums(3), dir: check.cnums(3), color: check.color, dash: check.bool }),
+      planes: check.list({ id: check.str, u: check.cnums(3), v: check.cnums(3), normal: check.cnums(3), d: check.cnum, center: check.cnums(3), color: check.color, opacity: check.num, extent: check.num }),
+      labels: check.list({ id: check.str, p: check.cnums(3), tex: check.str, color: check.color, size: check.num }),
+      field: check.list({ id: check.str, P: check.expr(XYZ), Q: check.expr(XYZ), R: check.expr(XYZ), grid: check.either(check.int, check.cnums(3)), normalize: check.bool, color: check.color }),
+      solids: check.list({ id: check.str, domain: check.any, top: check.expr(XY), bottom: check.either(check.cnum, check.expr(XY)), color: check.color, opacity: check.num }),
+      columns: check.list({ id: check.str, f: check.expr(XY), domain: check.any, n: check.either(check.int, check.ints), color: check.color, colorBy: check.one('height') }, 'f'),
+    },
+    fix(s, c) {
+      s.x ??= 480;
+      s.y ??= 300;
+      s.yaw ??= -35;
+      s.pitch ??= 20;
+      s.surfaces = (s.surfaces ?? []).filter((it, k) => {
+        const sc = c.sub(`surfaces.${k}`);
+        if (it.z === undefined && it.r === undefined) return sc.warn('needs "z" (a formula in x, y) or "r" (three formulas in u, v); skipped'), false;
+        if (it.z !== undefined && it.r !== undefined) {
+          sc.warn('has both "z" and "r"; using "z"');
+          delete it.r;
+        }
+        if (it.z !== undefined) it.domain = domainSpec(it.domain, sc);
+        else {
+          if (it.domain !== undefined) sc.warn('"domain" is for z = f(x, y) surfaces (use "u" and "v"); ignored');
+          delete it.domain;
+          if (it.gradient) sc.warn('"gradient" needs a z = f(x, y) surface; ignored');
+          delete it.gradient;
+        }
+        if (it.contours && !it.contours.levels) {
+          sc.warn('"contours" needs "levels" (a list of heights); ignored');
+          delete it.contours;
+        }
+        if (it.tangentPlane && !it.tangentPlane.at) {
+          sc.warn('"tangentPlane" needs "at": [a, b]; ignored');
+          delete it.tangentPlane;
+        }
+        return true;
+      });
+      s.curves = need(s.curves, 'r', c, 'curve');
+      s.vectors = need(s.vectors, 'v', c, 'vector');
+      s.points = need(s.points, 'p', c, 'point');
+      s.lines = need(s.lines, 'dir', c, 'line');
+      s.planes = (s.planes ?? []).filter((q, k) => q.normal || (q.u && q.v) || c.warn(`plane ${k} needs "normal" (and "d"), or "u" and "v"; skipped`));
+      s.labels = need(need(s.labels, 'p', c, 'label'), 'tex', c, 'label');
+      s.field = (s.field ?? []).filter((f, k) => f.P !== undefined || f.Q !== undefined || f.R !== undefined || c.warn(`field ${k} needs "P", "Q", "R"; skipped`));
+      s.solids = need(s.solids, 'top', c, 'solid').map((it, k) => ({ ...it, domain: domainSpec(it.domain, c.sub(`solids.${k}`)) }));
+      s.columns = need(s.columns, 'f', c, 'columns').map((it, k) => ({ ...it, domain: domainSpec(it.domain, c.sub(`columns.${k}`)) }));
+      return s;
+    },
+    create(ctx, s) {
+      const opts = { x: s.x, y: s.y, size: s.size, range: s.range, aspect: s.aspect, yaw: s.yaw, pitch: s.pitch, perspective: s.perspective, ticks: s.ticks, tickLabels: s.tickLabels, floor: s.floor, box: s.box, axes: s.axes, names: s.names };
+      const sp = ctx.stage.space3d({ ...defined(opts), visible: false });
+      const inst = { mob: sp, mobs: [sp], kids: new Map() };
+      makeKids(inst, SPACE3D_KIDS, s);
+      return inst;
+    },
+    enter: (ctx, inst, delay) => Promise.all([inst.mob.draw({ delay }), ...enterKids(inst, delay + 700)]),
+    update(ctx, inst, a, b) {
+      if (['x', 'y', 'size', 'range', 'aspect', 'perspective', 'ticks', 'tickLabels', 'floor', 'box', 'axes', 'names'].some((k) => sig(a[k]) !== sig(b[k]))) return null;
+      const jobs = syncKids(inst, SPACE3D_KIDS, b, 200);
+      if (a.yaw !== b.yaw || a.pitch !== b.pitch) jobs.push(inst.mob.rotate(b.yaw, b.pitch));
       return Promise.all(jobs);
     },
   },

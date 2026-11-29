@@ -5,35 +5,24 @@
  *
  * Public mode: a textarea ('Explain it in your own words', saved as typed), then 'Compare' reveals beat.points
  * as a checklist the learner ticks (self-check). Ticking every point, or 'Done comparing', passes it.
- * Private mode (ctx.bridge): 'Explain it to the tutor' starts bridge.explainBack(…); the card shows the live
- * status (sending / waiting / talking / busy / error) with an excerpt of the latest tutor reply and an
- * 'Open the chat' button (bridge.open()). Thread, since and reply persist, and watching resumes after a reload.
- * ready resolves only on 'passed' (a calm drawn check), or when the learner picks
+ * Private mode (ctx.bridge): the learner writes the explanation in the same textarea and 'Explain it to the tutor'
+ * sends it (bridge.conversation, kind 'explain'). The conversation then runs inside the card (tutor/thread.js):
+ * their explanation, the tutor's replies streaming in, a reply box for its follow-up questions, Stop, errors with
+ * Try again. The tutor panel is never opened. A reply with the pass marker passes it: the thread closes its reply
+ * box and a drawn check confirms it inline. ready resolves only on a pass, or when the learner picks
  * 'I can't talk now — remind me later' (the checkpoint stays open and is listed in the bank).
  *
- * 'busy' (another reply is running) sets the status back to 'open', shows 'Try again' and retries once by itself
- * after BUSY_RETRY_MS. 'Try again' / a fresh start first clears thread/since/reply and sends without `saved`;
- * watching resumes (no resend) only when thread and since are stored. Typing never writes `status`.
+ * Restoring: with a stored mark the thread shows the stored log at once and resumes watching (never resends);
+ * a passed checkpoint shows its stored conversation. Typing never writes `status`.
  *
- * Store: `cp:<lecture>/<beat>` { status: 'open'|'talking'|'passed', text, thread, since, reply, later,
- * compared, checks: [bool] }. ctx.onDone() fires on live completion. ctx.inBank hides 'remind me later'.
+ * Store: `cp:<lecture>/<beat>` { status: 'open'|'talking'|'passed', text, thread, since, turns, log: [{ role,
+ * text, error }], later, compared, checks: [bool] }. ctx.onDone() fires on live completion. ctx.inBank hides
+ * 'remind me later'.
  */
-import { el, svg } from '../core/dom.js';
+import { el, svg, reducedMotion } from '../core/dom.js';
 import { md } from '../core/md.js';
-import { makeCard, button, setLabel, deferred, ids, revealIn, icon } from './common.js';
-
-const LIVE = {
-  sending: 'Opening the tutor chat…',
-  waiting: 'The tutor is writing…',
-  talking: 'Your turn: answer the tutor in the chat.',
-  passed: 'Checkpoint passed.',
-  busy: 'The tutor is busy with another reply \u2014 try again when it finishes.',
-  error: 'The tutor could not be reached.',
-};
-/** Statuses in which the start / 'Try again' button shows. */
-const START_VISIBLE = ['error', 'busy', 'open'];
-/** One automatic retry after 'busy' (the bridge cannot report when the running reply ends). */
-const BUSY_RETRY_MS = 20000;
+import { tutorThread } from '../tutor/thread.js';
+import { makeCard, button, deferred, ids, revealIn, icon } from './common.js';
 
 /** Shortens a reply without cutting through $math$. */
 function excerpt(text, max = 320) {
@@ -61,9 +50,8 @@ export function renderExplain(beat, ctx) {
   const bridge = ctx.bridge ?? null;
   const ready = deferred();
   let saved = ctx.store.get(cpKey) ?? {};
-  let watch = null;
+  let thread = null;
   let destroyed = false;
-  let retryTimer = 0;
   let passedShown = false;
 
   const put = (patch) => (saved = { ...ctx.store.put(cpKey, patch) });
@@ -183,90 +171,87 @@ export function renderExplain(beat, ctx) {
 
   // ------------------------------------------------------------ private: explain it to the tutor
   function privateMode() {
-    const liveBox = el('div', { class: 'ix-live', hidden: true, 'aria-live': 'polite' });
-    const startBtn = button('Explain it to the tutor', { variant: 'primary', icon: 'chat', onclick: () => start(false) });
-    const openBtn = button('Open the chat', { variant: 'ghost', icon: 'chat', hidden: true, onclick: () => bridge.open() });
-    card.body.append(liveBox);
-    card.actions.append(...[startBtn, openBtn, laterButton()].filter(Boolean));
-    let retried = false;
+    const id = `${I.key.replace(/\W+/g, '-')}-explain`;
+    const area = el('textarea', { class: 'ix-in ix-area', id, rows: 5, placeholder: 'Explain it as if to a classmate who missed this part. $…$ for math.' });
+    area.value = saved.text ?? '';
+    area.addEventListener('input', () => {
+      draft({ text: area.value });
+      card.feedback.clear();
+    });
+    const label = el('label', { class: 'ix-label', for: id, text: 'Explain it in your own words' });
+    const startBtn = button('Explain it to the tutor', { variant: 'primary', icon: 'chat', onclick: () => start() });
+    const marked = saved.thread && saved.since !== null && saved.since !== undefined;
+    const passed = saved.status === 'passed';
 
-    const paint = (status, u = {}) => {
-      liveBox.hidden = false;
-      const pending = status === 'sending' || status === 'waiting';
-      liveBox.className = `ix-live is-${status}`;
-      const reply = u.reply || saved.reply;
-      const text = status === 'error' && u.error ? `${LIVE.error} ${u.error}` : LIVE[status] ?? '';
-      liveBox.replaceChildren(...[
-        el('div', { class: 'ix-live-head' }, pending ? el('span', { class: 'ix-spinner', 'aria-hidden': 'true' }) : icon(status === 'error' || status === 'busy' ? 'info' : 'chat'), el('span', { text })),
-        reply && status !== 'sending' && status !== 'busy' ? el('blockquote', { class: 'ix-reply ix-md', html: md(excerpt(reply)) }) : null,
-      ].filter(Boolean));
-      openBtn.hidden = status === 'sending' || status === 'busy';
-      startBtn.hidden = !START_VISIBLE.includes(status);
-      setLabel(startBtn, status === 'error' || status === 'busy' ? 'Try again' : 'Explain it to the tutor');
+    thread = tutorThread({
+      bridge,
+      kind: 'explain',
+      context: () => ({ course: I.course, lecture: I.lecture, beat: I.beat, title: beat.title ?? '', prompt: beat.prompt ?? '', explanation: area.value, source: I.source }),
+      // a passed checkpoint only shows its stored conversation; an open one resumes watching its thread
+      saved: passed ? { log: saved.log } : marked ? { thread: saved.thread, since: saved.since, turns: saved.turns ?? [], log: saved.log } : null,
+      lead: marked || passed ? saved.text || null : null,
+      placeholder: 'Answer the tutor…',
+      onSave: (patch) => {
+        // also after destroy(): a send that lands after leaving still records where it went, so it never resends
+        const cur = ctx.store.get(cpKey) ?? {};
+        put({ ...patch, ...(cur.status !== 'passed' && patch.thread ? { status: 'talking' } : {}) });
+      },
+      onView,
+    });
+    card.body.append(label, area, thread.node, passBox);
+    card.actions.append(...[startBtn, laterButton()].filter(Boolean));
+
+    /** Writing (no conversation yet) or talking (the explanation became the first message of the thread). */
+    const writing = (on) => {
+      label.hidden = !on;
+      area.hidden = !on;
+      startBtn.hidden = !on;
     };
 
-    function onUpdate(u = {}) {
-      // persist even after destroy(): the bridge hands over the sent mark once after stop(), so we never resend
-      const hasMark = !!u.thread && u.since !== null && u.since !== undefined;
-      const cur = ctx.store.get(cpKey) ?? {};
-      const patch = {};
-      if (hasMark) Object.assign(patch, { thread: u.thread, since: u.since });
-      if (u.reply) patch.reply = u.reply;
-      if (u.status === 'passed') patch.status = 'passed';
-      else if (cur.status !== 'passed' && hasMark && (u.status === 'waiting' || u.status === 'talking')) patch.status = 'talking';
-      else if (cur.status !== 'passed' && u.status === 'busy') patch.status = 'open';
-      if (Object.keys(patch).length) put(patch);
+    function onView(v) {
       if (destroyed) return;
-      if (u.status === 'passed' || saved.status === 'passed') {
-        liveBox.hidden = true;
-        startBtn.hidden = true;
-        openBtn.hidden = false;
-        showPassed(true);
+      if (v.passed && saved.status !== 'passed') {
+        put({ status: 'passed' });
+        pass(true);
         return;
       }
-      if (!u.status) return;
-      paint(u.status, u);
-      if (u.status === 'talking') card.setStatus('Talking', 'info');
-      if (u.status === 'busy') retryLater();
-    }
-
-    /** One automatic retry after a busy answer, once the running reply has likely finished. */
-    function retryLater() {
-      if (retried) return;
-      retried = true;
-      clearTimeout(retryTimer);
-      retryTimer = setTimeout(() => {
-        if (!destroyed && card.node.isConnected && document.visibilityState === 'visible' && saved.status !== 'passed' && !saved.thread) start(false);
-      }, BUSY_RETRY_MS);
-    }
-
-    /** resume: watch the saved thread without resending; otherwise a fresh send (the old mark is cleared first). */
-    function start(resume) {
-      watch?.stop?.();
-      clearTimeout(retryTimer);
-      if (!resume) put({ thread: null, since: null, reply: null });
-      startBtn.hidden = true;
-      paint(resume ? 'waiting' : 'sending');
-      try {
-        watch = bridge.explainBack({
-          course: I.course,
-          lecture: I.lecture,
-          beat: I.beat,
-          title: beat.title ?? '',
-          prompt: beat.prompt ?? '',
-          source: I.source,
-          saved: resume ? ctx.store.get(cpKey) : undefined,
-          onUpdate,
-        });
-      } catch (err) {
-        paint('error', { error: err?.message ?? String(err) });
+      if (saved.status === 'passed') return;
+      // nothing went out (a held message was cancelled): back to writing
+      if (v.status === 'idle' && !v.thread) {
+        thread.setLead(null);
+        writing(true);
+        card.setStatus('');
+        return;
       }
+      card.setStatus(v.status === 'ready' ? 'Your turn' : 'Talking', 'info');
     }
 
-    if (saved.status === 'passed') {
-      openBtn.hidden = false;
-      startBtn.hidden = true;
-      showPassed(false);
+    function pass(live) {
+      thread.setReplyOpen(false);
+      writing(false);
+      const note = saved.log || live ? 'Nicely explained. The lecture goes on whenever you are ready.' : saved.reply ? excerpt(saved.reply) : '';
+      showPassed(live, { note });
+      if (live && !passBox.hidden) requestAnimationFrame(() => passBox.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }));
+    }
+
+    function start() {
+      const text = area.value.trim();
+      if (!text) {
+        card.feedback.show('info', 'Write a few sentences first: putting it in your own words is the point.', { animate: false });
+        area.focus();
+        return;
+      }
+      draft({ text: area.value, later: false });
+      card.feedback.clear();
+      writing(false);
+      thread.setLead(area.value);
+      thread.start();
+      card.setStatus('Talking', 'info');
+    }
+
+    if (passed) {
+      writing(false);
+      pass(false);
       return;
     }
     if (saved.later) {
@@ -274,11 +259,7 @@ export function renderExplain(beat, ctx) {
       if (later) later.hidden = true;
       finish(false);
     }
-    // resume only with a known mark; 'talking' without one shows the start button instead of resending
-    if (saved.thread && saved.since !== null && saved.since !== undefined) {
-      if (saved.reply) paint('talking', { reply: saved.reply });
-      start(true);
-    }
+    writing(!marked);
   }
 
   if (bridge) privateMode();
@@ -290,8 +271,7 @@ export function renderExplain(beat, ctx) {
     ready: ready.promise,
     destroy() {
       destroyed = true;
-      clearTimeout(retryTimer);
-      watch?.stop?.();
+      thread?.destroy();
       card.destroy();
     },
   };

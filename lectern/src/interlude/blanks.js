@@ -14,17 +14,19 @@
  * renders in display style so fractions keep full size.
  * Chip blanks: tap a blank to select it (tapping a filled one clears it); the tray below offers the selected
  * (or next empty) blank's chips; tapping a chip fills it and moves on. Typed blanks are small inputs checked with
- * core/answer.js (a bare number or string as `answer` is read as a number / text spec).
+ * core/answer.js (a bare number or string as `answer` is read as a number / text spec). Typed calculus answers
+ * (`{ type: 'expr', value: 'x^2', vars: ['x'] }`, equation, vector / point strings, symbolic numbers) get a text
+ * keyboard, and one quiet echo line under the lines shows how the focused blank's input was read (KaTeX).
  * Check marks each blank green or red and lists the hints of the red ones.
  *
  * Store: `q:<lecture>/<beat>` { value: { blankId: text }, results: { blankId: bool }, ok, revealed, tries }.
  * Progress: store.mark(id, allRight) on the first check. ready: all right or solution revealed.
  */
-import { check, answerTex } from '../core/answer.js';
+import { check, answerTex, isExprSpec, wantsExact } from '../core/answer.js';
 import { el, replay } from '../core/dom.js';
 import { md } from '../core/md.js';
 import { katexHtml } from '../core/mobject.js';
-import { makeCard, button, solutionView, deferred, ids, revealValue, pickRng, revealIn, viaKeyboard } from './common.js';
+import { makeCard, button, solutionView, deferred, ids, revealValue, pickRng, revealIn, viaKeyboard, exprPreview, texWords } from './common.js';
 
 const tex = (s) => katexHtml(String(s), { display: false });
 /** A TeX string that starts with punctuation (", then", ".", ")"), possibly inside \text{…}. */
@@ -62,7 +64,8 @@ export function renderBlanks(beat, ctx) {
   const tray = el('div', { class: 'ix-tray', role: 'group', 'aria-label': 'Choices' });
   const trayLabel = el('div', { class: 'ix-label ix-tray-label' });
   const trayWrap = el('div', { class: 'ix-tray-wrap', hidden: true }, trayLabel, tray);
-  card.body.append(linesNode, trayWrap);
+  const preview = exprPreview();
+  card.body.append(linesNode, preview.node, trayWrap);
 
   const isPiece = (p) => p !== null && typeof p === 'object';
   const observers = [];
@@ -87,9 +90,10 @@ export function renderBlanks(beat, ctx) {
       });
     } else {
       const spec = specOf(part);
-      const numeric = spec.type === 'number';
+      const exprish = isExprSpec(spec);
+      const numeric = spec.type === 'number' && !exprish;
       b.input = el('input', {
-        class: ['ix-in', 'ix-blank-in', numeric && 'ix-num', spec.type === 'text' && kind === 'inline' && 'is-wide'],
+        class: ['ix-in', 'ix-blank-in', numeric && 'ix-num', exprish && 'ix-expr', (spec.type === 'text' || (exprish && spec.type !== 'number')) && kind === 'inline' && 'is-wide'],
         type: 'text',
         inputmode: numeric ? 'decimal' : 'text',
         autocomplete: 'off',
@@ -97,9 +101,23 @@ export function renderBlanks(beat, ctx) {
         autocorrect: 'off',
         spellcheck: 'false',
         enterkeyhint: 'done',
-        'aria-label': b.label,
+        // keys that refuse decimals say so; over-TeX holes are too small for text, the echo line says it there
+        placeholder: wantsExact(spec) && kind !== 'over' ? 'exact' : undefined,
+        'aria-label': wantsExact(spec) ? `${b.label}, exact value` : b.label,
       });
-      b.input.addEventListener('input', () => setValue(b, b.input.value, false));
+      // the echo follows the focused blank (plain-number blanks only echo input that is more than a number); an empty
+      // blank whose key refuses decimals shows the note instead
+      const label = () => (blanks.filter((x) => x.input).length > 1 ? b.label : '');
+      const echo = () => {
+        if (wantsExact(spec) && !b.input.value.trim()) preview.note(`${label() ? `${label()}: ` : ''}exact value, e.g. 3π/2 or √2`);
+        else if (spec.type === 'number' || exprish) preview.update(spec, b.input.value, label());
+      };
+      b.input.addEventListener('input', () => {
+        setValue(b, b.input.value, false);
+        echo();
+      });
+      b.input.addEventListener('focus', echo);
+      b.input.addEventListener('blur', () => preview.clear());
       b.input.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter') return;
         e.preventDefault();
@@ -157,12 +175,14 @@ export function renderBlanks(beat, ctx) {
       for (const { node, target } of placed) {
         const t = target();
         if (!t) continue;
-        // the union of the box's parts (KaTeX's inline spans can report zero height themselves)
+        // height: the union of the box's parts (KaTeX's inline spans can report zero height themselves);
+        // width: the hole's own span, since parts can be far wider than they draw (a \sqrt's SVG is 400em, clipped)
         const rects = [t, ...t.querySelectorAll('*')].map((n) => n.getBoundingClientRect()).filter((r) => r.width && r.height);
         if (!rects.length) continue;
-        const left = Math.min(...rects.map((r) => r.left));
+        const own = t.getBoundingClientRect();
+        const left = own.width ? own.left : Math.min(...rects.map((r) => r.left));
+        const w = own.width || Math.max(...rects.map((r) => r.right)) - left;
         const top = Math.min(...rects.map((r) => r.top));
-        const w = Math.max(...rects.map((r) => r.right)) - left;
         const h = Math.max(...rects.map((r) => r.bottom)) - top;
         // never smaller than a usable target; grown boxes stay centred on the hole
         const W = Math.max(w, 36);
@@ -222,7 +242,7 @@ export function renderBlanks(beat, ctx) {
     const v = values[b.id];
     b.node.innerHTML = v ? tex(v) : '<span class="ix-blank-gap"></span>';
     b.node.classList.toggle('is-filled', !!v);
-    b.node.setAttribute('aria-label', v ? `${b.label}: filled, tap to clear` : `${b.label}: empty`);
+    b.node.setAttribute('aria-label', v ? `${b.label}: ${texWords(v)}, tap to clear` : `${b.label}: empty`);
   }
 
   /** The chip blank the tray fills: the selected one if empty, else the next empty one. */
@@ -248,7 +268,7 @@ export function renderBlanks(beat, ctx) {
           type: 'button',
           class: 'ix-chip',
           html: tex(c),
-          'aria-label': `Choice ${c}`,
+          'aria-label': `Choice ${texWords(c)}`,
           onpointerdown: (e) => e.preventDefault(),
           onclick: () => {
             const b = target() ?? lastTarget;
