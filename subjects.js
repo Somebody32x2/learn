@@ -135,6 +135,7 @@ export const subjects = [
     topics: [
       { title: 'All lectures', href: 'calc3/', meta: 'workbook, chapters 1\u20135', blurb: 'Geometry of R\u00b3, curves and surfaces, partial derivatives and optimization, multiple integrals, vector calculus and the big theorems.', storage: 'calc3' },
       { title: 'Problem bank', href: 'calc3/#/bank', meta: 'skipped problems', blurb: 'The work-it-out problems you skipped, ready when you are.' },
+      { title: 'Calculators & explorers', href: 'lab/#/c/calc3', meta: 'lab', blurb: 'Type your own surface and field: flux, area, and the divergence and Stokes theorems checked live in 3D.' },
     ],
     // Line-art mark: a saddle drawn by its slices, and a gradient arrow on the floor.
     art: '<svg viewBox="0 0 160 72" aria-hidden="true"><path d="M10 30c14 10 30 10 44 0M10 30c10 -12 26 -16 44 0M32 14c-4 14 -4 30 0 44M54 30c4 12 4 22 0 28M10 30c2 12 4 20 10 28" style="fill:none" /><circle cx="32" cy="36" r="5" class="dot" /><path d="M86 60c16 -4 34 -18 46 -44M86 60h66M86 60V10" style="fill:none" /><path d="M110 44l22 -18M126 26h6v6" style="fill:none" /><circle cx="110" cy="44" r="5" class="dot" /></svg>',
