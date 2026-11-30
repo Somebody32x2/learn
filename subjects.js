@@ -9,9 +9,9 @@ export const subjects = [
     course: 'CSE 2407 \u00b7 WashU',
     short: 'DSA', // button label
     blurb:
-      'Lessons built around figures you can step through: balanced trees and rotations, divide-and-conquer recurrences, heaps, shortest paths, Huffman codes. Every idea ends in a checkpoint, and practice problems walk you through the step you got wrong.',
-    line: 'Trees, recurrences, heaps and shortest paths, stepped through figure by figure.', // overview tile
-    size: '5 topics \u00b7 20 chapters',
+      'Lessons built around figures you can step through: balanced trees and rotations, divide-and-conquer recurrences, heaps, shortest paths, Huffman codes, dominators. Every idea ends in a checkpoint, and practice problems walk you through the step you got wrong.',
+    line: 'Trees, recurrences, heaps, shortest paths, Huffman codes and dominators, stepped through figure by figure.', // overview tile
+    size: '6 topics \u00b7 23 chapters',
     topics: [
       {
         title: 'Trees & AVL rotations',
@@ -47,6 +47,20 @@ export const subjects = [
         meta: '1 chapter',
         blurb: 'Prefix-free codes as binary trees: merge the two least frequent trees, decode bit by bit, why greedy is optimal.',
         storage: 'huffman',
+      },
+      {
+        title: 'Dominance',
+        href: 'dsa/dominance/',
+        meta: '3 chapters',
+        blurb: 'Dominators and the dominator tree, dominance frontiers and \u03c6-placement, post-dominators and control dependence.',
+        storage: 'dominance',
+      },
+      {
+        title: 'Extras (not on the syllabus)',
+        href: 'dsa/extra/',
+        meta: '8 chapters',
+        blurb: 'Red-black, splay and B-trees, skip lists, Bloom filters, tries, union-find, segment and Fenwick trees.',
+        storage: 'extra',
       },
     ],
     // Line-art mark for the card: a small tree beside shrinking level-cost bars.

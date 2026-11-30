@@ -12,13 +12,30 @@ Part of [the lessons hub](../README.md): this folder is served at `<hub>/dsa/`.
 | Heaps | [`heaps/`](heaps/) | Heap order, complete binary trees stored in arrays (0-based index arithmetic), insert with up-heap, removeMin with down-heap, O(log n) running times, a sandbox |
 | Dijkstra's algorithm | [`dijkstra/`](dijkstra/) | Single-source shortest paths with nonnegative weights: dist labels and relaxation, a step-through from any source, why a removed vertex is final, the negative-edge counterexample, O((n + m) log n) with a heap and with lazy deletion |
 | Huffman coding | [`huffman/`](huffman/) | Prefix-free codes as binary trees, the greedy merge of the two lightest trees (step-through, or type your own text), decoding bit by bit, why greedy is optimal, cost = sum of merged weights, O(n + d log d) |
+| Dominance | [`dominance/`](dominance/) | Control-flow graphs: dominators (click a block, the iterative algorithm in reverse postorder), immediate dominators and the dominator tree, back edges and natural loops; dominance frontiers (Cooper, Harvey & Kennedy's runner algorithm) and φ-placement for SSA with the iterated frontier; post-dominators via the reverse CFG, reconvergence, control dependence |
+
+### Extras (not on the syllabus)
+
+One compartment, [`extra/`](extra/), one self-contained chapter per structure. The homepage lists them in
+their own quieter section below the topics (`extras` in `shared/topics.js`), not as topic cards.
+
+| Chapter | What it covers |
+|---|---|
+| Red-black trees | The four properties, the (2,4)-tree view, height ≤ 2 log(n + 1), insertion (restructure or recolor) and removal (double black, three cases) step by step, a sandbox |
+| Splay trees | zig, zig-zig, zig-zag; which node each operation splays; the potential and the access lemma, amortized O(log n), a sandbox |
+| B-trees | Multiway search trees, (2,4) trees, order d, insertion with splits, deletion with transfer and fusion, disk transfers |
+| Skip lists | Levels by coin flips, SkipSearch, insert and remove with towers, expected O(log n) time and O(n) space |
+| Bloom filters | k hash functions over m bits, no false negatives, the false-positive rate and the best k, no deletion |
+| Tries | Standard tries, insert, search and prefix queries, compressed tries |
+| Union-find | Tree-based partitions, union by size, path compression, O(log n) height and amortized log* n |
+| Segment & Fenwick trees | Range sums with point updates: canonical nodes of a query, lowbit walks, O(log n) for both |
 
 ## Run locally
 
 No build step, no dependencies. ES modules need to be served over HTTP. From the repository root:
 
 ```sh
-npm start        # http://localhost:5173/dsa/ (compartments at /dsa/trees/, /dsa/master/, /dsa/heaps/, /dsa/dijkstra/, /dsa/huffman/)
+npm start        # http://localhost:5173/dsa/ (compartments at /dsa/trees/, /dsa/master/, /dsa/heaps/, /dsa/dijkstra/, /dsa/huffman/, /dsa/dominance/, /dsa/extra/)
 npm test         # model tests for every subject (node:test, Node 22+)
 ```
 
@@ -63,6 +80,15 @@ huffman/            Huffman coding compartment
   src/model/huffman.js   frequencies, the greedy run (one step per merge), encode/decode, forest + decode frame builders
   src/lessons/      huffman.js (the chapter); index.js sets the order
   tests/            model tests (cost checked against a two-queue Huffman and a brute-force optimum)
+dominance/          Dominance compartment
+  src/model/dominance.js iterative dominators, idoms, frontiers, φ-placement, reverse CFG; CFG + dominator-tree frame builders
+  src/lessons/      dominators.js, frontiers.js, post-dominators.js; index.js sets the order
+  tests/            model tests (checked against brute-force dominance, Cooper-Harvey-Kennedy idoms, and the
+                    definition of the frontier on random CFGs)
+extra/              Extras compartment (not on the syllabus): one chapter per structure
+  src/model/        red-black.js, splay.js, b-trees.js, skip-lists.js, bloom.js, tries.js, union-find.js, range-trees.js
+  src/lessons/      one file per chapter; index.js sets the order
+  tests/            model tests (each checked against a reference set, brute force or formula on random input)
 ```
 
 Each compartment's `index.html` sets `<html data-site="...">`, which namespaces its saved quiz progress.
@@ -72,7 +98,8 @@ Each compartment's `index.html` sets `<html data-site="...">`, which namespaces 
 1. Create `<topic>/index.html` (copy `master/index.html`; change `data-site`, title, description).
 2. `<topic>/src/main.js`: `mountSite({ site, chapters, hero, legend })` from `../../shared/shell.js`.
 3. Put the topic's model in `<topic>/src/model/` (no DOM) with tests in `<topic>/tests/`, and chapters in `<topic>/src/lessons/`.
-4. Add an entry to `shared/topics.js`; the homepage lists it.
+4. Add an entry to `shared/topics.js`; the homepage lists it. A structure that is not on the syllabus goes in
+   `extra/` as a chapter instead, with an entry in `extras` in the same file.
 
 ## Notation
 
@@ -89,6 +116,10 @@ Each compartment's `index.html` sets `<html data-site="...">`, which namespaces 
 - Huffman coding follows Goodrich & Tamassia: removeMin twice (T1, then T2), and the new tree has T1 as its left
   subtree (bit 0) and T2 as its right (bit 1). Ties go to the tree created first: leaves in the order given,
   merged trees in the order they are made.
+- Dominance follows Cooper & Torczon (Engineering a Compiler), with their example CFG B0 to B8: every block
+  dominates itself, idom(n) is the closest strict dominator, the entry has no predecessors. Sets print as
+  B-numbers ({0,1,5} is {B0, B1, B5}). Post-dominators are the dominators of the reverse CFG, and y is control
+  dependent on x exactly when x is in y's dominance frontier in the reverse CFG.
 
 ## License
 

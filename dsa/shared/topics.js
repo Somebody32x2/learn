@@ -44,4 +44,34 @@ export const topics = [
     storage: 'huffman',
     art: '<svg viewBox="0 0 120 80"><path d="M60 12 34 36M60 12l26 24M86 36 70 60M86 36l16 24" /><circle cx="60" cy="12" r="8" fill="var(--surface)" /><rect x="26" y="29" width="16" height="14" rx="2" fill="var(--blue-bg)" /><circle cx="86" cy="36" r="8" fill="var(--surface)" /><rect x="62" y="53" width="16" height="14" rx="2" fill="var(--surface)" /><rect x="94" y="53" width="16" height="14" rx="2" fill="var(--surface)" /></svg>',
   },
+  {
+    href: 'dominance/',
+    title: 'Dominance',
+    blurb: 'Control-flow graphs from a compiler\u2019s view: dominators and the dominator tree, natural loops, dominance frontiers and \u03c6-placement for SSA, post-dominators and control dependence.',
+    chapters: ['Dominators', 'Dominance frontiers', 'Post-dominators'],
+    storage: 'dominance',
+    art: '<svg viewBox="0 0 120 80"><path d="M60 16v14M60 30 34 48M60 30l26 18M34 48l26 18M86 48 60 66" /><rect x="50" y="6" width="20" height="12" rx="2" fill="var(--green-bg)" /><rect x="50" y="26" width="20" height="12" rx="2" fill="var(--green-bg)" /><rect x="24" y="44" width="20" height="12" rx="2" fill="var(--surface)" /><rect x="76" y="44" width="20" height="12" rx="2" fill="var(--surface)" /><rect x="50" y="62" width="20" height="12" rx="2" fill="var(--blue-bg)" /></svg>',
+  },
 ];
+
+/**
+ * Extras: structures that come up in interviews, libraries and later courses but are not on the syllabus.
+ * They live in one compartment (extra/, one chapter each) and the homepage lists them in their own, quieter
+ * section below the topics. `id` is the chapter id (extra/#/<id>).
+ */
+export const extras = {
+  href: 'extra/',
+  title: 'Extras',
+  blurb: 'Not on the syllabus: data structures you will meet in libraries, interviews and later courses.',
+  storage: 'extra',
+  chapters: [
+    { id: 'red-black', title: 'Red-black trees', blurb: 'A balanced BST that colors nodes instead of storing heights: recolor or restructure after insert.' },
+    { id: 'splay', title: 'Splay trees', blurb: 'No balance info at all: move every accessed node to the root with zig, zig-zig and zig-zag.' },
+    { id: 'b-trees', title: 'B-trees', blurb: 'Many keys per node, all leaves at one depth: split a full node and push its middle key up.' },
+    { id: 'skip-lists', title: 'Skip lists', blurb: 'Sorted linked lists stacked in levels by coin flips: expected O(log n) search with no rotations.' },
+    { id: 'bloom', title: 'Bloom filters', blurb: 'A bit array and k hash functions: "definitely not here" or "probably here" in very little space.' },
+    { id: 'tries', title: 'Tries', blurb: 'A tree of characters: search and prefix queries in time set by the word, not by how many words.' },
+    { id: 'union-find', title: 'Union-find', blurb: 'Disjoint sets as a forest: union by size and path compression make every operation nearly O(1).' },
+    { id: 'range-trees', title: 'Segment & Fenwick trees', blurb: 'Range sums with point updates, both in O(log n): a tree of interval sums and a lowbit trick on an array.' },
+  ],
+};

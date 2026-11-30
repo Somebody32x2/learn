@@ -1,6 +1,6 @@
 import { h, icon } from './ui/dom.js';
 import { observeReveals } from './shell.js';
-import { topics } from './topics.js';
+import { topics, extras } from './topics.js';
 
 /** Count of correctly answered checkpoint questions saved by a compartment. */
 function solved(storage) {
@@ -38,6 +38,16 @@ const main = h('main', { class: 'main', id: 'main' },
           ),
         );
       }),
+    ),
+    h('h2', { class: 'reveal extra-head', text: extras.title }),
+    h('p', { class: 'extra-note reveal', text: extras.blurb }),
+    h('div', { class: 'extra-grid' },
+      extras.chapters.map((c, i) =>
+        h('a', { class: 'extra-card reveal', href: `${extras.href}#/${c.id}`, style: `--i:${i % 6}` },
+          h('h3', { text: c.title }),
+          h('p', { text: c.blurb }),
+        ),
+      ),
     ),
   ),
 );

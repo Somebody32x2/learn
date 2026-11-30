@@ -129,6 +129,13 @@ button { font: inherit; color: inherit; }
 .topic-foot .go { color: var(--ink-strong); font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
 .topic-foot .go svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .hub-up { margin: 0 0 28px; }
+/* Extras: not on the syllabus, so quieter than the topic cards: no art, dashed border, smaller type. */
+.extra-head { margin-top: 64px; color: var(--muted); }
+.extra-note { color: var(--muted); font-size: 15px; margin: 4px 0 0; }
+.extra-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-top: 16px; }
+.extra-card { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px dashed var(--line-strong); border-radius: 10px; text-decoration: none; transition: border-color 0.2s, background 0.2s; }
+.extra-card h3 { font-size: 17px; margin: 0; color: var(--ink); }
+.extra-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 
 .topbar { display: none; }
 .main { margin-left: var(--side); min-height: 100vh; }
@@ -340,6 +347,9 @@ svg.scene { width: 100%; display: block; overflow: visible; user-select: none; }
 .link.role-visit { --ls: var(--blue); --lw: 2.6; }
 .link.role-found { --ls: var(--green); --lw: 2.6; }
 .link.role-dim { opacity: 0.3; }
+/* Dominance (dominance/): idom edges drawn over a CFG, and CFG edges drawn over a dominator tree. */
+.link.idom path { stroke-dasharray: 2 4; stroke-linecap: round; }
+.link.jedge path { stroke-dasharray: 5 4; }
 
 /* Roles (frame.roles[id]). Add topic roles in the same style. */
 .role-visit { --f: var(--ink-strong); --s: var(--ink-strong); --t: #fff; }
@@ -354,6 +364,9 @@ svg.scene { width: 100%; display: block; overflow: visible; user-select: none; }
 .role-wrong { --f: var(--red-bg); --s: var(--red); --sw: 2.5; }
 .role-missed { --f: var(--surface); --s: var(--green); --sw: 2.5; --dash: 4 3; }
 .it.role-dim, .nd.role-dim { opacity: 0.35; }
+/* Red-black trees (extra/): the node colors themselves. Highlight such nodes with tags, not roles. */
+.role-rb-black { --f: var(--ink-strong); --s: var(--ink-strong); --t: #fff; }
+.role-rb-red { --f: var(--red-bg); --s: var(--red); --sw: 2; --t: var(--red); }
 
 /* Tags (frame.tags[id]) render as pills; .pill.tg-<name> colors a name. Add topic tags here. */
 .pill rect { fill: var(--sunk); stroke: var(--line-strong); stroke-width: 1; }
@@ -362,6 +375,11 @@ svg.scene { width: 100%; display: block; overflow: visible; user-select: none; }
 .pill.tg-lo text, .pill.tg-hi text, .pill.tg-i text, .pill.tg-j text { fill: var(--blue); }
 .pill.tg-mid rect, .pill.tg-pivot rect { fill: var(--yellow-bg); stroke: none; }
 .pill.tg-mid text, .pill.tg-pivot text { fill: var(--yellow); }
+/* Trinode names (red-black and splay trees in extra/), colored as in trees/: z red, y yellow, x blue. */
+.pill.tg-z rect { fill: var(--red-bg); stroke: none; } .pill.tg-z text { fill: var(--red); }
+.pill.tg-y rect { fill: var(--yellow-bg); stroke: none; } .pill.tg-y text { fill: var(--yellow); }
+.pill.tg-x rect { fill: var(--blue-bg); stroke: none; } .pill.tg-x text { fill: var(--blue); }
+.pill.tg-r rect, .pill.tg-del rect { fill: var(--ink); stroke: none; } .pill.tg-r text, .pill.tg-del text { fill: #fff; }
 
 svg.pickable .it:not(.nopick) { cursor: pointer; }
 svg.pickable .it:not(.nopick):hover { --sw: 3; }
@@ -569,7 +587,7 @@ a, button, label, summary { touch-action: manipulation; }
 .btn:active:not(:disabled) { transform: scale(0.97); }
 .icon-btn:active:not(:disabled) { transform: scale(0.94); }
 .nav-item:active, .choice:active:not(:disabled) { background: var(--sunk); }
-.chapter-card:active, .pager-link:active, .topic-card:active { border-color: var(--line-strong); background: var(--sunk); }
+.chapter-card:active, .pager-link:active, .topic-card:active, .extra-card:active { border-color: var(--line-strong); background: var(--sunk); }
 @media (prefers-reduced-motion: reduce) {
   .btn:active:not(:disabled), .icon-btn:active:not(:disabled) { transform: none; }
 }
@@ -579,6 +597,7 @@ a, button, label, summary { touch-action: manipulation; }
   .link:hover { color: var(--ink); text-decoration: underline; }
   .up-link:hover { color: var(--ink); }
   .topic-card:hover { border-color: var(--line-strong); }
+  .extra-card:hover { border-color: var(--faint); background: var(--surface); }
   .btn:hover { background: #333; }
   .btn.ghost:hover { background: var(--sunk); }
   .icon-btn:hover:not(:disabled) { background: var(--sunk); }
