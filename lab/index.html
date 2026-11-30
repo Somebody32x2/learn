@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" class="lab">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Behind a prefix-stripping proxy, /x and /x/ reach the server as the same request; relative URLs
+         only resolve with the slash, so add it before anything else loads. -->
+    <script>if (!/\/$|\.[a-z]+$/i.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#fbfbfa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c0c0b" media="(prefers-color-scheme: dark)" />
+    <title>Calculators &amp; explorers · Lab</title>
+    <meta name="description" content="Interactive calculators and explorers for Calculus III, Matrix Algebra, Foundations of Higher Math, Physics II and DSA: type your own functions, surfaces, fields, matrices and formulas and see them worked out and drawn." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%232F3437' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3h6M10 3v6l-5.5 9.5A1.6 1.6 0 0 0 5.9 21h12.2a1.6 1.6 0 0 0 1.4-2.5L14 9V3'/%3E%3Cpath d='M7.5 15h9' /%3E%3C/g%3E%3C/svg%3E" />
+    <!-- Part of the hub one level up: its manifest and service worker cover this site too. -->
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+    <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
+    <!-- Relative paths only: the site must work at a domain root and under a subpath. -->
+    <link rel="stylesheet" href="../lectern/vendor/katex/katex.min.css" />
+    <script defer src="../lectern/vendor/katex/katex.min.js"></script>
+    <link rel="stylesheet" href="../lectern/css/tokens.css" />
+    <link rel="stylesheet" href="../lectern/css/stage.css" />
+    <link rel="stylesheet" href="../lectern/css/stage-logic.css" />
+    <link rel="stylesheet" href="../lectern/css/app.css" />
+    <link rel="stylesheet" href="css/lab.css" />
+    <script type="module">
+      import { boot } from './src/app.js';
+      boot();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>The calculators need JavaScript.</noscript>
+  </body>
+</html>

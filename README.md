@@ -12,6 +12,7 @@ exactly where an answer went wrong. This repo is the hub page plus one folder pe
 | [`foundations/`](foundations/) | Foundations of Higher Math: logic, proofs, sets, functions, relations, induction, counting, cardinality, narrated |
 | [`calc3/`](calc3/) | Calculus III: narrated lectures with live 3D surfaces, solids and vector fields, following the workbook chapters 1–5 |
 | [`lectern/`](lectern/) | the lecture engine behind `matrix/`, `foundations/` and `calc3/` (see `lectern/CONTRACT.md`) |
+| [`lab/`](lab/) | the lab: calculators and explorers for every class (flux, integrals, surfaces, row reduction, truth tables…), built on `lectern/` |
 
 ## Run locally
 

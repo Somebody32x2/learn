@@ -141,7 +141,11 @@ export const subjects = [
   },
 ];
 
-/** Study tools that live elsewhere on the same site. Absolute paths: they are not under the hub. */
+/**
+ * Study tools. The lab is a folder of this repo (relative link); the grade calculator lives elsewhere on the same
+ * site (absolute path: it is not under the hub).
+ */
 export const tools = [
+  { title: 'Lab: calculators & explorers', href: 'lab/', blurb: 'Flux, line and multiple integrals, surfaces, row reduction, truth tables and more: type your own functions, fields and matrices and see them worked out and drawn.' },
   { title: 'CSE 2407 grade calculator', href: '/CSE2407', blurb: 'What you need on the remaining exams for each letter grade.' },
 ];
