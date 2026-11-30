@@ -9,9 +9,9 @@ export const subjects = [
     course: 'CSE 2407 \u00b7 WashU',
     short: 'DSA', // button label
     blurb:
-      'Lessons built around figures you can step through: balanced trees and rotations, divide-and-conquer recurrences, heaps, shortest paths. Every idea ends in a checkpoint, and practice problems walk you through the step you got wrong.',
+      'Lessons built around figures you can step through: balanced trees and rotations, divide-and-conquer recurrences, heaps, shortest paths, Huffman codes. Every idea ends in a checkpoint, and practice problems walk you through the step you got wrong.',
     line: 'Trees, recurrences, heaps and shortest paths, stepped through figure by figure.', // overview tile
-    size: '4 topics \u00b7 19 chapters',
+    size: '5 topics \u00b7 20 chapters',
     topics: [
       {
         title: 'Trees & AVL rotations',
@@ -40,6 +40,13 @@ export const subjects = [
         meta: '1 chapter',
         blurb: 'Shortest paths from one source: dist labels, edge relaxation, why the nearest vertex is final, why negative edges break it.',
         storage: 'dijkstra',
+      },
+      {
+        title: 'Huffman coding',
+        href: 'dsa/huffman/',
+        meta: '1 chapter',
+        blurb: 'Prefix-free codes as binary trees: merge the two least frequent trees, decode bit by bit, why greedy is optimal.',
+        storage: 'huffman',
       },
     ],
     // Line-art mark for the card: a small tree beside shrinking level-cost bars.

@@ -36,4 +36,12 @@ export const topics = [
     storage: 'dijkstra',
     art: '<svg viewBox="0 0 120 80"><path d="M20 40 56 14M20 40l36 26M56 14l44 26M56 66l44-26M56 14v52" /><circle cx="20" cy="40" r="9" fill="var(--green-bg)" /><circle cx="56" cy="14" r="9" fill="var(--blue-bg)" /><circle cx="56" cy="66" r="9" fill="var(--surface)" /><circle cx="100" cy="40" r="9" fill="var(--surface)" /></svg>',
   },
+  {
+    href: 'huffman/',
+    title: 'Huffman coding',
+    blurb: 'Prefix-free codes drawn as binary trees: merge the two least frequent trees until one is left, decode bit by bit, and see why the greedy choice is optimal.',
+    chapters: ['Huffman coding'],
+    storage: 'huffman',
+    art: '<svg viewBox="0 0 120 80"><path d="M60 12 34 36M60 12l26 24M86 36 70 60M86 36l16 24" /><circle cx="60" cy="12" r="8" fill="var(--surface)" /><rect x="26" y="29" width="16" height="14" rx="2" fill="var(--blue-bg)" /><circle cx="86" cy="36" r="8" fill="var(--surface)" /><rect x="62" y="53" width="16" height="14" rx="2" fill="var(--surface)" /><rect x="94" y="53" width="16" height="14" rx="2" fill="var(--surface)" /></svg>',
+  },
 ];

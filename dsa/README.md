@@ -11,13 +11,14 @@ Part of [the lessons hub](../README.md): this folder is served at `<hub>/dsa/`.
 | The master theorem | [`master/`](master/) | Divide-and-conquer recurrences, recursion trees, the three cases, memorization drills, generated practice with guided walkthroughs, a step-by-step solver |
 | Heaps | [`heaps/`](heaps/) | Heap order, complete binary trees stored in arrays (0-based index arithmetic), insert with up-heap, removeMin with down-heap, O(log n) running times, a sandbox |
 | Dijkstra's algorithm | [`dijkstra/`](dijkstra/) | Single-source shortest paths with nonnegative weights: dist labels and relaxation, a step-through from any source, why a removed vertex is final, the negative-edge counterexample, O((n + m) log n) with a heap and with lazy deletion |
+| Huffman coding | [`huffman/`](huffman/) | Prefix-free codes as binary trees, the greedy merge of the two lightest trees (step-through, or type your own text), decoding bit by bit, why greedy is optimal, cost = sum of merged weights, O(n + d log d) |
 
 ## Run locally
 
 No build step, no dependencies. ES modules need to be served over HTTP. From the repository root:
 
 ```sh
-npm start        # http://localhost:5173/dsa/ (compartments at /dsa/trees/, /dsa/master/, /dsa/heaps/, /dsa/dijkstra/)
+npm start        # http://localhost:5173/dsa/ (compartments at /dsa/trees/, /dsa/master/, /dsa/heaps/, /dsa/dijkstra/, /dsa/huffman/)
 npm test         # model tests for every subject (node:test, Node 22+)
 ```
 
@@ -58,6 +59,10 @@ dijkstra/           Dijkstra compartment
   src/model/dijkstra.js  the run (one snapshot per step), Bellman-Ford reference, graph + queue frame builders
   src/lessons/      dijkstra.js (the chapter); index.js sets the order
   tests/            model tests (checked against Bellman-Ford on random graphs)
+huffman/            Huffman coding compartment
+  src/model/huffman.js   frequencies, the greedy run (one step per merge), encode/decode, forest + decode frame builders
+  src/lessons/      huffman.js (the chapter); index.js sets the order
+  tests/            model tests (cost checked against a two-queue Huffman and a brute-force optimum)
 ```
 
 Each compartment's `index.html` sets `<html data-site="...">`, which namespaces its saved quiz progress.
@@ -81,6 +86,9 @@ Each compartment's `index.html` sets `<html data-site="...">`, which namespaces 
   adds a vertex to the cloud, its outgoing edges to vertices still in the queue are relaxed with replaceKey.
   The book's label D[v] is written dist[v] (the vertices are named A to F). Ties in removeMin go to the
   earlier name.
+- Huffman coding follows Goodrich & Tamassia: removeMin twice (T1, then T2), and the new tree has T1 as its left
+  subtree (bit 0) and T2 as its right (bit 1). Ties go to the tree created first: leaves in the order given,
+  merged trees in the order they are made.
 
 ## License
 
