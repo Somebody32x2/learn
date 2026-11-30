@@ -119,7 +119,7 @@ h3 a { text-decoration: none; }
 .class-title a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .class-line { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
 .class-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: auto; padding-top: 10px; }
-.class-foot .topic-meta { font-size: 11.5px; }
+.class-foot .topic-meta { font-size: 11.5px; white-space: normal; }
 .class-more { position: relative; z-index: 1; padding: 8px 0; margin: -8px 0; font-size: 13.5px; }
 .class-tile:active { transform: scale(0.985); }
 .subject { scroll-margin-top: 24px; }
