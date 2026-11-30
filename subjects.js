@@ -10,7 +10,8 @@ export const subjects = [
     short: 'DSA', // button label
     blurb:
       'Lessons built around figures you can step through: balanced trees and rotations, divide-and-conquer recurrences, heaps, shortest paths. Every idea ends in a checkpoint, and practice problems walk you through the step you got wrong.',
-    repo: 'https://github.com/Somebody32x2/learn/tree/main/dsa',
+    line: 'Trees, recurrences, heaps and shortest paths, stepped through figure by figure.', // overview tile
+    size: '4 topics \u00b7 19 chapters',
     topics: [
       {
         title: 'Trees & AVL rotations',
@@ -51,7 +52,8 @@ export const subjects = [
     short: 'Physics II',
     blurb:
       'A visual head start on the whole semester: every chapter animates the physics, says in plain words what each equation relates, and ends with a checkpoint. Fields you can drag, circuits that light up, rays you can trace.',
-    repo: 'https://github.com/Somebody32x2/learn/tree/main/physics2',
+    line: 'Fields, circuits, magnetism, optics and quantum, animated chapter by chapter.',
+    size: '21 chapters',
     topics: [
       {
         title: 'Start here: the big picture',
@@ -77,7 +79,8 @@ export const subjects = [
     short: 'Matrix Algebra',
     blurb:
       'Narrated lectures you watch like a private class: row reduction you can see, linear maps that bend the plane, determinants as area, eigenvectors that stay on their line, projections and least squares. Every few slides the lecture stops for you to try a problem; skipped ones wait in a bank.',
-    repo: 'https://github.com/Somebody32x2/learn/tree/main/matrix',
+    line: 'Row reduction to eigenvectors and least squares, as narrated lectures.',
+    size: '29 lectures \u00b7 7 h',
     topics: [
       { title: 'All lectures', href: 'matrix/', meta: 'Lay, chapters 1\u20137', blurb: 'Linear systems, matrix algebra, determinants, vector spaces, eigenvalues, orthogonality, symmetric matrices.', storage: 'matrix' },
       { title: 'Problem bank', href: 'matrix/#/bank', meta: 'skipped problems', blurb: 'The work-it-out problems you skipped, ready when you are.' },
@@ -91,7 +94,8 @@ export const subjects = [
     short: 'Foundations',
     blurb:
       'How mathematicians think and write: logic and quantifiers, proofs written live line by line, sets, functions, relations, induction, number theory, counting, and the infinite sizes of sets. Narrated like a 1-on-1, with proof exercises you write yourself.',
-    repo: 'https://github.com/Somebody32x2/learn/tree/main/foundations',
+    line: 'Logic, proofs, sets, functions, counting and infinity, proof by proof.',
+    size: '26 lectures \u00b7 6.5 h',
     topics: [
       { title: 'All lectures', href: 'foundations/', meta: 'logic to the real numbers', blurb: 'Logic, proof techniques, sets, induction, functions, relations, integers, counting, cardinality, limits.', storage: 'foundations' },
       { title: 'Problem bank', href: 'foundations/#/bank', meta: 'skipped problems', blurb: 'The proofs and problems you skipped, ready when you are.' },
@@ -105,7 +109,8 @@ export const subjects = [
     short: 'Calc III',
     blurb:
       'Multivariable calculus you can turn in your hands: surfaces sliced into contour maps, tangent planes, gradients, solids swept by slabs, vector fields and flux, built in 3D while a professor talks you through them. Every few slides you work an exam-style problem; skipped ones wait in a bank.',
-    repo: 'https://github.com/Somebody32x2/learn/tree/main/calc3',
+    line: 'Surfaces, gradients, multiple integrals and the big theorems, built in 3D.',
+    size: '39 lectures \u00b7 11 h',
     topics: [
       { title: 'All lectures', href: 'calc3/', meta: 'workbook, chapters 1\u20135', blurb: 'Geometry of R\u00b3, curves and surfaces, partial derivatives and optimization, multiple integrals, vector calculus and the big theorems.', storage: 'calc3' },
       { title: 'Problem bank', href: 'calc3/#/bank', meta: 'skipped problems', blurb: 'The work-it-out problems you skipped, ready when you are.' },

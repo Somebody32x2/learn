@@ -44,8 +44,8 @@ app reopens there on launch. Section rows on the hub open each subject's table o
    script, `../resume.js`, the hub's `../manifest.webmanifest`, and the `../sw.js` registration with scope `../`).
 2. Give it a `package.json` with `"type": "module"` and its tests under `<slug>/tests/`, then add those
    tests to the root `package.json` `test` script.
-3. Add an entry to `subjects.js`; the hub lists it. Use relative links (`<slug>/`), and point `repo` at
-   `https://github.com/Somebody32x2/learn/tree/main/<slug>`.
+3. Add an entry to `subjects.js`; the hub lists it, as a tile in the class overview (`line`, `size`) and as a
+   card below. Use relative links (`<slug>/`).
 
 ## License
 

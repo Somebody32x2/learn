@@ -2,7 +2,6 @@ import { h, icon } from './ui/dom.js';
 import { Player } from './ui/player.js';
 import { figure } from './ui/figure.js';
 import { progress } from './ui/progress.js';
-import { REPO } from './topics.js';
 
 /**
  * Mounts one compartment (topic site): sidebar with a link back to the umbrella homepage,
@@ -32,7 +31,6 @@ export function mountSite({ site, chapters, hero = null, legend = [] }) {
       nav,
       h('div', { class: 'side-foot' },
         h('button', { class: 'link', text: 'Reset quiz progress', onclick: () => confirm('Clear all saved quiz answers?') && progress.reset() }),
-        h('a', { class: 'link', href: REPO, text: 'Source on GitHub' }),
       ),
     ),
     main,

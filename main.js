@@ -23,8 +23,22 @@ function topicRow(t) {
     </a>`;
 }
 
+/** One class in the overview grid at the top: opens the class; "Details" scrolls to its card below. */
+function classTile(s, i) {
+  return `<article class="class-tile" style="--i:${i}">
+      <div class="class-art">${s.art ?? ''}</div>
+      <div class="eyebrow">${esc(s.course.split(' \u00b7 ')[0])}</div>
+      <h3 class="class-title"><a href="${esc(s.slug)}/">${esc(s.title)}</a></h3>
+      ${s.line ? `<p class="class-line">${esc(s.line)}</p>` : ''}
+      <div class="class-foot">
+        <span class="topic-meta">${esc(s.size ?? '')}</span>
+        <a class="quiet class-more" href="#${esc(s.slug)}">Details</a>
+      </div>
+    </article>`;
+}
+
 function subjectCard(s, i) {
-  return `<article class="subject reveal" style="--i:${i}">
+  return `<article class="subject reveal" id="${esc(s.slug)}" style="--i:${i}">
       <div class="subject-head">
         <div>
           <div class="eyebrow">${esc(s.course)}</div>
@@ -36,7 +50,6 @@ function subjectCard(s, i) {
       <div class="topics">${s.topics.map(topicRow).join('')}</div>
       <div class="subject-foot">
         <a class="btn" href="${esc(s.slug)}/">Open ${esc(s.short ?? s.title)} ${arrow}</a>
-        <a class="quiet" href="${esc(s.repo)}">Source on GitHub</a>
       </div>
     </article>`;
 }
@@ -85,6 +98,9 @@ resume.addEventListener('click', (e) => {
   if (e.target.closest('.resume-card')) sessionStorage.setItem('learn.resume.restore', '1');
 });
 
+const classes = document.getElementById('classes');
+classes.innerHTML = subjects.map(classTile).join('');
+classes.style.setProperty('--n', subjects.length);
 document.getElementById('subjects').innerHTML = subjects.map(subjectCard).join('');
 document.getElementById('tools').innerHTML = tools.map(toolRow).join('');
 document.getElementById('count').textContent = `${subjects.length} subject${subjects.length === 1 ? '' : 's'} \u00b7 ${subjects.reduce((n, s) => n + s.topics.length, 0)} topics`;

@@ -29,7 +29,6 @@ app.append(
         text: 'Reset quiz progress',
         onclick: () => confirm('Clear all saved quiz answers?') && progress.reset(),
       }),
-      site.repo && h('a', { class: 'link', href: site.repo, text: 'Source on GitHub' }),
     ),
   ),
   main,

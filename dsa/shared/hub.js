@@ -1,6 +1,6 @@
 import { h, icon } from './ui/dom.js';
 import { observeReveals } from './shell.js';
-import { topics, REPO } from './topics.js';
+import { topics } from './topics.js';
 
 /** Count of correctly answered checkpoint questions saved by a compartment. */
 function solved(storage) {
@@ -39,7 +39,6 @@ const main = h('main', { class: 'main', id: 'main' },
         );
       }),
     ),
-    h('p', { class: 'muted hub-foot' }, h('a', { class: 'link', href: REPO, text: 'Source on GitHub' })),
   ),
 );
 

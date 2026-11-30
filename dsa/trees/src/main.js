@@ -4,7 +4,6 @@ import { figure } from './ui/figure.js';
 import { progress } from './ui/progress.js';
 import { chapters } from './lessons/index.js';
 import { caseFrames, tag } from './lessons/kit.js';
-import { REPO } from '../../shared/topics.js';
 
 const app = document.getElementById('app');
 const nav = h('nav', { class: 'nav', 'aria-label': 'Chapters' });
@@ -32,7 +31,6 @@ const sidebar = h(
         if (confirm('Clear all saved quiz answers?')) progress.reset();
       },
     }),
-    h('a', { class: 'link', href: REPO, text: 'Source on GitHub' }),
   ),
 );
 app.append(h('header', { class: 'topbar' }, menuBtn, h('a', { class: 'brand', href: '#/' }, 'Tree Rotations'), upLink()), sidebar, main);

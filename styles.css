@@ -85,7 +85,7 @@ a, button { touch-action: manipulation; }
 
 /* ---------- layout + type ---------- */
 main { max-width: 1040px; margin: 0 auto; padding: 0 32px; }
-.hero { padding: 96px 0 40px; max-width: 760px; }
+.hero { padding: 72px 0 8px; max-width: 760px; }
 .eyebrow { font: 500 11.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 h1, h2, h3 { font-family: var(--serif); font-weight: 400; color: var(--ink-strong); letter-spacing: -0.025em; }
 h1 { font-size: clamp(44px, 6.4vw, 72px); line-height: 1.04; margin: 14px 0 22px; }
@@ -94,6 +94,41 @@ h2 { font-size: 30px; line-height: 1.15; margin: 88px 0 20px; }
 h3 { font-size: 30px; line-height: 1.12; margin: 8px 0 0; }
 h3 a { text-decoration: none; }
 .lede { font-size: 19px; line-height: 1.6; color: var(--muted); margin: 0; }
+
+/* ---------- class overview (every class at a glance; "Details" scrolls to its card) ---------- */
+.overview-title { margin-top: 44px; }
+/* one row of every class on a wide screen (--n set by main.js), three across on a tablet, a list on a phone */
+.classes { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1000px) { .classes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.class-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 18px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  transition: border-color 0.2s, transform 0.25s var(--ease);
+}
+.class-art { width: 92px; height: 42px; margin-bottom: 6px; color: var(--ink); }
+.class-art svg { width: 100%; height: 100%; fill: var(--surface); stroke: currentColor; stroke-width: 1.6; }
+.class-art .dot { fill: var(--accent-bg); stroke: var(--accent); }
+.class-title { font-size: 21px; line-height: 1.15; margin: 0; }
+/* the title link covers the tile; "Details" sits above it */
+.class-title a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.class-line { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+.class-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: auto; padding-top: 10px; }
+.class-foot .topic-meta { font-size: 11.5px; }
+.class-more { position: relative; z-index: 1; padding: 8px 0; margin: -8px 0; font-size: 13.5px; }
+.class-tile:active { transform: scale(0.985); }
+.subject { scroll-margin-top: 24px; }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  /* the tiles enter once on load (not .reveal: its staggered delay would also slow the hover) */
+  .class-tile { animation: tile-in 0.6s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 60ms + 80ms); }
+}
+@keyframes tile-in { from { opacity: 0; transform: translateY(10px); } }
 
 /* ---------- subject card ---------- */
 .subjects { display: grid; gap: 18px; }
@@ -158,7 +193,7 @@ h3 a { text-decoration: none; }
 .tool-blurb { font-size: 14.5px; color: var(--muted); }
 
 /* ---------- continue where you left off (resume.js saves it, main.js shows it) ---------- */
-.resume { margin: 8px 0 -40px; max-width: 760px; }
+.resume { margin: 8px 0 0; max-width: 760px; }
 .resume-card {
   display: grid;
   grid-template-columns: 1fr auto auto;
@@ -180,6 +215,8 @@ h3 a { text-decoration: none; }
 @media (hover: hover) and (pointer: fine) {
   .home:hover { color: var(--ink-strong); }
   h3 a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .class-tile:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+  .class-title a:hover { text-decoration: none; }
   .topic:hover, .tool:hover { background: var(--sunk); }
   .topic:hover .topic-go, .tool:hover .topic-go, .resume-card:hover .topic-go { transform: translateX(3px); color: var(--ink-strong); }
   .resume-card:hover { border-color: var(--line-strong); }
@@ -210,13 +247,14 @@ h3 a { text-decoration: none; }
 .reveal.in { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .reveal { opacity: 1; transform: none; transition: none; }
-  .btn:active, .resume-card:active { transform: none; }
+  .btn:active, .resume-card:active, .class-tile:active { transform: none; }
 }
 
 /* ---------- narrow ---------- */
 @media (max-width: 720px) {
   .bar, main, .foot, .noscript { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
-  .hero { padding-top: 48px; }
+  .hero { padding-top: 32px; }
+  .hero .lede { font-size: 17px; }
   h2 { margin-top: 64px; }
   .subject { padding: 24px 20px 22px; }
   .subject-head { flex-direction: column-reverse; gap: 14px; }
@@ -227,7 +265,13 @@ h3 a { text-decoration: none; }
   .tool { grid-template-columns: 1fr auto; }
   .tool-blurb { grid-column: 1; }
   .tool .topic-go { grid-row: 1 / span 2; grid-column: 2; }
-  .resume { margin-bottom: -24px; }
+  .resume { margin-bottom: 0; }
+  .overview-title { margin-top: 32px; margin-bottom: 14px; }
+  .classes { grid-template-columns: 1fr; gap: 8px; }
+  .class-tile { gap: 2px; padding: 12px 16px 10px; }
+  .class-art, .class-line { display: none; }
+  .class-title { font-size: 20px; }
+  .class-foot { flex-direction: row; justify-content: space-between; align-items: center; padding-top: 4px; }
   .resume-card { grid-template-columns: 1fr auto; padding: 14px 16px; gap: 4px 14px; }
   .resume-card .topic-meta { grid-column: 1; grid-row: 2; white-space: normal; }
   .resume-card .topic-go { grid-row: 1 / span 2; grid-column: 2; }
