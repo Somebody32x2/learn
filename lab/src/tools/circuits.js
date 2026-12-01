@@ -172,13 +172,6 @@ export function render(page) {
   ]);
   const v0Label = sliders.V0.f.box.querySelector('label');
 
-  form.section('Plot');
-  form.choice('view', { label: 'Show', options: [['V', 'Voltages'], ['I', 'Current'], ['q', 'Charge'], ['E', 'Energy']], value: 'V' });
-  const tS = form.slider('t', { label: 'Time', min: 0, max: 1, step: 0.001, value: 0.3, fmt: (p) => timeTex(p) });
-  const play = el('button', { type: 'button', class: 'lab-chip ckt-play', 'aria-pressed': 'false', text: 'Play' });
-  tS.box.append(play);
-  form.slider('zoom', { label: 'Time window', min: -2, max: 2, step: 0.1, value: 0, fmt: (z) => `\\times ${Number((2 ** z).toPrecision(2))}` });
-
   let cur = null; // the state last drawn
   let lastKey = null;
   let live = null; // { setTime(p) } from the figure
@@ -186,6 +179,13 @@ export function render(page) {
   let notesFor = null;
   let raf = 0;
   let lastNow = 0;
+  form.section('Plot');
+  form.choice('view', { label: 'Show', options: [['V', 'Voltages'], ['I', 'Current'], ['q', 'Charge'], ['E', 'Energy']], value: 'V' });
+  const tS = form.slider('t', { label: 'Time', min: 0, max: 1, step: 0.001, value: 0.3, fmt: (p) => timeTex(p) });
+  const play = el('button', { type: 'button', class: 'lab-chip ckt-play', 'aria-pressed': 'false', text: 'Play' });
+  tS.box.append(play);
+  form.slider('zoom', { label: 'Time window', min: -2, max: 2, step: 0.1, value: 0, fmt: (z) => `\\times ${Number((2 ** z).toPrecision(2))}` });
+
 
   play.addEventListener('click', () => (raf ? stop() : start()));
   form.fire();

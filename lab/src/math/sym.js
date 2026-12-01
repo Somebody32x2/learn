@@ -541,7 +541,7 @@ function walkEval(n, env) {
 
 // ---------------------------------------------------------------- reading input
 
-const GREEK_PARAMS = new Set(['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'kappa', 'lambda', 'mu', 'nu', 'omega', 'sigma', 'tau']);
+const GREEK_PARAMS = new Set(['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta', 'kappa', 'lambda', 'mu', 'nu', 'xi', 'rho', 'phi', 'psi', 'chi', 'omega', 'sigma', 'tau']);
 
 /** expr.js speaks to someone answering a problem; here the input is a field of a calculator. */
 function reword(msg) {

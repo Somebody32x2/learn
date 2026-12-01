@@ -179,7 +179,8 @@ function euclidBlocks(r) {
 let uid = 0;
 
 /** A text field read by `parse` (BigInt expressions by default) with a live preview; form.get(name) returns the value. */
-function intField(form, name, { label, value, parse = nt.readInt, preview = (v) => (typeof v === 'bigint' ? previewInt(v) : ''), lines = 0, placeholder = '' }) {
+function intField(form, name, { label, value, parse = nt.readInt, preview = null, lines = 0, placeholder = '' }) {
+  preview ??= (v) => (typeof v === 'bigint' ? previewInt(v) : '');
   const id = `nt-f${++uid}`;
   const attrs = { class: 'lab-in', id, spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', placeholder, 'aria-describedby': `${id}-p` };
   const input = lines ? el('textarea', { ...attrs, rows: lines }) : el('input', { ...attrs, type: 'text', inputmode: 'text' });

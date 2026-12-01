@@ -1,0 +1,5 @@
+/* Circuits tool: the log slider sits between a component's input and its preview; Play rides beside the time slider. */
+.ckt-log { margin: 2px 0 0; }
+.ckt-log > .lab-label, .ckt-log > .lab-slider-val { display: none; }
+.ckt-play { justify-self: start; margin-top: 4px; }
+.ckt-play[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
