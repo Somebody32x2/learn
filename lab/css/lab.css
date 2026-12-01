@@ -4,8 +4,8 @@
  * figure first.
  */
 .lab .lx-main, .lab .lx-top-inner { max-width: 1280px; }
-.lx-go { display: inline-flex; color: var(--faint); transition: transform 0.18s var(--ease-out), color 0.18s var(--ease-out); }
-.lx-go > svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.lab-home .lx-go { display: inline-flex; color: var(--faint); transition: transform 0.18s var(--ease-out), color 0.18s var(--ease-out); }
+.lab-home .lx-go > svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .lab-home .lx-row { grid-template-columns: 34px minmax(0, 1fr) auto auto; }
 .lab-home .lx-row-meta { white-space: normal; text-align: right; max-width: 220px; }
 @media (hover: hover) and (pointer: fine) {
@@ -177,3 +177,46 @@
   .lab-step { grid-template-columns: minmax(0, 1fr); }
   .lab-out-row { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- key under the figure ---------- */
+.lab-legend { list-style: none; margin: 10px 0 0; padding: 0 2px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.86rem; color: var(--muted); }
+.lab-legend-item { display: inline-flex; align-items: flex-start; gap: 8px; min-width: 0; line-height: 1.45; }
+/* keys sit on the first line of an item that wraps */
+.lab-key { flex: none; display: inline-block; width: 14px; height: 14px; margin-top: calc((1lh - 14px) / 2); border-radius: 3px; background: var(--key); }
+.lab-key.is-dot { width: 10px; height: 10px; margin-top: calc((1lh - 10px) / 2); border-radius: 50%; }
+.lab-key.is-line { width: 18px; height: 3px; margin-top: calc((1lh - 3px) / 2); border-radius: 2px; }
+.lab-key.is-arrow { width: 18px; height: 2px; margin-top: calc((1lh - 2px) / 2); border-radius: 0; position: relative; }
+.lab-key.is-arrow::after { content: ''; position: absolute; right: -2px; top: -4px; border: 5px solid transparent; border-left: 7px solid var(--key); border-right: 0; }
+
+/* ---------- collapsible result groups ---------- */
+.lab-out-group { border-bottom: 1px solid var(--line); }
+.lab-out-group:last-child { border-bottom: 0; }
+.lab-out-group > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding-bottom: 12px; min-height: 44px; box-sizing: border-box; }
+.lab-out-group > summary::-webkit-details-marker { display: none; }
+.lab-out-group > summary::before { content: ''; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 0.18s var(--ease-out); }
+.lab-out-group[open] > summary::before { transform: rotate(45deg); }
+.lab-out-group > .lab-out-row:last-child { border-bottom: 0; }
+
+/* ---------- how it's worked out ---------- */
+.lab-worked { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 14px 18px 6px; }
+.lab-worked-head { margin: 0 0 8px; font: 500 11.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.lab-worked-list { list-style: none; margin: 0; padding: 0; counter-reset: worked; }
+.lab-worked-step { counter-increment: worked; position: relative; padding: 8px 0 12px 34px; border-top: 1px solid var(--line); }
+.lab-worked-step:first-child { border-top: 0; }
+.lab-worked-step::before { content: counter(worked); position: absolute; left: 0; top: 8px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 500 12px var(--mono); color: var(--muted); border: 1px solid var(--line-strong); }
+.lab-worked-step.is-ok::before { color: var(--ok); border-color: currentColor; }
+.lab-worked-title { margin: 0; font-size: 0.93rem; color: var(--ink-strong); line-height: 1.5; }
+.lab-worked-text { margin: 4px 0 0; font-size: 0.88rem; line-height: 1.55; color: var(--muted); }
+.lab-worked-tex { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+/* a long formula broken one step per line, shown when the one-line form does not fit (ui.js worked) */
+.lab-worked-tex > .is-narrow, .lab-worked-tex.is-tight > .is-wide { display: none; }
+.lab-worked-tex.is-tight > .is-narrow { display: block; }
+.lab-worked-tex .katex-display { margin: 0.4em 0 0.1em; text-align: left; }
+.lab-worked-tex .katex-display > .katex { text-align: left; }
+@media (max-width: 560px) { .lab-worked-tex { font-size: 0.9em; } }
+@media (prefers-reduced-motion: reduce) { .lab-out-group > summary::before { transition: none; } }
+
+/* the hidden attribute wins over every display rule above (form.show(name, false), lecture `hide`) */
+.lab-tool [hidden] { display: none !important; }
+/* uppercase section heads: keep math as typed (T(n) must not become T(N)) */
+.lab-out-head .katex, .lab-form-head .katex, .lab-worked-head .katex { text-transform: none; }

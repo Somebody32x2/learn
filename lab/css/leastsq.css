@@ -1,4 +1,4 @@
-/* Least-squares fitting tool: the data box and the residual table. */
+/* Least-squares fitting tool: the data box and the residual table. Tokens only. */
 .lsq-data {
   min-height: 168px;
   resize: vertical;
@@ -9,8 +9,11 @@
   overflow-wrap: normal;
   overflow-x: auto;
 }
-.lsq-resid { margin-top: 14px; }
-.lsq-caption { margin: 0 0 8px; font-size: 0.9rem; color: var(--muted); }
+.lsq-caption { cursor: pointer; display: block; padding: 12px 0; font-size: 0.9rem; line-height: 1.5; color: var(--muted); list-style: none; }
+.lsq-caption::-webkit-details-marker { display: none; }
+.lsq-caption::before { content: ''; display: inline-block; margin: 0 10px 2px 2px; vertical-align: middle; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 0.18s var(--ease-out); }
+.lsq-resid[open] > .lsq-caption::before { transform: rotate(45deg); }
 .lsq-table { max-height: 420px; overflow-y: auto; }
 .lsq-table .lsq-pos { color: var(--lx-blue); }
 .lsq-table .lsq-neg { color: var(--lx-red); }
+@media (prefers-reduced-motion: reduce) { .lsq-caption::before { transition: none; } }

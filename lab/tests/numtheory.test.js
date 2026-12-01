@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readInt, readCongruences, NumberError, gcd, lcm, egcd, inverse, solveLinear, solutions, crt, powmod, pm, millerRabin, isPrime, iroot, factor, divisors, phi, sigma, tau, order, smallestFactors, kind } from '../src/math/numtheory.js';
+import { readInt, readCongruences, NumberError, gcd, lcm, egcd, inverse, solveLinear, solutions, crt, powmod, pm, millerRabin, isPrime, iroot, factor, divisors, phi, sigma, tau, order, smallestFactors, kind, plainInt } from '../src/math/numtheory.js';
 
 test('readInt reads integer expressions exactly', () => {
   assert.equal(readInt('2^61 - 1'), 2305843009213693951n);
@@ -195,4 +195,12 @@ test('multiplicative order and the sieve', () => {
   assert.equal(count, 25);
   assert.equal(spf[91], 7);
   assert.equal(spf[1], 0);
+});
+
+test('plainInt keeps exact numbers as numbers and big ones as strings', () => {
+  assert.equal(plainInt(240n), 240);
+  assert.equal(plainInt(-7n), -7);
+  assert.equal(plainInt(2n ** 53n - 1n), 9007199254740991);
+  assert.equal(plainInt(2n ** 53n), '9007199254740992');
+  assert.equal(plainInt(-(10n ** 30n)), '-1000000000000000000000000000000');
 });

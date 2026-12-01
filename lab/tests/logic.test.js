@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parse, parseList, tex, str, varsOf, evaluate, truthTable, classify, minterms, maxterms, qm, pattern, primeImplicants,
-  simplest, canonicalDNF, canonicalCNF, compare, entails, LogicError, N,
+  simplest, canonicalDNF, canonicalCNF, compare, entails, assignment, kindWord, LogicError, N,
 } from '../src/math/logic.js';
 
 const { v, not, and, or, xor, imp, iff } = N;
@@ -162,4 +162,15 @@ test('simplified forms are equivalent and small', () => {
   check('P ∧ ¬P', 'F', 'F');
   check('(P ∨ Q) → (P ∧ ¬R)');
   check('P ⊕ Q ⊕ R');
+});
+
+test('assignment reads a row back as variable values; kindWord names the verdict', () => {
+  const vars = ['P', 'Q', 'R'];
+  assert.deepEqual(assignment(0, vars), { P: true, Q: true, R: true });
+  assert.deepEqual(assignment(5, vars), { P: false, Q: true, R: false });
+  const e = entails([parse('P → Q'), parse('Q')], parse('P'));
+  assert.deepEqual(assignment(e.counter[0], e.table.vars), { P: false, Q: true });
+  assert.equal(kindWord(classify([1, 0])), 'contingent');
+  assert.equal(kindWord(classify([1, 1])), 'tautology');
+  assert.equal(kindWord(classify([0, 0])), 'contradiction');
 });

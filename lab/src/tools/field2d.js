@@ -3,10 +3,16 @@
  * field (arrows coloured by size, drifting particles or streamlines), shades div F or curl F behind it, and puts a
  * probe (a paddle wheel for the curl, a breathing ring of dots for the divergence) wherever the learner clicks. Along C
  * it computes the circulation and the outward flux and checks both forms of Green's theorem against the area
- * integrals over the region C bounds.
+ * integrals over the region C bounds, worked out step by step from P and Q.
+ *
+ * Published: circulation (∮_C F · dr, along C as drawn), fluxOut (∮_C F · n ds, outward), curlIntegral and
+ * divIntegral (∬_R curl F dA and ∬_R div F dA, signed like the line integrals; null when C is not closed),
+ * closed (C closes up), greenHolds (both forms agree), probe ([x0, y0]), curlAtProbe, divAtProbe (null where
+ * undefined), area (of R; null when not closed), length (of C), error (when the inputs don't compute).
  */
 import { C, FILL } from '../../../lectern/src/core/stage.js';
-import { Form, Figure, FieldError, results, explain, numTex, decTex, vecTex } from '../ui.js';
+import { el } from '../../../lectern/src/core/dom.js';
+import { Form, Figure, FieldError, results, explain, numTex, decTex, vecTex, worked, legend } from '../ui.js';
 import { tex, simplify, deriv, subst, fn as compile } from '../math/sym.js';
 import { fieldSym, loop, lineIntegrals, regionIntegrals, blowup } from '../math/green.js';
 import { niceStep } from '../figs.js';
@@ -59,21 +65,26 @@ export function render(page) {
   });
   const fig = new Figure(page.figure, { label: 'The vector field, the curve C and the probe' });
   fig.box.style.cursor = 'crosshair';
+  const how = el('div');
+  page.results.after(how);
+  let shownFor = null;
 
   form.section('Field $\\vec F$');
   form.presets('Presets', FIELDS);
   form.vector('F', { label: '$\\vec F(x, y) = \\langle P, Q \\rangle$', vars: ['x', 'y'], names: ['$P$', '$Q$'], value: FIELDS[0].values.F, reserved: ['t'] });
+  form.hint('Type $P$ and $Q$ in $x$ and $y$, for example -y and x (a rotation).');
 
   form.section('Closed curve $C$');
   form.presets('Presets', CURVES);
   form.vector('r', { label: '$\\vec r(t) = \\langle x(t), y(t) \\rangle$', vars: ['t'], names: ['$x$', '$y$'], value: CURVES[0].values.r, reserved: ['x', 'y'] });
   form.range('T', { label: '$t$ from … to …', value: ['0', '2pi'] });
+  form.hint('A full turn is $t$ from 0 to 2pi. Counter-clockwise is the positive direction for Green\u2019s theorem.');
   form.toggle('reverse', { label: 'Reverse the direction of $C$' });
 
   form.section('Probe');
   form.hint('Click or drag on the figure to move it.');
-  form.slider('px', { label: '$x_0$', min: -4, max: 4, step: 0.05, value: 0.8 });
-  form.slider('py', { label: '$y_0$', min: -3, max: 3, step: 0.05, value: 0.6 });
+  form.slider('px', { label: 'Probe $x_0$', min: -4, max: 4, step: 0.05, value: 0.8 });
+  form.slider('py', { label: 'Probe $y_0$', min: -3, max: 3, step: 0.05, value: 0.6 });
 
   form.section('Show');
   form.choice('shade', { label: 'Background', options: [['none', 'None'], ['div', '$\\nabla\\cdot\\vec F$'], ['curl', '$\\operatorname{curl}\\vec F$']], value: 'curl' });
@@ -84,10 +95,11 @@ export function render(page) {
   form.slider('zoom', { label: 'View: $|y| \\le$', min: 1, max: 10, step: 0.1, value: 2.6 });
 
   explain(page.notes, [
-    ['Reading the picture', 'Arrows show $\\vec F$, coloured from blue (weak) to red (strong); the dots drift along it. The background is shaded by $\\nabla\\cdot\\vec F$ or $\\operatorname{curl}\\vec F$: blue where it is positive, red where negative, clear near zero. At the probe the paddle wheel turns at $\\tfrac12\\operatorname{curl}\\vec F$ (counter-clockwise when positive) and the ring of dots, carried by the flow, swells where $\\nabla\\cdot\\vec F > 0$ and shrinks where it is negative.'],
-    ["Green's theorem", 'For $C$ counter-clockwise around a region $R$ where $\\vec F$ is smooth: $\\oint_C \\vec F\\cdot d\\vec r = \\iint_R (Q_x - P_y)\\,dA$ and $\\oint_C \\vec F\\cdot\\hat n\\,ds = \\iint_R (P_x + Q_y)\\,dA$. Each tiny square of $R$ has circulation $\\operatorname{curl}\\vec F\\,dA$; neighbours cancel along shared edges, and only the boundary is left.'],
-    ['Things to try', 'Pick Vortex: its curl is $0$ everywhere except the origin, where it is undefined. A circle around the origin still has circulation $2\\pi$, so the two sides differ; slide $h$ until the circle leaves the origin and they agree again. On the figure eight the two lobes run opposite ways, so one counts with $+1$ and the other with $-1$.'],
+    ['What you see', 'The field $\\vec F$ (arrows and drifting dots), the closed curve $C$ with its direction, and a probe you can click anywhere: a paddle wheel that spins with the curl and a ring of dots that swells with the divergence.'],
+    ['Try', 'Pick **Vortex**: the circle has circulation $2\\pi$, yet the curl is $0$ everywhere except the origin, where $\\vec F$ is undefined, so the two sides of Green\u2019s theorem differ. Drag $h$ until $C$ leaves the origin and they agree.'],
+    ['Also try', 'Tick Reverse the direction of $C$: the circulation changes sign. Pick **Source** with Background $\\nabla\\cdot\\vec F$: all of $R$ is blue and the flux out is positive.'],
   ]);
+
 
   const cleanups = [];
   let state = null;
@@ -117,7 +129,11 @@ export function render(page) {
     } catch (err) {
       if (!(err instanceof FieldError)) console.error(err);
       lastKey = null;
-      results(page.results, [{ text: err instanceof FieldError ? err.message : `Can't compute this: ${err.message}`, tone: 'bad' }]);
+      shownFor = null;
+      const msg = err instanceof FieldError ? err.message : `Can't compute this: ${err.message}`;
+      results(page.results, [{ text: msg, tone: 'bad' }]);
+      how.replaceChildren();
+      page.publish({ error: msg });
       return;
     }
     lastKey = key;
@@ -284,67 +300,174 @@ export function render(page) {
   }
 
   function report(st) {
-    const rows = [];
-    const shade = form.get('shade');
-    const shadeNote = (which) => (shade === which ? 'the background: blue where positive, red where negative' : undefined);
-    rows.push({ head: 'The field' });
-    rows.push({ label: '\\nabla\\cdot\\vec F = P_x + Q_y', value: tex(st.sym.div), note: shadeNote('div') });
-    rows.push({ label: '\\operatorname{curl}\\vec F = Q_x - P_y', value: tex(st.sym.curl), note: shadeNote('curl') });
-
+    const { curve, line, region } = st;
     const [x0, y0] = [form.get('px'), form.get('py')];
     const d = st.divF(x0, y0);
     const c = st.curlF(x0, y0);
     const tiny = (v) => Math.abs(v) < 1e-9;
-    rows.push({ head: `At the probe $(${decTex(x0, 3)}, ${decTex(y0, 3)})$` });
-    rows.push({ label: '\\vec F(x_0, y_0)', value: vecTex(st.F(x0, y0)) });
-    rows.push({ label: '\\nabla\\cdot\\vec F', value: decTex(d, 4), note: !Number.isFinite(d) ? 'undefined here' : tiny(d) ? 'no net spreading: the ring keeps its area' : d > 0 ? 'spreading out: the ring of dots swells' : 'converging: the ring of dots shrinks' });
-    rows.push({ label: '\\operatorname{curl}\\vec F', value: decTex(c, 4), note: !Number.isFinite(c) ? 'undefined here' : tiny(c) ? 'no rotation: the paddle wheel stays still' : c > 0 ? 'the paddle wheel turns counter-clockwise' : 'the paddle wheel turns clockwise' });
-
-    const { curve, line, region } = st;
     const ccw = curve.area >= 0;
     const simple = region?.simple;
     const sgn = simple ? (ccw ? 1 : -1) : 1;
     const tol = region?.method === 'star' ? 1e-6 : 2e-3;
+    const small = (v) => Math.abs(v) <= 1e-9 * Math.max(line.scale, 1e-9);
     const agree = (u, v) => Math.abs(u - v) <= tol * Math.max(line.scale, Math.abs(u), Math.abs(v), 1e-9);
     const why = () => {
       const bad = blowup(curve, st.F);
-      if (bad) return `These differ: $\\vec F$ ${bad.kind === 'undefined' ? 'is undefined' : 'blows up'} near $(${decTex(bad.at[0], 2)}, ${decTex(bad.at[1], 2)})$ inside $C$, and Green's theorem needs $\\vec F$ smooth on all of $R$. Move $C$ off that point and they agree.`;
-      return 'These differ: $\\vec F$ is probably not smooth everywhere inside $C$ (or $C$ is too tangled for the numerical fill).';
+      if (bad) return `They differ: $\\vec F$ ${bad.kind === 'undefined' ? 'is undefined' : 'blows up'} near $(${decTex(bad.at[0], 2)}, ${decTex(bad.at[1], 2)})$ inside $C$, and Green's theorem needs $\\vec F$ smooth on all of $R$. Move $C$ off that point and they agree.`;
+      return 'They differ: $\\vec F$ is probably not smooth everywhere inside $C$ (or $C$ is too tangled for the numerical fill).';
     };
-
-    rows.push({ head: "Green's theorem: circulation" });
-    const orient = !curve.closed ? 'along the open path, in the direction of its arrows' : simple ? (ccw ? 'counter-clockwise (positive orientation)' : 'clockwise: the region counts with a minus sign') : 'in the direction of the arrows';
-    rows.push({ label: '\\oint_C \\vec F\\cdot d\\vec r', value: numTex(line.circulation), big: true, note: orient });
-    if (!st.reverse) {
-      const [P, Q] = st.FSym.map((n) => subst(n, { x: st.rSym[0], y: st.rSym[1] }));
-      const integrand = short(tex(simplify({ type: 'bin', op: '+', left: { type: 'bin', op: '*', left: P, right: deriv(st.rSym[0], 't') }, right: { type: 'bin', op: '*', left: Q, right: deriv(st.rSym[1], 't') } })));
-      if (integrand) {
-        const [t0, t1] = form.texOf('T');
-        rows.push({ label: '\\vec F(\\vec r(t))\\cdot\\vec r\\,\'(t)', value: integrand, note: `integrated over $${t0} \\le t \\le ${t1}$` });
-      }
-    }
-    if (!curve.closed) {
-      rows.push({ text: `$C$ is not closed: it ends $${decTex(curve.gap, 3)}$ away from where it starts, so it bounds no region. Make $\\vec r$ come back to its start (a full turn is $0 \\le t \\le 2\\pi$).`, tone: 'warn' });
-    } else {
-      const curlLabel = simple ? '\\iint_R \\operatorname{curl}\\vec F\\,dA' : '\\iint w\\,\\operatorname{curl}\\vec F\\,dA';
-      rows.push({ label: curlLabel, value: numTex(sgn * region.values[0]), note: simple ? undefined : '$C$ crosses itself: each part of the region counts with its winding number $w = \\pm 1$' });
-      const okC = agree(line.circulation, region.values[0]);
-      rows.push({ text: okC ? (simple && !ccw ? 'They agree up to sign: $C$ runs clockwise, so $\\oint_C = -\\iint_R$.' : 'They agree, as Green\u2019s theorem says.') : why(), tone: okC ? 'ok' : 'warn' });
-    }
-
-    rows.push({ head: 'Flux form' });
     const fluxOut = sgn * line.flux;
-    rows.push({ label: '\\oint_C \\vec F\\cdot\\hat n\\,ds', value: numTex(fluxOut), big: true, note: simple ? 'outward normal: positive when more flows out than in' : 'normal to the right of the direction of travel' });
-    if (curve.closed) {
-      rows.push({ label: simple ? '\\iint_R \\nabla\\cdot\\vec F\\,dA' : '\\iint w\\,\\nabla\\cdot\\vec F\\,dA', value: numTex(sgn * region.values[1]) });
-      const okF = agree(line.flux, region.values[1]);
-      rows.push({ text: okF ? 'They agree: the net outflow through $C$ is the total divergence inside.' : why(), tone: okF ? 'ok' : 'warn' });
-    }
+    const curlInt = curve.closed ? sgn * region.values[0] : null;
+    const divInt = curve.closed ? sgn * region.values[1] : null;
+    const okC = curve.closed && agree(line.circulation, region.values[0]);
+    const okF = curve.closed && agree(line.flux, region.values[1]);
+    const dir = !curve.closed ? 'the direction of travel' : simple ? (ccw ? 'the direction of travel (counter-clockwise)' : 'the direction of travel (clockwise)') : 'the direction of the arrows';
 
-    rows.push({ head: 'The curve' });
-    if (curve.closed) rows.push({ label: simple ? '\\text{Area}(R)' : '\\iint w\\,dA', value: numTex(simple ? Math.abs(curve.area) : curve.area), note: simple ? undefined : 'the two lobes cancel when they run opposite ways' });
-    rows.push({ label: '\\text{Length}(C)', value: numTex(curve.length) });
+    const rows = [];
+    rows.push({
+      label: '\\oint_C \\vec F\\cdot d\\vec r',
+      value: numTex(line.circulation),
+      big: true,
+      note: small(line.circulation) ? `Zero: along $C$ the pushes with and against ${dir} cancel.` : line.circulation > 0 ? `Positive: along $C$, $\\vec F$ mostly pushes with ${dir}.` : `Negative: along $C$, $\\vec F$ mostly pushes against ${dir}.`,
+    });
+    rows.push({
+      label: '\\oint_C \\vec F\\cdot\\hat n\\,ds',
+      value: numTex(fluxOut),
+      note: !simple ? 'flux to the right of the direction of travel' : small(fluxOut) ? 'Zero: as much of $\\vec F$ flows into $R$ as out of it.' : fluxOut > 0 ? 'Positive: more of $\\vec F$ flows out of $R$ than in.' : 'Negative: more of $\\vec F$ flows into $R$ than out.',
+    });
+    if (!curve.closed) rows.push({ text: `$C$ is not closed: it ends $${decTex(curve.gap, 3)}$ away from where it starts, so it bounds no region and Green's theorem does not apply. Make $\\vec r$ come back to its start (a full turn is $0 \\le t \\le 2\\pi$).`, tone: 'warn' });
+    else if (okC && okF) rows.push({ text: simple && !ccw ? "Green's theorem checks out (with a minus sign: $C$ runs clockwise)." : "Green's theorem checks out: both match the double integrals over $R$.", tone: 'ok' });
+    else rows.push({ text: why(), tone: 'warn' });
+
+    rows.push({
+      group: `At the probe $(${decTex(x0, 3)}, ${decTex(y0, 3)})$`,
+      open: true,
+      rows: [
+        { label: '\\vec F(x_0, y_0)', value: vecTex(st.F(x0, y0)) },
+        { label: '\\operatorname{curl}\\vec F', value: decTex(c, 4), note: !Number.isFinite(c) ? 'undefined here' : tiny(c) ? 'no rotation: the paddle wheel stays still' : c > 0 ? 'the paddle wheel turns counter-clockwise' : 'the paddle wheel turns clockwise' },
+        { label: '\\nabla\\cdot\\vec F', value: decTex(d, 4), note: !Number.isFinite(d) ? 'undefined here' : tiny(d) ? 'no net spreading: the ring keeps its area' : d > 0 ? 'spreading out: the ring of dots swells' : 'converging: the ring of dots shrinks' },
+      ],
+    });
+    if (curve.closed) {
+      const w = simple ? '' : 'w\\,';
+      rows.push({
+        group: "Green's theorem: the double integrals",
+        rows: [
+          { label: `\\iint_R ${w}\\operatorname{curl}\\vec F\\,dA`, value: numTex(curlInt), note: okC ? 'matches the circulation' : 'does not match the circulation' },
+          { label: `\\iint_R ${w}\\nabla\\cdot\\vec F\\,dA`, value: numTex(divInt), note: okF ? 'matches the flux out' : 'does not match the flux' },
+          !simple && { text: '$C$ crosses itself: each part of the region counts with its winding number $w = \\pm 1$.' },
+        ],
+      });
+    }
+    rows.push({
+      group: 'The curve',
+      rows: [
+        curve.closed && { label: simple ? '\\text{Area}(R)' : '\\iint w\\,dA', value: numTex(simple ? Math.abs(curve.area) : curve.area), note: simple ? undefined : 'the two lobes cancel when they run opposite ways' },
+        { label: '\\text{Length}(C)', value: numTex(curve.length) },
+      ],
+    });
     results(page.results, rows);
+
+    if (shownFor !== st) {
+      // the steps and the key depend only on the field, the curve and the toggles, not on the probe
+      shownFor = st;
+      worked(how, steps(st, { sgn, simple, ccw, curlInt, divInt, okC, okF, why }));
+      legend(page.figure, keyItems(st));
+    }
+    page.publish({
+      circulation: line.circulation,
+      fluxOut,
+      curlIntegral: curlInt,
+      divIntegral: divInt,
+      closed: curve.closed,
+      greenHolds: okC && okF,
+      probe: [x0, y0],
+      curlAtProbe: Number.isFinite(c) ? c : null,
+      divAtProbe: Number.isFinite(d) ? d : null,
+      area: curve.closed ? Math.abs(curve.area) : null,
+      length: curve.length,
+    });
+  }
+
+  /** The worked steps: P, Q → partial derivatives → the two line integrals → Green's double integrals → agreement. */
+  function steps(st, { sgn, simple, ccw, curlInt, divInt, okC, okF, why }) {
+    const { FSym, rSym, curve, line } = st;
+    const [P, Q] = FSym;
+    const out = [];
+    const pt = (n) => short(tex(n), 160) ?? '\\dots';
+    const paren = (n) => {
+      const t = pt(n);
+      return (n.type === 'bin' && (n.op === '+' || n.op === '-')) || t.startsWith('-') ? `\\left(${t}\\right)` : t;
+    };
+    out.push({ title: 'The field', tex: `P = ${pt(P)}, \\qquad Q = ${pt(Q)}` });
+
+    const Px = simplify(deriv(P, 'x'));
+    const Py = simplify(deriv(P, 'y'));
+    const Qx = simplify(deriv(Q, 'x'));
+    const Qy = simplify(deriv(Q, 'y'));
+    out.push({
+      title: 'Partial derivatives: curl and divergence',
+      tex: short(`\\begin{aligned} \\frac{\\partial Q}{\\partial x} - \\frac{\\partial P}{\\partial y} &= ${paren(Qx)} - ${paren(Py)} = ${pt(st.sym.curl)} \\\\ \\frac{\\partial P}{\\partial x} + \\frac{\\partial Q}{\\partial y} &= ${paren(Px)} + ${paren(Qy)} = ${pt(st.sym.div)} \\end{aligned}`, 900),
+      text: 'The first is $\\operatorname{curl}\\vec F$, how much $\\vec F$ turns (the paddle wheel); the second is $\\nabla\\cdot\\vec F$, how much it spreads out (the ring of dots).',
+    });
+
+    const [t0, t1] = form.texOf('T');
+    const [xr, yr] = rSym;
+    const xp = deriv(xr, 't');
+    const yp = deriv(yr, 't');
+    const Pr = subst(P, { x: xr, y: yr });
+    const Qr = subst(Q, { x: xr, y: yr });
+    const mul = (a, b) => ({ type: 'bin', op: '*', left: a, right: b });
+    const circ = short(tex(simplify({ type: 'bin', op: '+', left: mul(Pr, xp), right: mul(Qr, yp) })), 360);
+    const flux = short(tex(simplify({ type: 'bin', op: '-', left: mul(Pr, yp), right: mul(Qr, xp) })), 360);
+    const neg = st.reverse ? '-' : '';
+    const along = `x = ${pt(xr)},\\ y = ${pt(yr)},\\ ${t0} \\le t \\le ${t1}`;
+    out.push({
+      title: 'Circulation: the line integral around $C$',
+      tex: `\\begin{aligned} \\oint_C P\\,dx + Q\\,dy ${circ ? `&= ${neg}\\int_{${t0}}^{${t1}} \\left[${circ}\\right] dt \\\\ ` : ''}&= ${numTex(line.circulation)} \\end{aligned}`,
+      text: `Substitute $${along}$ and $dx = x'(t)\\,dt$, $dy = y'(t)\\,dt$.${st.reverse ? ' $C$ is reversed, hence the minus sign.' : ''}`,
+    });
+    out.push({
+      title: 'Flux out: the normal line integral',
+      tex: `\\begin{aligned} \\oint_C P\\,dy - Q\\,dx ${flux ? `&= ${neg}\\int_{${t0}}^{${t1}} \\left[${flux}\\right] dt \\\\ ` : ''}&= ${numTex(line.flux)} \\end{aligned}`,
+      text: simple && !ccw ? '$\\hat n\\,ds = \\langle dy, -dx\\rangle$ points outward for a counter-clockwise curve; $C$ runs clockwise, so the flux out is minus this.' : '$\\hat n\\,ds = \\langle dy, -dx\\rangle$, the outward normal when $C$ runs counter-clockwise.',
+    });
+    if (!curve.closed) {
+      out.push({ title: "Green's theorem needs a closed curve", text: '$C$ does not come back to its start, so it bounds no region $R$.' });
+      return out;
+    }
+    const w = simple ? '' : 'w\\,';
+    out.push({
+      title: "Green's theorem: the double integrals over $R$",
+      tex: short(`\\begin{aligned} \\iint_R ${w}${paren(st.sym.curl)}\\,dA &= ${numTex(curlInt)} \\\\ \\iint_R ${w}${paren(st.sym.div)}\\,dA &= ${numTex(divInt)} \\end{aligned}`, 900),
+      text: simple ? (sgn < 0 ? '$R$ is the region inside $C$; with $C$ clockwise each side counts with a minus sign.' : '$R$ is the region inside $C$.') : '$C$ crosses itself: each part of the region counts with its winding number $w = \\pm 1$.',
+    });
+    out.push(
+      okC && okF
+        ? { title: 'They agree', tex: `\\begin{aligned} \\oint_C \\vec F\\cdot d\\vec r &= \\iint_R ${w}\\operatorname{curl}\\vec F\\,dA \\\\ \\oint_C \\vec F\\cdot\\hat n\\,ds &= \\iint_R ${w}\\nabla\\cdot\\vec F\\,dA \\end{aligned}`, tone: 'ok' }
+        : { title: 'They do not agree', text: why() },
+    );
+    return out;
+  }
+
+  /** The figure's key. */
+  function keyItems(st) {
+    const shade = form.get('shade');
+    const motion = form.get('motion');
+    return [
+      form.get('arrows') && { color: 'blue', mark: 'arrow', text: '$\\vec F$: blue where weak, red where strong' },
+      motion === 'flow' && { color: 'ink', mark: 'dot', text: 'dots drifting along $\\vec F$' },
+      motion === 'stream' && { color: 'teal', mark: 'line', text: 'streamlines of $\\vec F$' },
+      shade === 'curl' && { color: 'blue', text: '$\\operatorname{curl}\\vec F > 0$ (counter-clockwise spin)' },
+      shade === 'curl' && { color: 'red', text: '$\\operatorname{curl}\\vec F < 0$ (clockwise)' },
+      shade === 'div' && { color: 'blue', text: '$\\nabla\\cdot\\vec F > 0$ (spreading out)' },
+      shade === 'div' && { color: 'red', text: '$\\nabla\\cdot\\vec F < 0$ (converging)' },
+      shade === 'none' && st.curve.closed && { color: 'orange', text: 'the region $R$ inside $C$' },
+      { color: 'orange', mark: 'line', text: '$C$, arrows give its direction' },
+      form.get('normals') && st.curve.closed && { color: 'purple', mark: 'arrow', text: 'outward normals $\\hat n$' },
+      { color: 'purple', text: 'paddle wheel at the probe: spins with the curl' },
+      { color: 'teal', mark: 'dot', text: 'ring of dots at the probe: swells with the divergence' },
+    ];
   }
 
   return () => {

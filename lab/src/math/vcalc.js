@@ -9,6 +9,7 @@
  *   circulation(patch, F)                        ∮ F · dr around the image of the parameter rectangle (Stokes)
  *   closedness(patch)                            { closed, edges } from comparing / collapsing the four edges
  *   enclosed(patch, g)                           ∭ g dV over the solid a closed, star-shaped patch bounds, or null
+ *   plain(node) → text                           the node as typed text that read() parses back (published results)
  */
 import { deriv, simplify, subst, fn, V } from './sym.js';
 import { gauss, gauss2, nodes } from './quad.js';
@@ -20,6 +21,47 @@ export const cross = (a, b) => [0, 1, 2].map((i) => {
   const k = (i + 2) % 3;
   return simplify(bin('-', bin('*', a[j], b[k]), bin('*', a[k], b[j])));
 });
+
+/**
+ * A node as plain typed text ("x*y^2 + sin(x)"), parenthesised only where precedence needs it, so read() gives the
+ * same value back. Used for results an exercise compares (a potential, a tangent plane).
+ */
+export function plain(node) {
+  return pl(node).s;
+}
+const numText = (v) => String(Number(v.toPrecision(10)));
+function pl(n) {
+  const wrap = (r, min) => (r.p >= min ? r.s : `(${r.s})`);
+  switch (n.type) {
+    case 'num':
+      return { s: numText(n.value), p: 5 };
+    case 'const':
+      return { s: n.name, p: 5 };
+    case 'var':
+      return { s: n.name, p: 5 };
+    case 'neg':
+      return { s: `-${wrap(pl(n.arg), 2)}`, p: 1.5 };
+    case 'fn': {
+      const a = pl(n.arg).s;
+      if (n.index) return { s: `(${a})^(1/${wrap(pl(n.index), 5)})`, p: 4 };
+      if (n.base) return { s: `ln(${a})/ln(${pl(n.base).s})`, p: 2 };
+      return { s: `${n.name}(${a})`, p: 5 };
+    }
+    case 'bin': {
+      const L = pl(n.left);
+      const R = pl(n.right);
+      if (n.op === '+' && n.right.type === 'neg') return { s: `${L.s} - ${wrap(pl(n.right.arg), 2)}`, p: 1 };
+      if (n.op === '+') return { s: `${L.s} + ${wrap(R, 1.5)}`, p: 1 };
+      if (n.op === '-') return { s: `${L.s} - ${wrap(R, 2)}`, p: 1 };
+      if (n.op === '*') return { s: `${wrap(L, 1.5)}*${wrap(R, 2)}`, p: 2 };
+      if (n.op === '/') return { s: `${wrap(L, 2)}/${wrap(R, 4)}`, p: 2 };
+      return { s: `${wrap(L, 5)}^${wrap(R, 5)}`, p: 4 };
+    }
+    default:
+      return { s: '?', p: 5 };
+  }
+}
+
 export const dotN = (a, b) => simplify(a.map((x, i) => bin('*', x, b[i])).reduce((s, t) => bin('+', s, t)));
 export const div = (F, vars = ['x', 'y', 'z']) => simplify(F.map((c, i) => deriv(c, vars[i])).reduce((s, t) => bin('+', s, t)));
 export const grad = (f, vars) => vars.map((v) => deriv(f, v));

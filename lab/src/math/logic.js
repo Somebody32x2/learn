@@ -281,6 +281,12 @@ export const MAX_VARS = 12;
 /** Value of variable j in row i (rows in standard order: all T first). */
 export const varValue = (i, j, n) => ((i >> (n - 1 - j)) & 1) === 0;
 
+/** Row i as { variable: true | false } (rows in standard order). */
+export const assignment = (i, vars) => Object.fromEntries(vars.map((name, j) => [name, varValue(i, j, vars.length)]));
+
+/** classify() as the adjective an exercise checks: 'tautology' | 'contradiction' | 'contingent'. */
+export const kindWord = (kind) => (kind === 'contingency' ? 'contingent' : kind);
+
 /**
  * Truth table of several formulas over shared variables. Every distinct subformula gets one column, in the order it
  * is evaluated (children before parents, left before right). Each column: { key, node, tex, values: Uint8Array(N),

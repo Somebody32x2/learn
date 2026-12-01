@@ -13,6 +13,8 @@
  *   f7(x, y, z, r, θ, φ, ρ)          the integrand, given every coordinate of the point
  *
  *   integrate(key, bounds, f7, { panels }) → { value, measure, average }   ∫ f dA|dV, area|volume, value / measure
+ *   slice(key, bounds, f7, u, v?) → number                                   the inner integrals at a fixed outer value
+ *                                                                            u (and middle value v in 3D), Jacobian included
  *   point(key, bounds) → (s, t, q) ∈ [0, 1]³ → [x, y, z]                    the region swept by unit parameters
  *   faces(key, bounds) → [{ key, map(s, t) → [x, y, z], edges }]            boundary pieces of a 3D region
  *   samples(key, bounds, n) → [[x, y, z], …]                                 points filling the region (for fitting)
@@ -125,6 +127,31 @@ export function integrate(key, { outer: [a, b], mid, inner }, f7, { panels } = {
     }
   }
   return { value, measure, average: measure ? value / measure : NaN };
+}
+
+/**
+ * The integrals left once the outer variable is fixed at u (and, in 3D, the middle one at v): the inner integral of
+ * f times the Jacobian, A(u) = ∫ f J dv in 2D, A(u) = ∫∫ f J dw dv or B(u, v) = ∫ f J dw in 3D.
+ */
+export function slice(key, { mid, inner }, f7, u, v, { panels } = {}) {
+  const sys = system(key);
+  const coords = COORDS[key];
+  const o = new Float64Array(8);
+  const n = panels ?? (sys.dim === 2 ? 12 : 5);
+  const term = (a, b, c) => {
+    coords(a, b, c, o);
+    const fv = f7(o[0], o[1], o[2], o[3], o[4], o[5], o[6]) * o[7];
+    return Number.isFinite(fv) ? fv : 0;
+  };
+  const line = (lo, hi, g) => {
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return 0;
+    let s = 0;
+    for (const [t, w] of nodes(lo, hi, n)) s += w * g(t);
+    return s;
+  };
+  if (sys.dim === 2) return line(...mid(u), (t) => term(u, t, 0));
+  if (v !== undefined) return line(...inner(u, v), (w) => term(u, v, w));
+  return line(...mid(u), (t) => line(...inner(u, t), (w) => term(u, t, w)));
 }
 
 /** The region as the image of the unit square (2D) or cube (3D): s sweeps the outer variable, t the middle, q the inner. */

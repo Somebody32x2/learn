@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseSet, setsUsed, regionMask, contains, setTex, simplest, size, subexpressions, regionOrder, regionsOf, regionTex,
-  regionCode, regionWords, setMask, fullMask, parseElements, evalElements, inclusionExclusion, SetError,
+  regionCode, regionWords, maskWords, setMask, fullMask, parseElements, evalElements, inclusionExclusion, SetError,
 } from '../src/math/sets.js';
 
 const mask = (src, n = 3) => regionMask(parseSet(src), n);
@@ -153,4 +153,16 @@ test('finite sets: results and inclusion–exclusion', () => {
   assert.deepEqual(ie.terms.map((t) => t.sign * t.value), [4, 3, 4, -2, -1, -2, 1]);
   assert.equal(ie.total, 7);
   assert.equal(inclusionExclusion(sets.slice(0, 2)).total, 5);
+});
+
+test('maskWords reads a set back in words', () => {
+  assert.equal(maskWords(mask("(A u B)'", 2), 2), 'the elements in neither A nor B');
+  assert.equal(maskWords(mask("A'", 2), 2), 'everything outside A');
+  assert.equal(maskWords(mask('A n (B u C)'), 3), 'the elements in all of A, B and C, or in A and B but not C, or in A and C but not B');
+  assert.equal(maskWords(mask('A ^ B', 2), 2), 'the elements in A but not B, or in B but not A');
+  assert.equal(maskWords(mask("(A n B n C)'"), 3), 'everything except the elements in all of A, B and C');
+  assert.equal(maskWords(mask('A u B u C'), 3), 'everything except the elements in none of A, B, C');
+  assert.equal(maskWords(fullMask(2), 2), 'the whole universe');
+  assert.equal(maskWords(0, 3), 'nothing: it is always empty');
+  assert.equal(maskWords(mask('B'), 3), 'all of B');
 });

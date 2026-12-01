@@ -1,23 +1,29 @@
 /**
  * Space-curve analyzer: any r(t), typed or from presets. Draws the curve with a point riding on it, the Frenet frame
- * T, N, B there, the osculating circle (and plane), and computes r′, r″ symbolically and the speed, curvature,
- * torsion, the tangential and normal parts of the acceleration, and the arc length numerically.
+ * T, N, B there, the osculating circle (and plane). Leads with the curvature at the point and what it means (the
+ * radius of the circle the curve bends like), then torsion, speed and arc length, and works it all out step by step
+ * from the learner's r(t): r′, r″ → T, N, B → κ = |r′ × r″| / |r′|³, τ → the arc-length integral.
+ *
+ * Published: t (the point's parameter), point ([x, y, z]), velocity (r′(t)), acceleration (r″(t)), speed (|r′(t)|),
+ * kappa (κ, null where r′ = 0), tau (τ, null where κ = 0 or r′ = 0), radius (1/κ, null when κ = 0 or undefined),
+ * T, N, B (unit vectors, null where undefined), aT, aN (tangential and normal acceleration), arcLength (∫ |r′| over
+ * the whole range), arcLengthToT (from the start to the point), planar (τ = 0 all along), straight (κ = 0 all along).
  */
 import { C } from '../../../lectern/src/core/stage.js';
 import { el } from '../../../lectern/src/core/dom.js';
-import { Form, Figure, FieldError, results, explain, numTex, vecTex, decTex } from '../ui.js';
+import { Form, Figure, FieldError, results, explain, worked, legend, numTex, vecTex, decTex } from '../ui.js';
 import { tex, key } from '../math/sym.js';
 import { curveOf, frenet, arcLength, oscCircle, sample, planarity } from '../math/curve.js';
 import { fitSpace } from '../figs.js';
 
 const CURVES = [
-  { label: 'Helix', values: { r: ['R cos t', 'R sin t', 'c t'], T: ['0', '4pi'] }, params: { R: 2, c: 0.5 }, t0: 2 },
-  { label: 'Circle', values: { r: ['R cos t', 'R sin t', '0'], T: ['0', '2pi'] }, params: { R: 2 }, t0: 1 },
+  { label: 'Helix (constant $\\kappa$, $\\tau$)', values: { r: ['R cos t', 'R sin t', 'c t'], T: ['0', '4pi'] }, params: { R: 2, c: 0.5 }, t0: 2 },
+  { label: 'Circle ($\\tau = 0$)', values: { r: ['R cos t', 'R sin t', '0'], T: ['0', '2pi'] }, params: { R: 2 }, t0: 1 },
+  { label: 'Line ($\\kappa = 0$)', values: { r: ['1 + 2t', '-1 + t', '1 - t'], T: ['-1', '1.5'] }, t0: 0.3 },
   { label: 'Twisted cubic', values: { r: ['t', 't^2', 't^3'], T: ['-1.3', '1.3'] }, t0: 0.4 },
   { label: 'Viviani\u2019s curve', values: { r: ['a (1 + cos t)', 'a sin t', '2a sin(t/2)'], T: ['-2pi', '2pi'] }, params: { a: 1 }, t0: 1.5 },
   { label: 'Torus knot', values: { r: ['(2 + cos(3t)) cos(2t)', '(2 + cos(3t)) sin(2t)', 'sin(3t)'], T: ['0', '2pi'] }, t0: 0.5 },
   { label: 'Conical spiral', values: { r: ['t cos(k t)', 't sin(k t)', 't'], T: ['0', '3'] }, params: { k: 6 }, t0: 1.5 },
-  { label: 'Line', values: { r: ['1 + 2t', '-1 + t', '1 - t'], T: ['-1', '1.5'] }, t0: 0.3 },
 ];
 
 const vecNodesTex = (ns) => `\\left\\langle ${ns.map(tex).join(',\\; ')} \\right\\rangle`;
@@ -25,6 +31,8 @@ const short = (t, max = 420) => (t.length <= max ? t : null);
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const scale = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
 const norm = (a) => Math.hypot(a[0], a[1], a[2]);
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const dec = (x) => decTex(x, 4);
 const PLAY_SECONDS = 9;
 
 export function render(page) {
@@ -38,18 +46,22 @@ export function render(page) {
     },
   });
   const fig = new Figure(page.figure, { label: 'The curve, its moving frame and osculating circle' });
+  const how = el('div', { class: 'lab-how' });
+  page.results.after(how);
 
   let pendingT = CURVES[0].t0;
-  form.section('Curve $\\vec r(t)$');
+  form.section('Curve');
   form.presets(
     'Presets',
     CURVES.map((c) => ({ ...c, onPick: () => (pendingT = c.t0) })),
   );
   form.vector('r', { label: '$\\vec r(t) = \\langle x, y, z \\rangle$', vars: ['t'], names: ['$x(t)$', '$y(t)$', '$z(t)$'], value: CURVES[0].values.r, reserved: ['x', 'y', 'z'] });
-  form.range('T', { label: '$t$ from … to …', value: CURVES[0].values.T });
+  form.hint('Each of $x, y, z$ in terms of $t$, like “R cos t”. Other letters ($R$, $c$) become sliders.');
+  form.range('T', { label: '$t$ runs from … to …', value: CURVES[0].values.T });
+  form.hint('Numbers or expressions: “0”, “4pi”.');
 
   form.section('Point on the curve');
-  const tField = form.slider('t0', { label: '$t$', min: 0, max: 4 * Math.PI, step: 0.01, value: pendingT });
+  const tField = form.slider('t0', { label: 'The point is at $t =$', min: 0, max: 4 * Math.PI, step: 0.01, value: pendingT });
   const playBtn = el('button', { type: 'button', class: 'lab-chip', 'aria-pressed': 'false', text: 'Play' });
   form.host.append(el('div', { class: 'lab-chips' }, playBtn));
 
@@ -61,15 +73,16 @@ export function render(page) {
   form.toggle('shadow', { label: 'Shadow on the $xy$-plane' });
 
   explain(page.notes, [
-    ['The moving frame', "At each point $\\mathbf T = \\vec r\\,'/|\\vec r\\,'|$ points along the curve (orange), $\\mathbf N = \\mathbf T'/|\\mathbf T'|$ points the way it bends (teal) and $\\mathbf B = \\mathbf T\\times\\mathbf N$ (purple) is normal to the osculating plane, the plane the curve is momentarily turning in. Drag $t$ or press Play and watch the frame twist."],
-    ['Curvature and torsion', "$\\kappa = |\\vec r\\,'\\times\\vec r\\,''|/|\\vec r\\,'|^3$ is how sharply the curve bends: the osculating circle, radius $1/\\kappa$, hugs it best at that point. $\\tau = (\\vec r\\,'\\times\\vec r\\,'')\\cdot\\vec r\\,'''/|\\vec r\\,'\\times\\vec r\\,''|^2$ is how fast the osculating plane turns about $\\mathbf T$; it is $0$ for a curve in a plane. A helix $\\langle R\\cos t, R\\sin t, ct\\rangle$ has both constant: $\\kappa = R/(R^2+c^2)$, $\\tau = c/(R^2+c^2)$."],
-    ['Things to try', "Set $c = 0$ in the helix: it flattens into a circle and $\\tau$ drops to $0$. Type $\\langle \\cos 2t, \\sin 2t, 2t\\rangle$: twice the speed, yet the same $\\kappa$ and $\\tau$ at the same point, since both depend only on the shape. On the line, $\\vec r\\,''$ is parallel to $\\vec r\\,'$, so $\\kappa = 0$ and there is no $\\mathbf N$, $\\mathbf B$ or circle."],
+    ['What you see', 'At the black point the frame rides along: $\\mathbf T$ along the curve, $\\mathbf N$ the way it bends, $\\mathbf B$ square to both. The teal circle is the circle the curve bends like there; its radius is $1/\\kappa$.'],
+    ['Try', 'Press **Play** on the helix: $\\kappa$ and $\\tau$ never change. Drag the $c$ slider to $0$: the helix flattens into a circle and $\\tau$ drops to $0$.'],
+    ['Also try', 'Type $\\langle \\cos 2t, \\sin 2t, 2t\\rangle$: twice the speed, yet the same $\\kappa$ and $\\tau$, since both depend only on the shape. Pick **Line**: $\\kappa = 0$, so there is no $\\mathbf N$, $\\mathbf B$ or circle.'],
   ]);
 
   // ---- play ----
   let raf = 0;
   let last = 0;
   let range = null;
+  let state = null;
   const stop = () => {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
@@ -102,7 +115,6 @@ export function render(page) {
   // ---- compute ----
   let cache = { key: null, curve: null };
   let shapeCache = { key: null };
-  let state = null;
   let reported = 0;
 
   form.fire();
@@ -112,7 +124,10 @@ export function render(page) {
       state = compute();
     } catch (err) {
       if (!(err instanceof FieldError)) console.error(err);
-      results(page.results, [{ text: err instanceof FieldError ? err.message : `Can't compute this: ${err.message}`, tone: 'bad' }]);
+      const msg = err instanceof FieldError ? err.message : `Can't compute this: ${err.message}`;
+      results(page.results, [{ text: msg, tone: 'bad' }]);
+      how.replaceChildren();
+      page.publish({ error: msg });
       return;
     }
     draw(state);
@@ -222,48 +237,151 @@ export function render(page) {
       sp.point(p, { color: C.ink, r: 8 });
       return { spaces: [sp] };
     });
+    if (raf) return; // the key doesn't change while playing
+    const frame = form.get('frame') && f.T;
+    legend(page.figure, [
+      { color: 'blue', mark: 'line', text: 'the curve $\\vec r(t)$' },
+      { color: 'ink', mark: 'dot', text: 'the point (slider $t$)' },
+      frame && { color: 'orange', mark: 'arrow', text: '$\\mathbf T$, unit tangent' },
+      frame && f.N && { color: 'teal', mark: 'arrow', text: '$\\mathbf N$, the way it bends' },
+      frame && f.B && { color: 'purple', mark: 'arrow', text: '$\\mathbf B = \\mathbf T\\times\\mathbf N$' },
+      form.get('circle') && f.center && { color: 'teal', mark: 'line', text: 'osculating circle, radius $1/\\kappa$, and its centre' },
+      form.get('plane') && f.N && { color: 'teal', text: 'osculating plane' },
+      form.get('va') && !f.singular && { color: 'red', mark: 'arrow', text: "velocity $\\vec r\\,'$" },
+      form.get('va') && !f.singular && { color: 'green', mark: 'arrow', text: "acceleration $\\vec r\\,''$" },
+      form.get('shadow') && { color: 'muted', mark: 'line', text: 'shadow on the $xy$-plane' },
+    ]);
   }
 
-  function report({ nodes, T, t0, f, s, shape }) {
+  function report(st) {
+    const { T, t0, f, s, shape } = st;
+    const [a, b] = form.texOf('T');
+    const at = `at $t = ${dec(t0)}$`;
     const rows = [];
-    const d1 = short(vecNodesTex(nodes.d1));
-    const d2 = short(vecNodesTex(nodes.d2));
-    if (d1) rows.push({ label: "\\vec r\\,'(t)", value: d1 });
-    if (d2) rows.push({ label: "\\vec r\\,''(t)", value: d2 });
-    if (!d1 || !d2) rows.push({ text: 'The derivatives are too long to show; they are still used exactly for the numbers below.' });
-
-    rows.push({ head: `At $t = ${decTex(t0, 4)}$` });
     if (!f.finite) {
       rows.push({ text: 'The curve is not defined here (or one of its derivatives is not). Move $t$ or change the range.', tone: 'bad' });
-      results(page.results, rows);
-      return;
-    }
-    rows.push({ label: '\\vec r(t)', value: vecTex(f.p) });
-    rows.push({ label: "\\vec r\\,'(t)", value: vecTex(f.v) });
-    rows.push({ label: "\\vec r\\,''(t)", value: vecTex(f.a) });
-    rows.push({ label: "|\\vec r\\,'(t)|", value: numTex(f.speed), note: 'speed' });
-    if (f.singular) {
-      rows.push({ text: "$\\vec r\\,'(t) = \\vec 0$: the point stops here (a cusp or a turnaround), so $\\mathbf T$, $\\kappa$ and $\\tau$ are undefined.", tone: 'warn' });
+    } else if (f.singular) {
+      rows.push({ label: '\\kappa', value: '\\text{undefined}', big: true, note: `${at}, $\\vec r\\,'(t) = \\vec 0$: the point stops (a cusp or a turnaround), so $\\mathbf T$, $\\kappa$ and $\\tau$ are undefined` });
     } else {
-      rows.push({ label: '\\kappa', value: numTex(f.kappa), big: true, note: f.straight ? '' : `radius of curvature $1/\\kappa \\approx ${decTex(f.radius, 5)}$` });
-      rows.push({ label: '\\tau', value: f.straight ? '\\text{undefined}' : numTex(f.tau), big: true, note: f.straight ? "$\\vec r\\,' \\parallel \\vec r\\,''$, so there is no osculating plane to twist" : f.tau > 1e-9 ? 'twisting like a right-handed screw' : f.tau < -1e-9 ? 'twisting like a left-handed screw' : 'not twisting here' });
-      rows.push({ label: '\\mathbf T', value: vecTex(f.T) });
-      if (f.N) {
-        rows.push({ label: '\\mathbf N', value: vecTex(f.N) });
-        rows.push({ label: '\\mathbf B', value: vecTex(f.B) });
-      } else rows.push({ text: "Here $\\vec r\\,''$ is parallel to $\\vec r\\,'$ (or zero): the curve is not bending, so $\\kappa = 0$ and $\\mathbf N$, $\\mathbf B$ are undefined." });
-      rows.push({ label: 'a_T = \\tfrac{d}{dt}|\\vec r\\,\'|', value: numTex(f.aT), note: 'speeding up (+) or slowing down (−)' });
-      rows.push({ label: 'a_N = \\kappa\\,|\\vec r\\,\'|^2', value: numTex(f.aN), note: 'turning' });
+      rows.push({
+        label: '\\kappa',
+        value: numTex(f.kappa),
+        big: true,
+        note: f.straight ? `${at}: not bending at all, straight like a line` : `${at}: the curve bends like a circle of radius $1/\\kappa \\approx ${decTex(f.radius, 5)}$ (the teal circle); larger $\\kappa$, sharper bend`,
+      });
+      rows.push({
+        label: '\\tau',
+        value: f.straight ? '\\text{undefined}' : numTex(f.tau),
+        note: f.straight ? "$\\vec r\\,' \\parallel \\vec r\\,''$: there is no osculating plane to twist" : Math.abs(f.tau) <= 1e-9 ? 'not twisting here: momentarily stays in its osculating plane' : `twisting out of its plane like a ${f.tau > 0 ? 'right' : 'left'}-handed screw`,
+      });
+      rows.push({ label: "|\\vec r\\,'(t)|", value: numTex(f.speed), note: 'speed' });
     }
-
-    rows.push({ head: 'Arc length' });
-    const [a, b] = form.texOf('T');
-    rows.push({ label: `s = \\int_{${a}}^{t} |\\vec r\\,'(u)|\\,du`, value: numTex(s), note: `from $t = ${a}$ to the point` });
-    rows.push({ label: `\\int_{${a}}^{${b}} |\\vec r\\,'(t)|\\,dt`, value: numTex(shape.total), note: 'the whole curve drawn' });
-
+    rows.push({ label: `s = \\int_{${a}}^{${dec(t0)}} |\\vec r\\,'(u)|\\,du`, value: numTex(s), note: 'arc length from the start to the point' });
+    rows.push({ label: `L = \\int_{${a}}^{${b}} |\\vec r\\,'(t)|\\,dt`, value: numTex(shape.total), note: 'length of the whole curve drawn' });
     if (shape.flat.line) rows.push({ text: 'The curvature is $0$ all along: this is (a piece of) a straight line.', tone: 'ok' });
     else if (shape.flat.plane) rows.push({ text: 'The torsion is $0$ wherever it is defined: the curve lies in one plane, and $\\mathbf B$ stays perpendicular to it.', tone: 'ok' });
+
+    if (f.finite) {
+      const frame = [{ label: '\\vec r(t)', value: vecTex(f.p) }];
+      if (f.T) frame.push({ label: '\\mathbf T', value: vecTex(f.T) });
+      if (f.N) frame.push({ label: '\\mathbf N', value: vecTex(f.N) }, { label: '\\mathbf B', value: vecTex(f.B) });
+      else if (f.T) frame.push({ text: "$\\vec r\\,''$ is parallel to $\\vec r\\,'$ (or zero) here, so $\\mathbf N$ and $\\mathbf B$ are undefined." });
+      rows.push({ group: 'Frame at the point', rows: frame });
+      if (!f.singular) {
+        rows.push({
+          group: 'Acceleration, split along $\\mathbf T$ and $\\mathbf N$',
+          rows: [
+            { label: "a_T = \\tfrac{d}{dt}|\\vec r\\,'|", value: numTex(f.aT), note: 'speeding up (+) or slowing down (−)' },
+            { label: "a_N = \\kappa\\,|\\vec r\\,'|^2", value: numTex(f.aN), note: 'turning' },
+          ],
+        });
+      }
+    }
     results(page.results, rows);
+    explainWork(st);
+    publish(st);
+  }
+
+  function explainWork({ nodes, T, t0, f, s, shape }) {
+    const [a, b] = form.texOf('T');
+    const d1 = short(vecNodesTex(nodes.d1));
+    const d2 = short(vecNodesTex(nodes.d2));
+    const d3 = short(vecNodesTex(nodes.d3));
+    const tt = dec(t0);
+    if (!f.finite) {
+      how.replaceChildren();
+      return;
+    }
+    const steps = [
+      {
+        title: 'Differentiate $\\vec r(t)$ twice (three times for $\\tau$)',
+        tex: d1 && d2 ? `\\begin{aligned} \\vec r\\,'(t) &= ${d1} \\\\ \\vec r\\,''(t) &= ${d2}${d3 ? ` \\\\ \\vec r\\,'''(t) &= ${d3}` : ''} \\end{aligned}` : null,
+        text: d1 && d2 ? null : 'Too long to show here; the numbers below use them exactly.',
+      },
+      {
+        title: `At the point, $t = ${tt}$`,
+        tex: `\\begin{aligned} \\vec r\\,'(${tt}) &= ${vecTex(f.v)} \\\\ \\vec r\\,''(${tt}) &= ${vecTex(f.a)} \\\\ |\\vec r\\,'| &= ${dec(f.speed)} \\end{aligned}`,
+      },
+    ];
+    if (f.singular) {
+      steps.push({ title: 'The speed is $0$ here', text: '$\\mathbf T = \\vec r\\,\'/|\\vec r\\,\'|$ divides by zero, so the frame, $\\kappa$ and $\\tau$ are undefined at this point.' });
+    } else {
+      const cn = norm(f.vxa);
+      steps.push({
+        title: "Unit tangent: $\\mathbf T = \\vec r\\,'/|\\vec r\\,'|$",
+        tex: `\\mathbf T = \\frac{${vecTex(f.v)}}{${dec(f.speed)}} = ${vecTex(f.T)}`,
+      });
+      steps.push({
+        title: "The cross product $\\vec r\\,'\\times\\vec r\\,''$ gives $\\mathbf B$; then $\\mathbf N = \\mathbf B\\times\\mathbf T$",
+        tex: f.straight
+          ? `\\vec r\\,'\\times\\vec r\\,'' = ${vecTex(f.vxa)} = \\vec 0`
+          : `\\begin{aligned} \\vec r\\,'\\times\\vec r\\,'' &= ${vecTex(f.vxa)} \\\\ \\mathbf B &= \\frac{\\vec r\\,'\\times\\vec r\\,''}{|\\vec r\\,'\\times\\vec r\\,''|} = ${vecTex(f.B)} \\\\ \\mathbf N &= \\mathbf B\\times\\mathbf T = ${vecTex(f.N)} \\end{aligned}`,
+        text: f.straight ? 'Zero: $\\vec r\\,\'$ and $\\vec r\\,\'\'$ are parallel, so the curve is not bending and $\\mathbf N$, $\\mathbf B$ are undefined.' : null,
+      });
+      steps.push({
+        title: "Curvature: $\\kappa = |\\vec r\\,'\\times\\vec r\\,''| \\,/\\, |\\vec r\\,'|^3$",
+        tex: `\\kappa = \\frac{${dec(cn)}}{${dec(f.speed)}^3} = ${dec(f.kappa)}${f.straight ? '' : `,\\qquad \\frac{1}{\\kappa} = ${dec(f.radius)}`}`,
+        tone: 'ok',
+      });
+      if (!f.straight) {
+        steps.push({
+          title: "Torsion: $\\tau = (\\vec r\\,'\\times\\vec r\\,'')\\cdot\\vec r\\,''' \\,/\\, |\\vec r\\,'\\times\\vec r\\,''|^2$",
+          tex: `\\tau = \\frac{${vecTex(f.vxa)}\\cdot ${vecTex(f.j)}}{${dec(cn)}^2} = \\frac{${dec(dot(f.vxa, f.j))}}{${dec(cn * cn)}} = ${dec(f.tau)}`,
+          tone: 'ok',
+        });
+      }
+    }
+    steps.push({
+      title: "Arc length: add up the speed, $\\int |\\vec r\\,'(t)|\\,dt$",
+      tex: `\\begin{aligned} \\int_{${a}}^{${tt}} |\\vec r\\,'(t)|\\,dt &= ${dec(s)} && \\text{to the point} \\\\ \\int_{${a}}^{${b}} |\\vec r\\,'(t)|\\,dt &= ${dec(shape.total)} && \\text{the whole curve} \\end{aligned}`,
+      text: 'Worked out numerically (Gauss\u2013Legendre); the speed rarely has a neat antiderivative.',
+      tone: 'ok',
+    });
+    worked(how, steps);
+  }
+
+  function publish({ t0, f, s, shape }) {
+    const ok = f.finite && !f.singular;
+    const num = (x) => (Number.isFinite(x) ? x : null);
+    page.publish({
+      t: t0,
+      point: f.finite ? f.p : null,
+      velocity: f.finite ? f.v : null,
+      acceleration: f.finite ? f.a : null,
+      speed: num(f.speed),
+      kappa: ok ? f.kappa : null,
+      tau: ok && !f.straight ? f.tau : null,
+      radius: ok && !f.straight ? f.radius : null,
+      T: f.T,
+      N: f.N,
+      B: f.B,
+      aT: num(f.aT),
+      aN: num(f.aN),
+      arcLength: shape.total,
+      arcLengthToT: s,
+      planar: shape.flat.plane || shape.flat.line,
+      straight: shape.flat.line,
+    });
   }
 
   return () => {

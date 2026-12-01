@@ -3,13 +3,22 @@
  * is typed as cos θ, −sin θ, sin θ, cos θ) or a preset. The figure shows the grid carried by A, the basis vectors
  * and their images (the columns), the unit square becoming a parallelogram of signed area det A (red once the
  * orientation flips), the real eigen-directions (lines the map keeps), and optionally the unit circle becoming the
- * singular-value ellipse. Play animates the map from I to A.
+ * singular-value ellipse. Play animates the map from I to A. The results lead with what the map does in words
+ * (rotation by θ, shear, reflection, …), then det A and the eigenvalues; the worked panel goes the lecture's way:
+ * det and trace, the characteristic polynomial, its discriminant, the eigenvalues and (A − λI)v = 0.
+ *
+ * Published: kind (classify2's name: 'rotation', 'reflection', 'shear', 'stretch', 'spiral', 'projection',
+ * 'scaling', 'identity', …), det, trace, eigenKind ('distinct' | 'repeated' | 'scalar' | 'complex'), eigenvalues
+ * (real eigenvalues largest first, a repeated one twice; null when complex), eigenRe, eigenIm (the complex pair
+ * re ± im·i, else null), eigenvectors (real eigen-directions, one [x, y] per eigenvalue), angle (degrees, for
+ * rotations, reflections (the mirror line) and spirals, else null), invertible, rank, matrix ([[a, b], [c, d]]),
+ * singularValues ([σ1, σ2]), error (message when an entry doesn't parse).
  */
 import { C } from '../../../lectern/src/core/stage.js';
 import { el } from '../../../lectern/src/core/dom.js';
 import { texNum } from '../../../lectern/src/core/calc.js';
 import { soft } from '../../../lectern/src/viz/shapes.js';
-import { Form, Figure, FieldError, results, explain, numTex } from '../ui.js';
+import { Form, Figure, FieldError, results, explain, worked, legend, numTex, useCss } from '../ui.js';
 import { simplify, tex } from '../math/sym.js';
 import { det2, trace2, eigen2, inverse2, svd2, classify2, apply2 } from '../math/eigen2.js';
 import { niceStep } from '../figs.js';
@@ -57,8 +66,7 @@ function cplx(x, y) {
 }
 
 export function render(page) {
-  const css = el('link', { rel: 'stylesheet', href: 'css/linmap.css' });
-  document.head.append(css);
+  useCss('../../css/linmap.css', import.meta.url);
 
   const form = new Form(page.controls, {
     onChange: update,
@@ -73,6 +81,8 @@ export function render(page) {
   const playBtn = el('button', { type: 'button', class: 'lab-chip linmap-play', text: 'Play the map' });
   const status = el('span', { class: 'linmap-status', 'aria-live': 'polite' });
   page.figure.append(el('div', { class: 'linmap-bar' }, playBtn, status));
+  const how = el('div', { class: 'linmap-how' });
+  page.results.after(how);
   playBtn.addEventListener('click', () => play());
 
   let autoplay = false;
@@ -83,7 +93,7 @@ export function render(page) {
   );
   form.vector('r1', { label: 'Row 1', names: ['$a_{11}$', '$a_{12}$'], value: PRESETS[0].values.r1 });
   form.vector('r2', { label: 'Row 2', names: ['$a_{21}$', '$a_{22}$'], value: PRESETS[0].values.r2 });
-  form.hint('Entries can be expressions: $\\cos\\theta$, $\\sqrt 2/2$, $1/3$. Any other letter becomes a slider.');
+  form.hint('Type each entry as a number or an expression: "1/2", "sqrt(2)/2", "cos theta". Any other letter (like $k$ in "1, k") becomes a slider.');
 
   form.section('Show');
   form.toggle('square', { label: 'Unit square $\\to$ parallelogram (area $\\det A$)', value: true });
@@ -91,9 +101,8 @@ export function render(page) {
   form.toggle('circle', { label: 'Unit circle $\\to$ ellipse (singular values)' });
 
   explain(page.notes, [
-    ['Columns are images', 'The first column of $A$ is where $\\mathbf e_1$ lands, the second is where $\\mathbf e_2$ lands, and the grid follows: lines stay lines, parallel stays parallel, the origin stays put. Press Play to watch the plane move from $I$ to $A$.'],
-    ['Area and orientation', 'The unit square becomes the parallelogram spanned by the columns. Its area is $|\\det A|$; when $\\det A < 0$ the square turns red because the map flips the plane over (going round $\\mathbf e_1 \\to \\mathbf e_2$ turns from counterclockwise to clockwise). When $\\det A = 0$ the square is flattened and $A$ has no inverse.'],
-    ['Eigenvectors and the ellipse', 'An eigen-direction is a line through 0 that the map keeps: vectors on it are only scaled, by $\\lambda$. They are roots of $\\lambda^2 - (\\operatorname{tr} A)\\lambda + \\det A$, so a negative discriminant means no real direction survives and the map turns everything (complex $\\lambda$). The unit circle always becomes an ellipse whose semi-axes are the singular values $\\sigma_1 \\ge \\sigma_2$.'],
+    ['What you see', 'The grid after the map: the columns of $A$ are where $\\mathbf e_1$ and $\\mathbf e_2$ land, and the rest of the plane follows. The unit square becomes a parallelogram of area $|\\det A|$; the teal lines are the eigen-directions, the lines $A$ keeps.'],
+    ['Try', 'Pick **Rotation** (by $\\theta$) and drag the $\\theta$ slider: $\\det A$ stays $1$ and the teal lines vanish (complex $\\lambda$). Then pick **Shear** and slide $k$: one eigen-direction only. Press **Play the map** to watch $I$ turn into $A$.'],
   ]);
 
   let scene = null; // what play() animates
@@ -107,10 +116,15 @@ export function render(page) {
     } catch (err) {
       last = null;
       if (!(err instanceof FieldError)) console.error(err);
-      results(page.results, [{ text: err instanceof FieldError ? err.message : `Can't compute this: ${err.message}`, tone: 'bad' }]);
+      const msg = err instanceof FieldError ? err.message : `Can't compute this: ${err.message}`;
+      results(page.results, [{ text: msg, tone: 'bad' }]);
+      how.replaceChildren();
+      page.publish({ error: msg });
       return;
     }
     report(last);
+    steps(last);
+    publish(last);
     if (autoplay) {
       autoplay = false;
       play();
@@ -142,6 +156,17 @@ export function render(page) {
     for (const [x, y] of pts) half = Math.max(half, (1.22 * Math.abs(x)) / ASPECT, 1.22 * Math.abs(y));
     const step = niceStep(2 * half, 5);
     const range = [-half * ASPECT, half * ASPECT, -half, half];
+
+    const flips = det < -1e-9;
+    legend(page.figure, [
+      { color: 'muted', mark: 'line', text: 'The grid carried by $A$ (dotted: the grid before)' },
+      { color: 'faint', mark: 'arrow', text: '$\\mathbf e_1, \\mathbf e_2$ before the map' },
+      { color: 'ink', mark: 'arrow', text: '$A\\mathbf e_1, A\\mathbf e_2$: the columns of $A$' },
+      showSquare && { color: flips ? 'red' : 'blue', mark: 'swatch', text: Math.abs(det) < 1e-9 ? 'The unit square, flattened: area $0$' : `The unit square's image: area $|\\det A| = ${t(Math.abs(det))}$${flips ? ', red because the map flips the plane over' : ''}` },
+      showEig && realDirs.length && { color: 'teal', mark: 'line', text: 'Eigen-directions: lines $A$ keeps, each vector on one scaled by its $\\lambda$' },
+      showEig && !realDirs.length && eig.kind === 'complex' && { color: 'teal', mark: 'line', text: 'No eigen-directions: every line is turned (complex $\\lambda$)' },
+      showCircle && { color: 'purple', mark: 'line', text: 'The unit circle and its image, an ellipse with semi-axes $\\sigma_1, \\sigma_2$' },
+    ]);
 
     const token = ++run;
     fig.build((s) => {
@@ -217,65 +242,103 @@ export function render(page) {
     }
   }
 
+  function publish({ A, det, tr, eig, svd, kind }) {
+    const real = eig.kind === 'distinct' ? eig.values : eig.kind === 'complex' ? null : [eig.values[0], eig.values[0]];
+    const angle = 'angle' in kind ? (kind.angle * 180) / Math.PI : null;
+    page.publish({
+      kind: kind.kind,
+      det,
+      trace: tr,
+      eigenKind: eig.kind,
+      eigenvalues: real,
+      eigenRe: eig.kind === 'complex' ? eig.values[0].re : null,
+      eigenIm: eig.kind === 'complex' ? eig.values[0].im : null,
+      eigenvectors: eig.kind === 'complex' ? [] : eig.vectors,
+      angle,
+      invertible: kind.invertible,
+      rank: kind.rank,
+      matrix: A,
+      singularValues: svd.values,
+    });
+  }
+
   function report(st) {
-    const { A, det, tr, eig, inv, svd, kind } = st;
+    const { det, tr, eig, inv, svd, kind, A } = st;
     const rows = [];
-    rows.push({ label: 'A', value: matTex(A) });
     const sym = st.hasParams ? symbolic(st.nodes) : null;
+    rows.push({ label: '\\text{What } A \\text{ does}', value: kindName(kind), big: true, note: describe(kind) });
     rows.push({
       label: '\\det A',
-      value: (sym ? `${sym.det} = ` : '') + numTex(det),
-      big: true,
-      note: Math.abs(det) < 1e-9 ? 'area collapses to 0: no inverse' : det < 0 ? 'negative: areas scale by $|\\det A|$ and the orientation flips' : 'areas scale by this factor',
+      value: (sym && sym.det !== numTex(det) ? `${sym.det} = ` : '') + numTex(det),
+      note: Math.abs(det) < 1e-9 ? 'area collapses to $0$: the plane is flattened and $A$ has no inverse' : det < 0 ? `negative: areas scale by $${t(-det)}$ and the plane is flipped over` : near(det, 1) ? 'areas are kept' : `areas scale by $${t(det)}$`,
     });
-    rows.push({ label: '\\operatorname{tr} A', value: (sym ? `${sym.tr} = ` : '') + numTex(tr) });
-    rows.push({ label: 'p(\\lambda)', value: `\\lambda^2${term(-tr, '\\lambda')}${term(det)}`, note: '$\\det(A - \\lambda I) = \\lambda^2 - (\\operatorname{tr}A)\\lambda + \\det A$' });
-
-    rows.push({ head: 'Eigenvalues and eigenvectors' });
-    const disc = tr * tr - 4 * det;
-    rows.push({ label: '\\Delta = (\\operatorname{tr}A)^2 - 4\\det A', value: numTex(eig.kind === 'repeated' || eig.kind === 'scalar' ? 0 : disc), note: eig.kind === 'complex' ? 'negative: complex eigenvalues' : eig.kind === 'distinct' ? 'positive: two real eigenvalues' : 'zero: one repeated eigenvalue' });
     if (eig.kind === 'distinct') {
-      eig.values.forEach((l, i) => {
-        rows.push({ label: `\\lambda_${i + 1}`, value: numTex(l), note: l < 0 ? 'negative: vectors on this line flip' : Math.abs(l) < 1e-9 ? 'zero: this line is crushed to $\\mathbf 0$' : '' });
-        rows.push({ label: `\\mathbf v_${i + 1}`, value: colTex(eig.vectors[i]), note: `$A\\mathbf v_${i + 1} = ${t(eig.values[i])}\\,\\mathbf v_${i + 1}$` });
-      });
-      if (!(kind.kind === 'stretch' && kind.orthogonal) && Math.abs(dotN(eig.vectors)) < 1e-9 && eig.vectors.length === 2) rows.push({ text: 'The eigen-directions are perpendicular.' });
+      rows.push({ label: '\\lambda_1,\\ \\lambda_2', value: `${numTex(eig.values[0])},\\ \\ ${numTex(eig.values[1])}`, note: lambdaNote(eig.values) });
+      eig.values.forEach((l, i) => rows.push({ label: `\\mathbf v_${i + 1}`, value: colTex(eig.vectors[i]), note: `$A\\mathbf v_${i + 1} = ${t(l)}\\,\\mathbf v_${i + 1}$: the line through $\\mathbf v_${i + 1}$ is kept${l < 0 ? ' and flipped' : Math.abs(l) < 1e-9 ? ' but crushed to $\\mathbf 0$' : ''}` }));
     } else if (eig.kind === 'repeated') {
-      rows.push({ label: '\\lambda', value: `${numTex(eig.values[0])} \\ (\\text{twice})` });
+      rows.push({ label: '\\lambda', value: `${numTex(eig.values[0])} \\ (\\text{twice})`, note: 'a double eigenvalue with only one eigen-direction: $A$ is defective (not diagonalizable)' });
       rows.push({ label: '\\mathbf v', value: colTex(eig.vectors[0]) });
-      rows.push({ text: 'Only one eigen-direction for a double eigenvalue: $A$ is defective, so it cannot be diagonalized (it is a shear in disguise).' });
     } else if (eig.kind === 'scalar') {
-      rows.push({ label: '\\lambda', value: `${numTex(eig.values[0])} \\ (\\text{twice})` });
-      rows.push({ text: `$A = ${t(eig.values[0])}I$: every nonzero vector is an eigenvector.` });
+      rows.push({ label: '\\lambda', value: `${numTex(eig.values[0])} \\ (\\text{twice})`, note: `$A = ${t(eig.values[0])}I$: every nonzero vector is an eigenvector` });
     } else {
       const [{ re, im }] = eig.values;
-      const { re: vr, im: vi } = eig.vector;
-      rows.push({ label: '\\lambda', value: `${re && Math.abs(re) > 1e-12 ? t(re) : ''} \\pm ${near(im, 1) ? '' : t(im)}\\,i` });
-      rows.push({ label: `\\mathbf v \\ (\\lambda = ${cplx(re, im)})`, value: `\\begin{bmatrix} ${cplx(vr[0], vi[0])} \\\\ ${cplx(vr[1], vi[1])} \\end{bmatrix}`, note: 'the other eigenvector is its complex conjugate' });
-      rows.push({ label: '|\\lambda| = \\sqrt{\\det A}', value: numTex(eig.modulus), note: eig.modulus > 1 + 1e-9 ? 'points spiral outward' : eig.modulus < 1 - 1e-9 ? 'points spiral inward' : 'points move around ellipses' });
-      rows.push({ label: '\\arg\\lambda', value: `${numTex(eig.angle)} \\ (${deg(eig.angle)})`, note: 'how far the map turns, on average, per application' });
-      rows.push({ text: 'No real eigenvector: every line through 0 is turned off itself.' });
+      rows.push({ label: '\\lambda', value: `${Math.abs(re) > 1e-12 ? t(re) : ''} \\pm ${near(im, 1) ? '' : t(im)}\\,i`, note: `complex: no real eigen-direction, every line is turned by about $${deg(eig.angle)}$ and scaled by $|\\lambda| = ${t(eig.modulus)}$` });
     }
+    rows.push({ label: '\\operatorname{tr} A', value: (sym && sym.tr !== numTex(tr) ? `${sym.tr} = ` : '') + numTex(tr), note: 'the sum of the eigenvalues' });
 
-    rows.push({ head: 'What kind of map' });
-    rows.push({ text: describe(kind) });
-    rows.push({ label: '\\text{Invertible}', value: kind.invertible ? '\\text{yes}' : `\\text{no (rank ${kind.rank})}`, tone: kind.invertible ? 'ok' : 'bad' });
-    if (inv) rows.push({ label: 'A^{-1}', value: `\\dfrac{1}{${t(det)}}\\begin{bmatrix} ${t(A[1][1])} & ${t(-A[0][1])} \\\\ ${t(-A[1][0])} & ${t(A[0][0])} \\end{bmatrix} = ${matTex(inv)}` });
-
-    rows.push({ head: 'Singular values' });
-    rows.push({ label: '\\sigma_1, \\sigma_2', value: `${numTex(svd.values[0])},\\ \\ ${numTex(svd.values[1])}`, note: 'semi-axes of the ellipse the unit circle becomes; $\\sigma_1\\sigma_2 = |\\det A|$' });
-    if (svd.values[1] > 1e-9) rows.push({ label: '\\sigma_1/\\sigma_2', value: numTex(svd.values[0] / svd.values[1], { exact: false }), note: 'condition number: how unevenly $A$ stretches' });
+    const invRows = [{ label: '\\text{Invertible}', value: kind.invertible ? '\\text{yes}' : `\\text{no (rank ${kind.rank})}`, tone: kind.invertible ? 'ok' : 'bad' }];
+    if (inv) invRows.push({ label: 'A^{-1}', value: `\\dfrac{1}{${t(det)}}\\begin{bmatrix} ${t(A[1][1])} & ${t(-A[0][1])} \\\\ ${t(-A[1][0])} & ${t(A[0][0])} \\end{bmatrix} = ${matTex(inv)}`, note: 'swap the diagonal, negate the other two, divide by $\\det A$' });
+    rows.push({ group: 'Inverse', rows: invRows });
+    if (eig.kind === 'complex') {
+      const { re: vr, im: vi } = eig.vector;
+      const [{ re, im }] = eig.values;
+      rows.push({ group: 'Complex eigenvector', rows: [{ label: `\\mathbf v \\ (\\lambda = ${cplx(re, im)})`, value: `\\begin{bmatrix} ${cplx(vr[0], vi[0])} \\\\ ${cplx(vr[1], vi[1])} \\end{bmatrix}`, note: 'the other eigenvector is its complex conjugate' }] });
+    }
+    const svRows = [{ label: '\\sigma_1, \\sigma_2', value: `${numTex(svd.values[0])},\\ \\ ${numTex(svd.values[1])}`, note: 'semi-axes of the ellipse the unit circle becomes; $\\sigma_1\\sigma_2 = |\\det A|$' }];
+    if (svd.values[1] > 1e-9) svRows.push({ label: '\\sigma_1/\\sigma_2', value: numTex(svd.values[0] / svd.values[1], { exact: false }), note: 'condition number: how unevenly $A$ stretches' });
+    rows.push({ group: 'Singular values', open: form.get('circle'), rows: svRows });
     results(page.results, rows);
+  }
+
+  /** The lecture's route to the eigenvalues: det, trace, p(λ), the discriminant, the roots, (A − λI)v = 0. */
+  function steps({ A, det, tr, eig }) {
+    const [[a, b], [c, d]] = A;
+    const p = (x) => (x < -1e-12 ? `(${t(x)})` : t(x));
+    const disc = eig.kind === 'repeated' || eig.kind === 'scalar' ? 0 : tr * tr - 4 * det;
+    const items = [
+      { title: 'Determinant: $\\det A = ad - bc$, the signed area of the parallelogram.', tex: `\\det A = ${p(a)}\\cdot ${p(d)} - ${p(b)}\\cdot ${p(c)} = ${t(det)}` },
+      { title: 'Trace: the sum of the diagonal.', tex: `\\operatorname{tr} A = ${p(a)} + ${p(d)} = ${t(tr)}` },
+      { title: 'Characteristic polynomial: $\\det(A - \\lambda I) = \\lambda^2 - (\\operatorname{tr} A)\\lambda + \\det A$.', tex: `p(\\lambda) = \\lambda^2${term(-tr, '\\lambda')}${term(det)}` },
+      {
+        title: 'Discriminant: its sign says what kind of eigenvalues to expect.',
+        tex: `\\Delta = (\\operatorname{tr} A)^2 - 4\\det A = \\left(${t(tr)}\\right)^2 - 4\\cdot ${p(det)} = ${t(disc)}`,
+        text: eig.kind === 'complex' ? 'Negative: two complex eigenvalues, so no real line is kept.' : eig.kind === 'distinct' ? 'Positive: two different real eigenvalues.' : 'Zero: one repeated eigenvalue.',
+      },
+    ];
+    if (eig.kind === 'complex') {
+      const [{ re, im }] = eig.values;
+      items.push({ title: 'Eigenvalues by the quadratic formula.', tex: `\\lambda = \\frac{${t(tr)} \\pm \\sqrt{${t(disc)}}}{2} = ${cplx(re, im).replace(/ [+-] /, ' \\pm ')}` });
+      const { re: vr, im: vi } = eig.vector;
+      items.push({ title: `Eigenvector: solve $(A - \\lambda I)\\mathbf v = \\mathbf 0$ for $\\lambda = ${cplx(re, im)}$ (complex entries).`, tex: `\\mathbf v = \\begin{bmatrix} ${cplx(vr[0], vi[0])} \\\\ ${cplx(vr[1], vi[1])} \\end{bmatrix}`, tone: 'ok' });
+    } else {
+      const ls = eig.kind === 'distinct' ? eig.values : [eig.values[0]];
+      items.push({ title: 'Eigenvalues by the quadratic formula.', tex: `\\lambda = \\frac{${t(tr)} \\pm \\sqrt{${t(disc)}}}{2} = ${ls.map(t).join(',\\ ')}` });
+      ls.forEach((l, i) => {
+        const M = [[a - l, b], [c, d - l]];
+        const n = ls.length > 1 ? `_${i + 1}` : '';
+        if (eig.kind === 'scalar') items.push({ title: `Eigenvectors for $\\lambda = ${t(l)}$: $A - \\lambda I$ is the zero matrix, so every nonzero vector works.`, tex: `A - ${p(l)}I = ${matTex(M)}`, tone: 'ok' });
+        else items.push({ title: `Eigenvector for $\\lambda${n} = ${t(l)}$: solve $(A - \\lambda${n} I)\\mathbf v = \\mathbf 0$. The rows are multiples of each other, so one row decides.`, tex: `A - ${p(l)}I = ${matTex(M)} \\;\\Rightarrow\\; \\mathbf v${n} = ${colTex(eig.vectors[i])}`, tone: i === ls.length - 1 ? 'ok' : undefined });
+      });
+    }
+    worked(how, items);
   }
 
   return () => {
     run++;
     fig.destroy();
-    css.remove();
+    how.remove();
   };
 }
-
-const dotN = ([u, v]) => (u && v ? (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v)) : 1);
 
 /** det and trace as formulas in the parameters (the entries as typed). */
 function symbolic([a, b, c, d]) {
@@ -302,7 +365,7 @@ function describe(k) {
       if (near(k.k, -1)) return 'A half-turn ($A = -I$): every vector flips through the origin.';
       return k.k > 0 ? `Uniform scaling by $${t(k.k)}$: every vector is stretched the same way, and every direction is an eigen-direction.` : `Scaling by $${t(k.k)}$: a half-turn combined with scaling by $${t(-k.k)}$.`;
     case 'rotation':
-      return `A rotation by $\\theta = ${t(k.angle)}$ (${deg(k.angle)}) ${k.angle < 0 ? 'clockwise' : 'counterclockwise'}: lengths, angles and areas are kept ($A^{\\mathsf T}A = I$, $\\det A = 1$).`;
+      return `A rotation by $\\theta = ${t(k.angle)}$ ($${deg(k.angle)}$) ${k.angle < 0 ? 'clockwise' : 'counterclockwise'}: lengths, angles and areas are kept ($A^{\\mathsf T}A = I$, $\\det A = 1$).`;
     case 'reflection':
       return `A reflection across the line through 0 at angle $${deg(k.angle)}$ (along $${vecTex([Math.cos(k.angle), Math.sin(k.angle)])}$): lengths are kept, orientation flips ($\\det A = -1$).`;
     case 'rotation-scaling':
@@ -331,4 +394,48 @@ function describe(k) {
     default:
       return '';
   }
+}
+
+/** A short name for the map, as TeX text. */
+function kindName(k) {
+  const x = (s) => `\\text{${s}}`;
+  switch (k.kind) {
+    case 'zero':
+      return x('The zero map');
+    case 'identity':
+      return x('The identity');
+    case 'scaling':
+      return near(k.k, -1) ? x('A half-turn') : `${x('Scaling by ')}${t(k.k)}`;
+    case 'rotation':
+      return `${x('Rotation by ')}${deg(k.angle)}`;
+    case 'reflection':
+      return x('Reflection');
+    case 'rotation-scaling':
+      return `${x('Rotation by ')}${deg(k.angle)}${x(', scaled by ')}${t(k.scale)}`;
+    case 'reflection-scaling':
+      return `${x('Reflection, scaled by ')}${t(k.scale)}`;
+    case 'projection':
+      return x(k.orthogonal ? 'Projection onto a line' : 'Oblique projection');
+    case 'collapse':
+      return x('Collapse onto a line');
+    case 'oblique-reflection':
+      return x('Skew reflection');
+    case 'shear':
+      return near(k.lambda, 1) ? x('Shear') : `${x('Shear, scaled by ')}${t(k.lambda)}`;
+    case 'spiral':
+      return x(near(k.modulus, 1) ? 'Rotation-like turn' : k.modulus > 1 ? 'Outward spiral' : 'Inward spiral');
+    case 'stretch':
+      return x(k.orthogonal ? 'Stretch along perpendicular axes' : 'Stretch along two directions');
+    default:
+      return x('A linear map');
+  }
+}
+
+/** What two real eigenvalues say about the map. */
+function lambdaNote([l1, l2]) {
+  const z = (l) => Math.abs(l) < 1e-9;
+  if (z(l1) || z(l2)) return 'one eigenvalue is $0$: that line is crushed to $\\mathbf 0$';
+  if (l1 < 0 && l2 < 0) return 'both negative: both eigen-directions flip';
+  if (l1 < 0 || l2 < 0) return 'one negative: that direction flips';
+  return 'vectors on each eigen-direction are stretched by its $\\lambda$';
 }

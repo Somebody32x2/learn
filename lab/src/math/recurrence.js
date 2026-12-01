@@ -2,12 +2,13 @@
  * Divide-and-conquer recurrences T(n) = a T(n/b) + f(n) and the master theorem, numerically.
  *
  *   growth(f) → { kind: 'poly' | 'super', k, p, clean, tmax }   f(n) ≈ C n^k (ln n)^p, estimated at huge n
- *   classify(a, b, f) → { c, g, case: 1 | 2 | 3 | null, why, theta, beyond, regularity }
+ *   classify(a, b, f) → { c, g, case: 1 | 2 | 3 | null, sub, extended, why, theta, regularity }
  *   regularity(a, b, f, tmax) → { holds, c }                     sup a f(n/b) / f(n) over large n
  *   levels(a, b, f, k) → [{ i, nodes, size, each, cost }]         the recursion tree of n = b^k, level by level
  *   series(a, b, f, K) → [T(b^0), …, T(b^K)]                     T(1) = 1, T(b^j) = a T(b^(j−1)) + f(b^j)
  *   bound(theta, f) → (n) => number                              the Θ function a class stands for
  *   powTex({ k, p, loglog }, kTex?) → TeX of n^k log^p n;  expTex(c, a, b) → TeX of log_b a
+ *   powText({ k, p, loglog }, a?, b?) → the same as plain text: "n log^2 n", "n^(log_2 3)", "n log log n"
  *
  * How growth works: with n = e^t, g(t) = ln f(e^t) ≈ ln C + k t + p ln t. g is sampled for t from tmax/4 to tmax (tmax
  * as large as f stays finite, up to n = e^400) and k, p come from a least-squares fit; the fit is "clean" when p is a
@@ -111,17 +112,21 @@ const EPS_K = 1e-3;
 const EPS_ROUGH = 0.05;
 
 /**
- * The master theorem for T(n) = a T(n/b) + f(n). c = log_b a. Result:
- *   case 1 | 2 | 3, or null when it does not apply (why: 'gap' | 'shape' | 'regularity');
- *   theta: { k, p, loglog?, f? } with Θ = n^k log^p n (· log log n), or Θ(f) when f is set;
- *   beyond: the answer from Akra–Bazzi when the master theorem doesn't apply but f = n^c log^p n with p < 0.
+ * The master theorem for T(n) = a T(n/b) + f(n), c = log_b a, in its extended form: case 2 covers every
+ * f(n) = Θ(n^c log^p n), with sub 'a' (p > −1: Θ(n^c log^(p+1) n)), 'b' (p = −1: Θ(n^c log log n)) or
+ * 'c' (p < −1: Θ(n^c)). extended: true when the answer needs that form (p < 0: the basic theorem's gap between
+ * cases 1 and 2). Result:
+ *   case 1 | 2 | 3, or null when it does not apply (why: 'shape' | 'regularity');
+ *   theta: { k, p, loglog?, f? } with Θ = n^k log^p n (· log log n), or Θ(f) when f is set.
+ * Factors that are not powers of log n (log log n, 2 + sin n) are 'shape': growth() fits n^k log^p n only, and over
+ * the n it can reach a log log n factor is indistinguishable from a small change in p, so no case can be read off.
  */
 export function classify(a, b, f) {
   if (!(a >= 1)) throw new Error('The master theorem needs $a \\ge 1$.');
   if (!(b > 1)) throw new Error('The master theorem needs $b > 1$.');
   const c = Math.log(a) / Math.log(b);
   const g = growth(f);
-  const out = { a, b, c, g, case: null, why: null, theta: null, beyond: null, regularity: null };
+  const out = { a, b, c, g, case: null, sub: null, extended: false, why: null, theta: null, regularity: null };
   const eps = g.clean ? EPS_K : EPS_ROUGH;
   if (g.kind === 'super' || g.k > c + eps) {
     out.regularity = regularity(a, b, f, g.tmax);
@@ -143,13 +148,18 @@ export function classify(a, b, f) {
     out.why = 'shape';
     return out;
   }
-  if (g.p >= 0) {
-    out.case = 2;
+  out.case = 2;
+  out.extended = g.p < 0;
+  if (g.p > -1) {
+    out.sub = 'a';
     out.theta = { k: c, p: g.p + 1 };
-    return out;
+  } else if (g.p === -1) {
+    out.sub = 'b';
+    out.theta = { k: c, p: 0, loglog: true };
+  } else {
+    out.sub = 'c';
+    out.theta = { k: c, p: 0 };
   }
-  out.why = 'gap';
-  out.beyond = g.p === -1 ? { k: c, p: 0, loglog: true } : g.p < -1 ? { k: c, p: 0 } : { k: c, p: g.p + 1 };
   return out;
 }
 
@@ -206,4 +216,15 @@ export function powTex({ k, p = 0, loglog = false }, kTex = null) {
   if (p) parts.push(p === 1 ? '\\log n' : `\\log^{${numTex(p)}} n`);
   if (loglog) parts.push('\\log\\log n');
   return parts.length ? parts.join('\\,') : '1';
+}
+
+/** Plain text of n^k log^p n (· log log n), for published results: "n log n", "n^2", "n^(log_2 3)", "1". */
+export function powText({ k, p = 0, loglog = false }, a = null, b = null) {
+  const kTex = a !== null && b !== null ? expTex(k, a, b) : numTex(k);
+  const kt = kTex.replace(/\\log_\{([^}]*)\} (\S+)/, 'log_$1 $2');
+  const parts = [];
+  if (kt !== '0') parts.push(kt === '1' ? 'n' : /^[\d.-]+$/.test(kt) ? `n^${kt}` : `n^(${kt})`);
+  if (p) parts.push(p === 1 ? 'log n' : `log^${/^[\d.]+$/.test(numTex(p)) ? numTex(p) : `(${numTex(p)})`} n`);
+  if (loglog) parts.push('log log n');
+  return parts.length ? parts.join(' ') : '1';
 }

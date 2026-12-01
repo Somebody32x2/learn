@@ -21,6 +21,8 @@ export const MAX_BITS = 4096;
 export const abs = (x) => (x < 0n ? -x : x);
 export const mod = (a, n) => ((a % n) + n) % n;
 export const bits = (x) => (x === 0n ? 0 : abs(x).toString(2).length);
+/** A BigInt as plain JSON: a number while it is exact (|v| ≤ 2^53 − 1), else its decimal string. */
+export const plainInt = (v) => (abs(v) <= 9007199254740991n ? Number(v) : v.toString());
 
 export function gcd(a, b) {
   a = abs(a);

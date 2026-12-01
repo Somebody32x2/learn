@@ -1,13 +1,22 @@
 /**
  * Point charges in the plane: up to six charges (typed, slid or dragged on the figure) or a preset. Draws the field
  * lines (RK4 from each charge, as many as its charge), the equipotentials labelled in volts, an optional direction
- * field, and a probe point with its E vector; reports V, E and the force on a test charge at the probe, and the
- * potential energy, net charge and dipole moment of the configuration.
+ * field, and a probe point with its E vector. The answer comes first: V at the probe in words, then E and the force on
+ * a test charge there; "How it's worked out" adds up each charge's kq/r and kq r̂/r²; the configuration's potential
+ * energy, net charge and dipole moment are collapsed below. Charges are red (+) and blue (−), as in the Physics 2
+ * lectures (not the lab's usual blue = positive); the legend says so.
+ *
+ * Published: V (volts at the probe, null when the probe sits on a charge), Ex, Ey, E (N/C: components and magnitude,
+ * null on a charge), angle (direction of E in degrees counter-clockwise from +x, 0–360, null when E = 0), Fx, Fy, F
+ * (newtons on the test charge), q0 (test charge in the chosen unit), probe ([x, y] in metres), charges ([[q, x, y], …]
+ * with q in the chosen unit), unit ('nC' | 'uC'), energy (U = Σ k qᵢqⱼ/rᵢⱼ in joules, null when two charges
+ * coincide), netCharge (in the chosen unit), onCharge (boolean: the probe sits on a charge), error (message when an
+ * input doesn't parse).
  */
 import { C } from '../../../lectern/src/core/stage.js';
 import { el } from '../../../lectern/src/core/dom.js';
 import { inlineMath } from '../../../lectern/src/core/mobject.js';
-import { Form, Figure, FieldError, results, explain, decTex } from '../ui.js';
+import { Form, Figure, FieldError, results, explain, worked, legend, useCss, decTex } from '../ui.js';
 import { read, fn, ExprError } from '../math/sym.js';
 import { K, field, potential, energy, dipoleMoment, fieldLines, potentialLevels, fitView } from '../math/charges.js';
 
@@ -15,18 +24,18 @@ const MAX = 6;
 // The plane fills the stage at equal scales: 920 × 575 px is a 1.6 : 1 window.
 const PX = 480;
 const PY = 300;
-const PW = 920;
-const PH = 575;
+const PW = 900;
+const PH = 550;
 // unit → [coulombs, TeX unit, the unit as it reads in a label]
 const UNITS = { nC: [1e-9, '\\text{nC}', 'nC'], uC: [1e-6, '\\mu\\text{C}', '$\\mu$C'] };
 const qLabel = (i, unit) => `$q_{${i + 1}}$ (${UNITS[unit][2]})`;
 
 const PRESETS = [
+  { label: 'Dipole ($V = 0$ on the bisector)', charges: [[4, -2, 0], [-4, 2, 0]], probe: [0, 2] },
   { label: 'Single charge', charges: [[5, 0, 0]], probe: [2.5, 1.5] },
-  { label: 'Dipole', charges: [[4, -2, 0], [-4, 2, 0]], probe: [0, 2] },
-  { label: 'Two like charges', charges: [[4, -2, 0], [4, 2, 0]], probe: [0, 1.5] },
+  { label: 'Two like charges ($\\vec E = 0$ midway)', charges: [[4, -2, 0], [4, 2, 0]], probe: [0, 1.5] },
+  { label: 'Capacitor plates (uniform $\\vec E$)', charges: [[2, -1.2, -2], [2, -1.2, 0], [2, -1.2, 2], [-2, 1.2, -2], [-2, 1.2, 0], [-2, 1.2, 2]], probe: [0, 0.5] },
   { label: 'Quadrupole', charges: [[3, -1.5, -1.5], [-3, 1.5, -1.5], [3, 1.5, 1.5], [-3, -1.5, 1.5]], probe: [3, 0] },
-  { label: 'Capacitor plates', charges: [[2, -1.2, -2], [2, -1.2, 0], [2, -1.2, 2], [-2, 1.2, -2], [-2, 1.2, 0], [-2, 1.2, 2]], probe: [0, 0.5] },
   { label: 'Near a big opposite charge', charges: [[1, -2.5, 0], [-6, 1.5, 0]], probe: [-1, 1.5] },
   { label: 'Triangle', charges: [[3, 0, 2], [3, -1.8, -1.2], [-3, 1.8, -1.2]], probe: [0, 0] },
 ];
@@ -34,21 +43,25 @@ const PRESETS = [
 const fmt = (v) => String(Number(v.toFixed(3)));
 const num = (x, d = 4) => decTex(x, d);
 const vec = (v, d = 4) => `\\left\\langle ${num(v[0], d)},\\ ${num(v[1], d)} \\right\\rangle`;
-const deg = (v) => {
+const angleOf = (v) => {
   const a = (Math.atan2(v[1], v[0]) * 180) / Math.PI;
-  return `${num(a < 0 ? a + 360 : a, 4)}^\\circ`;
+  return a < 0 ? a + 360 : a;
 };
+const deg = (v) => `${num(angleOf(v), 4)}^\\circ`;
+/** The direction of v in words (+x to the right, +y up). */
+const toward = (v) => ['to the right', 'up and to the right', 'straight up', 'up and to the left', 'to the left', 'down and to the left', 'straight down', 'down and to the right'][Math.round(angleOf(v) / 45) % 8];
 const unitText = (t) => `\\,\\text{${t}}`;
 
 export function render(page) {
-  const link = el('link', { rel: 'stylesheet', href: 'css/charges.css' });
-  document.head.append(link);
+  useCss('../../css/charges.css', import.meta.url);
   page.figure.classList.add('charges-fig');
 
   const form = new Form(page.controls, { onChange: update });
   const fig = new Figure(page.figure, { label: 'Point charges with their field lines and equipotentials' });
+  const how = el('div');
+  page.results.after(how);
 
-  let rows = PRESETS[1].charges.map(([q, x, y]) => ({ q: String(q), x: String(x), y: String(y) }));
+  let rows = PRESETS[0].charges.map(([q, x, y]) => ({ q: String(q), x: String(x), y: String(y) }));
   let view = fitView(rows.map((r) => [Number(r.x), Number(r.y)]), PW / PH);
   let drag = null; // { kind: 'charge', i } | { kind: 'probe' } while a pointer holds something
   let st = null;
@@ -70,12 +83,28 @@ export function render(page) {
     form.fire();
   });
   form.host.append(list, addBtn);
-  form.hint('Positions are in metres. Drag a charge or the probe on the figure, or tap the figure to move the probe there.');
+  form.hint('Each charge: its size (negative for $-$) and position in metres; "3/2" or "sqrt(2)" work too. Drag a charge or the probe on the figure, or tap the figure to move the probe there.');
+  // The charge rows as one text field ("q, x, y; q, x, y"), hidden: it is what presets in lectures load and read.
+  const chargesField = form.text('charges', { label: 'Charges as text' });
+  chargesField.box.hidden = true;
+  let synced = '';
+  const serialize = () => rows.map((r) => `${r.q}, ${r.x}, ${r.y}`).join('; ');
 
   form.section('Probe $P$ and test charge');
   const pxField = form.slider('px', { label: 'Probe $x$ (m)', min: -8, max: 8, step: 0.05, value: 0 });
   const pyField = form.slider('py', { label: 'Probe $y$ (m)', min: -5, max: 5, step: 0.05, value: 2 });
+  // f.want: the value a preset or a lecture asked for, before the slider's current range clamped it; refit uses it
+  for (const f of [pxField, pyField]) {
+    const set = f.set;
+    f.want = NaN;
+    f.set = (v) => {
+      f.want = Number(v);
+      set(v);
+    };
+    f.input.addEventListener('input', () => (f.want = NaN));
+  }
   form.number('q0', { label: 'Test charge $q_0$ (same unit as the charges)', value: '1' });
+  form.hint('Negative for a negative test charge, e.g. "-1".');
 
   form.section('Show');
   form.toggle('lines', { label: 'Field lines', value: true });
@@ -90,35 +119,53 @@ export function render(page) {
   form.host.append(fitBtn);
 
   explain(page.notes, [
-    ['Reading the picture', 'Field lines leave the red (positive) charges and end on the blue (negative) ones, as many per charge as its size, so where they crowd the field is strong. Equipotentials (in volts, red above 0 and blue below) cross every field line at right angles; equal steps of $V$ crowd near the charges.'],
-    ['Superposition', 'Each charge adds $k q\\,\\hat r / r^2$ to $\\vec E$ and $k q / r$ to $V$, with $k = 8.99\\times 10^{9}\\ \\text{N m}^2/\\text{C}^2$. $\\vec E$ adds as vectors and $V$ as numbers: on a dipole\u2019s bisector $V = 0$ yet $\\vec E \\neq 0$, and midway between two like charges $\\vec E = 0$ yet $V \\neq 0$.'],
-    ['Try this', 'Put the probe between the plates of the capacitor: the field is nearly uniform there. Make one charge of the dipole bigger and watch some of its lines escape to infinity. A negative test charge feels a force against $\\vec E$.'],
+    ['What you see', 'Field lines run from the red ($+$) charges to the blue ($-$) ones and crowd where $\\vec E$ is strong; the equipotentials, labelled in volts, cross them at right angles. Each charge adds $kq/r$ to $V$ and $kq\\,\\hat r/r^2$ to $\\vec E$.'],
+    ['Try', 'On the **Dipole**, drag $P$ along the vertical line between the charges: $V$ stays $0$ but $\\vec E$ does not. Then pick **Two like charges** and put $P$ midway: now $\\vec E = 0$ but $V \\ne 0$.'],
+    ['Also try', 'Pick **Capacitor plates** and move $P$ between them: $\\vec E$ barely changes. Set $q_0 = -1$: the force flips against $\\vec E$.'],
   ]);
 
   buildRows();
-  refit();
-  setProbe(PRESETS[1].probe);
+  setProbe(PRESETS[0].probe);
+  refit(true);
   form.fire();
+
+  /** Rebuilds the rows from the text field when something other than the rows wrote it (a lecture loading a state). */
+  function adoptText() {
+    const text = chargesField.value;
+    if (text === synced) return;
+    const items = text.split(/[;\n]/).map((s) => s.trim()).filter(Boolean);
+    const parsed = items.map((s) => (s.includes(',') ? s.split(',') : s.split(/\s+/)).map((t) => t.trim()));
+    if (!parsed.length || parsed.length > MAX || parsed.some((p) => p.length !== 3 || p.some((t) => !t))) {
+      throw new FieldError(`Charges: write 1 to ${MAX} charges as "q, x, y", separated by ";".`);
+    }
+    rows = parsed.map(([q, x, y]) => ({ q, x, y }));
+    synced = text;
+    buildRows();
+    refit(true);
+  }
 
   // ---------------------------------------------------------------- charge rows
 
   function pick(p) {
     rows = p.charges.map(([q, x, y]) => ({ q: String(q), x: String(x), y: String(y) }));
     buildRows();
-    refit();
     setProbe(p.probe);
+    refit(true);
   }
 
-  function refit() {
+  /** Fits the view to the charges (and the probe, when withProbe), then sets the probe sliders' ranges. */
+  function refit(withProbe = false) {
     const pts = rows.map((r) => [evalText(r.x), evalText(r.y)]).filter((p) => p.every(Number.isFinite));
+    const want = [pxField, pyField].map((f) => (Number.isFinite(f.want) ? f.want : f.value));
+    if (withProbe) pts.push(want);
     view = fitView(pts.length ? pts : [[0, 0]], PW / PH);
     const [x0, x1, y0, y1] = view.range;
     const step = view.step / 20;
-    for (const [f, lo, hi] of [[pxField, x0, x1], [pyField, y0, y1]]) {
-      const v = f.value;
+    [[pxField, x0, x1], [pyField, y0, y1]].forEach(([f, lo, hi], i) => {
       Object.assign(f.input, { min: lo, max: hi, step });
-      f.set(Math.min(hi, Math.max(lo, v)));
-    }
+      f.set(Math.min(hi, Math.max(lo, want[i])));
+      f.want = NaN;
+    });
   }
 
   function setProbe([x, y]) {
@@ -202,6 +249,7 @@ export function render(page) {
   }
 
   function compute() {
+    adoptText();
     const unit = form.get('unit');
     const [scale, unitTex] = UNITS[unit];
     if (unit !== shownUnit) {
@@ -212,7 +260,9 @@ export function render(page) {
     const charges = parsed.map((c) => ({ q: c.q * scale, x: c.x, y: c.y }));
     if (!drag) {
       const [x0, x1, y0, y1] = view.range;
-      if (charges.some((c) => c.x <= x0 || c.x >= x1 || c.y <= y0 || c.y >= y1)) refit();
+      const out = (v, lo, hi) => Number.isFinite(v) && (v < lo || v > hi);
+      if (out(pxField.want, x0, x1) || out(pyField.want, y0, y1)) refit(true);
+      else if (charges.some((c) => c.x <= x0 || c.x >= x1 || c.y <= y0 || c.y >= y1)) refit();
     }
     const probe = [form.get('px'), form.get('py')];
     const q0 = form.get('q0') * scale;
@@ -233,11 +283,55 @@ export function render(page) {
       st = compute();
     } catch (err) {
       if (!(err instanceof FieldError)) console.error(err);
-      results(page.results, [{ text: err instanceof FieldError ? err.message : `Can't compute this: ${err.message}`, tone: 'bad' }]);
+      const msg = err instanceof FieldError ? err.message : `Can't compute this: ${err.message}`;
+      results(page.results, [{ text: msg, tone: 'bad' }]);
+      how.replaceChildren();
+      page.publish({ error: msg });
       return;
     }
+    synced = serialize();
+    chargesField.set(synced);
     draw(st);
+    keys(st);
     report(st);
+    steps(st);
+    publish(st);
+  }
+
+  function keys({ charges }) {
+    const on = (name) => form.get(name);
+    legend(page.figure, [
+      charges.some((c) => c.q > 0) && { color: 'red', mark: 'dot', text: 'positive charge, red $+$ (as in the Physics 2 lectures)' },
+      charges.some((c) => c.q < 0) && { color: 'blue', mark: 'dot', text: 'negative charge, blue $-$' },
+      on('lines') && { color: 'ink', mark: 'line', text: 'field lines, from $+$ to $-$' },
+      on('equip') && { color: 'red', mark: 'line', text: 'equipotential with $V > 0$ (volts on the curve)' },
+      on('equip') && { color: 'blue', mark: 'line', text: 'equipotential with $V < 0$' },
+      on('arrows') && { color: 'muted', mark: 'arrow', text: 'direction of $\\vec E$' },
+      on('probeE') && { color: 'ink', mark: 'arrow', text: '$\\vec E$ at the probe $P$ (direction only)' },
+    ]);
+  }
+
+  /** Each charge's share of V and E at the probe, then their sums. */
+  function steps({ charges, probe, E, V, F, q0, scale, unitTex, onCharge }) {
+    if (onCharge >= 0) return how.replaceChildren();
+    const P = `(${fmt(probe[0])},\\ ${fmt(probe[1])})`;
+    const items = charges.map((c, i) => {
+      if (c.q === 0) return null;
+      const r = Math.hypot(probe[0] - c.x, probe[1] - c.y);
+      const Vi = potential([c], ...probe);
+      const Ei = field([c], ...probe);
+      return {
+        title: `$q_{${i + 1}} = ${num(c.q / scale)}\\,${unitTex}$ at $(${fmt(c.x)},\\ ${fmt(c.y)})$, $r_{${i + 1}} = ${num(r)}$ m from $P$`,
+        tex: `\\begin{aligned} V_{${i + 1}} &= \\frac{kq_{${i + 1}}}{r_{${i + 1}}} = ${num(Vi)}${unitText('V')} \\\\ \\vec E_{${i + 1}} &= \\frac{kq_{${i + 1}}}{r_{${i + 1}}^2}\\,\\hat r_{${i + 1}} = ${vec(Ei)}${unitText('N/C')} \\end{aligned}`,
+      };
+    });
+    const Fm = Math.hypot(...F);
+    worked(how, [
+      { title: `Each charge on its own at $P = ${P}$, with $k = 8.99\\times 10^{9}\\ \\text{N m}^2/\\text{C}^2$`, text: '$\\hat r$ points from the charge to $P$: away from a positive charge, and $kq < 0$ turns $\\vec E$ toward a negative one.' },
+      ...items,
+      { title: 'Add them up: $V$ as numbers, $\\vec E$ as vectors', tex: `\\begin{aligned} V(P) &= ${num(V)}${unitText('V')} \\\\ \\vec E(P) &= ${vec(E)}${unitText('N/C')} \\end{aligned}`, tone: 'ok' },
+      q0 !== 0 && { title: `The force on $q_0 = ${num(q0 / scale)}\\,${unitTex}$`, tex: `\\begin{aligned} \\vec F &= q_0\\vec E = ${vec(F)}${unitText('N')} \\\\ |\\vec F| &= ${num(Fm)}${unitText('N')} \\end{aligned}` },
+    ]);
   }
 
   function draw({ charges, probe, E }) {
@@ -291,44 +385,76 @@ export function render(page) {
   function report(st) {
     const { charges, probe, E, V, F, U, Q, p, q0, unitTex, scale, onCharge } = st;
     const rows = [];
-    rows.push({ head: `At the probe $P = (${fmt(probe[0])},\\ ${fmt(probe[1])})$ m` });
+    const P = `P = (${fmt(probe[0])},\\ ${fmt(probe[1])})`;
     if (onCharge >= 0) {
-      rows.push({ text: `$P$ sits on $q_{${onCharge + 1}}$, where $V$ and $\\vec E$ are undefined. Move the probe off the charge.`, tone: 'warn' });
+      rows.push({ label: `V(P)`, value: '\\text{undefined}', big: true, tone: 'bad', note: `$P$ sits on $q_{${onCharge + 1}}$, where $V$ and $\\vec E$ blow up. Move the probe off the charge.` });
     } else {
       const Em = Math.hypot(...E);
       const Fm = Math.hypot(...F);
-      rows.push({ label: 'V(P)', value: `${num(V)}${unitText('V')}`, big: true, note: 'the work per coulomb to bring a charge in from far away' });
-      rows.push({ label: '\\vec E(P)', value: `${vec(E)}${unitText('N/C')}` });
-      rows.push({ label: '|\\vec E(P)|', value: `${num(Em)}${unitText('N/C')}`, note: Em > 0 ? `pointing ${deg(E)} counter-clockwise from the $+x$ axis` : 'the contributions cancel here' });
-      if (q0 === 0) rows.push({ text: 'With $q_0 = 0$ there is no force.' });
-      else {
-        rows.push({ label: `\\vec F = q_0\\vec E`, value: `${vec(F)}${unitText('N')}`, note: `on $q_0 = ${num(q0 / scale)}\\,${unitTex}$: ${q0 > 0 ? 'along' : 'against'} $\\vec E$` });
-        rows.push({ label: '|\\vec F|', value: `${num(Fm)}${unitText('N')}`, note: Fm > 0 ? `direction ${deg(F)}; $q_0 V(P) = ${num(q0 * V)}\\,\\text{J}$ is its potential energy at $P$` : '' });
-      }
+      const scaleV = charges.reduce((s, c) => s + Math.abs(potential([c], ...probe)), 0);
+      const zeroV = Math.abs(V) <= 1e-9 * scaleV;
+      const zeroE = Em <= 1e-9 * charges.reduce((s, c) => s + Math.hypot(...field([c], ...probe)), 0);
+      const mixed = charges.some((c) => c.q > 0) && charges.some((c) => c.q < 0);
+      const vWords = zeroV
+        ? `zero at $${P}$: the positive and negative $kq/r$ terms cancel`
+        : !mixed
+          ? `${V > 0 ? 'positive' : 'negative'} at $${P}$, as it is everywhere: every charge here is ${V > 0 ? 'positive' : 'negative'}, so every $kq/r$ term is too`
+          : `${V > 0 ? 'positive' : 'negative'} at $${P}$: the ${V > 0 ? 'positive' : 'negative'} charges' $kq/r$ terms outweigh the ${V > 0 ? 'negative' : 'positive'} ones here`;
+      rows.push({ label: 'V(P)', value: `${zeroV ? '0' : num(V)}${unitText('V')}`, big: true, note: vWords });
+      rows.push({
+        text: zeroE
+          ? `$\\vec E = \\vec 0$ at $P$: the charges' pushes and pulls cancel, so a test charge feels no force${zeroV ? '' : ', even though $V \\ne 0$'}.`
+          : `$\\vec E$ at $P$ has strength $${num(Em)}\\ \\text{N/C}$ and points ${toward(E)} ($${deg(E)}$ from $+x$)${zeroV ? ', even though $V = 0$' : ''}. ${q0 === 0 ? 'With $q_0 = 0$ there is no force.' : `The test charge $q_0 = ${num(q0 / scale)}\\,${unitTex}$ is pushed ${q0 > 0 ? 'along' : 'against'} $\\vec E$ with $${num(Fm)}\\ \\text{N}$.`}`,
+      });
+      rows.push({ label: '\\vec E(P)', value: `${vec(E)}${unitText('N/C')}`, note: `$|\\vec E| = ${num(Em)}\\ \\text{N/C}$` });
+      if (q0 !== 0) rows.push({ label: `\\vec F = q_0\\vec E`, value: `${vec(F)}${unitText('N')}`, note: `$|\\vec F| = ${num(Fm)}\\ \\text{N}$; $q_0 V(P) = ${num(q0 * V)}\\,\\text{J}$ is its potential energy at $P$` });
     }
 
-    rows.push({ head: 'The configuration' });
-    if (charges.length <= 6) rows.push({ label: 'V(x, y)', value: potentialTex(charges), note: '$k q_i$ in N m²/C, distances in metres' });
+    const conf = [];
+    if (charges.length <= 6) conf.push({ label: 'V(x, y)', value: potentialTex(charges), note: '$k q_i$ in N m²/C, distances in metres' });
     if (charges.length > 1) {
       const coincide = !Number.isFinite(U);
-      rows.push({
+      conf.push({
         label: 'U = \\sum_{i<j} \\dfrac{k q_i q_j}{r_{ij}}',
         value: coincide ? '\\text{undefined}' : `${num(U)}${unitText('J')}`,
         note: coincide ? 'two charges sit at the same point' : U < 0 ? 'negative: on balance the charges attract, so pulling them apart to infinity takes work' : U > 0 ? 'positive: assembling them from infinity took work against their repulsion' : 'the pairs cancel',
       });
-    } else rows.push({ label: 'U', value: `0${unitText('J')}`, note: 'one charge alone has no pairs (its self-energy is not counted)' });
+    } else conf.push({ label: 'U', value: `0${unitText('J')}`, note: 'one charge alone has no pairs (its self-energy is not counted)' });
     const tiny = 1e-9 * Math.max(...charges.map((c) => Math.abs(c.q)), 1e-30);
-    rows.push({ label: 'Q_{\\text{net}}', value: `${num(Q / scale)}\\,${unitTex}` });
+    conf.push({ label: 'Q_{\\text{net}}', value: `${num(Q / scale)}\\,${unitTex}` });
     if (Math.abs(Q) > tiny) {
       const cx = charges.reduce((s, c) => s + c.q * c.x, 0) / Q;
       const cy = charges.reduce((s, c) => s + c.q * c.y, 0) / Q;
-      rows.push({ text: `Far away the field looks like one charge $Q_{\\text{net}}$ at $(${num(cx, 3)},\\ ${num(cy, 3)})$, falling off like $1/r^2$.` });
+      conf.push({ text: `Far away the field looks like one charge $Q_{\\text{net}}$ at $(${num(cx, 3)},\\ ${num(cy, 3)})$, falling off like $1/r^2$.` });
     } else {
-      rows.push({ label: '\\vec p = \\sum q_i \\vec r_i', value: `${vec(p)}${unitText('C')}\\cdot\\text{m}` });
+      conf.push({ label: '\\vec p = \\sum q_i \\vec r_i', value: `${vec(p)}${unitText('C')}\\cdot\\text{m}` });
       const pm = Math.hypot(...p);
-      rows.push({ text: pm > tiny ? 'No net charge: far away this is a dipole, and $\\vec E$ falls off like $1/r^3$.' : 'No net charge and no dipole moment: far away the field falls off faster still (a quadrupole goes like $1/r^4$).' });
+      conf.push({ text: pm > tiny ? 'No net charge: far away this is a dipole, and $\\vec E$ falls off like $1/r^3$.' : 'No net charge and no dipole moment: far away the field falls off faster still (a quadrupole goes like $1/r^4$).' });
     }
+    rows.push({ group: 'The whole configuration: potential, energy, net charge', rows: conf });
     results(page.results, rows);
+  }
+
+  function publish({ charges, parsed, probe, E, V, F, U, Q, q0, unit, scale, onCharge }) {
+    const off = onCharge < 0;
+    const Em = Math.hypot(...E);
+    page.publish({
+      V: off ? V : null,
+      Ex: off ? E[0] : null,
+      Ey: off ? E[1] : null,
+      E: off ? Em : null,
+      angle: off && Em > 0 ? angleOf(E) : null,
+      Fx: off ? F[0] : null,
+      Fy: off ? F[1] : null,
+      F: off ? Math.hypot(...F) : null,
+      q0: q0 / scale,
+      probe: [...probe],
+      charges: parsed.map((c) => [c.q, c.x, c.y]),
+      unit,
+      energy: charges.length > 1 ? (Number.isFinite(U) ? U : null) : 0,
+      netCharge: Q / scale,
+      onCharge: !off,
+    });
   }
 
   // ---------------------------------------------------------------- dragging on the figure
@@ -424,7 +550,6 @@ export function render(page) {
 
   return () => {
     fig.destroy();
-    link.remove();
   };
 }
 

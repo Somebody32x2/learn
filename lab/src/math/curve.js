@@ -5,7 +5,8 @@
  *   curveOf(r, { v = 't', params = [] }) → { nodes: { r, d1, d2, d3 }, at(values) → curve }
  *       r: three nodes; d1, d2, d3 their derivatives in v (simplified). at(values) binds the parameters (in the
  *       order of `params`) and returns { r, d1, d2, d3 }: t → [x, y, z].
- *   frenet(curve, t) → { p, v, a, j, speed, T, N, B, kappa, tau, aT, aN, radius, center, straight, singular, finite }
+ *   frenet(curve, t) → { p, v, a, j, speed, vxa, T, N, B, kappa, tau, aT, aN, radius, center, straight, singular, finite }
+ *       vxa = r′ × r″ (B is it normalised; |vxa| / speed³ = κ).
  *       κ = |r′ × r″| / |r′|³, τ = (r′ × r″) · r‴ / |r′ × r″|²; where r′ ∥ r″ (straight) κ = 0 and N, B, τ are null.
  *   arcLength(curve, a, b, panels = 16) → ∫_a^b |r′(t)| dt (negative when b < a)
  *   oscCircle(f, n = 96) → n + 1 points of the osculating circle, starting and ending at r(t)
@@ -48,7 +49,7 @@ export function frenet(c, t) {
   const vxa = cross(v, a);
   const cn = norm(vxa);
   const singular = !ok || !(speed > 1e-12);
-  const out = { t, p, v, a, j, speed, finite: ok, singular, T: null, N: null, B: null, kappa: NaN, tau: NaN, aT: NaN, aN: NaN, radius: NaN, center: null, straight: false };
+  const out = { t, p, v, a, j, speed, vxa, finite: ok, singular, T: null, N: null, B: null, kappa: NaN, tau: NaN, aT: NaN, aN: NaN, radius: NaN, center: null, straight: false };
   if (singular) return out;
   out.T = scale(v, 1 / speed);
   out.aT = dot(v, a) / speed;

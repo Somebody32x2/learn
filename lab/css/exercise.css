@@ -1,0 +1,139 @@
+/*
+ * Lab tools embedded in other pages (embed.js) and the guided exercise around them (exercise.js). Tokens only
+ * (lectern/css/tokens.css); the look follows lectern's practice cards (interlude.css): 44 px targets, the same
+ * feedback and hint boxes. Layout follows the container, not the viewport: a tool in a lecture card is one column
+ * under 760 px of card width.
+ */
+
+/* ---------------------------------------------------------------- embedded tool */
+.lab-tool.is-embed { container: lab-embed / inline-size; margin: 0; padding: 0; max-width: none; }
+.lab-tool.is-embed [hidden], .lab-ex [hidden], .lab-ex-feedback[hidden] { display: none !important; }
+.lab-tool.is-embed .lab-grid { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 18px; }
+/* no sticky column: the figure, results and verdict scroll with the card (a sticky box taller than the screen hides its end) */
+.lab-tool.is-embed .lab-view { position: static; gap: 12px; }
+.lab-tool.is-embed .lab-form, .lab-tool.is-embed .lab-params { padding: 14px; gap: 12px; }
+.lab-tool.is-embed .lab-params { margin-top: 12px; }
+.lab-tool.is-embed .lab-out { padding: 2px 14px; }
+.lab-tool.is-embed .lab-out-row { padding: 8px 0; }
+.lab-tool.is-embed .lab-worked { padding: 12px 14px 4px; }
+.lab-tool.is-embed .lab-notes { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.lab-tool.is-embed .lab-note p { font-size: 0.875rem; }
+.lab-tool.is-embed .lab-stage { box-shadow: none; }
+@media (max-width: 900px) {
+  /* lab.css stacks the page under 900 px of viewport; inside a wide card the two columns still fit */
+  .lab-tool.is-embed .lab-view { order: 0; }
+}
+@container lab-embed (max-width: 760px) {
+  .lab-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 14px !important; }
+  .lab-view { order: -1 !important; }
+  .lab-out-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------------------------------------------------------------- the exercise */
+.lab-ex { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; font-family: var(--sans); color: var(--ink); }
+.lab-ex-md p { margin: 0 0 0.6em; }
+.lab-ex-md p:last-child, .lab-ex-md ul:last-child, .lab-ex-md ol:last-child { margin-bottom: 0; }
+.lab-ex-md ul, .lab-ex-md ol { margin: 0.2em 0 0.6em; padding-left: 1.3em; }
+.lab-ex-md code { font: 0.9em var(--mono); background: var(--sunk); border: 1px solid var(--line); border-radius: 4px; padding: 0.05em 0.35em; }
+.lab-ex-md .md-display { display: block; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+.lab-ex-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Example → Your turn */
+.lab-ex-phases { display: flex; flex-wrap: wrap; gap: 6px; }
+.lab-ex-phase {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  font: 500 0.875rem var(--sans);
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.lab-ex-phase-n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line-strong); font: 500 0.75rem var(--mono); }
+.lab-ex-phase-n .lab-ex-icon { width: 14px; height: 14px; stroke-width: 2.4; }
+.lab-ex-phase[aria-current='step'] { border-color: var(--line-strong); background: var(--sunk); color: var(--ink-strong); }
+.lab-ex-phase[aria-current='step'] .lab-ex-phase-n { background: var(--btn); border-color: var(--btn); color: var(--btn-ink); }
+.lab-ex-phase.is-done .lab-ex-phase-n { background: var(--ok-bg); border-color: transparent; color: var(--ok); }
+.lab-ex-phase:active { transform: var(--press); }
+.lab-ex-phase:focus-visible, .lab-ex-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* the guidance above the tool: a step of the example, or the task */
+.lab-ex-guide { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
+.lab-ex-eyebrow { margin: 0; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lab-ex-note { font-size: 0.97rem; line-height: 1.55; color: var(--ink); }
+.lab-ex-prompt { font-size: 1.03rem; line-height: 1.55; color: var(--ink-strong); outline: none; }
+.lab-ex-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lab-ex-actions:empty { display: none; }
+.lab-ex-hint { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: var(--radius-sm); background: var(--warn-bg); font-size: 0.9375rem; line-height: 1.5; }
+.lab-ex-hint > .lab-ex-icon { color: var(--warn); margin-top: 3px; }
+.lab-ex-solution { display: grid; gap: 6px; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); font-size: 0.95rem; line-height: 1.55; }
+
+.lab-ex-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font: 500 0.9375rem var(--sans);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.lab-ex-btn:active { transform: var(--press); }
+.lab-ex-btn.is-primary { background: var(--btn); color: var(--btn-ink); }
+.lab-ex-btn.is-ghost { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
+.lab-ex-btn.is-quiet { background: transparent; color: var(--muted); padding: 0 10px; }
+@media (hover: hover) and (pointer: fine) {
+  .lab-ex-phase:hover:not([aria-current='step']) { border-color: var(--line-strong); color: var(--ink-strong); }
+  .lab-ex-btn.is-primary:hover { background: var(--btn-hover); }
+  .lab-ex-btn.is-ghost:hover { background: var(--sunk); }
+  .lab-ex-btn.is-quiet:hover { color: var(--ink-strong); }
+}
+
+/* the live verdict, placed under the tool's results */
+.lab-ex-feedback { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-sm); font-size: 0.9375rem; line-height: 1.5; background: var(--sunk); color: var(--ink); }
+.lab-ex-feedback > .lab-ex-icon { margin-top: 3px; color: var(--muted); }
+.lab-ex-fb-text { min-width: 0; flex: 1; }
+.lab-ex-fb-text p { margin: 0 0 0.3em; }
+.lab-ex-fb-text p:last-child { margin-bottom: 0; }
+.lab-ex-feedback.is-ok { background: var(--ok-bg); color: var(--ink-strong); }
+.lab-ex-feedback.is-ok > .lab-ex-icon { color: var(--ok); stroke-width: 2.4; }
+.lab-ex-feedback.is-not { background: var(--warn-bg); color: var(--ink-strong); }
+.lab-ex-feedback.is-not > .lab-ex-icon { color: var(--warn); }
+.lab-ex-feedback.is-live { animation: lab-ex-pop 260ms var(--ease-out); }
+@keyframes lab-ex-pop { from { opacity: 0; transform: translateY(-4px); } }
+/* the copy above the controls shows only when they come after the figure (one column); it stays in view, under the
+   lecture's top bar, while the learner scrolls through the controls. The tinted backgrounds are translucent in the
+   dark theme, so the page colour goes under them. */
+.lab-ex-feedback.is-mirror { display: none; margin-bottom: 12px; }
+@container lab-embed (max-width: 760px) {
+  .lab-ex-feedback.is-mirror:not([hidden]) {
+    display: flex;
+    position: sticky;
+    top: calc(var(--top-h, 0px) + 8px);
+    z-index: 3;
+    background-color: var(--bg);
+    box-shadow: var(--shadow);
+  }
+  .lab-ex-feedback.is-mirror.is-info { background-image: linear-gradient(var(--sunk), var(--sunk)); }
+  .lab-ex-feedback.is-mirror.is-ok { background-image: linear-gradient(var(--ok-bg), var(--ok-bg)); }
+  .lab-ex-feedback.is-mirror.is-not { background-image: linear-gradient(var(--warn-bg), var(--warn-bg)); }
+}
+.lab-ex-loading { margin: 0; padding: 24px 0; color: var(--muted); font-size: 0.9375rem; }
+.lab-ex-error { margin: 0; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--bad-bg); color: var(--bad); font-size: 0.92rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lab-ex-feedback.is-live { animation-name: lab-ex-fade; }
+  .lab-ex-btn:active, .lab-ex-phase:active { transform: none; }
+}
+@keyframes lab-ex-fade { from { opacity: 0; } }

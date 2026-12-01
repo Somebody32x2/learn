@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { read, tex } from '../src/math/sym.js';
-import { partials, compile, classify, criticalPoints, heightRange, tangentPlane, directional } from '../src/math/surface.js';
+import { partials, compile, classify, criticalPoints, heightRange, tangentPlane, directional, planeText, steepest } from '../src/math/surface.js';
 
 const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 
@@ -131,4 +131,15 @@ test('height range, tangent plane, directional derivative', () => {
   assert.deepEqual(tangentPlane(5, 2, 4, 1, 2), { a: 2, b: 4, c: -5 });
   near(directional(3, 4, Math.atan2(4, 3)), 5, 1e-12); // along ∇f: |∇f|
   near(directional(3, 4, Math.atan2(4, 3) + Math.PI / 2), 0, 1e-12);
+});
+
+test('the tangent plane as typed text, and the steepest slope', () => {
+  assert.equal(planeText(tangentPlane(5, 2, 4, 1, 2)), '2*x + 4*y - 5');
+  assert.equal(planeText({ a: -1, b: 0, c: 0.5 }), '-x + 0.5');
+  assert.equal(planeText({ a: 0, b: 0, c: 0 }), '0');
+  assert.equal(planeText({ a: 1 / 3, b: 1, c: -1.36 }), '0.333333*x + y - 1.36');
+  const s = steepest(0, -2);
+  near(s.slope, 2);
+  near(s.angle, 270);
+  assert.equal(steepest(0, 0).angle, null);
 });

@@ -40,8 +40,9 @@ export function fitRange([lo, hi], { pad = 0.12, origin = true, min = 1 } = {}) 
   return [lo - pad * span, hi + pad * span];
 }
 
-/** A canvas 3D space whose box holds every point (equal aspect), with ticks every nice step. */
-export function fitSpace(s, points, { pad = 0.12, origin = true, x = 480, y = 312, size = 470, ...opts } = {}) {
+/** A canvas 3D space whose box holds every point (equal aspect), with ticks every nice step; sized so a tall box
+ *  still has room for the z-axis name above it. */
+export function fitSpace(s, points, { pad = 0.12, origin = true, x = 480, y = 324, size = 440, ...opts } = {}) {
   const b = bounds(points);
   const spans = b.map(([lo, hi]) => hi - lo);
   const big = Math.max(...spans, 1e-6);

@@ -3,7 +3,11 @@
  * live parsing and automatic parameter sliders, a stage figure that rebuilds without losing the learner's view,
  * and number formatting for results.
  *
- *   const page = toolPage(root, tool)                      → { controls, figure, results, notes, el }
+ *   const page = toolPage(root, tool, { embed })            → { controls, figure, results, notes, el, publish, snapshot, onState }
+ *   page.publish({ key: value })                            the tool's current computed results (replaces the last)
+ *   page.snapshot()                                         { values, params, results }: every form's raw field
+ *                                                           text, slider values, and what the tool published
+ *   page.onState(fn) → off                                  fn(snapshot) after every form change or publish
  *   const form = new Form(page.controls, { onChange })     fields below; onChange(form) is debounced
  *   form.expr(name, { label, value, vars, hint, reserved }) a function of `vars` (TeX preview, error, params)
  *   form.number(name, { label, value })                    a number field ("2pi", "sqrt 2", "1/3")
@@ -14,13 +18,22 @@
  *   form.toggle(name, { label, value })
  *   form.presets(label, [{ label, values: { name: value } }])  chips that fill several fields
  *   form.section(title)                                    a small heading between fields
+ *   form.text(name, { label, value, rows })                raw text the tool parses itself (textarea when rows > 1)
  *   form.get(name)                                         parsed value (throws FieldError if invalid)
  *   form.fn(name, vars)                                    compiled function with params bound
  *   form.set({ name: value, … })                           programmatic update (presets)
+ *   form.load({ values, params })                          set fields and parameters, then fire (embeds)
+ *   form.values()                                          raw text of every field ({ name: text | [texts] | value })
  *   form.valid()                                           true if every visible field parses
+ *   form.show(name, on) / form.conceal(name)                hide and switch off (a mode) / hide but keep in use
  *
  *   const fig = new Figure(page.figure, { label })         fig.build((s) => ({ spaces: [sp] })) rebuilds
- *   results(page.results, rows)                            rows: [{ label: TeX, value: TeX, note? } | { head } | { text }]
+ *   results(page.results, rows)                            rows: [{ label: TeX, value: TeX, note? } | { head } | { text }
+ *                                                           | { group: title, open?, rows: [...] } (a collapsible group)]
+ *   worked(host, steps)                                    "How it's worked out": numbered steps
+ *                                                           [{ title: md with $math$, tex?: TeX (display), text?: md }]
+ *   legend(host, items)                                    a key under the figure: [{ color: C name, mark?:
+ *                                                           'swatch' | 'line' | 'arrow' | 'dot', text: md }]
  *   numTex(x, { digits })                                  6-digit decimal, with an exact-looking form when it fits
  */
 import { el } from '../../lectern/src/core/dom.js';
@@ -28,31 +41,127 @@ import { Stage } from '../../lectern/src/core/stage.js';
 import { katexHtml, inlineMath } from '../../lectern/src/core/mobject.js';
 import { texNum } from '../../lectern/src/core/calc.js';
 import { read, fn, tex, ExprError, rational } from './math/sym.js';
+import { stackTex } from './math/texwrap.js';
 
 export class FieldError extends Error {}
 
 export const math = (t, display = false) => katexHtml(t, { display });
 
+/**
+ * Loads a stylesheet once, resolved against the calling module (so it works from any page: the lab, a lecture):
+ * `useCss('../../css/rref.css', import.meta.url)` from a file in src/tools/.
+ */
+export function useCss(path, base) {
+  const href = new URL(path, base).href;
+  if ([...document.querySelectorAll('link[rel="stylesheet"]')].some((l) => l.href === href)) return;
+  document.head.append(el('link', { rel: 'stylesheet', href }));
+}
+
 // ---------------------------------------------------------------- page
 
-export function toolPage(root, tool) {
+export function toolPage(root, tool, { embed = false } = {}) {
   const controls = el('div', { class: 'lab-controls' });
   const figure = el('div', { class: 'lab-figure' });
   const results = el('div', { class: 'lab-results', 'aria-live': 'polite' });
   const notes = el('div', { class: 'lab-notes' });
   const page = el(
     'article',
-    { class: 'page lab-tool' },
-    el('header', { class: 'lab-head' }, el('p', { class: 'eyebrow', text: tool.courseLabel ?? '' }), el('h1', { html: inlineMath(tool.title) }), tool.lede && el('p', { class: 'lede', html: inlineMath(tool.lede) })),
+    { class: ['page', 'lab-tool', embed && 'is-embed'] },
+    !embed && el('header', { class: 'lab-head' }, el('p', { class: 'eyebrow', text: tool.courseLabel ?? '' }), el('h1', { html: inlineMath(tool.title) }), tool.lede && el('p', { class: 'lede', html: inlineMath(tool.lede) })),
     el('div', { class: 'lab-grid' }, el('div', { class: 'lab-side' }, controls), el('div', { class: 'lab-view' }, figure, results, notes)),
   );
   root.append(page);
-  return { el: page, controls, figure, results, notes };
+  const forms = [];
+  const listeners = new Set();
+  let published = {};
+  let queued = false;
+  const snapshot = () => ({
+    values: Object.assign({}, ...forms.map((f) => f.values())),
+    params: Object.assign({}, ...forms.map((f) => f.paramValues())),
+    results: published,
+  });
+  // one notification per turn: a form change and the publish it causes arrive together
+  const notify = () => {
+    if (queued || !listeners.size) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      const snap = snapshot();
+      for (const fn of listeners) fn(snap);
+    });
+  };
+  page.addEventListener('lab:form', (e) => forms.push(e.detail));
+  page.addEventListener('lab:change', notify);
+  return {
+    el: page,
+    controls,
+    figure,
+    results,
+    notes,
+    forms,
+    publish(values) {
+      published = { ...values };
+      notify();
+    },
+    snapshot,
+    onState(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+  };
 }
 
 /** Short prose under the figure: [title, text with $math$] pairs. */
 export function explain(host, items) {
   host.replaceChildren(...items.map(([title, text]) => el('section', { class: 'lab-note' }, el('h3', { html: inlineMath(title) }), el('p', { html: inlineMath(text) }))));
+}
+
+/**
+ * "How it's worked out": numbered steps with the learner's own formulas. A long formula also gets a version broken
+ * one step per line, shown instead whenever the one-line version does not fit the panel.
+ */
+export function worked(host, steps, { title = 'How it\u2019s worked out' } = {}) {
+  const display = (t) => {
+    const narrow = stackTex(t);
+    if (!narrow) return el('div', { class: 'lab-worked-tex', html: math(t, true) });
+    return el('div', { class: 'lab-worked-tex' }, el('div', { class: 'is-wide', html: math(t, true) }), el('div', { class: 'is-narrow', html: math(narrow, true) }));
+  };
+  const list = el(
+    'ol',
+    { class: 'lab-worked-list' },
+    ...steps.filter(Boolean).map((st) =>
+      el(
+        'li',
+        { class: ['lab-worked-step', st.tone && `is-${st.tone}`] },
+        el('p', { class: 'lab-worked-title', html: inlineMath(st.title) }),
+        st.tex ? display(st.tex) : null,
+        st.text ? el('p', { class: 'lab-worked-text', html: inlineMath(st.text) }) : null,
+      ),
+    ),
+  );
+  const section = el('section', { class: 'lab-worked', 'aria-label': title }, el('h3', { class: 'lab-worked-head', text: title }), list);
+  host.replaceChildren(section);
+  const split = [...section.querySelectorAll('.lab-worked-tex')].filter((t) => t.querySelector(':scope > .is-wide'));
+  if (!split.length) return;
+  const fit = () => {
+    for (const t of split) {
+      t.classList.remove('is-tight');
+      const wide = t.firstElementChild;
+      if (wide.scrollWidth > wide.clientWidth + 1) t.classList.add('is-tight');
+    }
+  };
+  new ResizeObserver(fit).observe(section);
+}
+
+/** A key for the figure's colours and marks. color: a stage colour name (blue, red, green, orange, purple, teal, yellow, muted, ink). */
+export function legend(host, items) {
+  let box = host.querySelector(':scope > .lab-legend');
+  if (!box) {
+    box = el('ul', { class: 'lab-legend', 'aria-label': 'Key' });
+    host.append(box);
+  }
+  box.replaceChildren(...items.filter(Boolean).map((it) => el('li', { class: 'lab-legend-item' }, el('span', { class: ['lab-key', `is-${it.mark ?? 'swatch'}`], style: { '--key': `var(--lx-${it.color ?? 'ink'})` }, 'aria-hidden': 'true' }), el('span', { html: inlineMath(it.text) }))));
+  return box;
 }
 
 // ---------------------------------------------------------------- numbers
@@ -85,24 +194,23 @@ export const decTex = dec;
 // ---------------------------------------------------------------- results
 
 export function results(host, rows) {
-  host.replaceChildren(
-    el(
-      'dl',
-      { class: 'lab-out' },
-      ...rows.filter(Boolean).flatMap((r) => {
-        if (r.head) return [el('div', { class: 'lab-out-head', html: inlineMath(r.head) })];
-        if (r.text) return [el('div', { class: ['lab-out-text', r.tone && `is-${r.tone}`], html: inlineMath(r.text) })];
-        return [
-          el(
-            'div',
-            { class: ['lab-out-row', r.big && 'is-big', r.tone && `is-${r.tone}`] },
-            el('dt', { html: r.labelHtml ?? math(r.label) }),
-            el('dd', { html: r.valueHtml ?? math(r.value, false) }, r.note ? el('span', { class: 'lab-out-note', html: inlineMath(r.note) }) : null),
-          ),
-        ];
-      }),
-    ),
-  );
+  host.replaceChildren(el('dl', { class: 'lab-out' }, ...outRows(rows)));
+}
+
+function outRows(rows) {
+  return rows.filter(Boolean).flatMap((r) => {
+    if (r.group) return [el('details', { class: 'lab-out-group', open: r.open ? '' : null }, el('summary', { class: 'lab-out-head', html: inlineMath(r.group) }), ...outRows(r.rows ?? []))];
+    if (r.head) return [el('div', { class: 'lab-out-head', html: inlineMath(r.head) })];
+    if (r.text) return [el('div', { class: ['lab-out-text', r.tone && `is-${r.tone}`], html: inlineMath(r.text) })];
+    return [
+      el(
+        'div',
+        { class: ['lab-out-row', r.big && 'is-big', r.tone && `is-${r.tone}`] },
+        el('dt', { html: r.labelHtml ?? math(r.label) }),
+        el('dd', { html: r.valueHtml ?? math(r.value, false) }, r.note ? el('span', { class: 'lab-out-note', html: inlineMath(r.note) }) : null),
+      ),
+    ];
+  });
 }
 
 export function showError(host, message) {
@@ -129,6 +237,7 @@ export class Form {
     this.paramHost = el('div', { class: 'lab-params', hidden: true });
     host.append(this.host, this.paramHost);
     this.fields = new Map();
+    host.dispatchEvent(new CustomEvent('lab:form', { bubbles: true, detail: this }));
     this.params = new Map(); // name → { value, min, max, row, input, out }
     this.onChange = onChange ?? (() => {});
     this.later = debounce(() => this.fire(), delay);
@@ -143,6 +252,7 @@ export class Form {
     } catch (err) {
       console.error(err);
     }
+    this.host.dispatchEvent(new CustomEvent('lab:change', { bubbles: true }));
   }
 
   soon() {
@@ -266,6 +376,9 @@ export class Form {
         return Number(input.value);
       },
       set(v) {
+        // widen first: the browser clamps to the current range, and a tool may move the range only on its next compute
+        if (v < Number(input.min)) input.min = v;
+        if (v > Number(input.max)) input.max = v;
         input.value = v;
         out.innerHTML = math(fmt(Number(input.value)));
       },
@@ -302,6 +415,34 @@ export class Form {
     return f;
   }
 
+  /**
+   * Free text the tool parses itself (data points, a relation's pairs): a textarea when rows > 1. Part of
+   * values()/set()/load() like every other field, so presets and lecture exercises can fill it.
+   */
+  text(name, { label, value = '', rows = 1, placeholder = '', host = this.host }) {
+    const id = `lab-f${++uid}`;
+    const attrs = { class: 'lab-in', id, placeholder, spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off' };
+    const input = rows > 1 ? el('textarea', { ...attrs, rows }) : el('input', { ...attrs, type: 'text' });
+    input.value = value;
+    const box = el('div', { class: 'lab-field' }, label && el('label', { for: id, class: 'lab-label', html: inlineMath(label) }), input);
+    const f = {
+      name,
+      kind: 'text',
+      box,
+      input,
+      get value() {
+        return input.value;
+      },
+      set(v) {
+        input.value = v;
+      },
+    };
+    input.addEventListener('input', () => this.later());
+    host.append(box);
+    this.fields.set(name, f);
+    return f;
+  }
+
   /** Chips that set several fields at once. items: [{ label, values, params?: { a: 2 }, onPick? }]. */
   presets(label, items, { host = this.host } = {}) {
     const row = el('div', { class: 'lab-chips', role: 'group', 'aria-label': label.replace(/\$/g, '') });
@@ -330,6 +471,12 @@ export class Form {
     f.hidden = !on;
   }
 
+  /** Hides a field from view but keeps it in use (a lecture fixing an input): unlike show(name, false). */
+  conceal(name) {
+    const f = this.fields.get(name);
+    if (f) f.box.hidden = true;
+  }
+
   // ---- values ----
 
   set(values) {
@@ -349,10 +496,30 @@ export class Form {
     }
   }
 
+  /** Sets fields and parameter values, then redraws (what a preset does). */
+  load({ values = {}, params = {} } = {}) {
+    this.set(values);
+    this.syncParams();
+    this.setParams(params);
+    this.fire();
+  }
+
+  /** Raw text of every field: expr/number → text, vector/range → [texts], others → their value. */
+  values() {
+    const out = {};
+    for (const [name, f] of this.fields) {
+      if (name.includes('.')) continue; // a vector or range component: reported with its field
+      if (f.kind === 'expr' || f.kind === 'number') out[name] = f.input.value;
+      else if (f.kind === 'vector' || f.kind === 'range') out[name] = f.parts.map((p) => p.input.value);
+      else if ('value' in f) out[name] = f.value;
+    }
+    return out;
+  }
+
   /** Every parsed expression field (vector and range parts included). */
   *exprFields() {
     for (const f of this.fields.values()) {
-      if (f.hidden) continue;
+      if (f.hidden || f.name.includes('.')) continue; // parts come through their (possibly hidden) parent
       if (f.kind === 'expr' || f.kind === 'number') yield f;
       else if (f.kind === 'vector' || f.kind === 'range') yield* f.parts;
     }
@@ -476,7 +643,7 @@ export class Form {
 
   /** Sets parameter values (sliders widen to fit). */
   setParams(values) {
-    for (const [name, v] of Object.entries(values)) {
+    for (const [name, v] of Object.entries(values ?? {})) {
       const p = this.params.get(name);
       if (!p) continue;
       if (v < Number(p.input.min)) p.input.min = v;

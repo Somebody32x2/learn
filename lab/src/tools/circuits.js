@@ -1,13 +1,25 @@
 /**
  * RC, RL, LC and RLC circuits: flip a switch and watch the transient, or drive the series circuit with an AC source
- * and tune it through resonance. The figure is a schematic with the charges drifting along the current, live
- * readouts at the chosen time, and either a plot of the chosen quantities against t (with τ, the 63 % / 37 % levels
- * and the decay envelope marked) or a resonance curve beside a phasor diagram. Closed forms: math/circuits.js.
+ * and tune it through resonance. The answer comes first, in words: the time constant (what τ means for this
+ * circuit), the kind of damping, or where the frequency sits against resonance or the corner. The figure is a
+ * schematic with the charges drifting along the current, live readouts at the chosen time, and either a plot of the
+ * chosen quantities against t (with τ, the 63 % / 37 % levels and the decay envelope marked) or a resonance curve
+ * beside a phasor diagram; the legend names every colour. Closed forms: math/circuits.js.
+ *
+ * Published: mode ('step' | 'ac'), type ('RC' | 'RL' | 'LC' | 'RLC'), switch ('charge' | 'discharge'; step only),
+ * R (Ω), L (H), C (F), V0 (V: the EMF, starting voltage or AC amplitude), f (Hz, AC only; null in step mode),
+ * tau (s: RC, L/R, the RLC envelope 2L/R or its slower exponential; null when nothing decays), omega0 (rad/s,
+ * 1/√(LC); null without both L and C), f0 (Hz, omega0/2π), alpha (s⁻¹, R/2L; null without L and C), omegaD (rad/s,
+ * underdamped only), period (s: 2π/ω_d or 2π/ω0 when it oscillates, else null), Rc (Ω, 2√(L/C)), Q (quality factor,
+ * null without L and C), damping ('first-order' | 'undamped' | 'underdamped' | 'critical' | 'overdamped'; step only),
+ * impedance (|Z| in Ω, AC only), XL, XC (Ω, AC only), phi (degrees, positive when the current lags), I0 (A, AC
+ * amplitude), power (W, average), resonance (Hz: f0 for L and C, the corner f_c for RC or RL; AC only),
+ * atResonance (boolean: f within 0.1 % of f0), bandwidth (Hz, R/2πL), error (message when an input doesn't parse).
  */
 import { el, svg } from '../../../lectern/src/core/dom.js';
 import { C } from '../../../lectern/src/core/stage.js';
 import { inlineMath } from '../../../lectern/src/core/mobject.js';
-import { Form, Figure, FieldError, results, explain, decTex } from '../ui.js';
+import { Form, Figure, FieldError, results, explain, worked, legend, useCss, decTex } from '../ui.js';
 import { niceStep } from '../figs.js';
 import { transient, ac, siScale, parts } from '../math/circuits.js';
 
@@ -33,8 +45,8 @@ const PRESETS = [
   { label: 'RC discharge', values: step('RC', 'discharge', { R: '1000', C: '100', V0: '12' }) },
   { label: 'RL switch-on', values: step('RL', 'charge', { R: '10', L: '500', V0: '12' }, 'I') },
   { label: 'RL switch-off', values: step('RL', 'discharge', { R: '10', L: '500', V0: '12' }) },
-  { label: 'LC oscillator', values: step('LC', 'discharge', { L: '100', C: '10', V0: '5' }, 'E') },
-  { label: 'RLC ringing', values: step('RLC', 'discharge', { R: '40', L: '100', C: '10', V0: '10' }) },
+  { label: 'LC oscillator (no damping)', values: step('LC', 'discharge', { L: '100', C: '10', V0: '5' }, 'E') },
+  { label: 'RLC ringing (underdamped)', values: step('RLC', 'discharge', { R: '40', L: '100', C: '10', V0: '10' }) },
   { label: 'Critically damped', values: step('RLC', 'discharge', { R: '200', L: '100', C: '10', V0: '10' }) },
   { label: 'Overdamped', values: step('RLC', 'discharge', { R: '800', L: '100', C: '10', V0: '10' }) },
   { label: 'Series resonance (AC)', values: drive('RLC', { R: '20', L: '100', C: '10', V0: '10', f: '150' }) },
@@ -44,14 +56,13 @@ const PRESETS = [
 
 const NOTES = {
   step: [
-    ['Reading the figure', 'Drag the time slider or press Play. The dot on each curve, the readouts and the charges drifting round the circuit all follow $t$; the orange arrows point along the current. At every instant $\\mathcal E = V_R + V_L + V_C$ (Kirchhoff\u2019s loop rule).'],
-    ['Time constants', 'In $RC$ and $RL$ circuits every quantity is $A + Be^{-t/\\tau}$: one $\\tau$ (dashed) covers $63\\%$ of the way to the final value, leaving $37\\%$, and $5\\tau$ covers $99.3\\%$. In $RLC$ the ringing dies inside the dashed envelope $e^{-t/\\tau}$ with $\\tau = 2L/R$.'],
-    ['Damping', 'Below $R_c = 2\\sqrt{L/C}$ the charge overshoots and rings at $\\omega_d = \\sqrt{\\omega_0^2 - \\alpha^2}$; at $R_c$ it settles fastest without overshooting; above it, it creeps. Show Energy to watch the stored energy slosh between $C$ and $L$ while $R$ turns it into heat.'],
+    ['What you see', 'The circuit with its current (orange arrows, charges drifting along), and the chosen quantities against time. Drag Time or press Play: the dots, the readouts and the charges all follow $t$, and at every instant $\\mathcal E = V_R + V_L + V_C$.'],
+    ['Try', 'On **RC charging**, double $R$ or $C$: $\\tau = RC$ doubles and the curve stretches. Switch the type to $RLC$ and press **Ringing**, **Critical**, **Overdamped** under the components to see the three kinds of damping.'],
+    ['Also try', 'Pick **LC oscillator** with Show set to Energy: $U_C$ and $U_L$ trade places and the total stays put. Add an $R$ (type $RLC$) and watch it leak away as heat.'],
   ],
   ac: [
-    ['Resonance', 'The current amplitude $I_0 = \\mathcal E_0/|Z|$ peaks where $X_L = X_C$, at $f_0 = 1/(2\\pi\\sqrt{LC})$. The shaded band is where the power is at least half its peak; its width $\\Delta f = R/(2\\pi L)$ shrinks with $R$, so the peak sharpens as $Q$ grows.'],
-    ['Phasors', 'Each arrow turns at $\\omega = 2\\pi f$ and its horizontal shadow is the instantaneous value. $V_R$ is in step with $I$, $V_L$ leads it by $90^\\circ$ and $V_C$ trails it by $90^\\circ$; the dashed segment $V_L + V_C$ added to $V_R$ gives the source $\\mathcal E$.'],
-    ['Try', 'Tune to $f_0$: $V_L$ and $V_C$ cancel, $\\varphi = 0$, and each can be $Q$ times bigger than the source. The AM radio preset picks one station out of the band this way; nudge $C$ (the tuning knob) and the peak slides away.'],
+    ['What you see', 'Left: the current amplitude $I_0$ against frequency, the black line at the $f$ you chose, the band where the power is at least half its peak. Right: the phasors, turning at $\\omega = 2\\pi f$; $V_L$ leads $I$ by $90^\\circ$, $V_C$ trails it.'],
+    ['Try', 'On **Series resonance**, press **Tune to resonance**: $V_L$ and $V_C$ cancel, $\\varphi = 0$ and $I_0$ peaks. Raise $R$: the peak drops and widens.'],
   ],
 };
 
@@ -91,10 +102,11 @@ const ticks = (a, b, d) => {
 // ---------------------------------------------------------------- tool
 
 export function render(page) {
-  const link = el('link', { rel: 'stylesheet', href: 'css/circuits.css' });
-  document.head.append(link);
+  useCss('../../css/circuits.css', import.meta.url);
   const form = new Form(page.controls, { onChange: update });
   const fig = new Figure(page.figure, { label: 'The circuit, its current, and plots of what it does' });
+  const how = el('div');
+  page.results.after(how);
 
   form.presets('Presets', PRESETS);
   form.section('Circuit');
@@ -105,6 +117,7 @@ export function render(page) {
   form.host.append(swHint);
 
   form.section('Components');
+  form.hint('In the units shown: "100" in the $\\mu$F field is $100\\,\\mu$F. Plain numbers or fractions ("0.47", "1/2"); each slider sweeps its value on a log scale.');
   const sliders = {};
   const component = (name) => {
     const [label, value, lo, hi] = COMPONENTS[name];
@@ -262,7 +275,10 @@ export function render(page) {
     } catch (err) {
       if (!(err instanceof FieldError)) console.error(err);
       lastKey = null;
-      results(page.results, [{ text: err instanceof FieldError ? err.message : `Can\u2019t compute this: ${err.message}`, tone: 'bad' }]);
+      const msg = err instanceof FieldError ? err.message : `Can\u2019t compute this: ${err.message}`;
+      results(page.results, [{ text: msg, tone: 'bad' }]);
+      how.replaceChildren();
+      page.publish({ error: msg });
       return;
     }
     tpos = form.get('t');
@@ -270,7 +286,10 @@ export function render(page) {
       cur = st;
       lastKey = st.key;
       live = fig.build((s) => ({ spaces: [], live: st.mode === 'ac' ? acFigure(s, st) : stepFigure(s, st) })).live ?? null;
+      legend(page.figure, st.mode === 'ac' ? acKey(st.a) : stepKey(st));
       results(page.results, st.mode === 'ac' ? acRows(st.a) : stepRows(st.m));
+      worked(how, st.mode === 'ac' ? acSteps(st.a) : stepSteps(st.m));
+      page.publish(st.mode === 'ac' ? acPublished(st.a) : stepPublished(st));
       if (notesFor !== st.mode) explain(page.notes, NOTES[(notesFor = st.mode)]);
       tS.set(tS.value);
     }
@@ -307,7 +326,6 @@ export function render(page) {
   return () => {
     stop();
     fig.destroy();
-    link.remove();
   };
 }
 
@@ -580,7 +598,8 @@ function stepFigure(s, st) {
     ax.graph(() => y, { domain: [0, x], color, width: 2, dash: true, n: 2 });
     ax.point([x, y], { color, r: 6 });
     const mid = (Y0 + Y1) / 2;
-    ax.label([0, y], text, { size: 28, color, anchor: y > mid ? [0, 0] : [0, 1], offset: [8, y > mid ? 6 : -6] });
+    // above the line in the upper half, below it in the lower half, so a 63 % and a 37 % label never meet
+    ax.label([0, y], text, { size: 28, color, anchor: y > mid ? [0, 1] : [0, 0], offset: [8, y > mid ? -6 : 6] });
   }
 
   for (const c of curves) ax.graph(val(c.key), { color: c.color, width: c.dash ? 3 : 4, dash: c.dash, n: 320 });
@@ -719,108 +738,292 @@ function acFigure(s, st) {
 // ---------------------------------------------------------------- results
 
 const DAMPING = {
-  undamped: 'No resistance: the charge oscillates for ever at $\\omega_0$, trading energy between $C$ and $L$.',
-  underdamped: 'Underdamped ($R < R_c$): the charge overshoots and rings at $\\omega_d$ while the envelope decays.',
-  critical: 'Critically damped ($R = R_c$): the fastest return to equilibrium without overshooting.',
-  overdamped: 'Overdamped ($R > R_c$): two real exponentials, no oscillation; the slower one sets the pace.',
+  undamped: 'no resistance, so the charge sloshes between $C$ and $L$ for ever at $\\omega_0$',
+  underdamped: 'it overshoots and rings at $\\omega_d$ inside a decaying envelope',
+  critical: 'the fastest return to rest without overshooting',
+  overdamped: 'it creeps back without oscillating; the slower of two exponentials sets the pace',
 };
 
+/** Stage colour → its legend name. */
+const COLOR_NAME = new Map([
+  [C.blue, 'blue'],
+  [C.teal, 'teal'],
+  [C.purple, 'purple'],
+  [C.orange, 'orange'],
+  [C.ink, 'ink'],
+  [C.muted, 'muted'],
+]);
+
+function stepKey({ m, view }) {
+  const curves = curvesFor(view, m);
+  return [
+    { color: 'orange', mark: 'arrow', text: 'the current: arrows point along it, the dots are charges drifting with it' },
+    ...curves.map((c) => ({ color: COLOR_NAME.get(c.color) ?? 'ink', mark: 'line', text: `$${c.sym}$${c.dash ? ' (dashed)' : ''}` })),
+    Number.isFinite(m.tau) ? { color: 'muted', mark: 'line', text: 'dashed: $\\tau$, $2\\tau$, \u2026 after the switch' } : m.period && { color: 'muted', mark: 'line', text: 'dashed: one period $T$ apart' },
+    m.damping === 'underdamped' && view !== 'E' && curves[0] && { color: COLOR_NAME.get(curves[0].color) ?? 'ink', mark: 'line', text: 'thin dashed: the decay envelope $\\propto e^{-t/\\tau}$' },
+  ];
+}
+
+function acKey(a) {
+  return [
+    { color: 'orange', mark: 'line', text: '$I_0$ against $f$' },
+    a.f0 && a.hasR && { color: 'orange', mark: 'swatch', text: 'half-power band $\\Delta f$' },
+    { color: 'muted', mark: 'line', text: a.f0 ? 'dashed: the resonance $f_0$' : 'dashed: the corner $f_c$' },
+    { color: 'ink', mark: 'line', text: 'the frequency $f$ you set' },
+    a.hasR && { color: 'teal', mark: 'arrow', text: '$V_R$, in step with $I$' },
+    a.hasL && { color: 'purple', mark: 'arrow', text: '$V_L$, $90^\\circ$ ahead of $I$' },
+    a.hasC && { color: 'blue', mark: 'arrow', text: '$V_C$, $90^\\circ$ behind $I$' },
+    { color: 'orange', mark: 'arrow', text: 'the current phasor $I$ (on its own scale)' },
+    { color: 'ink', mark: 'arrow', text: 'the source $\\mathcal E$' },
+  ];
+}
+
+/** The headline: what τ means here, the kind of damping, or the period of an LC loop. */
+function headline(m) {
+  const E = m.charging;
+  const tauT = qty(m.tau, 's');
+  const five = qty(5 * m.tau, 's');
+  if (m.order === 1) {
+    const words =
+      m.type === 'RC'
+        ? E
+          ? `after one $\\tau$ the capacitor has $63\\%$ of its final charge $C\\mathcal E$; after $5\\tau = ${five}$ it is practically full`
+          : `after one $\\tau$ the capacitor keeps $37\\%$ of its charge; after $5\\tau = ${five}$ it is practically empty`
+        : E
+          ? `after one $\\tau$ the current is $63\\%$ of its final $\\mathcal E/R = ${qty(m.V0 / m.R, 'A')}$; after $5\\tau = ${five}$ it has settled`
+          : `after one $\\tau$ the current is down to $37\\%$ of $V_0/R$; after $5\\tau = ${five}$ it has died out`;
+    return { label: `\\tau = ${m.hasC ? 'RC' : 'L/R'}`, value: tauT, big: true, note: `the time constant: ${words}` };
+  }
+  if (m.damping === 'undamped') return { label: 'T = 2\\pi\\sqrt{LC}', value: qty(m.period, 's'), big: true, note: `undamped: ${DAMPING.undamped}, $f_0 = ${qty(1 / m.period, 'Hz')}$` };
+  const cmp = m.damping === 'critical' ? 'equals' : m.damping === 'underdamped' ? 'is below' : 'is above';
+  const name = { underdamped: 'underdamped', critical: 'critically damped', overdamped: 'overdamped' }[m.damping];
+  return { label: '\\text{damping}', value: `\\text{${name}}`, big: true, tone: m.damping === 'critical' ? 'ok' : undefined, note: `${DAMPING[m.damping]}: $R = ${qty(m.R, '\\Omega')}$ ${cmp} $R_c = 2\\sqrt{L/C} = ${qty(m.Rcrit, '\\Omega')}$` };
+}
+
 function stepRows(m) {
-  const rows = [];
+  const rows = [headline(m)];
   const tauT = qty(m.tau, 's');
   const E = m.charging;
-  if (m.order === 1) {
-    rows.push({ label: `\\tau = ${m.hasC ? 'RC' : 'L/R'}`, value: tauT, big: true, note: 'one $\\tau$ covers $63\\%$ of the change, $5\\tau$ covers $99.3\\%$' });
-  } else {
-    rows.push({ text: DAMPING[m.damping], tone: m.damping === 'critical' ? 'ok' : undefined });
-    if (m.damping === 'undamped') rows.push({ label: 'T = 2\\pi\\sqrt{LC}', value: qty(m.period, 's'), big: true, note: `$f_0 = ${qty(1 / m.period, 'Hz')}$` });
-    rows.push({ label: '\\omega_0 = 1/\\sqrt{LC}', value: `${decTex(m.omega0, 4)}\\ \\mathrm{rad/s}` });
-    if (m.R > 0) rows.push({ label: '\\alpha = R/2L', value: `${decTex(m.alpha, 4)}\\ \\mathrm{s^{-1}}` });
+  if (m.order === 2) {
+    const rates = [];
     if (m.damping === 'underdamped') {
-      rows.push({ label: '\\omega_d = \\sqrt{\\omega_0^2 - \\alpha^2}', value: `${decTex(m.omegaD, 4)}\\ \\mathrm{rad/s}`, note: `period $T_d = 2\\pi/\\omega_d = ${qty(m.period, 's')}$` });
-      rows.push({ label: '\\tau = 1/\\alpha = 2L/R', value: tauT, big: true, note: 'the envelope falls to $37\\%$ per $\\tau$' });
-    } else if (m.damping === 'critical') rows.push({ label: '\\tau = 1/\\alpha = 2L/R', value: tauT, big: true });
-    else if (m.damping === 'overdamped') rows.push({ label: '\\tau = 1/\\left(\\alpha - \\sqrt{\\alpha^2 - \\omega_0^2}\\right)', value: tauT, big: true, note: 'the slower of the two exponentials' });
-    rows.push({ label: 'R_c = 2\\sqrt{L/C}', value: qty(m.Rcrit, '\\Omega'), note: m.R > 0 ? `here $R/R_c = ${num(m.R / m.Rcrit, 4)}$` : null });
-    if (m.R > 0) rows.push({ label: 'Q = \\omega_0 L / R', value: decTex(m.Q, 4) });
+      rows.push({ label: '\\tau = 1/\\alpha = 2L/R', value: tauT, note: 'the envelope falls to $37\\%$ per $\\tau$' });
+      rows.push({ label: 'T_d = 2\\pi/\\omega_d', value: qty(m.period, 's'), note: 'the time between swings' });
+    } else if (m.damping === 'critical') rows.push({ label: '\\tau = 1/\\alpha = 2L/R', value: tauT });
+    else if (m.damping === 'overdamped') rows.push({ label: '\\tau = 1/\\left(\\alpha - \\sqrt{\\alpha^2 - \\omega_0^2}\\right)', value: tauT, note: 'the slower of the two exponentials' });
+    rates.push({ label: '\\omega_0 = 1/\\sqrt{LC}', value: `${decTex(m.omega0, 4)}\\ \\mathrm{rad/s}` });
+    if (m.R > 0) rates.push({ label: '\\alpha = R/2L', value: `${decTex(m.alpha, 4)}\\ \\mathrm{s^{-1}}` });
+    if (m.damping === 'underdamped') rates.push({ label: '\\omega_d = \\sqrt{\\omega_0^2 - \\alpha^2}', value: `${decTex(m.omegaD, 4)}\\ \\mathrm{rad/s}` });
+    rates.push({ label: 'R_c = 2\\sqrt{L/C}', value: qty(m.Rcrit, '\\Omega'), note: m.R > 0 ? `here $R/R_c = ${num(m.R / m.Rcrit, 4)}$` : null });
+    if (m.R > 0) rates.push({ label: 'Q = \\omega_0 L / R', value: decTex(m.Q, 4) });
+    rows.push({ group: 'Rates and the quality factor', rows: rates });
   }
 
-  rows.push({ head: 'Solution' });
+  const sol = [];
   const e = (t) => `e^{-t/${t}}`;
   const V0 = E ? '\\mathcal E' : 'V_0';
   if (m.type === 'RC') {
-    rows.push({ label: 'q(t)', value: E ? `C\\mathcal E\\left(1 - ${e('\\tau')}\\right) = ${qty(m.C * m.V0, 'C')}\\left(1 - ${e(tauT)}\\right)` : `CV_0\\,${e('\\tau')} = ${qty(m.C * m.V0, 'C')}\\;${e(tauT)}` });
-    rows.push({ label: 'I(t)', value: `${E ? '' : '-'}\\frac{${V0}}{R}\\,${e('\\tau')} = ${E ? '' : '-'}${qty(m.V0 / m.R, 'A')}\\;${e(tauT)}` });
-    rows.push({ label: 'V_C(t)', value: E ? `\\mathcal E\\left(1 - ${e('\\tau')}\\right)` : `V_0\\,${e('\\tau')}`, note: '$V_R = IR$, and $V_R + V_C = ' + (E ? '\\mathcal E$' : '0$') });
+    sol.push({ label: 'q(t)', value: E ? `C\\mathcal E\\left(1 - ${e('\\tau')}\\right) = ${qty(m.C * m.V0, 'C')}\\left(1 - ${e(tauT)}\\right)` : `CV_0\\,${e('\\tau')} = ${qty(m.C * m.V0, 'C')}\\;${e(tauT)}` });
+    sol.push({ label: 'I(t)', value: `${E ? '' : '-'}\\frac{${V0}}{R}\\,${e('\\tau')} = ${E ? '' : '-'}${qty(m.V0 / m.R, 'A')}\\;${e(tauT)}` });
+    sol.push({ label: 'V_C(t)', value: E ? `\\mathcal E\\left(1 - ${e('\\tau')}\\right)` : `V_0\\,${e('\\tau')}`, note: '$V_R = IR$, and $V_R + V_C = ' + (E ? '\\mathcal E$' : '0$') });
   } else if (m.type === 'RL') {
-    rows.push({ label: 'I(t)', value: E ? `\\frac{\\mathcal E}{R}\\left(1 - ${e('\\tau')}\\right) = ${qty(m.V0 / m.R, 'A')}\\left(1 - ${e(tauT)}\\right)` : `\\frac{V_0}{R}\\,${e('\\tau')} = ${qty(m.V0 / m.R, 'A')}\\;${e(tauT)}` });
-    rows.push({ label: 'V_L(t)', value: `${E ? '' : '-'}${V0}\\,${e('\\tau')} = ${E ? '' : '-'}${qty(m.V0, 'V')}\\;${e(tauT)}`, note: '$V_R = IR$, and $V_R + V_L = ' + (E ? '\\mathcal E$' : '0$') });
+    sol.push({ label: 'I(t)', value: E ? `\\frac{\\mathcal E}{R}\\left(1 - ${e('\\tau')}\\right) = ${qty(m.V0 / m.R, 'A')}\\left(1 - ${e(tauT)}\\right)` : `\\frac{V_0}{R}\\,${e('\\tau')} = ${qty(m.V0 / m.R, 'A')}\\;${e(tauT)}` });
+    sol.push({ label: 'V_L(t)', value: `${E ? '' : '-'}${V0}\\,${e('\\tau')} = ${E ? '' : '-'}${qty(m.V0, 'V')}\\;${e(tauT)}`, note: '$V_R = IR$, and $V_R + V_L = ' + (E ? '\\mathcal E$' : '0$') });
   } else if (m.type === 'LC') {
     const w = decTex(m.omega0, 4);
-    rows.push({ label: 'q(t)', value: E ? `C\\mathcal E\\,(1 - \\cos\\omega_0 t) = ${qty(m.C * m.V0, 'C')}\\,\\left(1 - \\cos ${w}t\\right)` : `CV_0\\cos\\omega_0 t = ${qty(m.C * m.V0, 'C')}\\,\\cos ${w}t`, note: '$t$ in seconds' });
-    rows.push({ label: 'I(t)', value: `${E ? '' : '-'}C${V0}\\,\\omega_0\\sin\\omega_0 t = ${E ? '' : '-'}${qty(m.C * m.V0 * m.omega0, 'A')}\\,\\sin ${w}t` });
+    sol.push({ label: 'q(t)', value: E ? `C\\mathcal E\\,(1 - \\cos\\omega_0 t) = ${qty(m.C * m.V0, 'C')}\\,\\left(1 - \\cos ${w}t\\right)` : `CV_0\\cos\\omega_0 t = ${qty(m.C * m.V0, 'C')}\\,\\cos ${w}t`, note: '$t$ in seconds' });
+    sol.push({ label: 'I(t)', value: `${E ? '' : '-'}C${V0}\\,\\omega_0\\sin\\omega_0 t = ${E ? '' : '-'}${qty(m.C * m.V0 * m.omega0, 'A')}\\,\\sin ${w}t` });
   } else {
     const c = m.coef;
     const qinf = `$q_\\infty = C${E ? '\\mathcal E' : '\\cdot 0'} = ${qty(c.qf, 'C')}$`;
     if (m.damping === 'underdamped')
-      rows.push({ label: 'q(t)', value: 'q_\\infty + e^{-\\alpha t}\\left(A\\cos\\omega_d t + B\\sin\\omega_d t\\right)', note: `${qinf}, $A = ${qty(c.A, 'C')}$, $B = ${qty(c.B, 'C')}$` });
-    else if (m.damping === 'critical') rows.push({ label: 'q(t)', value: 'q_\\infty + (A + Bt)\\,e^{-\\alpha t}', note: `${qinf}, $A = ${qty(c.A, 'C')}$, $B = ${qty(c.B, 'A')}$` });
-    else rows.push({ label: 'q(t)', value: 'q_\\infty + A\\,e^{s_1 t} + B\\,e^{s_2 t}', note: `${qinf}, $s_{1,2} = -\\alpha \\pm \\sqrt{\\alpha^2 - \\omega_0^2} = ${decTex(c.s1, 4)},\\ ${decTex(c.s2, 4)}\\ \\mathrm{s^{-1}}$, $A = ${qty(c.A, 'C')}$, $B = ${qty(c.B, 'C')}$` });
-    rows.push({ text: 'From $q$: $I = dq/dt$, $V_C = q/C$, $V_R = IR$, $V_L = L\\,dI/dt$; the constants make $q(0) = ' + (E ? '0' : 'CV_0') + '$ and $I(0) = 0$.' });
+      sol.push({ label: 'q(t)', value: 'q_\\infty + e^{-\\alpha t}\\left(A\\cos\\omega_d t + B\\sin\\omega_d t\\right)', note: `${qinf}, $A = ${qty(c.A, 'C')}$, $B = ${qty(c.B, 'C')}$` });
+    else if (m.damping === 'critical') sol.push({ label: 'q(t)', value: 'q_\\infty + (A + Bt)\\,e^{-\\alpha t}', note: `${qinf}, $A = ${qty(c.A, 'C')}$, $B = ${qty(c.B, 'A')}$` });
+    else sol.push({ label: 'q(t)', value: 'q_\\infty + A\\,e^{s_1 t} + B\\,e^{s_2 t}', note: `${qinf}, $s_{1,2} = -\\alpha \\pm \\sqrt{\\alpha^2 - \\omega_0^2} = ${decTex(c.s1, 4)},\\ ${decTex(c.s2, 4)}\\ \\mathrm{s^{-1}}$, $A = ${qty(c.A, 'C')}$, $B = ${qty(c.B, 'C')}$` });
+    sol.push({ text: 'From $q$: $I = dq/dt$, $V_C = q/C$, $V_R = IR$, $V_L = L\\,dI/dt$; the constants make $q(0) = ' + (E ? '0' : 'CV_0') + '$ and $I(0) = 0$.' });
   }
+  rows.push({ group: 'The solution as a formula', rows: sol });
 
-  rows.push({ head: 'Energy' });
+  const en = [];
   if (m.hasC) {
     const U = (m.C * m.V0 * m.V0) / 2;
     if (E && m.type !== 'LC') {
-      rows.push({ label: 'W_{\\mathcal E} = C\\mathcal E^2', value: qty(2 * U, 'J'), note: 'delivered by the source in all' });
-      rows.push({ label: 'U_C(\\infty) = \\tfrac12 C\\mathcal E^2', value: qty(U, 'J') });
-      rows.push({ label: '\\text{heat in } R', value: qty(U, 'J'), note: 'exactly half the work, whatever $R$ is' });
-    } else if (E) rows.push({ text: `Nothing dissipates: the source and the circuit trade energy back and forth, and $U_C + U_L$ swings between $0$ and $2C\\mathcal E^2 = ${qty(4 * U, 'J')}$.` });
-    else if (m.type === 'LC') rows.push({ label: 'U_C + U_L = \\tfrac12 CV_0^2', value: qty(U, 'J'), note: 'constant: it sloshes between $C$ and $L$' });
-    else rows.push({ label: 'U_0 = \\tfrac12 CV_0^2', value: qty(U, 'J'), note: 'all of it ends up as heat in $R$' });
+      en.push({ label: 'W_{\\mathcal E} = C\\mathcal E^2', value: qty(2 * U, 'J'), note: 'delivered by the source in all' });
+      en.push({ label: 'U_C(\\infty) = \\tfrac12 C\\mathcal E^2', value: qty(U, 'J') });
+      en.push({ label: '\\text{heat in } R', value: qty(U, 'J'), note: 'exactly half the work, whatever $R$ is' });
+    } else if (E) en.push({ text: `Nothing dissipates: the source and the circuit trade energy back and forth, and $U_C + U_L$ swings between $0$ and $2C\\mathcal E^2 = ${qty(4 * U, 'J')}$.` });
+    else if (m.type === 'LC') en.push({ label: 'U_C + U_L = \\tfrac12 CV_0^2', value: qty(U, 'J'), note: 'constant: it sloshes between $C$ and $L$' });
+    else en.push({ label: 'U_0 = \\tfrac12 CV_0^2', value: qty(U, 'J'), note: 'all of it ends up as heat in $R$' });
   } else {
     const I = m.V0 / m.R;
     if (E) {
-      rows.push({ label: 'U_L(\\infty) = \\tfrac12 L(\\mathcal E/R)^2', value: qty((m.L * I * I) / 2, 'J') });
-      rows.push({ label: 'P_R(\\infty) = \\mathcal E^2/R', value: qty(m.V0 * I, 'W'), note: 'once the transient is over, the source just heats the resistor' });
-    } else rows.push({ label: 'U_0 = \\tfrac12 L(V_0/R)^2', value: qty((m.L * I * I) / 2, 'J'), note: 'all of it ends up as heat in $R$' });
+      en.push({ label: 'U_L(\\infty) = \\tfrac12 L(\\mathcal E/R)^2', value: qty((m.L * I * I) / 2, 'J') });
+      en.push({ label: 'P_R(\\infty) = \\mathcal E^2/R', value: qty(m.V0 * I, 'W'), note: 'once the transient is over, the source just heats the resistor' });
+    } else en.push({ label: 'U_0 = \\tfrac12 L(V_0/R)^2', value: qty((m.L * I * I) / 2, 'J'), note: 'all of it ends up as heat in $R$' });
   }
+  rows.push({ group: 'Where the energy goes', rows: en });
   return rows;
+}
+
+function stepSteps(m) {
+  const E = m.charging;
+  const rhs = E ? '\\mathcal E' : '0';
+  const src = E ? 'with the source in the loop' : 'with the source switched out';
+  if (m.order === 1) {
+    const rc = m.type === 'RC';
+    return [
+      { title: `Kirchhoff\u2019s loop rule, ${src}`, tex: rc ? `R\\frac{dq}{dt} + \\frac{q}{C} = ${rhs}` : `L\\frac{dI}{dt} + RI = ${rhs}` },
+      { title: 'Its solutions approach the final value like $e^{-t/\\tau}$, with', tex: rc ? `\\tau = RC = ${qty(m.R, '\\Omega')} \\times ${qty(m.C, 'F')} = ${qty(m.tau, 's')}` : `\\tau = \\frac{L}{R} = \\frac{${qty(m.L, 'H')}}{${qty(m.R, '\\Omega')}} = ${qty(m.tau, 's')}` },
+      {
+        title: rc ? (E ? 'Start uncharged, $q(0) = 0$' : 'Start charged, $q(0) = CV_0$') : E ? 'Start with no current, $I(0) = 0$' : 'Start with $I(0) = V_0/R$',
+        tex: rc ? (E ? 'q(t) = C\\mathcal E\\left(1 - e^{-t/\\tau}\\right)' : 'q(t) = CV_0\\,e^{-t/\\tau}') : E ? 'I(t) = \\frac{\\mathcal E}{R}\\left(1 - e^{-t/\\tau}\\right)' : 'I(t) = \\frac{V_0}{R}\\,e^{-t/\\tau}',
+        tone: 'ok',
+      },
+    ];
+  }
+  const kinds = { undamped: '$\\alpha = 0$: undamped', underdamped: '$\\alpha < \\omega_0$: underdamped', critical: '$\\alpha = \\omega_0$: critically damped', overdamped: '$\\alpha > \\omega_0$: overdamped' };
+  return [
+    { title: `Kirchhoff\u2019s loop rule, ${src}`, tex: `L\\frac{d^2q}{dt^2} + R\\frac{dq}{dt} + \\frac{q}{C} = ${rhs}` },
+    { title: 'Divide by $L$', tex: `\\begin{aligned} &\\ddot q + 2\\alpha\\,\\dot q + \\omega_0^2\\,q = ${E ? '\\omega_0^2 C\\mathcal E' : '0'} \\\\ &\\alpha = \\frac{R}{2L} = ${decTex(m.alpha, 4)}\\ \\mathrm{s^{-1}},\\quad \\omega_0 = \\frac{1}{\\sqrt{LC}} = ${decTex(m.omega0, 4)}\\ \\mathrm{rad/s} \\end{aligned}` },
+    {
+      title: `Compare $\\alpha$ with $\\omega_0$ (the same as $R$ with $R_c = 2\\sqrt{L/C}$): ${kinds[m.damping]}`,
+      tex: m.damping === 'underdamped' || m.damping === 'undamped' ? `\\omega_d = \\sqrt{\\omega_0^2 - \\alpha^2} = ${decTex(m.omegaD, 4)}\\ \\mathrm{rad/s},\\quad T = \\frac{2\\pi}{\\omega_d} = ${qty(m.period, 's')}` : m.damping === 'critical' ? `\\tau = \\frac{1}{\\alpha} = ${qty(m.tau, 's')}` : `s_{1,2} = -\\alpha \\pm \\sqrt{\\alpha^2 - \\omega_0^2} = ${decTex(m.coef.s1, 4)},\\ ${decTex(m.coef.s2, 4)}\\ \\mathrm{s^{-1}}`,
+      tone: 'ok',
+    },
+  ];
+}
+
+function stepPublished({ m, sw }) {
+  const second = m.order === 2;
+  return {
+    mode: 'step',
+    type: m.type,
+    switch: sw,
+    R: m.hasR ? m.R : null,
+    L: m.hasL ? m.L : null,
+    C: m.hasC ? m.C : null,
+    V0: m.V0,
+    f: null,
+    tau: Number.isFinite(m.tau) ? m.tau : null,
+    omega0: second ? m.omega0 : null,
+    f0: second ? m.omega0 / (2 * Math.PI) : null,
+    alpha: second ? m.alpha : null,
+    omegaD: m.omegaD,
+    period: m.period,
+    Rc: second ? m.Rcrit : null,
+    Q: second && Number.isFinite(m.Q) ? m.Q : null,
+    damping: m.damping,
+  };
 }
 
 function acRows(a) {
   const rows = [];
   const infinite = !Number.isFinite(a.I0) || a.Z < 1e-9 * (a.Z0 ?? 1);
   const Zsym = a.type === 'RLC' ? '\\sqrt{R^2 + (X_L - X_C)^2}' : a.type === 'RC' ? '\\sqrt{R^2 + X_C^2}' : a.type === 'RL' ? '\\sqrt{R^2 + X_L^2}' : '|X_L - X_C|';
-  rows.push({ label: `|Z| = ${Zsym}`, value: infinite ? '0' : qty(a.Z, '\\Omega'), big: true });
-  if (a.hasL) rows.push({ label: 'X_L = \\omega L', value: qty(a.XL, '\\Omega') });
-  if (a.hasC) rows.push({ label: 'X_C = \\dfrac{1}{\\omega C}', value: qty(a.XC, '\\Omega') });
+  if (a.f0) {
+    const r = a.f / a.f0;
+    const words = atResonance(a)
+      ? 'you are driving it at resonance: $X_L = X_C$, so the current peaks and is in step with the source'
+      : r < 1
+        ? `$f$ is below $f_0$ ($f/f_0 = ${num(r, 4)}$): $X_C > X_L$, so the circuit acts like a capacitor and the current leads the source`
+        : `$f$ is above $f_0$ ($f/f_0 = ${num(r, 4)}$): $X_L > X_C$, so the circuit acts like an inductor and the current lags the source`;
+    rows.push({ label: 'f_0 = \\dfrac{1}{2\\pi\\sqrt{LC}}', value: qty(a.f0, 'Hz'), big: true, tone: atResonance(a) ? 'ok' : undefined, note: `the resonance: ${words}` });
+  } else if (a.fc) {
+    const r = a.f / a.fc;
+    const near = Math.abs(r - 1) < 1e-3;
+    const words = near
+      ? 'you are at the corner: $|Z| = \\sqrt2\\,R$ and $|\\varphi| = 45^\\circ$'
+      : a.hasC
+        ? r < 1
+          ? `below the corner ($f/f_c = ${num(r, 4)}$): the capacitor blocks most of the current`
+          : `above the corner ($f/f_c = ${num(r, 4)}$): the capacitor lets the current through, $|Z| \\approx R$`
+        : r < 1
+          ? `below the corner ($f/f_c = ${num(r, 4)}$): the inductor lets the current through, $|Z| \\approx R$`
+          : `above the corner ($f/f_c = ${num(r, 4)}$): the inductor chokes the current`;
+    rows.push({ label: a.hasC ? 'f_c = \\dfrac{1}{2\\pi RC}' : 'f_c = \\dfrac{R}{2\\pi L}', value: qty(a.fc, 'Hz'), big: true, tone: near ? 'ok' : undefined, note: `the corner frequency: ${words}` });
+  }
+  rows.push({ label: `|Z| = ${Zsym}`, value: infinite ? '0' : qty(a.Z, '\\Omega') });
   if (infinite) {
     rows.push({ text: 'At $f_0$ an ideal $LC$ loop has $|Z| = 0$: the current amplitude grows without bound. Add a little resistance (type $RLC$).', tone: 'bad' });
   } else {
     const lag = a.phi > 0.005 ? 'the current lags the source (inductive)' : a.phi < -0.005 ? 'the current leads the source (capacitive)' : 'current and source in phase';
     rows.push({ label: a.hasR ? `\\varphi = \\arctan\\dfrac{${a.hasL ? 'X_L' : ''}${a.hasC ? ' - X_C' : ''}}{R}` : '\\varphi', value: deg(a.phi), note: lag });
     rows.push({ label: 'I_0 = \\mathcal E_0 / |Z|', value: qty(a.I0, 'A'), note: `$I_{\\mathrm{rms}} = I_0/\\sqrt2 = ${qty(a.I0 / Math.SQRT2, 'A')}$` });
-    const amps = [a.hasR && `V_{R,0} = ${qty(a.VR0, 'V', 3)}`, a.hasL && `V_{L,0} = ${qty(a.VL0, 'V', 3)}`, a.hasC && `V_{C,0} = ${qty(a.VC0, 'V', 3)}`].filter(Boolean);
-    rows.push({ label: '\\text{amplitudes}', value: amps.join(',\\quad '), note: 'they add as phasors, not as numbers' });
-    if (a.hasR) rows.push({ label: '\\langle P\\rangle = \\tfrac12 I_0^2 R', value: qty(a.P, 'W'), note: `power factor $\\cos\\varphi = ${num(a.pf, 4)}$` });
   }
-  if (a.f0) {
-    rows.push({ head: 'Resonance' });
-    rows.push({ label: 'f_0 = \\dfrac{1}{2\\pi\\sqrt{LC}}', value: qty(a.f0, 'Hz'), note: `here $f/f_0 = ${num(a.f / a.f0, 4)}$` });
-    if (a.hasR) {
-      rows.push({ label: 'Q = \\dfrac{1}{R}\\sqrt{L/C}', value: decTex(a.Q, 4), note: `at $f_0$, $V_{L,0} = V_{C,0} = Q\\,\\mathcal E_0 = ${qty(a.Q * a.V0, 'V')}$` });
-      rows.push({ label: '\\Delta f = \\dfrac{R}{2\\pi L}', value: qty(a.bandwidth, 'Hz'), note: `half-power band $${qty(a.fLow, 'Hz')} \\le f \\le ${qty(a.fHigh, 'Hz')}$` });
-    }
-  } else if (a.fc) {
-    rows.push({ head: 'Corner frequency' });
-    rows.push({ label: a.hasC ? 'f_c = \\dfrac{1}{2\\pi RC}' : 'f_c = \\dfrac{R}{2\\pi L}', value: qty(a.fc, 'Hz'), note: 'here $|Z| = \\sqrt2\\,R$ and $|\\varphi| = 45^\\circ$' });
+  const more = [];
+  if (a.hasL) more.push({ label: 'X_L = \\omega L', value: qty(a.XL, '\\Omega') });
+  if (a.hasC) more.push({ label: 'X_C = \\dfrac{1}{\\omega C}', value: qty(a.XC, '\\Omega') });
+  if (!infinite) {
+    const amps = [a.hasR && `V_{R,0} = ${qty(a.VR0, 'V', 3)}`, a.hasL && `V_{L,0} = ${qty(a.VL0, 'V', 3)}`, a.hasC && `V_{C,0} = ${qty(a.VC0, 'V', 3)}`].filter(Boolean);
+    more.push({ label: '\\text{amplitudes}', value: amps.join(',\\quad '), note: 'they add as phasors, not as numbers' });
+    if (a.hasR) more.push({ label: '\\langle P\\rangle = \\tfrac12 I_0^2 R', value: qty(a.P, 'W'), note: `power factor $\\cos\\varphi = ${num(a.pf, 4)}$` });
+  }
+  rows.push({ group: 'Reactances, voltages and power', rows: more });
+  if (a.f0 && a.hasR) {
     rows.push({
-      text: a.hasC
-        ? 'Low $f$: the capacitor blocks the current. High $f$: it lets it through. So $V_R$ is a high-pass output and $V_C$ a low-pass one.'
-        : 'Low $f$: the inductor lets the current through. High $f$: it chokes it. So $V_R$ is a low-pass output and $V_L$ a high-pass one.',
+      group: 'How sharp the resonance is',
+      rows: [
+        { label: 'Q = \\dfrac{1}{R}\\sqrt{L/C}', value: decTex(a.Q, 4), note: `at $f_0$, $V_{L,0} = V_{C,0} = Q\\,\\mathcal E_0 = ${qty(a.Q * a.V0, 'V')}$` },
+        { label: '\\Delta f = \\dfrac{R}{2\\pi L}', value: qty(a.bandwidth, 'Hz'), note: `half-power band $${qty(a.fLow, 'Hz')} \\le f \\le ${qty(a.fHigh, 'Hz')}$` },
+      ],
+    });
+  } else if (a.fc) {
+    rows.push({
+      group: 'As a filter',
+      rows: [
+        {
+          text: a.hasC
+            ? 'Low $f$: the capacitor blocks the current. High $f$: it lets it through. So $V_R$ is a high-pass output and $V_C$ a low-pass one.'
+            : 'Low $f$: the inductor lets the current through. High $f$: it chokes it. So $V_R$ is a low-pass output and $V_L$ a high-pass one.',
+        },
+      ],
     });
   }
   return rows;
+}
+
+const atResonance = (a) => Boolean(a.f0) && Math.abs(a.f / a.f0 - 1) < 1e-3;
+
+function acSteps(a) {
+  const infinite = !Number.isFinite(a.I0) || a.Z < 1e-9 * (a.Z0 ?? 1);
+  const X = `\\begin{aligned} ${[a.hasL && `X_L &= 2\\pi f L = ${qty(a.XL, '\\Omega')}`, a.hasC && `X_C &= \\frac{1}{2\\pi f C} = ${qty(a.XC, '\\Omega')}`].filter(Boolean).join(' \\\\ ')} \\end{aligned}`;
+  return [
+    { title: `The reactances at $f = ${qty(a.f, 'Hz')}$`, tex: X },
+    { title: 'The impedance: $R$ and the net reactance $X_L - X_C$ at right angles', tex: `|Z| = \\sqrt{R^2 + (X_L - X_C)^2} = ${infinite ? '0' : qty(a.Z, '\\Omega')}` },
+    !infinite && { title: 'The current amplitude and its phase', tex: `\\begin{aligned} I_0 &= \\frac{\\mathcal E_0}{|Z|} = ${qty(a.I0, 'A')} \\\\ \\varphi &= \\arctan\\frac{X_L - X_C}{R} = ${deg(a.phi)} \\end{aligned}`, tone: 'ok' },
+    a.f0 && { title: '$X_L = X_C$ at the resonance', tex: `f_0 = \\frac{1}{2\\pi\\sqrt{LC}} = ${qty(a.f0, 'Hz')}`, text: 'There $|Z| = R$, its smallest value, so $I_0$ peaks.' },
+    a.fc && { title: `$${a.hasC ? 'X_C' : 'X_L'} = R$ at the corner`, tex: `f_c = ${a.hasC ? '\\frac{1}{2\\pi RC}' : '\\frac{R}{2\\pi L}'} = ${qty(a.fc, 'Hz')}` },
+  ];
+}
+
+function acPublished(a) {
+  const infinite = !Number.isFinite(a.I0) || a.Z < 1e-9 * (a.Z0 ?? 1);
+  return {
+    mode: 'ac',
+    type: a.type,
+    switch: null,
+    R: a.hasR ? a.R : null,
+    L: a.hasL ? a.L : null,
+    C: a.hasC ? a.C : null,
+    V0: a.V0,
+    f: a.f,
+    tau: null,
+    omega0: a.f0 ? a.omega0 : null,
+    f0: a.f0,
+    alpha: a.f0 ? a.R / (2 * a.L) : null,
+    omegaD: null,
+    period: null,
+    Rc: a.f0 ? 2 * a.Z0 : null,
+    Q: a.f0 && Number.isFinite(a.Q) ? a.Q : null,
+    damping: null,
+    impedance: infinite ? 0 : a.Z,
+    XL: a.hasL ? a.XL : null,
+    XC: a.hasC ? a.XC : null,
+    phi: infinite ? null : (a.phi * 180) / Math.PI,
+    I0: infinite ? null : a.I0,
+    power: a.hasR && !infinite ? a.P : null,
+    resonance: a.f0 ?? a.fc,
+    atResonance: atResonance(a),
+    bandwidth: a.f0 ? a.bandwidth : null,
+  };
 }

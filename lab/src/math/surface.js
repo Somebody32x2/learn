@@ -9,6 +9,8 @@
  *   heightRange(f, X, Y, n) → [lo, hi]                   z range of the graph, ignoring blow-ups
  *   tangentPlane(f0, fx, fy, x0, y0) → { a, b, c }        z = a x + b y + c
  *   directional(fx, fy, theta) → D_u f                   u = ⟨cos θ, sin θ⟩
+ *   planeText({ a, b, c }) → "2*x + 1.2*y - 1.36"         z = a x + b y + c as typed text (6 significant digits)
+ *   steepest(fx, fy) → { slope, angle }                  |∇f| and the direction of ∇f in degrees [0, 360) (null if flat)
  */
 import { deriv, fn } from './sym.js';
 
@@ -148,3 +150,23 @@ export function tangentPlane(f0, fx, fy, x0, y0) {
 }
 
 export const directional = (fx, fy, theta) => fx * Math.cos(theta) + fy * Math.sin(theta);
+
+const sig = (x) => String(Number(x.toPrecision(6)));
+
+/** The plane z = a x + b y + c as typed text, zero terms dropped (read() parses it back). */
+export function planeText({ a, b, c }) {
+  const terms = [];
+  for (const [k, v] of [[a, 'x'], [b, 'y'], [c, '']]) {
+    if (Math.abs(k) < 1e-12) continue;
+    const m = Number(Math.abs(k).toPrecision(6));
+    const body = v ? (m === 1 ? v : `${sig(m)}*${v}`) : sig(m);
+    terms.push(terms.length ? `${k < 0 ? '-' : '+'} ${body}` : `${k < 0 ? '-' : ''}${body}`);
+  }
+  return terms.join(' ') || '0';
+}
+
+/** The steepest slope |∇f| and the compass angle of ∇f (degrees, counter-clockwise from +x); angle null when ∇f = 0. */
+export function steepest(fx, fy) {
+  const slope = Math.hypot(fx, fy);
+  return { slope, angle: slope > 1e-9 ? (((Math.atan2(fy, fx) * 180) / Math.PI) + 360) % 360 : null };
+}

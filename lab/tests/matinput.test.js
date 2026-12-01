@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseMatrix, parseEntry, formatMatrix, resize, analyze, inverseSteps, pivotsShown, apply, texEquation, texParametric, texGeneral, MatrixInputError } from '../src/math/matinput.js';
+import { parseMatrix, parseEntry, formatMatrix, resize, analyze, inverseSteps, pivotsShown, stepReasons, rowStrings, apply, texEquation, texParametric, texGeneral, MatrixInputError } from '../src/math/matinput.js';
 import { F } from '../../lectern/src/core/frac.js';
 import { mat, mul, identity, applyRowOp, isEchelon } from '../../lectern/src/core/linalg.js';
 
@@ -137,4 +137,28 @@ test('equations in TeX', () => {
   assert.equal(texEquation([F(1), F(-1), F(0), F('1/2')], F(3)), 'x_{1} - x_{2} + \\tfrac{1}{2}x_{4} = 3');
   assert.equal(texEquation([F(-2), F(1)], F('-1/3'), ['x', 'y']), '-2x + y = -\\frac{1}{3}');
   assert.equal(texEquation([F(0), F(0)], F(5)), '0 = 5');
+});
+
+test('step reasons: the pivot each operation uses and the entry it targets', () => {
+  const M = mat([[2, 1, -1, 8], [-3, -1, 2, -11], [-2, 1, 2, -3]]);
+  const r = analyze(M, { augment: 1 });
+  const why = stepReasons(M, r.steps, r.pivots);
+  assert.equal(why.length, r.steps.length);
+  // R2 -> R2 + 3/2 R1 clears the -3 under the pivot 2 in column 1
+  assert.deepEqual([why[0].op, why[0].col, String(why[0].target), String(why[0].pivot), String(why[0].k)], ['add', 0, '-3', '2', '3/2']);
+  // every add's multiplier is -target/pivot (forward) or -target (backward, pivot already 1)
+  for (const w of why) if (w.op === 'add') assert.equal(String(w.k), String(w.target.div(w.pivot).neg()));
+  for (const w of why) if (w.op === 'scale') assert.equal(String(w.k), String(w.pivot.inv()));
+});
+
+test('step reasons: a swap brings up the nonzero entry', () => {
+  const M = mat([[0, 3, -6, 6, 4, -5], [3, -7, 8, -5, 8, 9], [3, -9, 12, -9, 6, 15]]);
+  const r = analyze(M, { augment: 1 });
+  const [first] = stepReasons(M, r.steps, r.pivots);
+  assert.deepEqual([first.op, first.col, String(first.target), String(first.pivot)], ['swap', 0, '0', '3']);
+});
+
+test('rows as plain text, with the bar', () => {
+  assert.deepEqual(rowStrings(mat([[1, 0, F('1/2')], [0, 1, -3]]), 2), ['1 0 | 1/2', '0 1 | -3']);
+  assert.deepEqual(rowStrings(mat([[1, 2], [3, 4]])), ['1 2', '3 4']);
 });

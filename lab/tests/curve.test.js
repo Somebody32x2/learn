@@ -87,3 +87,13 @@ test('a cusp (r′ = 0) is reported as singular', () => {
   const f = frenet(curve(['t^2', 't^3', '0']), 0);
   assert.equal(f.singular, true);
 });
+
+test('frenet returns r′ × r″: along B, with |r′ × r″| / |r′|³ = κ', () => {
+  const c = curve(['t', 't^2', 't^3']);
+  const f = frenet(c, 0.5);
+  // r′ = ⟨1, 1, 0.75⟩, r″ = ⟨0, 2, 3⟩
+  nearV(f.vxa, [1 * 3 - 0.75 * 2, 0.75 * 0 - 1 * 3, 1 * 2 - 0]);
+  const n = Math.hypot(...f.vxa);
+  nearV(f.B, f.vxa.map((x) => x / n));
+  near(n / f.speed ** 3, f.kappa);
+});

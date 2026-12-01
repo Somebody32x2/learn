@@ -3,15 +3,23 @@
  * three-set diagram by the regions it covers. A second expression is checked against the first as an identity (the
  * regions where they differ are shaded red, with a membership table as the proof), and typed members of A, B, C turn
  * both into actual finite sets with their sizes and the inclusion–exclusion count.
+ *
+ * Published: n (sets drawn, 2 or 3), regions (region codes X covers, like 'A&!B&C', in membership-table order),
+ * regionNumbers (the same regions by their number on the diagram), yRegions (Y's region codes, or null), equal
+ * (X = Y as an identity, or null without Y), differ (region codes where X and Y differ), count (|X| for the typed
+ * members, or null), members (X's members as strings, or null), yCount / yMembers (the same for Y), union
+ * (|A ∪ B ∪ C| by inclusion–exclusion, or null), membersA / membersB / membersC (the typed members of each set as
+ * strings, null when blank) with sizeA / sizeB / sizeC, universe (U as used: the typed universe plus any missing
+ * members, or A ∪ B ∪ C when blank; null when no members are typed) with sizeU, or error.
  */
 import { el } from '../../../lectern/src/core/dom.js';
 import { C } from '../../../lectern/src/core/stage.js';
 import { inlineMath } from '../../../lectern/src/core/mobject.js';
 import '../../../lectern/src/viz/sets.js';
-import { Form, Figure, FieldError, results, explain, math } from '../ui.js';
+import { Form, Figure, FieldError, results, explain, worked, legend, math, useCss } from '../ui.js';
 import {
   SetError, NAMES, parseSet, setsUsed, regionMask, contains, setTex, size, simplest, subexpressions, regionOrder,
-  regionsOf, regionTex, regionWords, regionCode, parseElements, evalElements, inclusionExclusion,
+  regionsOf, regionWords, maskWords, regionCode, parseElements, evalElements, inclusionExclusion,
 } from '../math/sets.js';
 
 const IDENTITIES = [
@@ -34,6 +42,7 @@ const ELEMENTS = [
 
 const elemTex = (x) => (/^-?\d+(\.\d+)?$/.test(x) ? x : `\\text{${x.replace(/[\\{}$&#^_%~]/g, '')}}`);
 const listTex = (xs, max = 30) => (xs.length ? `\\{${xs.slice(0, max).map(elemTex).join(',\\ ')}${xs.length > max ? ',\\ \\dots' : ''}\\}` : '\\varnothing');
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const andList = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 /** Rough width of a TeX formula in em (for fitting a title on the stage). */
 const texEm = (t) => t.replace(/\\left|\\right/g, '').replace(/\\[a-zA-Z]+/g, '∪').replace(/[{}^\\]/g, '').replace(/\s+/g, '').length * 0.72;
@@ -49,10 +58,11 @@ function vennBox(n) {
 let uid = 0;
 
 export function render(page) {
-  const link = el('link', { rel: 'stylesheet', href: 'css/venn.css' });
-  document.head.append(link);
+  useCss('../../css/venn.css', import.meta.url);
   const form = new Form(page.controls, { onChange: update });
   const fig = new Figure(page.figure, { label: 'Venn diagram of the set expression' });
+  const how = el('div');
+  page.results.after(how);
   const inputs = new Map();
 
   /** A text field read by our own parser (the form's expression fields read functions, not sets). */
@@ -65,11 +75,12 @@ export function render(page) {
       name,
       kind: 'text',
       box,
+      input,
       title: name.replace(/^el/, ''),
       parsed: null,
       error: null,
       get value() {
-        return f.parsed;
+        return input.value;
       },
       set(v) {
         input.value = v;
@@ -106,20 +117,20 @@ export function render(page) {
   const elemPreview = (name) => (xs) => math(`${name} = ${listTex(xs, 12)},\\quad |${name}| = ${xs.length}`);
 
   form.section('Expressions');
-  form.presets('Identities', IDENTITIES);
-  textField('X', { label: '$X =$', value: IDENTITIES[0].values.X, placeholder: "(A u B)'", parse: parseSet, preview: exprPreview });
-  textField('Y', { label: 'Compare with $Y =$ (optional)', value: IDENTITIES[0].values.Y, placeholder: "A' n B'", parse: optional(parseSet), preview: exprPreview });
-  form.hint("$\\cup$: u, |, or. $\\cap$: n, &, and (or just AB). $\\setminus$: -, \\, minus. Complement: A', A^c, ~A. $\\triangle$: ^, xor. $U$ is the universe, {} the empty set.");
+  form.presets('Is it an identity?', IDENTITIES);
+  textField('X', { label: 'Set $X =$', value: IDENTITIES[0].values.X, placeholder: "(A u B)'", parse: parseSet, preview: exprPreview });
+  textField('Y', { label: 'Compare with $Y =$ (leave blank to draw only $X$)', value: IDENTITIES[0].values.Y, placeholder: "A' n B'", parse: optional(parseSet), preview: exprPreview });
+  form.hint("Sets are A, B, C; U is the universe and {} the empty set. Union $\\cup$: u, |, or. Intersection $\\cap$: n, &, and, or just AB. Difference $\\setminus$: -, \\, minus. Complement: A', A^c, ~A. Symmetric difference $\\triangle$: ^, xor. Example: (A u B)' or A - (B n C).");
 
   form.section('Members (optional)');
   form.presets('Examples', ELEMENTS);
   for (const s of ['A', 'B', 'C']) textField(`el${s}`, { label: `$${s}$`, placeholder: s === 'A' ? '1, 2, 3' : '', parse: optional(parseElements), preview: elemPreview(s) });
   textField('elU', { label: 'Universe $U$ (blank: $A \\cup B \\cup C$)', placeholder: '1..10', parse: optional(parseElements), preview: elemPreview('U') });
+  form.hint('Members separated by commas (numbers, letters or words); a range like 1..12 counts too.');
 
   explain(page.notes, [
-    ['Regions decide everything', 'Two sets cut the universe into 4 regions, three sets into 8; each region is one pattern of in and out, like $A\\cap B^c\\cap C$. An expression is fixed by the regions it covers, so two expressions are equal as sets exactly when they shade the same regions. The membership table below the results is that proof written out.'],
-    ['Reading an expression', '$\\cap$ binds tighter than $\\cup$, $\\setminus$ and $\\triangle$, which are read left to right; complements bind tightest of all. When in doubt, add brackets. The shortest form is the fewest-symbol expression with the same regions.'],
-    ['Counting', 'Type the members of $A$, $B$, $C$ to see the actual sets in each region. Inclusion–exclusion counts $|A\\cup B\\cup C|$ by adding the sizes, subtracting the pairwise overlaps (each counted twice) and adding back the triple overlap. A false identity can still hold for particular sets, when the regions where the sides differ happen to be empty.'],
+    ['What you see', 'Two sets cut the universe into 4 regions, three sets into 8, numbered on the diagram. A set expression is fixed by the regions it covers (blue), so $X = Y$ is an identity exactly when both shade the same regions; red marks the regions where they differ.'],
+    ['Try', 'Pick **A false identity** and read the red region off the diagram. Then choose the member example **Even, multiples of 3, primes** to see which numbers land in each region.'],
   ]);
 
   form.fire();
@@ -129,12 +140,17 @@ export function render(page) {
     try {
       st = compute();
     } catch (err) {
-      if (!(err instanceof FieldError) && !(err instanceof SetError)) console.error(err);
-      results(page.results, [{ text: err instanceof FieldError || err instanceof SetError ? err.message : `Can't compute this: ${err.message}`, tone: 'bad' }]);
+      const known = err instanceof FieldError || err instanceof SetError;
+      if (!known) console.error(err);
+      const msg = known ? err.message : `Can't compute this: ${err.message}`;
+      results(page.results, [{ text: msg, tone: 'bad' }]);
+      how.replaceChildren();
+      page.publish({ error: msg });
       return;
     }
     draw(st);
     report(st);
+    publish(st);
   }
 
   function need(name) {
@@ -177,6 +193,38 @@ export function render(page) {
     return { n, order, number, sides, diff, fin };
   }
 
+  function publish({ n, number, sides, diff, fin }) {
+    const [X, Y] = sides;
+    const codes = (mask) => regionsOf(mask, n).map((bits) => regionCode(bits, n));
+    page.publish({
+      n,
+      regions: codes(X.mask),
+      regionNumbers: regionsOf(X.mask, n).map((bits) => number.get(bits)),
+      yRegions: Y ? codes(Y.mask) : null,
+      equal: Y ? !diff : null,
+      differ: codes(diff),
+      count: fin ? X.members.length : null,
+      members: fin ? X.members.map(String) : null,
+      yCount: fin && Y ? Y.members.length : null,
+      yMembers: fin && Y ? Y.members.map(String) : null,
+      union: fin ? fin.ie.total : null,
+      ...typedMembers(fin),
+    });
+  }
+
+  /** The members typed for A, B, C (null when blank) and the universe used (typed, or A ∪ B ∪ C), with sizes. */
+  function typedMembers(fin) {
+    const out = {};
+    ['A', 'B', 'C'].forEach((name) => {
+      const xs = inputs.get(`el${name}`).parsed;
+      out[`members${name}`] = xs && xs.length ? xs.map(String) : null;
+      out[`size${name}`] = xs && xs.length ? xs.length : null;
+    });
+    out.universe = fin ? fin.U.map(String) : null;
+    out.sizeU = fin ? fin.U.length : null;
+    return out;
+  }
+
   function draw({ n, order, sides, diff, fin }) {
     const two = sides.length === 2;
     fig.build((s) => {
@@ -214,6 +262,11 @@ export function render(page) {
       }
       return {};
     });
+    legend(page.figure, [
+      { color: 'blue', text: two ? 'Blue: regions in the set (where $X$ and $Y$ agree)' : 'Blue: the regions in $X$' },
+      two && { color: 'red', text: diff ? 'Red: regions in one side but not the other' : 'Red would mark regions where they differ: there are none' },
+      { color: 'muted', mark: 'dot', text: fin ? 'Labels: the members in each region (a count when they don\u2019t fit)' : 'Numbers: the regions, as in the membership table' },
+    ]);
   }
 
   function report({ n, order, number, sides, diff, fin }) {
@@ -222,48 +275,57 @@ export function render(page) {
       const nums = regionsOf(mask, n).map((bits) => number.get(bits));
       return nums.length ? `region${nums.length > 1 ? 's' : ''} ${andList(nums.map(String))}` : 'no regions';
     };
-    for (const side of sides) {
-      const full = side.mask === 2 ** 2 ** n - 1;
-      rows.push({ label: side.name, value: setTex(side.ast), big: true, note: full ? 'every region: this is the whole universe' : side.mask === 0 ? 'no region: this is always empty' : `covers ${regionList(side.mask)} (shaded)` });
-      if (size(side.short) < size(side.ast)) rows.push({ label: '\\text{shortest form}', value: `${side.name} = ${setTex(side.short)}` });
-    }
-
-    if (sides.length === 2) {
-      const [X, Y] = sides;
-      rows.push({ head: 'Is $X = Y$?' });
-      if (!diff) {
-        rows.push({ text: `Yes: both cover ${regionList(X.mask)}, so $X = Y$ for every choice of $${NAMES.slice(0, n).join(',\\ ')}$. This is an identity.`, tone: 'ok' });
-      } else {
-        const bad = regionsOf(diff, n);
-        rows.push({ text: `No: they differ in ${regionList(diff)} (red), so this is not an identity.`, tone: 'bad' });
-        for (const bits of bad.slice(0, 3)) {
-          const inX = (X.mask >> bits) & 1;
-          rows.push({ label: `\\text{region } ${number.get(bits)}`, value: regionTex(bits, n), note: `an element ${regionWords(bits, n)} is in $${inX ? 'X' : 'Y'}$ but not in $${inX ? 'Y' : 'X'}$` });
-        }
+    const sideRow = (side, big) => ({ label: side.name, value: setTex(side.ast), big, note: `${cap(maskWords(side.mask, n))} (${regionList(side.mask)}).` });
+    const [X, Y] = sides;
+    const all = `$${NAMES.slice(0, n).join(',\\ ')}$`;
+    if (!Y) rows.push(sideRow(X, true));
+    else {
+      const bad = regionsOf(diff, n);
+      const b0 = bad[0];
+      const inX = b0 !== undefined && (X.mask >> b0) & 1;
+      rows.push({
+        label: 'X = Y\\,?',
+        value: diff ? '\\text{Not an identity}' : '\\text{Identity}',
+        big: true,
+        tone: diff ? 'bad' : 'ok',
+        note: diff
+          ? `They differ in ${regionList(diff)} (red). For example an element ${regionWords(b0, n)} is in $${inX ? 'X' : 'Y'}$ but not in $${inX ? 'Y' : 'X'}$.`
+          : `Both cover ${regionList(X.mask)}, so $X = Y$ for every choice of ${all}.`,
+      });
+      rows.push(sideRow(X, false));
+      rows.push(sideRow(Y, false));
+      if (diff) {
         if (!(X.mask & ~Y.mask)) rows.push({ text: 'Still, $X \\subseteq Y$: every region of $X$ is in $Y$.' });
         else if (!(Y.mask & ~X.mask)) rows.push({ text: 'Still, $Y \\subseteq X$: every region of $Y$ is in $X$.' });
       }
     }
+    const shorter = sides.filter((side) => size(side.short) < size(side.ast));
+    if (shorter.length) rows.push({ group: 'Shortest forms', rows: shorter.map((side) => ({ label: '\\text{shortest}', value: `${side.name} = ${setTex(side.short)}`, note: 'the fewest symbols that shade the same regions' })) });
 
     if (fin) {
-      rows.push({ head: 'With these members' });
-      if (fin.missing.length) rows.push({ text: `$U$ did not contain $${listTex(fin.missing, 8)}$, so ${fin.missing.length === 1 ? 'it was' : 'they were'} added: $U$ holds every set.`, tone: 'warn' });
-      rows.push({ label: 'U', value: listTex(fin.U), note: `$|U| = ${fin.U.length}$${fin.given ? '' : ', taken to be $' + NAMES.slice(0, n).join(' \\cup ') + '$: complements are relative to it'}` });
-      for (const side of sides) rows.push({ label: side.name, value: listTex(side.members), note: `$|${side.name}| = ${side.members.length}$`, big: true });
-      if (sides.length === 2 && diff) {
-        const [X, Y] = sides;
+      const fr = [];
+      if (fin.missing.length) fr.push({ text: `$U$ did not contain $${listTex(fin.missing, 8)}$, so ${fin.missing.length === 1 ? 'it was' : 'they were'} added: $U$ holds every set.`, tone: 'warn' });
+      fr.push({ label: 'U', value: listTex(fin.U), note: `$|U| = ${fin.U.length}$${fin.given ? '' : ', taken to be $' + NAMES.slice(0, n).join(' \\cup ') + '$: complements are relative to it'}` });
+      for (const side of sides) fr.push({ label: side.name, value: listTex(side.members), note: `$|${side.name}| = ${side.members.length}$` });
+      if (Y && diff) {
         const extra = X.members.find((x) => !Y.members.includes(x));
         const lack = Y.members.find((x) => !X.members.includes(x));
-        if (extra === undefined && lack === undefined) rows.push({ text: 'For these particular sets $X = Y$ anyway: the regions where the expressions differ are empty here. A single example is not a proof.', tone: 'warn' });
-        else rows.push({ text: `For example $${elemTex(extra ?? lack)}$ is in $${extra !== undefined ? 'X' : 'Y'}$ but not in $${extra !== undefined ? 'Y' : 'X'}$.` });
+        if (extra === undefined && lack === undefined) fr.push({ text: 'For these particular sets $X = Y$ anyway: the regions where the expressions differ are empty here. A single example is not a proof.', tone: 'warn' });
+        else fr.push({ text: `For example $${elemTex(extra ?? lack)}$ is in $${extra !== undefined ? 'X' : 'Y'}$ but not in $${extra !== undefined ? 'Y' : 'X'}$.` });
       }
       const { terms, total } = fin.ie;
       const lhs = `|${NAMES.slice(0, n).join(' \\cup ')}|`;
       const sum = terms.map((t, i) => (i ? (t.sign > 0 ? ' + ' : ' - ') : '') + t.value).join('');
-      rows.push({ label: lhs, value: `${sum} = ${total}`, note: `inclusion–exclusion: $${terms.map((t, i) => (i ? (t.sign > 0 ? ' + ' : ' - ') : '') + t.tex).join('')}$` });
+      fr.push({ label: lhs, value: `${sum} = ${total}`, note: `inclusion–exclusion: $${terms.map((t, i) => (i ? (t.sign > 0 ? ' + ' : ' - ') : '') + t.tex).join('')}$` });
+      rows.push({ group: `With these members: $|X| = ${X.members.length}$${Y ? `, $|Y| = ${Y.members.length}$` : ''}`, open: true, rows: fr });
     }
     results(page.results, rows);
     page.results.append(membershipTable({ n, order, number, sides, diff }));
+
+    const steps = [{ title: `${n} sets cut the universe into $2^{${n}} = ${2 ** n}$ regions, numbered on the diagram; each is one pattern of in and out.` }];
+    for (const side of sides) steps.push({ title: `Decide region by region whether it is in $${side.name} = ${setTex(side.ast)}$: it covers ${regionList(side.mask)}.` });
+    if (Y) steps.push({ title: diff ? `Compare: they differ in ${regionList(diff)}, so $X = Y$ fails for any sets with an element there.` : 'Compare: the same regions, so $X = Y$ holds whatever the sets are.', tone: 'ok' });
+    worked(how, steps);
   }
 
   function membershipTable({ n, order, number, sides, diff }) {
@@ -292,16 +354,13 @@ export function render(page) {
       ),
     );
     return el(
-      'section',
-      { class: 'venn-table' },
-      el('h3', { class: 'lab-out-head', text: 'Membership table' }),
+      'details',
+      { class: 'venn-table', open: sides.length === 2 ? '' : null },
+      el('summary', { class: 'lab-out-head', text: 'Membership table (the proof)' }),
       el('div', { class: 'lab-table-wrap' }, el('table', { class: 'lab-table' }, el('thead', {}, head), el('tbody', {}, ...body))),
-      el('p', { class: 'venn-table-note', html: inlineMath(`One row per region (1 = inside). ${sides.length === 2 ? 'The identity holds exactly when the last two columns agree in every row; rows where they differ are marked.' : 'The last column is 1 exactly on the shaded regions.'}`) }),
+      el('p', { class: 'venn-table-note', html: inlineMath(`One row per region (1 = inside). ${sides.length === 2 ? 'The identity holds exactly when the last two columns agree in every row; rows where they differ are red.' : 'The last column is 1 exactly on the shaded regions.'}`) }),
     );
   }
 
-  return () => {
-    fig.destroy();
-    link.remove();
-  };
+  return () => fig.destroy();
 }

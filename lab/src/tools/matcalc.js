@@ -2,15 +2,25 @@
  * Matrix calculator: type A (and B, or a vector b), pick an operation, get the exact answer with the work shown.
  * Sums and products, transpose, powers, the determinant by cofactor expansion, the inverse by row reducing [A | I],
  * rank with bases of the fundamental subspaces, eigenvalues, eigenspaces and A = PDP⁻¹, Gram–Schmidt and QR, and
- * the orthogonal projection onto Col A. With two or three rows the figure draws the columns and what the operation
- * does to them.
+ * the orthogonal projection onto Col A. The chosen operation's answer comes first with a plain reading of it, then
+ * secondary results in collapsible groups, then the work. With two or three rows the figure draws the columns and
+ * what the operation does to them, with a key.
+ *
+ * Published: op (the operation id: add, sub, mul, T, pow, det, inv, rank, eig, qr, proj), rows, cols (size of A),
+ * det (number, null unless A is square), detText (exact, "-3/4"), rank (of A), result (the answer matrix as rows of
+ * text, "1 -1/2 3", or null when the answer is not a matrix), value (a scalar answer as text: det for det, rank for
+ * rank; else null), plus per operation: eig → eigenvalues (rational ones as text, repeated by multiplicity),
+ * otherEigenvalues (TeX of irrational or complex ones), diagonalizable; inv → invertible; mul → commutes (AB = BA,
+ * null when BA is undefined or a different size); qr → basis (orthogonal basis of Col A as text vectors);
+ * proj → projection, residual (text vectors), distance (number), inColA (boolean), xhat (text vector or null);
+ * k (the power, for pow); error (message when an input doesn't parse or the operation can't be done).
  */
 import { C } from '../../../lectern/src/core/stage.js';
 import { el } from '../../../lectern/src/core/dom.js';
 import { inlineMath } from '../../../lectern/src/core/mobject.js';
 import { F, ONE } from '../../../lectern/src/core/frac.js';
 import { rref, inverse, transpose, nullspace, det, texRowOp, eqMat, identity, texMat, mul, leastSquares, dot } from '../../../lectern/src/core/linalg.js';
-import { Form, Figure, FieldError, results, explain, math, decTex } from '../ui.js';
+import { Form, Figure, FieldError, results, explain, worked, legend, math, decTex, useCss } from '../ui.js';
 import * as M from '../math/matcalc.js';
 import { fitSpace, fitRange, niceStep } from '../figs.js';
 
@@ -78,10 +88,11 @@ const term = (c, body, first) => {
 };
 
 export function render(page) {
-  const css = el('link', { rel: 'stylesheet', href: 'css/matcalc.css' });
-  document.head.append(css);
+  useCss('../../css/matcalc.css', import.meta.url);
   const form = new Form(page.controls, { onChange: update });
   const fig = new Figure(page.figure, { label: 'The columns of A and what the operation does to them' });
+  const how = el('div', { class: 'mc-how' });
+  page.results.after(how);
 
   form.section('Examples');
   form.presets('Arithmetic', ARITH);
@@ -97,12 +108,11 @@ export function render(page) {
   matrixField('A', { label: 'Matrix $A$', value: DETS[0].values.A, rows: 4 });
   matrixField('B', { label: 'Matrix $B$', value: '1 0\n0 1', rows: 3 });
   matrixField('b', { label: 'Vector $\\vec b$', value: '1 2 3', vector: true });
-  form.hint('One row per line (or separate rows with ;), entries by spaces or commas. Integers, decimals and fractions like $-3/4$ stay exact.');
+  form.hint('Type one row per line, entries separated by spaces: "1 2" on one line and "3 4" on the next is a $2\\times 2$ matrix (or write "1 2; 3 4"). Fractions ("-3/4") and decimals stay exact. $\\vec b$ is one line: "1 2 3".');
 
   explain(page.notes, [
-    ['Exact answers', 'Every entry is kept as a fraction, so $\\tfrac13$ never turns into $0.333$. Square roots appear only where lengths do (normalizing in Gram–Schmidt and QR, distances in projections) and stay exact too.'],
-    ['The picture', 'With two or three rows the columns of $A$ are drawn as vectors. For a square matrix the shaded parallelogram (or box) is the image of the unit square (cube): blue when $\\det A > 0$, red when the map flips orientation. Eigenvectors lie on the purple lines; a projection is blue and the leftover $\\vec z$ orange.'],
-    ['Keep going', 'Use the result as the new $A$ to chain operations: invert, then take the determinant, or raise an eigen-example to a power and watch $PD^kP^{-1}$.'],
+    ['What you see', 'The answer to the chosen operation first, exactly (fractions stay fractions), then the work. With two or three rows the figure draws the columns of $A$ and what the operation does with them; the key under it names every colour.'],
+    ['Try', 'Pick **Diagonalizable**, then switch the operation to $A^k$ and raise $k$: only the eigenvalues in $D$ get powered. Or pick **Singular** and switch to $\\det A$: a zero determinant and rank $2$ say the same thing. The **Use the result** button under an answer chains operations.'],
   ]);
 
   form.fire();
@@ -121,7 +131,11 @@ export function render(page) {
       box,
       parsed: null,
       error: null,
+      // raw text, so snapshots and form.load see what was typed; the parsed matrix comes from matrix()
       get value() {
+        return input.value;
+      },
+      matrix() {
         if (!f.parsed) throw new FieldError(`${label.replace(/\$/g, '')}: ${f.error}`);
         return f.parsed;
       },
@@ -160,19 +174,49 @@ export function render(page) {
     form.show('k', op === 'pow');
     form.show('b', op === 'proj');
     let out;
+    let A;
     try {
-      out = compute(op, form.get('A'));
+      A = form.field('A').matrix();
+      out = compute(op, A);
     } catch (err) {
       const known = err instanceof FieldError || err instanceof M.MatrixError;
       if (!known) console.error(err);
-      results(page.results, [{ text: known ? err.message : `Can't compute this: ${err.message}`, tone: 'bad' }]);
+      const msg = known ? err.message : `Can't compute this: ${err.message}`;
+      results(page.results, [{ text: msg, tone: 'bad' }]);
+      how.replaceChildren();
       page.figure.hidden = true;
+      page.publish({ op, error: msg });
       return;
     }
     results(page.results, out.rows);
-    for (const w of out.work ?? []) page.results.append(work(w));
     if (out.result && out.result.length <= M.MAX && out.result[0].length <= M.MAX) page.results.append(useButton(out.result));
+    how.replaceChildren(
+      ...(out.work ?? []).map((w) => {
+        const host = el('div', { class: 'mc-work' });
+        worked(host, w.steps.map((st) => ({ title: st.op ?? '', tex: st.tex })), { title: w.title });
+        return host;
+      }),
+    );
     draw(out.fig);
+    publish(op, A, out);
+  }
+
+  function publish(op, A, out) {
+    const [m, n] = M.dims(A);
+    const d = m === n ? det(A) : null;
+    const rows = (R) => M.matText(R).split('\n');
+    page.publish({
+      op,
+      rows: m,
+      cols: n,
+      det: d ? Number(d) : null,
+      detText: d ? String(d) : null,
+      rank: rref(A).rank,
+      result: out.result ? rows(out.result) : null,
+      value: out.value ?? null,
+      ...(op === 'pow' ? { k: form.get('k') } : {}),
+      ...(out.pub ?? {}),
+    });
   }
 
   function useButton(R) {
@@ -182,15 +226,6 @@ export function render(page) {
       form.fire();
     });
     return el('div', { class: 'mc-actions' }, b);
-  }
-
-  function work({ title, steps }) {
-    return el(
-      'section',
-      { class: 'mc-work' },
-      el('h3', { class: 'lab-form-head', html: inlineMath(title) }),
-      el('div', { class: 'lab-steps' }, ...steps.map((s) => el('div', { class: 'lab-step' }, s.op ? el('div', { class: 'lab-step-op', html: inlineMath(s.op) }) : null, el('div', { class: 'mc-step-math', html: math(s.tex, true) })))),
-    );
   }
 
   // ---------------------------------------------------------------- operations
@@ -204,13 +239,13 @@ export function render(page) {
     const mapFig = (Mx) => (Mx && Mx.length === Mx[0].length && Mx.length <= 3 && Mx.length >= 2 ? { map: Mx } : Mx && (Mx.length === 2 || Mx.length === 3) ? { cols: M.columns(Mx) } : null);
 
     if (op === 'add' || op === 'sub') {
-      const B = form.get('B');
+      const B = form.field('B').matrix();
       const S = M.plus(A, B, op === 'add' ? 1 : -1);
       const s = op === 'add' ? '+' : '-';
       return {
         rows: [
-          { label: `A ${s} B`, value: tm(S), big: true },
-          { label: '', value: `${tm(A)} ${s} ${tm(B)}`, note: `entry by entry: $(A ${s} B)_{ij} = a_{ij} ${s} b_{ij}$` },
+          { label: `A ${s} B`, value: tm(S), big: true, note: `entry by entry: $(A ${s} B)_{ij} = a_{ij} ${s} b_{ij}$` },
+          { label: '', value: `${tm(A)} ${s} ${tm(B)}` },
         ],
         result: S,
         fig: mapFig(S),
@@ -218,23 +253,26 @@ export function render(page) {
     }
 
     if (op === 'mul') {
-      const B = form.get('B');
+      const B = form.field('B').matrix();
       const P = M.times(A, B);
       const p = B[0].length;
       const first = A[0].map((a, k) => `${par(a)}\\cdot ${par(B[k][0])}`).join(' + ');
       const rows = [
-        { label: 'AB', value: tm(P), big: true, note: `$${m}\\times ${n}$ times $${n}\\times ${p}$ gives $${m}\\times ${p}$` },
-        { label: '(AB)_{11}', value: `${first} = ${P[0][0].tex()}`, note: 'each entry is a row of $A$ dotted with a column of $B$' },
+        { label: 'AB', value: tm(P), big: true, note: `$${m}\\times ${n}$ times $${n}\\times ${p}$ gives $${m}\\times ${p}$: each entry is a row of $A$ dotted with a column of $B$` },
+        { label: '(AB)_{11}', value: `${first} = ${P[0][0].tex()}`, note: 'row 1 of $A$ dotted with column 1 of $B$' },
       ];
+      const order = [];
+      let commutes = null;
       if (B[0].length === m) {
         const BA = mul(B, A);
-        rows.push({ label: 'BA', value: tm(BA) });
+        order.push({ label: 'BA', value: tm(BA) });
         if (BA.length === P.length) {
-          const same = eqMat(P, BA);
-          rows.push({ text: same ? 'Here $AB = BA$: these two commute.' : 'Here $AB \\ne BA$: the order of the factors matters.', tone: same ? 'ok' : 'warn' });
-        } else rows.push({ text: `$BA$ is $${p}\\times ${p}$ while $AB$ is $${m}\\times ${m}$, so they can't be equal.` });
-      } else rows.push({ text: `$BA$ is not defined: $B$ has ${p} columns but $A$ has ${m} rows.` });
-      return { rows, result: P, fig: mapFig(P) };
+          commutes = eqMat(P, BA);
+          order.push({ text: commutes ? 'Here $AB = BA$: these two commute.' : 'Here $AB \\ne BA$: the order of the factors matters.', tone: commutes ? 'ok' : 'warn' });
+        } else order.push({ text: `$BA$ is $${p}\\times ${p}$ while $AB$ is $${m}\\times ${m}$, so they can't be equal.` });
+      } else order.push({ text: `$BA$ is not defined: $B$ has ${p} columns but $A$ has ${m} rows.` });
+      rows.push({ group: 'The other order, $BA$', rows: order });
+      return { rows, result: P, fig: mapFig(P), pub: { commutes } };
     }
 
     if (op === 'T') {
@@ -244,7 +282,7 @@ export function render(page) {
         rows: [
           { label: 'A^T', value: tm(T), big: true, note: `$(A^T)_{ij} = a_{ji}$: rows become columns, $${m}\\times ${n}$ becomes $${n}\\times ${m}$` },
           square && { text: sym ? '$A^T = A$: $A$ is symmetric (its eigenvalues are real and it has an orthonormal eigenbasis).' : '$A^T \\ne A$, so $A$ is not symmetric.', tone: sym ? 'ok' : undefined },
-          { label: 'A^TA', value: tm(mul(T, A)), note: 'always square and symmetric' },
+          { group: '$A^TA$', rows: [{ label: 'A^TA', value: tm(mul(T, A)), note: 'always square and symmetric' }] },
         ],
         result: T,
         fig: mapFig(T),
@@ -256,12 +294,12 @@ export function render(page) {
       const k = form.get('k');
       const R = M.power(A, k);
       if (!R) return { rows: [{ label: '\\det A', value: '0' }, { text: '$A$ is singular, so $A^{-1}$ and negative powers do not exist.', tone: 'bad' }], fig: mapFig(A) };
-      const rows = [{ label: `A^{${k}}`, value: tm(R), big: true, note: k === 0 ? 'any square matrix to the power 0 is $I$' : k < 0 ? `$(A^{-1})^{${-k}}$` : null }];
+      const rows = [{ label: `A^{${k}}`, value: tm(R), big: true, note: k === 0 ? 'any square matrix to the power 0 is $I$' : k < 0 ? `$(A^{-1})^{${-k}}$: the inverse, multiplied by itself $${-k}$ times` : `$A$ multiplied by itself: $${Array(Math.min(k, 4)).fill('A').join('')}${k > 4 ? '\\cdots' : ''}$, $${k}$ factors` }];
       if (n <= 4 && k > 1) {
         const e = M.eigen(A);
         if (e.diag) {
           const Dk = M.power(e.diag.D, k);
-          rows.push({ label: `A^{${k}} = PD^{${k}}P^{-1}`, value: `${tm(e.diag.P)}${tm(Dk)}${tm(e.diag.Pinv)}`, note: 'diagonalizable: only the eigenvalues on the diagonal get raised to the power' });
+          rows.push({ group: 'Through the eigenvalues', rows: [{ label: `A^{${k}} = PD^{${k}}P^{-1}`, value: `${tm(e.diag.P)}${tm(Dk)}${tm(e.diag.Pinv)}`, note: 'diagonalizable: only the eigenvalues on the diagonal get raised to the power' }] });
         }
       }
       return { rows, result: R, fig: mapFig(R) };
@@ -277,10 +315,10 @@ export function render(page) {
         d = c.value;
         work.push({ title: 'Cofactor expansion', steps: c.steps });
       } else d = det(A);
-      rows.push({ label: '\\det A', value: d.tex(), big: true, tone: d.zero ? 'bad' : undefined, note: n > 4 ? 'by row reduction: the product of the pivots, with a sign flip per row swap' : null });
-      rows.push({ text: d.zero ? '$\\det A = 0$: $A$ is singular (not invertible), its columns are dependent.' : '$\\det A \\ne 0$: $A$ is invertible.', tone: d.zero ? 'bad' : 'ok' });
-      if (n === 2 || n === 3) rows.push({ text: `$|\\det A| = ${d.abs().tex()}$ is the ${n === 2 ? 'area of the parallelogram' : 'volume of the box'} spanned by the columns${d.sign() < 0 ? ', and the negative sign means the map flips orientation' : ''}.` });
-      return { rows, work, fig: mapFig(A) };
+      const reading = d.zero ? 'zero: $A$ is singular (not invertible), its columns are dependent' : `not zero: $A$ is invertible${n === 2 || n === 3 ? `; the columns span a ${n === 2 ? 'parallelogram of area' : 'box of volume'} $${d.abs().tex()}$${d.sign() < 0 ? ', and the minus sign means the map flips orientation' : ''}` : ''}`;
+      rows.push({ label: '\\det A', value: d.tex(), big: true, tone: d.zero ? 'bad' : undefined, note: reading });
+      if (n > 4) rows.push({ text: 'Found by row reduction: the product of the pivots, with a sign flip per row swap (cofactor expansion is shown up to $4\\times 4$).' });
+      return { rows, work, fig: mapFig(A), value: String(d) };
     }
 
     if (op === 'inv') {
@@ -288,23 +326,22 @@ export function render(page) {
       const d = det(A);
       if (d.zero) {
         const r = rref(A).rank;
-        return { rows: [{ label: '\\det A', value: '0', tone: 'bad' }, { text: `$A$ is singular (rank ${r} < ${n}), so it has no inverse: row reducing $[A\\mid I]$ never reaches $[I\\mid A^{-1}]$.`, tone: 'bad' }], fig: mapFig(A) };
+        return { rows: [{ label: 'A^{-1}', value: '\\text{none}', big: true, tone: 'bad', note: `$\\det A = 0$: $A$ is singular (rank ${r} < ${n}), so row reducing $[A\\mid I]$ never reaches $[I\\mid A^{-1}]$` }], fig: mapFig(A), pub: { invertible: false } };
       }
       const Ai = inverse(A);
-      const rows = [{ label: 'A^{-1}', value: tm(Ai), big: true }, { label: '\\det A', value: d.tex(), note: `and $\\det A^{-1} = 1/\\det A = ${d.inv().tex()}$` }];
+      const ok = eqMat(mul(A, Ai), identity(n));
+      const rows = [{ label: 'A^{-1}', value: tm(Ai), big: true, note: ok ? 'the matrix that undoes $A$: check, $AA^{-1} = I$' : 'check failed: $AA^{-1} \\ne I$', tone: ok ? undefined : 'bad' }, { label: '\\det A', value: d.tex(), note: `and $\\det A^{-1} = 1/\\det A = ${d.inv().tex()}$` }];
       if (n === 2) {
         const [[a, b], [c, dd]] = A;
-        rows.push({ label: 'A^{-1}', value: `\\frac{1}{${d.tex()}}${tm([[dd, b.neg()], [c.neg(), a]])}`, note: 'the $2\\times 2$ formula: swap the diagonal, negate the rest, divide by $\\det A$' });
+        rows.push({ group: 'The $2\\times 2$ formula', rows: [{ label: 'A^{-1}', value: `\\frac{1}{${d.tex()}}${tm([[dd, b.neg()], [c.neg(), a]])}`, note: 'swap the diagonal, negate the rest, divide by $\\det A$' }] });
       }
-      const ok = eqMat(mul(A, Ai), identity(n));
-      rows.push({ text: ok ? 'Check: $AA^{-1} = I$.' : 'Check failed.', tone: ok ? 'ok' : 'bad' });
       const work = [];
       if (n <= 4) {
         const aug = A.map((row, i) => [...row, ...identity(n)[i]]);
         const { steps } = rref(aug, { augmented: n });
-        work.push({ title: 'Row reduce $[A \\mid I]$', steps: [{ tex: texMat(aug, { augment: n }), op: 'Start' }, ...steps.map((st) => ({ tex: texMat(st.after, { augment: n }), op: `$${texRowOp(st)}$` }))] });
+        work.push({ title: 'Row reduce [A | I]', steps: [{ tex: texMat(aug, { augment: n }), op: 'Start with $[A\\mid I]$: $A$ on the left, the identity on the right.' }, ...steps.map((st) => ({ tex: texMat(st.after, { augment: n }), op: `$${texRowOp(st)}$` })), { tex: tm(Ai), op: 'The left half is now $I$, so the right half is $A^{-1}$.' }] });
       }
-      return { rows, work, result: Ai, fig: mapFig(A) };
+      return { rows, work, result: Ai, fig: mapFig(A), pub: { invertible: true } };
     }
 
     if (op === 'rank') {
@@ -312,45 +349,54 @@ export function render(page) {
       const pc = pivots.map(([, c]) => c);
       const nul = nullspace(A);
       const colBasis = pc.map((c) => M.columns(A)[c]);
+      const reading = `${rank} pivot${rank === 1 ? '' : 's'} (column${pc.length === 1 ? '' : 's'} ${pc.map((c) => c + 1).join(', ') || 'none'}): ${rank} independent column${rank === 1 ? '' : 's'}${square ? (rank === n ? ', full rank, so $A$ is invertible' : `, below ${n}, so $A$ is singular`) : ''}`;
       const rows = [
-        { label: '\\operatorname{rank} A', value: String(rank), big: true, note: `pivot column${pc.length === 1 ? '' : 's'} ${pc.map((c) => c + 1).join(', ') || 'none'}` },
-        { label: '\\operatorname{rref}(A)', value: tm(R) },
-        { label: '\\operatorname{Col} A', value: `\\operatorname{Span}${tset(colBasis)}`, note: `the pivot columns of $A$ itself; a ${rank}-dimensional subspace of $\\mathbb R^{${m}}$` },
-        { label: '\\operatorname{Nul} A', value: nul.length ? `\\operatorname{Span}${tset(nul)}` : '\\{\\vec 0\\}', note: `one vector per free variable: dimension ${n - rank}` },
-        { label: '\\operatorname{Row} A', value: `\\operatorname{Span}${tset(R.filter((r) => r.some((x) => !x.zero)))}`, note: 'the nonzero rows of the RREF (written as columns)' },
-        { text: `Rank–nullity: $\\operatorname{rank} A + \\dim\\operatorname{Nul} A = ${rank} + ${n - rank} = ${n}$, the number of columns.` },
+        { label: '\\operatorname{rank} A', value: String(rank), big: true, note: reading, tone: square && rank < n ? 'bad' : undefined },
+        { label: '\\operatorname{rref}(A)', value: tm(R), note: 'the rank counts its pivots' },
+        {
+          group: 'Bases of the fundamental subspaces',
+          open: true,
+          rows: [
+            { label: '\\operatorname{Col} A', value: `\\operatorname{Span}${tset(colBasis)}`, note: `the pivot columns of $A$ itself; a ${rank}-dimensional subspace of $\\mathbb R^{${m}}$` },
+            { label: '\\operatorname{Nul} A', value: nul.length ? `\\operatorname{Span}${tset(nul)}` : '\\{\\vec 0\\}', note: `one vector per free variable: dimension ${n - rank}` },
+            { label: '\\operatorname{Row} A', value: `\\operatorname{Span}${tset(R.filter((r) => r.some((x) => !x.zero)))}`, note: 'the nonzero rows of the RREF (written as columns)' },
+            { text: `Rank–nullity: $\\operatorname{rank} A + \\dim\\operatorname{Nul} A = ${rank} + ${n - rank} = ${n}$, the number of columns.` },
+          ],
+        },
       ];
-      if (square) rows.push({ text: rank === n ? `Full rank: $A$ is invertible.` : `Rank below ${n}: $A$ is singular.`, tone: rank === n ? 'ok' : 'bad' });
-      return { rows, result: R, fig: m === 2 || m === 3 ? { cols: M.columns(A), span: colBasis } : null };
+      return { rows, result: R, value: String(rank), fig: m === 2 || m === 3 ? { cols: M.columns(A), span: colBasis } : null };
     }
 
     if (op === 'eig') {
       needSquare('eigenvalues');
       const e = M.eigen(A);
-      const rows = [{ label: '\\det(\\lambda I - A)', value: M.texPoly(e.poly), big: true }];
-      if (e.roots.length && (e.roots.length > 1 || e.roots[0].mult > 1 || e.rest.length > 1)) rows.push({ label: '', value: `= ${M.texFactored(e.roots, e.rest)}` });
-      rows.push({ head: 'Eigenvalues and eigenspaces' });
+      const defective = e.spaces.find((s) => s.basis.length < s.mult);
+      const complex = e.restRoots.some((r) => !r.real);
+      const list = [...e.spaces.map((s) => `${s.value.tex()}${s.mult > 1 ? `\\ (\\times ${s.mult})` : ''}`), ...e.restRoots.map((r) => r.tex)];
+      const reading = e.diag
+        ? `${n} independent eigenvectors, so $A$ is diagonalizable: $A = PDP^{-1}$`
+        : defective
+          ? `not diagonalizable: $\\lambda = ${defective.value.tex()}$ has multiplicity ${defective.mult} but only ${defective.basis.length} independent eigenvector${defective.basis.length === 1 ? '' : 's'}`
+          : complex
+            ? 'some are complex: no real eigenvector for those, the map turns every direction'
+            : 'some are irrational; with distinct eigenvalues $A$ is still diagonalizable over $\\mathbb R$';
+      const rows = [{ label: '\\lambda', value: list.join(',\\ \\ '), big: true, note: reading, tone: e.diag ? 'ok' : defective ? 'bad' : undefined }];
+      const factored = e.roots.length && (e.roots.length > 1 || e.roots[0].mult > 1 || e.rest.length > 1) ? ` = ${M.texFactored(e.roots, e.rest)}` : '';
+      rows.push({ label: '\\det(\\lambda I - A)', value: `${M.texPoly(e.poly)}${factored}`, note: 'the eigenvalues are its roots' });
       for (const s of e.spaces) {
-        rows.push({ label: `\\lambda = ${s.value.tex()}`, value: `E_{${s.value.tex()}} = \\operatorname{Span}${tset(s.basis)}`, note: `algebraic multiplicity ${s.mult}, geometric multiplicity ${s.basis.length}`, tone: s.basis.length < s.mult ? 'bad' : undefined });
+        rows.push({ label: `E_{${s.value.tex()}}`, value: `\\operatorname{Span}${tset(s.basis)}`, note: `eigenvectors for $\\lambda = ${s.value.tex()}$: the null space of $A - ${par(s.value)}I$; dimension ${s.basis.length}, multiplicity ${s.mult}`, tone: s.basis.length < s.mult ? 'bad' : undefined });
       }
       for (const r of e.restRoots) rows.push({ label: '\\lambda', value: r.tex, note: r.real ? 'irrational: eigenvectors exist but need square roots' : 'complex: no real eigenvector, the map turns every direction' });
+      if (e.diag) rows.push({ label: 'A = PDP^{-1}', value: `${tm(e.diag.P)}${tm(e.diag.D)}${tm(e.diag.Pinv)}`, note: 'the columns of $P$ are eigenvectors, $D$ holds their eigenvalues in the same order' });
       let tr = F(0);
       for (let i = 0; i < n; i++) tr = tr.add(A[i][i]);
-      rows.push({ text: `Checks: the eigenvalues (with multiplicity) add up to $\\operatorname{tr} A = ${tr.tex()}$ and multiply to $\\det A = ${det(A).tex()}$.` });
-      rows.push({ head: 'Diagonalization' });
-      const defective = e.spaces.find((s) => s.basis.length < s.mult);
-      if (e.diag) {
-        rows.push({ label: 'A = PDP^{-1}', value: `${tm(e.diag.P)}${tm(e.diag.D)}${tm(e.diag.Pinv)}`, note: 'the columns of $P$ are eigenvectors, $D$ holds their eigenvalues in the same order' });
-        rows.push({ text: `$A$ is diagonalizable: ${n} independent eigenvectors.`, tone: 'ok' });
-      } else if (defective) {
-        rows.push({ text: `Not diagonalizable: $\\lambda = ${defective.value.tex()}$ has multiplicity ${defective.mult} but only ${defective.basis.length} independent eigenvector${defective.basis.length === 1 ? '' : 's'}.`, tone: 'bad' });
-      } else if (e.restRoots.some((r) => !r.real)) {
-        rows.push({ text: 'Not diagonalizable over $\\mathbb R$: some eigenvalues are complex. (Over $\\mathbb C$ it is, when they are distinct.)', tone: 'warn' });
-      } else {
-        rows.push({ text: 'Some eigenvalues are irrational, so $P$ and $D$ cannot be written with fractions; with distinct eigenvalues $A$ is still diagonalizable over $\\mathbb R$.', tone: 'warn' });
-      }
+      rows.push({ group: 'Checks', rows: [{ text: `The eigenvalues (with multiplicity) add up to $\\operatorname{tr} A = ${tr.tex()}$ and multiply to $\\det A = ${det(A).tex()}$.` }] });
       const eigvecs = e.spaces.flatMap((s) => s.basis.map((v) => ({ v, value: s.value })));
-      return { rows, fig: n === 2 || n === 3 ? { map: A, eig: eigvecs } : null };
+      return {
+        rows,
+        fig: n === 2 || n === 3 ? { map: A, eig: eigvecs } : null,
+        pub: { eigenvalues: e.spaces.flatMap((s) => Array(s.mult).fill(String(s.value))), otherEigenvalues: e.restRoots.map((r) => r.tex), diagonalizable: Boolean(e.diag) },
+      };
     }
 
     if (op === 'qr') {
@@ -371,31 +417,39 @@ export function render(page) {
         steps.push({ tex: `\\vec q_{${j + 1}} = \\frac{\\vec v_{${j + 1}}}{\\lVert \\vec v_{${j + 1}}\\rVert} = \\frac{1}{${M.texSurd(M.sqrtFrac(N))}}${tv(v)} = ${surdVec(Q.map((r) => r[j]))}`, op: `Normalize: $\\lVert\\vec v_{${j + 1}}\\rVert^2 = ${N.tex()}$.` });
       });
       const rows = [
-        { label: '\\text{orthogonal basis}', value: tset(V), note: `of $\\operatorname{Col} A$ (dimension ${rank})` },
-        { label: 'Q', value: M.texSurdMat(Q), big: true, note: 'orthonormal columns: $Q^TQ = I$' },
+        { label: 'Q', value: M.texSurdMat(Q), big: true, note: 'orthonormal columns ($Q^TQ = I$): the Gram–Schmidt vectors, each scaled to length 1' },
         { label: 'R', value: M.texSurdMat(R), big: true, note: '$R = Q^TA$, upper triangular' },
+        { label: '\\text{orthogonal basis}', value: tset(V), note: `of $\\operatorname{Col} A$ (dimension ${rank}), before normalizing` },
         { text: rank < n ? `The columns of $A$ are dependent, so $Q$ has ${rank} column${rank === 1 ? '' : 's'} and $R$ is $${rank}\\times ${n}$; still $A = QR$.` : '$A = QR$ with positive diagonal in $R$.', tone: rank < n ? 'warn' : 'ok' },
       ];
-      return { rows, work: [{ title: 'Gram–Schmidt', steps }], fig: m === 2 || m === 3 ? { cols: M.columns(A), ortho: V } : null };
+      return { rows, work: [{ title: 'Gram–Schmidt', steps }], fig: m === 2 || m === 3 ? { cols: M.columns(A), ortho: V } : null, pub: { basis: V.map((v) => v.map(String).join(' ')) } };
     }
 
     if (op === 'proj') {
-      const b = form.get('b');
+      const b = form.field('b').matrix();
       const pr = M.projection(A, b);
       const inCol = pr.z.every((x) => x.zero);
       const combo = pr.coeffs.map((c, j) => term(c, `\\vec v_{${j + 1}}`, j === 0)).join('') || '\\vec 0';
+      const ls = leastSquares(A, b);
       const rows = [
-        { label: '\\hat{\\vec b} = \\operatorname{proj}_{\\operatorname{Col} A}\\vec b', value: tv(pr.p), big: true },
-        { label: '\\text{orthogonal basis}', value: pr.basis.map((v, j) => `\\vec v_{${j + 1}} = ${tv(v)}`).join(',\\ '), note: 'Gram–Schmidt on the columns of $A$' },
-        { label: '\\hat{\\vec b}', value: `${combo}`, note: 'coefficients $\\frac{\\vec b\\cdot\\vec v_j}{\\vec v_j\\cdot\\vec v_j}$' },
+        { label: '\\hat{\\vec b} = \\operatorname{proj}_{\\operatorname{Col} A}\\vec b', value: tv(pr.p), big: true, note: inCol ? 'the same as $\\vec b$: it is already in $\\operatorname{Col} A$, so $A\\vec x = \\vec b$ is consistent' : 'the closest point to $\\vec b$ in $\\operatorname{Col} A$; $\\vec b$ is not in it, so $A\\vec x = \\vec b$ has no solution' },
         { label: '\\vec z = \\vec b - \\hat{\\vec b}', value: tv(pr.z), note: 'orthogonal to every column of $A$: $A^T\\vec z = \\vec 0$' },
         { label: '\\lVert \\vec z\\rVert', value: exactOrDec(pr.dist), note: 'the distance from $\\vec b$ to $\\operatorname{Col} A$' },
       ];
-      const ls = leastSquares(A, b);
       if (ls.kind === 'unique') rows.push({ label: '\\hat{\\vec x}', value: tv(ls.x), note: 'the least-squares solution: $A\\hat{\\vec x} = \\hat{\\vec b}$ (solves $A^TA\\hat{\\vec x} = A^T\\vec b$)' });
       else if (ls.kind === 'infinite') rows.push({ text: 'The columns of $A$ are dependent, so many $\\hat{\\vec x}$ give $A\\hat{\\vec x} = \\hat{\\vec b}$.' });
-      rows.push({ text: inCol ? '$\\vec b$ is already in $\\operatorname{Col} A$: $A\\vec x = \\vec b$ is consistent.' : '$\\vec b$ is not in $\\operatorname{Col} A$: $A\\vec x = \\vec b$ has no solution, and $\\hat{\\vec x}$ is the best fit.', tone: inCol ? 'ok' : undefined });
-      return { rows, fig: m === 2 || m === 3 ? { span: pr.basis, cols: M.columns(A), proj: pr, b } : null };
+      rows.push({
+        group: 'How $\\hat{\\vec b}$ is built',
+        rows: [
+          { label: '\\text{orthogonal basis}', value: pr.basis.map((v, j) => `\\vec v_{${j + 1}} = ${tv(v)}`).join(',\\ '), note: 'Gram–Schmidt on the columns of $A$' },
+          { label: '\\hat{\\vec b}', value: `${combo}`, note: 'coefficients $\\frac{\\vec b\\cdot\\vec v_j}{\\vec v_j\\cdot\\vec v_j}$' },
+        ],
+      });
+      return {
+        rows,
+        fig: m === 2 || m === 3 ? { span: pr.basis, cols: M.columns(A), proj: pr, b } : null,
+        pub: { projection: pr.p.map(String), residual: pr.z.map(String), distance: M.surdValue(pr.dist), inColA: inCol, xhat: ls.kind === 'unique' ? ls.x.map(String) : null },
+      };
     }
     throw new M.MatrixError('Pick an operation.');
   }
@@ -410,12 +464,13 @@ export function render(page) {
     page.figure.hidden = false;
     const dim = spec.map ? spec.map.length : spec.cols[0].length;
     const items = figureItems(spec);
+    legend(page.figure, items.key);
     fig.build((s) => (dim === 2 ? plane2(s, items) : space3(s, items)));
   }
 
   return () => {
     fig.destroy();
-    css.remove();
+    how.remove();
   };
 }
 
@@ -428,21 +483,29 @@ function figureItems(spec) {
   let block = null;
   let plane = null;
   let right = null;
+  const key = [];
+  const colKey = (color = 'ink') => key.push({ color, mark: 'arrow', text: 'The columns $\\vec a_j$ of the matrix' });
   if (spec.map) {
     const cols = M.columns(spec.map);
     const d = Number(det(spec.map));
+    const dim = cols.length;
     if (Math.abs(d) > 1e-12) block = { edges: cols.map(nums), color: d > 0 ? C.blue : C.red };
     cols.forEach((c, j) => vecs.push({ v: nums(c), color: C.ink, label: `\\vec a_{${j + 1}}` }));
+    colKey();
+    if (dim === 2) key.push({ color: 'muted', mark: 'line', text: 'The unit square (dashed)' });
+    key.push(block ? { color: d > 0 ? 'blue' : 'red', mark: 'swatch', text: `Its image, the ${dim === 2 ? 'parallelogram' : 'box'} the columns span: ${dim === 2 ? 'area' : 'volume'} $|\\det| = ${decTex(Math.abs(d), 5)}$${d < 0 ? ', red because the map flips orientation' : ''}` } : { color: 'red', mark: 'swatch', text: `No ${dim === 2 ? 'parallelogram' : 'box'}: $\\det = 0$ flattens it` });
     for (const [k, { v }] of (spec.eig ?? []).entries()) {
       lines.push({ dir: nums(v), color: C.purple });
       vecs.push({ v: nums(v), color: C.purple, label: `\\vec v_{${k + 1}}` });
     }
+    if (spec.eig?.length) key.push({ color: 'purple', mark: 'arrow', text: 'Eigenvectors $\\vec v_k$, on the lines $A$ keeps' });
   } else if (spec.ortho) {
     spec.cols.forEach((c, j) => {
       const same = spec.ortho.some((v) => v.every((x, i) => x.eq(c[i])));
       if (!same) vecs.push({ v: nums(c), color: C.muted, label: `\\vec x_{${j + 1}}` });
     });
     spec.ortho.forEach((v, j) => vecs.push({ v: nums(v), color: C.blue, label: `\\vec v_{${j + 1}}` }));
+    key.push({ color: 'muted', mark: 'arrow', text: 'The columns $\\vec x_j$ of $A$ (when Gram–Schmidt changes them)' }, { color: 'blue', mark: 'arrow', text: 'The orthogonal vectors $\\vec v_j$ Gram–Schmidt makes' });
   } else if (spec.proj) {
     const b = nums(spec.b);
     const p = nums(spec.proj.p);
@@ -455,16 +518,21 @@ function figureItems(spec) {
       if (p.some((x) => Math.abs(x) > 1e-12)) right = { at: p, u: z, w: p };
     }
     spanShapes(spec.span);
+    key.push({ color: 'muted', mark: 'arrow', text: 'The columns of $A$' }, { color: 'ink', mark: 'arrow', text: '$\\vec b$' }, { color: 'blue', mark: 'arrow', text: '$\\hat{\\vec b}$, its projection onto $\\operatorname{Col} A$ (blue line or plane)' }, { color: 'orange', mark: 'arrow', text: '$\\vec z = \\vec b - \\hat{\\vec b}$, perpendicular to $\\operatorname{Col} A$' });
   } else {
     spec.cols.forEach((c, j) => vecs.push({ v: nums(c), color: C.ink, label: spec.cols.length <= 4 ? `\\vec a_{${j + 1}}` : null }));
-    if (spec.span) spanShapes(spec.span);
+    colKey();
+    if (spec.span) {
+      spanShapes(spec.span);
+      if (lines.length || plane) key.push({ color: 'blue', mark: plane ? 'swatch' : 'line', text: `$\\operatorname{Col} A$, the ${plane ? 'plane' : 'line'} the columns span` });
+    }
   }
   function spanShapes(basis) {
     const bs = basis.map(nums).filter((v) => v.some((x) => Math.abs(x) > 1e-12));
     if (bs.length === 1) lines.push({ dir: bs[0], color: C.blue });
     else if (bs.length === 2 && bs[0].length === 3) plane = bs;
   }
-  return { vecs: vecs.filter((a) => a.v.some((x) => Math.abs(x) > 1e-12)), lines, block, plane, right };
+  return { vecs: vecs.filter((a) => a.v.some((x) => Math.abs(x) > 1e-12)), lines, block, plane, right, key };
 }
 
 function plane2(s, { vecs, lines, block }) {

@@ -341,6 +341,27 @@ export function regionWords(bits, n) {
   return `in ${list(ins)} but not ${outs.length === 1 ? outs[0] : `in ${list(outs).replace(' and ', ' or ')}`}`;
 }
 
+/**
+ * A set (by the regions it covers) in plain words: "everything outside A", "the elements in A but not B, or in B but
+ * not A", "everything except the elements in all of A, B and C".
+ */
+export function maskWords(mask, n) {
+  const full = fullMask(n);
+  const names = NAMES.slice(0, n);
+  if (mask === full) return 'the whole universe';
+  if (mask === 0) return 'nothing: it is always empty';
+  for (let i = 0; i < n; i++) {
+    if (mask === setMask(i, n)) return `all of ${names[i]}`;
+    if (mask === (full & ~setMask(i, n)) >>> 0) return `everything outside ${names[i]}`;
+  }
+  const ins = regionsOf(mask, n);
+  const outs = regionsOf((full & ~mask) >>> 0, n);
+  if (ins.length === 1) return `the elements ${regionWords(ins[0], n)}`;
+  if (outs.length === 1) return `everything except the elements ${regionWords(outs[0], n)}`;
+  if (ins.length <= 3) return `the elements ${ins.map((b) => regionWords(b, n)).join(', or ')}`;
+  return `everything except the elements ${outs.map((b) => regionWords(b, n)).join(', or ')}`;
+}
+
 /** Region code for lectern's Venn (compileRegion syntax): 'A&!B&C'. */
 export const regionCode = (bits, n) => NAMES.slice(0, n).map((x, i) => ((bits >> i) & 1 ? x : `!${x}`)).join('&');
 

@@ -2,19 +2,30 @@
  * Number theory workbench on exact integers (BigInt, any size up to about 1200 digits): gcd with the extended
  * Euclidean algorithm and its back-substitution, linear congruences and inverses, the Chinese remainder theorem
  * (coprime or not), fast modular exponentiation, and factorization with divisors, φ, σ, Miller–Rabin and a sieve.
- * Each mode shows its work as a step table and, when the numbers are small enough to see, a picture.
+ * Each mode leads with its answer, then shows its work as a step table and, when the numbers are small enough to
+ * see, a picture.
+ *
+ * Published (integers are numbers while exact, decimal strings past 2^53): op ('gcd' | 'lin' | 'crt' | 'pow' |
+ * 'fact') and per op
+ *   gcd:  a, b, gcd, x, y (Bézout: a·x + b·y = gcd), lcm, divisions
+ *   lin:  a, b, n, gcd, solvable, solution (x0, least), modulus (solutions repeat mod n/g), count, solutions (up to
+ *         60, mod n), inverse (a⁻¹ mod n when gcd = 1, else null)
+ *   crt:  solvable, solution, modulus (the solution is unique mod it), coprime
+ *   pow:  base, exponent, n, result (null when a negative power has no inverse), order (of a mod n, or null)
+ *   fact: n, factors ([[p, e], …], null if not fully factored), prime, complete, tau, sigma, phi
+ * or error.
  */
 import { el, svg } from '../../../lectern/src/core/dom.js';
 import { inlineMath } from '../../../lectern/src/core/mobject.js';
 import { C, FILL } from '../../../lectern/src/core/stage.js';
-import { Form, Figure, FieldError, results, explain, math } from '../ui.js';
+import { Form, Figure, FieldError, results, explain, legend, math, useCss } from '../ui.js';
 import * as nt from '../math/numtheory.js';
 
 const MODES = [
   ['gcd', 'gcd'],
   ['lin', '$ax \\equiv b$'],
   ['crt', 'CRT'],
-  ['pow', '$a^k \\bmod n$'],
+  ['pow', 'Power $a^k$'],
   ['fact', 'Factor'],
 ];
 
@@ -65,29 +76,24 @@ const PRESETS = {
 
 const NOTES = {
   gcd: [
-    ['The algorithm', 'Divide, keep the remainder, repeat: $\\gcd(a, b) = \\gcd(b, a \\bmod b)$, because anything dividing two of $a$, $b$, $r = a - qb$ divides the third. The last nonzero remainder is the gcd.'],
-    ['Back-substitution', 'Read the table bottom-up: write the gcd from the last useful row, then replace each remainder by the row that made it. What is left is $ax + by = \\gcd(a, b)$, Bézout\u2019s identity.'],
-    ['The picture', 'Tile an $a \\times b$ rectangle with the largest squares that fit, then the leftover strip, and so on. Each row of the table is one batch of squares; the smallest square, the one that fits exactly, has side $\\gcd(a, b)$.'],
+    ['What you see', 'The table divides and keeps the remainder, $\\gcd(a, b) = \\gcd(b, a \\bmod b)$, until it reaches 0; the last nonzero remainder is the gcd. Read bottom-up, it gives $ax + by = \\gcd$. The picture tiles an $a \\times b$ rectangle with squares, one batch per row.'],
+    ['Try', 'Pick **Fibonacci 89, 55**: every quotient is 1, the slowest case. Then type $b = 0$ and see why $\\gcd(a, 0) = |a|$.'],
   ],
   lin: [
-    ['When it has solutions', '$ax \\equiv b \\pmod n$ is solvable exactly when $g = \\gcd(a, n)$ divides $b$, and then it has $g$ solutions mod $n$, spaced $n/g$ apart.'],
-    ['How to solve it', 'Divide everything by $g$, find $(a/g)^{-1}$ mod $n/g$ with the extended Euclidean algorithm, and multiply. With $b = 1$ and $g = 1$ this is the modular inverse.'],
-    ['The picture', 'Walk around a clock of $n$ hours in steps of $a$. The walk visits only the multiples of $g$; it lands on $b$ (blue) after $x$ steps for each solution $x$, or never (red).'],
+    ['What you see', '$ax \\equiv b \\pmod n$ has solutions exactly when $g = \\gcd(a, n)$ divides $b$, and then $g$ of them, $n/g$ apart. The clock walks in steps of $a$: it reaches $b$ (blue) or never does (red).'],
+    ['Try', 'Pick **Six solutions** and count where the walk lands on $b$. Then **No solution**, and change $b$ until it has one.'],
   ],
   crt: [
-    ['Coprime moduli', 'With pairwise coprime moduli there is exactly one solution mod $N = n_1 n_2 \\cdots$: $x = \\sum a_i N_i y_i$ with $N_i = N/n_i$ and $y_i \\equiv N_i^{-1} \\pmod{n_i}$, since $N_i y_i$ is $1$ mod $n_i$ and $0$ mod the others.'],
-    ['Any moduli', 'Merging two at a time works always: $x \\equiv a \\pmod L$ and $x \\equiv a\' \\pmod n$ agree iff $\\gcd(L, n)$ divides $a\' - a$, and then combine into one congruence mod $\\operatorname{lcm}(L, n)$. A system is solvable iff every pair agrees.'],
-    ['The picture', 'Each row marks the $x$ that satisfy one congruence. A column marked in every row is a solution (blue); the pattern repeats with period $\\operatorname{lcm}$ of the moduli.'],
+    ['What you see', 'Each row of the picture marks the $x$ that satisfy one congruence; a column marked in every row is a solution (blue), repeating every lcm of the moduli. The table builds it as $x = \\sum a_i N_i y_i$ when the moduli are coprime.'],
+    ['Try', 'Pick **Not coprime**: it still has solutions. Then **Inconsistent**, and change one remainder so the two lines agree mod $\\gcd(4, 6) = 2$.'],
   ],
   pow: [
-    ['Repeated squaring', 'Square $a$ over and over ($a, a^2, a^4, a^8, \\dots$ mod $n$) and multiply together the squares where $k$ has a 1 bit. That takes about $2\\log_2 k$ multiplications instead of $k - 1$, so $k = 10^{100}$ is instant.'],
-    ['Euler and Fermat', 'If $\\gcd(a, n) = 1$ then $a^{\\varphi(n)} \\equiv 1$, so exponents only matter mod the order of $a$, which divides $\\varphi(n)$. For prime $p$, $a^{p-1} \\equiv 1$; Carmichael numbers like $561$ fool this test for every coprime $a$.'],
-    ['The picture', 'The powers $1, a, a^2, \\dots$ mod $n$ walk around the clock of residues and fall into a cycle. Its length is the order of $a$ when $a$ is coprime to $n$; the answer $a^k$ is blue.'],
+    ['What you see', 'Repeated squaring: square $a$ again and again and multiply in the squares where $k$ has a 1 bit, about $2\\log_2 k$ steps. The clock follows $1, a, a^2, \\dots$ mod $n$ into a cycle; the answer is blue.'],
+    ['Try', 'Pick **Fermat** ($a^{p-1} \\equiv 1$ for prime $p$), then **Carmichael 561**: 1 again, though 561 is not prime.'],
   ],
   fact: [
-    ['Factoring', 'Trial division by the primes up to 1000, then Miller\u2013Rabin to recognise primes and Pollard\u2019s rho (Brent\u2019s version) to split what is left. Factoring is hard in general: products of two large primes are what RSA relies on.'],
-    ['From the factorization', 'With $n = \\prod p_i^{e_i}$: $\\tau(n) = \\prod (e_i + 1)$ divisors, $\\sigma(n) = \\prod \\frac{p_i^{e_i+1} - 1}{p_i - 1}$ their sum, and $\\varphi(n) = \\prod p_i^{e_i - 1}(p_i - 1)$ residues coprime to $n$.'],
-    ['The sieve', 'Eratosthenes: cross out the multiples of each prime $p$ starting at $p^2$ (smaller multiples are already gone). After every prime up to $\\sqrt N$, what is left is exactly the primes. Slide the step to watch it; your $n$ is outlined when it is on the grid.'],
+    ['What you see', 'The prime factorization, and from it $\\varphi(n)$ (residues coprime to $n$), the divisors, $\\tau$ and $\\sigma$. The sieve crosses out multiples of each prime $p$ from $p^2$; what survives every prime up to $\\sqrt N$ is prime.'],
+    ['Try', 'Drag **Sieve step** back to the start and step forward. Then pick **Carmichael 561** and compare its Miller–Rabin table with a prime.'],
   ],
 };
 
@@ -178,7 +184,7 @@ function euclidBlocks(r) {
 
 let uid = 0;
 
-/** A text field read by `parse` (BigInt expressions by default) with a live preview; form.get(name) returns the value. */
+/** A text field read by `parse` (BigInt expressions by default) with a live preview; field.read() returns the value. */
 function intField(form, name, { label, value, parse = nt.readInt, preview = null, lines = 0, placeholder = '' }) {
   preview ??= (v) => (typeof v === 'bigint' ? previewInt(v) : '');
   const id = `nt-f${++uid}`;
@@ -214,6 +220,10 @@ function intField(form, name, { label, value, parse = nt.readInt, preview = null
       f.parse();
     },
     get value() {
+      return input.value;
+    },
+    /** The parsed value; throws a FieldError naming the field when it doesn't read. */
+    read() {
       if (f.error) throw new FieldError(`${name0}: ${f.error}`);
       return f.parsed;
     },
@@ -288,7 +298,7 @@ function drawEuclid(s, r) {
       rh -= count * side;
     }
   }
-  s.svgMob(g);
+  s.svgMob(g, { x: 0, y: 0 });
   caption(s, r.g === r.rows[0].B && r.rows.length === 1 ? `$${tx(B)}$ divides $${tx(A)}$: the squares fit exactly.` : `The smallest squares (blue) have side $\\gcd = ${tx(r.g, 30)}$.`);
 }
 
@@ -321,7 +331,7 @@ function drawClock(s, n, seq, { on = new Set(), blue = null, red = null }) {
       g.append(T(lx, ly, String(i), { color: isBlue ? C.blue : isRed ? C.red : on.has(i) ? C.ink : C.muted, size: 28 }));
     }
   }
-  s.svgMob(g);
+  s.svgMob(g, { x: 0, y: 0 });
 }
 
 /** One row per congruence over x = 0 … M − 1, dots where it holds, solution columns blue. */
@@ -345,7 +355,7 @@ function drawCRT(s, list, M) {
   const yAxis = top + rows * rh + 30;
   const step = [1, 2, 5, 10, 20, 25, 50].find((t) => t * cw >= 64) ?? 100;
   for (let x = 0; x < M; x += step) g.append(T(left + (x + 0.5) * cw, yAxis, String(x), { color: C.muted }));
-  s.svgMob(g);
+  s.svgMob(g, { x: 0, y: 0 });
 }
 
 /** The sieve of Eratosthenes on 1 … N after crossing out the multiples of the first `k` primes. */
@@ -396,7 +406,7 @@ function drawSieve(s, N, spf, primes, k, n) {
     if (showText) g.append(T(cx + cell / 2, cy + cell / 2, String(x), { color: ink, size: cell >= 64 ? 30 : 28, weight: confirmed ? 600 : undefined }));
     if (x === mark) g.append(svg('rect', { x: cx + 1, y: cy + 1, width: cell - 2, height: cell - 2, rx: Math.min(8, cell * 0.14), fill: 'none', stroke: C.ink, 'stroke-width': 3.5 }));
   }
-  s.svgMob(g);
+  s.svgMob(g, { x: 0, y: 0 });
   const capText = k === 0 ? `Numbers 1 to ${N}: nothing crossed out yet.` : done ? `Done: every prime up to $\\sqrt{${N}}$ has crossed out its multiples, so what is left is prime.` : `Crossing out multiples of ${p} from $${p}^2 = ${p * p}$; everything left below $${next}^2 = ${next * next}$ is prime.`;
   caption(s, capText);
 }
@@ -404,26 +414,34 @@ function drawSieve(s, N, spf, primes, k, n) {
 // ---------------------------------------------------------------- the tool
 
 export function render(page) {
-  const link = el('link', { rel: 'stylesheet', href: 'css/numtheory.css' });
-  document.head.append(link);
+  useCss('../../css/numtheory.css', import.meta.url);
   const form = new Form(page.controls, { onChange: update });
   const fig = new Figure(page.figure, { label: 'Number theory picture' });
   let sievePrimes = [];
   let deep = null; // the n (as a string) for which a longer factor search was asked
   let shownMode = null;
+  const get = (name) => form.field(name).read();
 
   form.choice('mode', { label: 'Tool', options: MODES, value: 'gcd' });
   const boxes = {};
+  const hints = {};
   const fieldsOf = { gcd: ['ga', 'gb'], lin: ['la', 'lb', 'ln'], crt: ['sys'], pow: ['pa', 'pk', 'pn'], fact: ['fn', 'N', 'stage'] };
+  const INT_HINT = 'Integers of any size; expressions work too: 2^127 - 1, 10^9 + 7, 20!, 3*(4 + 5), 17 mod 5.';
+  const hint = (mode, text) => {
+    form.hint(text);
+    hints[mode] = form.host.lastElementChild;
+  };
 
   boxes.gcd = form.presets('Examples', PRESETS.gcd).box;
   intField(form, 'ga', { label: '$a$', value: '240' });
   intField(form, 'gb', { label: '$b$', value: '46' });
+  hint('gcd', INT_HINT);
 
   boxes.lin = form.presets('Examples', PRESETS.lin).box;
-  intField(form, 'la', { label: '$a$ in $ax \\equiv b \\pmod n$', value: '4' });
-  intField(form, 'lb', { label: '$b$', value: '5' });
-  intField(form, 'ln', { label: 'modulus $n$', value: '9' });
+  intField(form, 'la', { label: '$a$ in $ax \\equiv b \\pmod n$', value: '3' });
+  intField(form, 'lb', { label: '$b$ (1 for the inverse of $a$)', value: '1' });
+  intField(form, 'ln', { label: 'modulus $n$', value: '11' });
+  hint('lin', INT_HINT);
 
   boxes.crt = form.presets('Examples', PRESETS.crt).box;
   intField(form, 'sys', {
@@ -434,14 +452,17 @@ export function render(page) {
     parse: nt.readCongruences,
     preview: (list) => math(list.length > 6 ? `\\text{${list.length} congruences}` : list.map(({ a, n }) => `x \\equiv ${tx(a, 20)} \\pmod{${tx(n, 20)}}`).join(',\\quad ')),
   });
+  hint('crt', 'One congruence per line, written 2 mod 3, x ≡ 2 (mod 3) or x = 2 mod 3; the moduli need not be coprime.');
 
   boxes.pow = form.presets('Examples', PRESETS.pow).box;
   intField(form, 'pa', { label: 'base $a$', value: '7' });
-  intField(form, 'pk', { label: 'exponent $k$', value: '13' });
+  intField(form, 'pk', { label: 'exponent $k$ (negative: a power of $a^{-1}$)', value: '13' });
   intField(form, 'pn', { label: 'modulus $n$', value: '11' });
+  hint('pow', INT_HINT);
 
   boxes.fact = form.presets('Examples', PRESETS.fact).box;
   intField(form, 'fn', { label: '$n$', value: '360' });
+  hint('fact', INT_HINT);
   form.slider('N', { label: 'Sieve grid $1 \\ldots N$', min: 30, max: 400, step: 10, value: 120, fmt: (v) => `N = ${v}` });
   form.slider('stage', {
     label: 'Sieve step',
@@ -457,6 +478,7 @@ export function render(page) {
   function showMode(mode) {
     for (const [m, names] of Object.entries(fieldsOf)) {
       boxes[m].hidden = m !== mode;
+      hints[m].hidden = m !== mode;
       for (const n of names) form.show(n, m === mode);
     }
     if (shownMode !== mode) explain(page.notes, NOTES[mode]);
@@ -472,58 +494,69 @@ export function render(page) {
     } catch (err) {
       const known = err instanceof FieldError || err instanceof nt.NumberError;
       if (!known) console.error(err);
-      results(page.results, [{ text: known ? err.message : `Can\u2019t compute this: ${err.message}`, tone: 'bad' }]);
+      const msg = known ? err.message : `Can\u2019t compute this: ${err.message}`;
+      results(page.results, [{ text: msg, tone: 'bad' }]);
+      page.publish({ op: mode, error: msg });
       return;
     }
     results(page.results, out.rows);
     page.results.append(...(out.blocks ?? []).filter(Boolean));
     page.figure.hidden = !out.draw;
-    if (out.draw) fig.build((s) => (out.draw(s), {}));
+    if (out.draw) {
+      fig.build((s) => (out.draw(s), {}));
+      legend(page.figure, out.key ?? []);
+    }
+    page.publish({ op: mode, ...out.pub });
   }
 
   // ---- gcd ----
   function doGcd() {
-    const a = form.get('ga');
-    const b = form.get('gb');
+    const a = get('ga');
+    const b = get('gb');
     const r = nt.egcd(a, b);
-    const rows = [intRow('\\gcd(a, b)', r.g, { big: true })];
-    if (a === 0n && b === 0n) rows.push({ text: 'Every integer divides 0, so $\\gcd(0, 0)$ is taken to be 0.' });
-    else {
-      rows.push({ label: '\\text{Bézout}', value: `${tp(a)} \\cdot ${tp(r.x)} + ${tp(b)} \\cdot ${tp(r.y)} = ${tx(r.g)}`, note: `$x = ${tx(r.x)}$, $y = ${tx(r.y)}$` });
-      rows.push(intRow('\\operatorname{lcm}(a, b)', nt.lcm(a, b), { note: '$\\gcd \\cdot \\operatorname{lcm} = |ab|$' }));
-      if (r.g === 1n && nt.abs(b) > 1n) rows.push({ text: `Coprime, so $a$ is invertible mod $|b|$: $a^{-1} \\equiv ${tx(nt.mod(r.x, nt.abs(b)), 40)} \\pmod{${tx(nt.abs(b), 40)}}$.`, tone: 'ok' });
-      rows.push({ label: '\\text{divisions}', value: String(r.rows.length) });
+    const zero = a === 0n && b === 0n;
+    const rows = [intRow('\\gcd(a, b)', r.g, { big: true, note: zero ? 'Every integer divides 0, so $\\gcd(0, 0)$ is taken to be 0.' : `the largest integer dividing both $${tx(a, 30)}$ and $${tx(b, 30)}$${r.g === 1n ? ': they are coprime' : ''}` })];
+    if (!zero) {
+      rows.push({ label: '\\text{Bézout}', value: `${tp(a)} \\cdot ${tp(r.x)} + ${tp(b)} \\cdot ${tp(r.y)} = ${tx(r.g)}`, note: `$x = ${tx(r.x)}$, $y = ${tx(r.y)}$: read off the back-substitution below` });
+      const more = [intRow('\\operatorname{lcm}(a, b)', nt.lcm(a, b), { note: '$\\gcd \\cdot \\operatorname{lcm} = |ab|$' }), { label: '\\text{divisions}', value: String(r.rows.length) }];
+      if (r.g === 1n && nt.abs(b) > 1n) more.push({ text: `Coprime, so $a$ is invertible mod $|b|$: $a^{-1} \\equiv ${tx(nt.mod(r.x, nt.abs(b)), 40)} \\pmod{${tx(nt.abs(b), 40)}}$.`, tone: 'ok' });
+      rows.push({ group: 'More: lcm, inverse', rows: more });
     }
     const blocks = euclidBlocks(r);
-    if (!r.rows.length && !(a === 0n && b === 0n)) blocks.push(block(null, steps([[`\\gcd(${tx(a)}, 0) = ${tx(r.g)} = ${tp(a)} \\cdot ${tp(r.x)} + 0 \\cdot ${tp(r.y)}`, 'every integer divides 0']])));
+    if (!r.rows.length && !zero) blocks.push(block(null, steps([[`\\gcd(${tx(a)}, 0) = ${tx(r.g)} = ${tp(a)} \\cdot ${tp(r.x)} + 0 \\cdot ${tp(r.y)}`, 'every integer divides 0']])));
     const draw = r.rows.length && r.rows[0].B > 0n ? (s) => drawEuclid(s, r) : null;
-    return { rows, blocks, draw };
+    const key = [
+      { color: 'muted', text: 'Squares cut from the rectangle, one batch per row of the table (alternately shaded)' },
+      { color: 'blue', text: `The smallest squares: side $\\gcd = ${tx(r.g, 30)}$, they fit exactly` },
+    ];
+    return { rows, blocks, draw, key, pub: { a: nt.plainInt(a), b: nt.plainInt(b), gcd: nt.plainInt(r.g), x: nt.plainInt(r.x), y: nt.plainInt(r.y), lcm: nt.plainInt(nt.lcm(a, b)), divisions: r.rows.length } };
   }
 
   // ---- linear congruence ----
   function doLin() {
-    const a = form.get('la');
-    const b = form.get('lb');
-    const n = form.get('ln');
+    const a = get('la');
+    const b = get('lb');
+    const n = get('ln');
     if (n < 1n) throw new FieldError('The modulus $n$ must be at least 1.');
     const sol = nt.solveLinear(a, b, n);
     const eq = `${tx(a, 40)}\\,x \\equiv ${tx(b, 40)} \\pmod{${tx(n, 40)}}`;
-    const rows = [{ label: '\\text{solve}', value: eq }];
+    const rows = [];
     const items = [];
     if (sol.ar !== a || sol.br !== b) items.push([`${tx(sol.ar)}\\,x \\equiv ${tx(sol.br)} \\pmod{${tx(n)}}`, 'reduce $a$ and $b$ mod $n$']);
     items.push([`g = \\gcd(${tx(sol.ar)}, ${tx(n)}) = ${tx(sol.g)}`, sol.g === 1n ? '$a$ is invertible mod $n$' : 'a common factor of $a$ and $n$']);
     let inverseBlocks = [];
+    const isInverse = sol.solvable && sol.g === 1n && sol.br === 1n % n;
     if (!sol.solvable) {
       items.push([`${tx(sol.g)} \\nmid ${tx(sol.br)}`, '$g$ divides $ax$ and $n$, so it divides $ax - kn = b$ for any solution; here it doesn\u2019t']);
-      rows.push({ text: `No solutions: $\\gcd(a, n) = ${tx(sol.g)}$ does not divide $b \\bmod n = ${tx(sol.br)}$.`, tone: 'bad' });
-      if (b === 1n || sol.br === 1n % n) rows.push({ text: `So $${tx(a, 30)}$ has no inverse mod $${tx(n, 30)}$.`, tone: 'bad' });
+      rows.push({ label: 'x', value: '\\text{no solution}', big: true, tone: 'bad', note: `$\\gcd(a, n) = ${tx(sol.g)}$ does not divide $b \\bmod n = ${tx(sol.br)}$${b === 1n || sol.br === 1n % n ? `, so $${tx(a, 30)}$ has no inverse mod $${tx(n, 30)}$` : ''}.` });
+      rows.push({ label: '\\text{solve}', value: eq });
     } else {
       if (sol.g > 1n) items.push([`${tx(sol.a1)}\\,x \\equiv ${tx(sol.b1)} \\pmod{${tx(sol.m)}}`, `$g \\mid ${tx(sol.br)}$: divide everything by $${tx(sol.g)}$`]);
       const e = nt.egcd(sol.a1, sol.m);
       items.push([`${tx(sol.a1)}^{-1} \\equiv ${tx(sol.inv)} \\pmod{${tx(sol.m)}}`, sol.m === 1n ? 'everything is $\\equiv 0$ mod 1' : `extended Euclid: $${lin2(e.x, sol.a1, e.y, sol.m)} = 1$`]);
       items.push([`x \\equiv ${tx(sol.b1)} \\cdot ${tx(sol.inv)} \\equiv ${tx(sol.x0)} \\pmod{${tx(sol.m)}}`, 'multiply both sides by the inverse']);
-      const isInverse = sol.g === 1n && sol.br === 1n % n;
-      rows.push(intRow(isInverse ? `${tp(a)}^{-1} \\bmod ${tx(n, 30)}` : 'x', sol.x0, { big: true, note: sol.g === 1n ? 'the only solution mod $n$' : `mod $n/g = ${tx(sol.m, 30)}$` }));
+      rows.push(intRow(isInverse ? `${tp(a)}^{-1} \\bmod ${tx(n, 30)}` : 'x \\equiv', sol.x0, { big: true, note: isInverse ? `the number that times $${tx(a, 30)}$ leaves remainder 1 mod $${tx(n, 30)}$` : sol.g === 1n ? `the only solution mod $${tx(n, 30)}$` : `mod $n/g = ${tx(sol.m, 30)}$, so ${sol.count} solutions mod $${tx(n, 30)}$` }));
+      rows.push({ label: '\\text{solve}', value: eq });
       if (sol.g > 1n) {
         const list = nt.solutions(sol, 60);
         rows.push({ label: `\\text{all ${sol.count <= 60n ? sol.count : ''} mod } ${tx(n, 30)}`, valueHtml: `<span class="nt-list">${list.join(', ')}${sol.count > 60n ? `, \u2026 (${sol.count} in all)` : ''}</span>`, note: `$x = ${tx(sol.x0, 30)} + ${tx(sol.m, 30)}\\,t$` });
@@ -531,7 +564,7 @@ export function render(page) {
       rows.push({ label: '\\text{check}', value: `${tx(sol.ar, 30)} \\cdot ${tx(sol.x0, 30)} = ${tx(sol.ar * sol.x0, 40)} \\equiv ${tx(nt.mod(sol.ar * sol.x0, n), 30)}`, tone: 'ok' });
       if (sol.m > 1n) inverseBlocks = euclidBlocks(e);
     }
-    const blocks = [block('Steps', steps(items)), ...inverseBlocks.map((bk) => bk)];
+    const blocks = [block('Steps', steps(items)), ...inverseBlocks];
     let draw = null;
     if (n >= 2n && n <= 72n) {
       const N = Number(n);
@@ -551,24 +584,34 @@ export function render(page) {
         caption(s, sol.solvable ? `Steps of ${A} around ${N}: lands on ${target} after x = ${nt.solutions(sol, 4).join(', ')}${sol.count > 4n ? ', \u2026' : ''} steps.` : `Steps of ${A} around ${N} visit only multiples of ${sol.g}, never ${target}.`);
       };
     }
-    return { rows, blocks, draw };
+    const key = [
+      { color: 'orange', mark: 'line', text: `The walk $0, a, 2a, \\dots$ mod $n$ in steps of $a = ${tx(sol.ar, 20)}$` },
+      { color: 'ink', mark: 'dot', text: 'Residues the walk visits' },
+      sol.solvable ? { color: 'blue', mark: 'dot', text: '$b$: reached after $x$ steps for each solution $x$' } : { color: 'red', mark: 'dot', text: '$b$: never reached, so no solution' },
+    ];
+    const pub = sol.solvable
+      ? { a: nt.plainInt(a), b: nt.plainInt(b), n: nt.plainInt(n), gcd: nt.plainInt(sol.g), solvable: true, solution: nt.plainInt(sol.x0), modulus: nt.plainInt(sol.m), count: nt.plainInt(sol.count), solutions: nt.solutions(sol, 60).map(nt.plainInt), inverse: sol.g === 1n ? nt.plainInt(sol.inv) : null }
+      : { a: nt.plainInt(a), b: nt.plainInt(b), n: nt.plainInt(n), gcd: nt.plainInt(sol.g), solvable: false, solution: null, modulus: null, count: 0, solutions: [], inverse: null };
+    return { rows, blocks, draw, key, pub };
   }
 
   // ---- CRT ----
   function doCrt() {
-    const list = form.get('sys');
+    const list = get('sys');
     const r = nt.crt(list);
     const sysTex = `\\begin{cases} ${list.map(({ a, n }) => `x \\equiv ${tx(a, 30)} \\pmod{${tx(n, 30)}}`).join(' \\\\ ')} \\end{cases}`;
-    const rows = [{ label: '\\text{system}', value: list.length <= 8 ? sysTex : `\\text{${list.length} congruences}` }];
+    const sysRow = { label: '\\text{system}', value: list.length <= 8 ? sysTex : `\\text{${list.length} congruences}` };
+    const rows = [];
     if (!r.ok) {
       const { i, j, g } = r.conflict;
       const ci = list[i];
       const cj = list[j];
-      rows.push({ text: `No solution. Lines ${i + 1} and ${j + 1} disagree: both moduli are multiples of $\\gcd(${tx(ci.n, 20)}, ${tx(cj.n, 20)}) = ${tx(g, 20)}$, but $${tx(ci.a, 20)} \\not\\equiv ${tx(cj.a, 20)} \\pmod{${tx(g, 20)}}$.`, tone: 'bad' });
+      rows.push({ label: 'x', value: '\\text{no solution}', big: true, tone: 'bad', note: `Lines ${i + 1} and ${j + 1} disagree: both moduli are multiples of $\\gcd(${tx(ci.n, 20)}, ${tx(cj.n, 20)}) = ${tx(g, 20)}$, but $${tx(ci.a, 20)} \\not\\equiv ${tx(cj.a, 20)} \\pmod{${tx(g, 20)}}$.` });
+      rows.push(sysRow);
     } else {
-      rows.push({ ...intRow('x \\equiv', r.x, { big: true }), note: `mod $${tx(r.L, 40)}$${r.coprime ? ' (the product of the moduli)' : ' (the lcm of the moduli)'}` });
+      rows.push({ ...intRow('x \\equiv', r.x, { big: true }), note: `mod $${tx(r.L, 40)}$${r.coprime ? ', the product of the moduli: they are pairwise coprime, so the solution is unique mod their product' : ', the lcm of the moduli: they share factors but every pair agrees on them'}` });
+      rows.push(sysRow);
       rows.push({ label: '\\text{all solutions}', value: `x = ${tx(r.x, 30)} + ${tx(r.L, 30)}\\,t,\\ t \\in \\mathbb Z` });
-      rows.push({ text: r.coprime ? 'The moduli are pairwise coprime, so the solution is unique mod their product.' : 'Not all moduli are coprime, but every pair agrees on their common factor, so solutions exist (unique mod the lcm).', tone: 'ok' });
     }
     const blocks = [];
     if (r.classic) {
@@ -580,7 +623,7 @@ export function render(page) {
             ['i', 'a_i', 'n_i', 'N_i = N/n_i', 'y_i \\equiv N_i^{-1}', 'a_i N_i y_i'],
             [
               ...r.classic.rows.map((row, i) => [String(i + 1), plain(row.a), plain(row.n), plain(row.Ni), plain(row.yi), plain(row.term)]),
-              { cls: undefined, cells: [{ text: '', cls: 'nt-op' }, { text: '', cls: 'nt-op' }, { text: '', cls: 'nt-op' }, { text: '', cls: 'nt-op' }, { text: 'sum', cls: 'nt-op' }, plain(r.classic.sum)] },
+              { cells: [{ text: '', cls: 'nt-op' }, { text: '', cls: 'nt-op' }, { text: '', cls: 'nt-op' }, { text: '', cls: 'nt-op' }, { text: 'sum', cls: 'nt-op' }, plain(r.classic.sum)] },
               { cells: [{ text: '', cls: 'nt-op' }, { text: '', cls: 'nt-op' }, { text: '', cls: 'nt-op' }, { text: '', cls: 'nt-op' }, { text: `mod N`, cls: 'nt-op' }, { text: plain(r.x), cls: 'is-hit' }] },
             ],
           ),
@@ -602,37 +645,47 @@ export function render(page) {
       drawCRT(s, list, Number(M));
       caption(s, r.ok ? `Solutions (blue) repeat every ${M}: x = ${r.x}, ${r.x + r.L}${r.x + 2n * r.L < M ? ', \u2026' : ''}` : 'No column is marked in every row: the system has no solution.');
     } : null;
-    return { rows, blocks, draw };
+    const key = [
+      { color: 'ink', mark: 'dot', text: 'The $x$ that satisfy that row\u2019s congruence' },
+      { color: 'blue', text: 'A column marked in every row: a solution' },
+    ];
+    const pub = r.ok ? { solvable: true, solution: nt.plainInt(r.x), modulus: nt.plainInt(r.L), coprime: r.coprime } : { solvable: false, solution: null, modulus: null, coprime: false };
+    return { rows, blocks, draw, key, pub };
   }
 
   // ---- powers ----
   function doPow() {
-    const a = form.get('pa');
-    const k = form.get('pk');
-    const n = form.get('pn');
+    const a = get('pa');
+    const k = get('pk');
+    const n = get('pn');
     if (n < 1n) throw new FieldError('The modulus $n$ must be at least 1.');
     const r = nt.powmod(a, k, n);
     const head = `${tp(a, 30)}^{${tx(k, 30)}} \\bmod ${tx(n, 30)}`;
-    if (r.noInverse) return { rows: [{ label: head, value: '\\text{undefined}' }, { text: `A negative power needs $a^{-1}$ mod $n$, and $\\gcd(${tx(a, 20)}, ${tx(n, 20)}) = ${tx(nt.gcd(a, n), 20)} \\ne 1$.`, tone: 'bad' }], draw: null };
-    const rows = [intRow(head, r.value, { big: true })];
+    const base = { base: nt.plainInt(a), exponent: nt.plainInt(k), n: nt.plainInt(n) };
+    if (r.noInverse) return { rows: [{ label: head, value: '\\text{undefined}', big: true, tone: 'bad', note: `A negative power needs $a^{-1}$ mod $n$, and $\\gcd(${tx(a, 20)}, ${tx(n, 20)}) = ${tx(nt.gcd(a, n), 20)} \\ne 1$.` }], draw: null, pub: { ...base, result: null, order: null } };
     const e = k < 0n ? -k : k;
+    const rows = [intRow(head, r.value, { big: true, note: `${r.inverted ? `$(a^{-1})^{${tx(e, 20)}}$ reduced mod $${tx(n, 20)}$` : `the remainder of $${tp(a, 20)}^{${tx(k, 20)}}$ on division by $${tx(n, 20)}$`}${e > 1n ? `, found with ${r.mults} multiplications instead of $${tx(e - 1n, 30)}$` : ''}` })];
     if (r.inverted) rows.push(intRow(`${tp(a, 30)}^{-1} \\bmod ${tx(n, 30)}`, r.base, { note: `then raise it to $${tx(e, 30)}$` }));
+    const more = [];
     if (e > 0n) {
       const bin = e.toString(2);
-      rows.push({ label: '\\text{exponent in binary}', valueHtml: `<span class="nt-long">${bin.length > 200 ? `${bin.slice(0, 90)}\u2026${bin.slice(-90)}` : bin}</span><span class="nt-digits">${bin.length} bits, ${[...bin].filter((c) => c === '1').length} ones</span>` });
-      rows.push({ label: '\\text{multiplications}', value: `${r.mults}`, note: e > 1n ? `instead of $${tx(e - 1n, 30)}$ one at a time` : '' });
+      more.push({ label: '\\text{exponent in binary}', valueHtml: `<span class="nt-long">${bin.length > 200 ? `${bin.slice(0, 90)}\u2026${bin.slice(-90)}` : bin}</span><span class="nt-digits">${bin.length} bits, ${[...bin].filter((c) => c === '1').length} ones</span>` });
+      more.push({ label: '\\text{multiplications}', value: `${r.mults}`, note: e > 1n ? `instead of $${tx(e - 1n, 30)}$ one at a time` : '' });
     }
+    let ordV = null;
     const coprime = nt.gcd(a, n) === 1n;
     if (n > 1n && coprime && nt.bits(n) <= 128) {
       const f = nt.factor(n);
       if (f.complete) {
         const ph = nt.phi(f.factors);
         const ord = nt.order(nt.mod(a, n), n);
-        if (ord !== null) rows.push(intRow(`\\text{order of } ${tx(nt.mod(a, n), 20)}`, ord, { note: `divides $\\varphi(${tx(n, 20)}) = ${tx(ph, 30)}$; so $a^{k} \\equiv a^{k \\bmod ${tx(ord, 20)}} = a^{${tx(nt.mod(k, ord), 20)}}$` }));
+        ordV = ord;
+        if (ord !== null) more.push(intRow(`\\text{order of } ${tx(nt.mod(a, n), 20)}`, ord, { note: `divides $\\varphi(${tx(n, 20)}) = ${tx(ph, 30)}$; so $a^{k} \\equiv a^{k \\bmod ${tx(ord, 20)}} = a^{${tx(nt.mod(k, ord), 20)}}$` }));
         if (f.factors.length === 1 && f.factors[0][1] === 1) rows.push({ text: `$${tx(n, 30)}$ is prime, so Fermat says $a^{${tx(n - 1n, 30)}} \\equiv 1$ for every $a$ it doesn\u2019t divide.`, tone: 'ok' });
         else if (k === n - 1n && r.value === 1n) rows.push({ text: `$a^{n-1} \\equiv 1$ even though $${tx(n, 30)}$ is composite: a Fermat liar${f.factors.length >= 2 && f.factors.every(([p, ex]) => ex === 1 && (n - 1n) % (p - 1n) === 0n) ? ` (and $${tx(n, 20)}$ is a Carmichael number)` : ''}.`, tone: 'warn' });
       }
     }
+    if (more.length) rows.push({ group: 'More: binary exponent, order', rows: more });
     const blocks = [];
     if (r.rows.length) {
       blocks.push(
@@ -666,12 +719,17 @@ export function render(page) {
         caption(s, tail === 0 ? `Powers of ${A}: ${walk} (period ${period})` : `Powers of ${A}: ${walk}, a cycle of length ${period} after ${tail} step${tail > 1 ? 's' : ''}`);
       };
     }
-    return { rows, blocks, draw };
+    const key = [
+      { color: 'orange', mark: 'line', text: 'The powers $1, a, a^2, \\dots$ mod $n$ in order' },
+      { color: 'ink', mark: 'dot', text: 'Residues that are a power of $a$' },
+      { color: 'blue', mark: 'dot', text: `The answer $a^k \\bmod n = ${tx(r.value, 20)}$` },
+    ];
+    return { rows, blocks, draw, key, pub: { ...base, result: nt.plainInt(r.value), order: ordV === null ? null : nt.plainInt(ordV) } };
   }
 
   // ---- factor ----
   function doFact() {
-    const n = form.get('fn');
+    const n = get('fn');
     const N = form.get('N');
     const spf = nt.smallestFactors(N);
     sievePrimes = [];
@@ -682,17 +740,26 @@ export function render(page) {
     st.set(wasDone ? sievePrimes.length : Math.min(st.value, sievePrimes.length));
     const k = st.value;
     const draw = (s) => drawSieve(s, N, spf, sievePrimes, k, n);
+    const key = [
+      { color: 'blue', text: 'Prime (nothing crossed it out)' },
+      { color: 'orange', text: k > 0 && k <= sievePrimes.length ? `Crossed out at this step: multiples of ${sievePrimes[k - 1]}` : 'Crossed out at the current step' },
+      { color: 'muted', text: 'Crossed out at an earlier step' },
+      BigInt(N) >= n && n >= 1n && { color: 'ink', mark: 'line', text: `Outlined: your $n = ${tx(n, 20)}$` },
+    ];
 
-    if (n === 0n) return { rows: [{ text: '0 is divisible by every integer, so it has no prime factorization.', tone: 'bad' }], draw };
+    if (n === 0n) return { rows: [{ label: '0', value: '\\text{no factorization}', big: true, tone: 'bad', note: '0 is divisible by every integer.' }], draw, key, pub: { n: 0, factors: null, prime: false, complete: false, tau: null, sigma: null, phi: null } };
     const m = nt.abs(n);
     const f = nt.factor(n, { budget: deep === n.toString() ? 2000000 : 20000 });
     const rows = [];
     const sign = n < 0n ? '-1 \\cdot ' : '';
     const restTex = f.rest.map((c) => `\\underbrace{${tx(c, 40)}}_{\\text{composite}}`);
-    rows.push({ label: tx(n, 40), value: `${n === 1n || n === -1n ? (n < 0n ? '-1' : '1') : sign + [factTex(f.factors), ...restTex].filter((t) => t !== '1' || !restTex.length).join(' \\cdot ')}`, big: true, note: m === 1n ? '1 is neither prime nor composite' : '' });
     const pr = nt.isPrime(m);
-    if (m > 1n) rows.push({ label: '\\text{prime?}', value: pr.prime ? (pr.proven ? '\\text{prime}' : '\\text{probably prime}') : '\\text{composite}', tone: pr.prime ? 'ok' : undefined, note: pr.prime && !pr.proven ? 'Miller\u2013Rabin with 8 bases: a composite gets through with probability under $4^{-8}$, and none is known that passes' : pr.prime && m >= 1000000n ? 'Miller\u2013Rabin with the first 13 prime bases is a proof below $3.3 \\times 10^{24}$' : '' });
+    const count = f.factors.reduce((s2, [, e]) => s2 + e, 0);
+    const reading = m === 1n ? '1 is neither prime nor composite' : pr.prime ? `${pr.proven ? 'prime' : 'probably prime'}: no factors but itself and 1` : f.complete ? `composite: ${count} prime factors counted with repetition, ${f.factors.length} distinct` : 'composite, only partly factored';
+    rows.push({ label: tx(n, 40), value: `${n === 1n || n === -1n ? (n < 0n ? '-1' : '1') : sign + [factTex(f.factors), ...restTex].filter((t) => t !== '1' || !restTex.length).join(' \\cdot ')}`, big: true, tone: pr.prime && m > 1n ? 'ok' : undefined, note: reading });
     const blocks = [];
+    let pub = { n: nt.plainInt(n), factors: f.complete ? f.factors.map(([p, e]) => [nt.plainInt(p), e]) : null, prime: m > 1n && pr.prime, complete: f.complete, tau: null, sigma: null, phi: null };
+    if (m > 1n && pr.prime && !pr.proven) rows.push({ text: 'Miller\u2013Rabin with 8 bases: a composite gets through with probability under $4^{-8}$, and none is known that passes.' });
     if (!f.complete) {
       rows.push({ text: `The quick search couldn\u2019t split the composite part${f.rest.length > 1 ? 's' : ''} (${f.rest.map((c) => `${digits(c)} digits`).join(', ')}): no small factor, and Pollard\u2019s rho ran out of steps.`, tone: 'warn' });
       if (deep !== n.toString()) {
@@ -710,12 +777,18 @@ export function render(page) {
       const t = nt.tau(fs);
       const sg = nt.sigma(fs);
       const ph = nt.phi(fs);
-      rows.push(intRow('\\tau(n)', t, { note: fs.length ? `$${fs.map(([, e]) => `(${e}+1)`).join('')}$ divisors` : '' }));
-      rows.push(intRow('\\sigma(n)', sg, { note: `sum of divisors; $\\sigma(n) - n = ${tx(sg - m, 30)}$ so $n$ is ${nt.kind(m, sg)}` }));
-      rows.push(intRow('\\varphi(n)', ph, { note: `residues mod $n$ coprime to $n$${fs.length ? `: $n\\prod(1 - 1/p)$` : ''}` }));
+      rows.push(intRow('\\varphi(n)', ph, { note: `residues mod $n$ coprime to $n$${fs.length ? `: $\\prod p^{e-1}(p - 1) = ${fs.map(([p, e]) => (e > 2 ? `${tx(p)}^{${e - 1}}` : e === 2 ? tx(p) : '') + `(${tx(p)} - 1)`).join(' \\cdot ')}$` : ''}` }));
       const ds = nt.divisors(fs, 400);
-      rows.push(ds ? { label: '\\text{divisors}', valueHtml: `<span class="nt-list">${ds.join(', ')}</span>` } : { label: '\\text{divisors}', value: `\\text{${t} of them (too many to list)}` });
-      if (f.probable.length) rows.push({ text: `Factors marked prime by Miller\u2013Rabin only (probable primes): ${f.probable.map((p) => `${digits(p)} digits`).join(', ')}.` });
+      rows.push({
+        group: 'More: divisors, $\\tau$, $\\sigma$',
+        rows: [
+          intRow('\\tau(n)', t, { note: fs.length ? `$${fs.map(([, e]) => `(${e}+1)`).join('')}$ divisors` : '' }),
+          intRow('\\sigma(n)', sg, { note: `sum of divisors; $\\sigma(n) - n = ${tx(sg - m, 30)}$ so $n$ is ${nt.kind(m, sg)}` }),
+          ds ? { label: '\\text{divisors}', valueHtml: `<span class="nt-list">${ds.join(', ')}</span>` } : { label: '\\text{divisors}', value: `\\text{${t} of them (too many to list)}` },
+          f.probable.length && { text: `Factors marked prime by Miller\u2013Rabin only (probable primes): ${f.probable.map((p) => `${digits(p)} digits`).join(', ')}.` },
+        ],
+      });
+      pub = { ...pub, tau: nt.plainInt(t), sigma: nt.plainInt(sg), phi: nt.plainInt(ph) };
     }
     if (m >= 5n && m % 2n === 1n && nt.bits(m) <= 128) {
       const mr = nt.millerRabin(m, nt.MR_BASES.filter((b) => b < m - 1n));
@@ -730,11 +803,8 @@ export function render(page) {
         ),
       );
     }
-    return { rows, blocks, draw };
+    return { rows, blocks, draw, key, pub };
   }
 
-  return () => {
-    fig.destroy();
-    link.remove();
-  };
+  return () => fig.destroy();
 }

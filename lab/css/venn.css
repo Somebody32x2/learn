@@ -1,8 +1,12 @@
-/* Venn tool: the membership table under the results (tokens only) */
+/* Venn tool: the membership table under the results (tokens only). Red rows match the red regions of the figure. */
 .venn-table { margin-top: 16px; }
-.venn-table > .lab-out-head { margin: 0; padding: 0 0 8px; }
+.venn-table > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 0 8px; min-height: 44px; box-sizing: border-box; }
+.venn-table > summary::-webkit-details-marker { display: none; }
+.venn-table > summary::before { content: ''; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 0.18s var(--ease-out); }
+.venn-table[open] > summary::before { transform: rotate(45deg); }
 .venn-table .venn-num { color: var(--muted); }
 .venn-table .is-final { font-weight: 600; }
-.venn-table tr.is-diff td { background: var(--bad-bg); }
-.venn-table tr.is-diff .is-final { color: var(--bad); }
+.venn-table tr.is-diff td { background: var(--lx-red-bg); }
+.venn-table tr.is-diff .is-final { color: var(--lx-red); }
 .venn-table-note { margin: 8px 0 0; font-size: 0.84rem; line-height: 1.5; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .venn-table > summary::before { transition: none; } }

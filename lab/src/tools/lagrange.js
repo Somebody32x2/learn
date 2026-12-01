@@ -3,11 +3,17 @@
  * or from presets. Every solution of ∇f = λ∇g, g = c in the window is found numerically (Newton from points along
  * the curve), listed with its multiplier and classified; the figure shows the contours of f, the constraint, the
  * candidates with the level curves of f that touch the constraint there, and a point to slide along the curve
- * carrying ∇f and ∇g, which turns green where they line up.
+ * carrying ∇f and ∇g, which turns green where they line up. The work is shown step by step: ∇f and ∇g, the system
+ * ∇f = λ∇g, g = c, each solution with λ and f, and which is the max and the min.
+ *
+ * Published: points ([{ x, y, lambda, f, kind }], largest f first; kind 'max' | 'min' for the largest / smallest
+ * value found, else 'localMax' | 'localMin' | 'flat' from the bordered Hessian), max and min (the largest and
+ * smallest f among them, null when there are none), bounded (the whole curve lies in the window, so max and min are
+ * absolute), count, error (when the inputs don't compute).
  */
 import { C } from '../../../lectern/src/core/stage.js';
 import { el } from '../../../lectern/src/core/dom.js';
-import { Form, Figure, FieldError, results, explain, numTex, decTex, vecTex, math } from '../ui.js';
+import { Form, Figure, FieldError, results, explain, numTex, decTex, vecTex, worked, legend } from '../ui.js';
 import { tex, simplify, deriv } from '../math/sym.js';
 import { solve } from '../math/lagrange.js';
 import { niceStep } from '../figs.js';
@@ -17,7 +23,7 @@ const PRESETS = [
   { label: '$x + y$ on an ellipse', values: { f: 'x + y', g: 'x^2/4 + y^2', c: '1', X: ['-3.6', '3.6'], Y: ['-2.2', '2.2'] } },
   { label: '$x^2 + y^2$ on a line', values: { f: 'x^2 + y^2', g: 'x + 2y', c: '5', X: ['-2.5', '5'], Y: ['-1', '3.6'] } },
   { label: 'Distance to a hyperbola', values: { f: 'sqrt((x - a)^2 + (y - b)^2)', g: 'x^2 - y^2', c: '1', X: ['-4.5', '4.5'], Y: ['-2.8', '2.8'] }, params: { a: 0, b: 2 } },
-  { label: 'Cobb\u2013Douglas budget', values: { f: 'x^a y^(1 - a)', g: '2x + 3y', c: '12', X: ['-0.6', '7.4'], Y: ['-0.6', '4.4'] }, params: { a: 0.6 } },
+  { label: 'Cobb\u2013Douglas budget', values: { f: 'x^a y^(1 - a)', g: '2x + 3y', c: '12', X: ['-0.6', '7.4'], Y: ['-0.6', '4.4'], u: 0.3 }, params: { a: 0.6 } },
   { label: '$x^2 y$ on $x^2 + y^2 = 3$', values: { f: 'x^2 y', g: 'x^2 + y^2', c: '3', X: ['-3.2', '3.2'], Y: ['-2', '2'] } },
   { label: 'Box in an ellipse', values: { f: '4 x y', g: 'x^2/9 + y^2/4', c: '1', X: ['-4.5', '4.5'], Y: ['-2.8', '2.8'] } },
   { label: 'Superellipse', values: { f: 'x^2 + y^2', g: 'x^4 + y^4', c: '1', X: ['-2', '2'], Y: ['-1.25', '1.25'] } },
@@ -35,12 +41,15 @@ export function render(page) {
     paramDefaults: { a: { value: 0.6, min: -4, max: 4, step: 0.01 }, b: { value: 2, min: -4, max: 4 } },
   });
   const fig = new Figure(page.figure, { label: 'Contours of f, the constraint curve and the candidates' });
+  const how = el('div');
+  page.results.after(how);
 
   form.section('Problem');
   form.presets('Presets', PRESETS);
-  form.expr('f', { label: 'Objective $f(x, y)$', vars: ['x', 'y'], value: START.f });
+  form.expr('f', { label: 'Objective $f(x, y)$: what to make largest and smallest', vars: ['x', 'y'], value: START.f });
   form.expr('g', { label: 'Constraint $g(x, y)$', vars: ['x', 'y'], value: START.g });
-  form.number('c', { label: '$g(x, y) = c$ with $c =$', value: START.c });
+  form.number('c', { label: 'Level $c$ in $g(x, y) = c$', value: START.c });
+  form.hint('Example: $f$ = x y on the circle $g$ = x^2 + y^2 with $c$ = 2.');
 
   form.section('Window');
   form.range('X', { label: '$x$ from … to …', value: START.X });
@@ -48,15 +57,16 @@ export function render(page) {
   form.hint('Candidates are searched for along the part of the curve inside this window.');
 
   form.section('Explore');
-  form.slider('u', { label: 'Point on the constraint', min: 0, max: 1, step: 0.001, value: 0.12 });
+  form.slider('u', { label: 'Slide a point along the constraint', min: 0, max: 1, step: 0.001, value: 0.12 });
   form.toggle('touch', { label: 'Level curves of $f$ through the candidates', value: true });
   form.toggle('labels', { label: 'Contour values', value: true });
 
   explain(page.notes, [
-    ['Why the gradients line up', 'At a highest or lowest point of $f$ along the orange curve, a small step along the curve leaves $f$ unchanged to first order, so $\\nabla f$ has no part along the curve: it is perpendicular to it, just like $\\nabla g$. Hence $\\nabla f = \\lambda \\nabla g$. In the picture the level curve of $f$ through such a point just touches the constraint. Slide the point and watch it turn green there.'],
-    ['How the candidates are found', 'The curve $g = c$ is sampled on a grid, Newton\u2019s method is run on the three equations $f_x = \\lambda g_x$, $f_y = \\lambda g_y$, $g = c$ from points along it, and repeats are merged. Each point is classified by the bordered Hessian. When the whole curve fits in the window it is closed and bounded, so $f$ has an absolute max and min on it and they are among the candidates (unless $\\nabla g = 0$ somewhere on the curve).'],
-    ['What $\\lambda$ means', '$\\lambda$ is how fast the best value moves with the constraint level: $\\frac{d}{dc} f_{\\max} = \\lambda$ at the maximiser. In the Cobb\u2013Douglas preset it is the extra output one more unit of budget buys. Nudge $c$ and compare.'],
+    ['What you see', 'Grey contours of $f$, the constraint $g = c$ in orange, and the candidates: points where a level curve of $f$ just touches the constraint. The sliding point carries $\\nabla f$ and $\\nabla g$.'],
+    ['Try', 'Drag **Slide a point along the constraint**: where the two arrows line up (the point turns green) a level curve of $f$ is tangent to the curve. That is exactly $\\nabla f = \\lambda\\nabla g$.'],
+    ['Also try', 'Nudge $c$ a little: $f_{\\max}$ moves by about $\\lambda\\,\\Delta c$. In **Cobb\u2013Douglas budget**, $\\lambda$ is what one more unit of budget buys.'],
   ]);
+
 
   let cacheKey = '';
   let cache = null;
@@ -68,7 +78,10 @@ export function render(page) {
       st = compute();
     } catch (err) {
       if (!(err instanceof FieldError)) console.error(err);
-      results(page.results, [{ text: err instanceof FieldError ? err.message : `Can't compute this: ${err.message}`, tone: 'bad' }]);
+      const msg = err instanceof FieldError ? err.message : `Can't compute this: ${err.message}`;
+      results(page.results, [{ text: msg, tone: 'bad' }]);
+      how.replaceChildren();
+      page.publish({ error: msg });
       return;
     }
     const moving = draw(st);
@@ -133,86 +146,128 @@ export function render(page) {
 
   function report(st, moving) {
     const { candidates: cs, bounded, fmax, fmin, seeds, P } = st;
-    const top = [];
-    if (!seeds) top.push({ text: 'The curve $g = c$ does not pass through this window. Widen the window or change $c$.', tone: 'bad' });
-    else if (!cs.length) top.push({ text: 'No point in this window has $\\nabla f$ parallel to $\\nabla g$, so $f$ has no max or min on this part of the curve.', tone: 'warn' });
-    else if (bounded && cs.length > 1 && fmax !== fmin) {
-      const at = (flag) => cs.filter((q) => q[flag]).map((q) => pt(q.x, q.y, 4)).join(',\\ ');
-      top.push({ label: '\\max_{g = c} f', value: numTex(fmax), big: true, note: `at $${at('isMax')}$` });
-      top.push({ label: '\\min_{g = c} f', value: numTex(fmin), big: true, note: `at $${at('isMin')}$` });
-      top.push({ text: 'The whole curve lies in the window (closed and bounded), so these are the absolute max and min.', tone: 'ok' });
-    } else if (bounded && cs.length && fmax === fmin) {
-      top.push({ label: 'f \\text{ at every candidate}', value: numTex(fmax), big: true });
-      top.push({ text: '$f$ takes the same value at every candidate: it may be constant on the curve.' });
+    const at = (flag) => cs.filter((q) => q[flag]).map((q) => pt(q.x, q.y, 4)).join(',\\ ');
+    const rows = [];
+    if (!seeds) rows.push({ text: 'The curve $g = c$ does not pass through this window. Widen the window or change $c$.', tone: 'bad' });
+    else if (!cs.length) rows.push({ text: 'No point in this window has $\\nabla f$ parallel to $\\nabla g$, so $f$ has no max or min on this part of the curve.', tone: 'warn' });
+    else if (cs.length === 1) {
+      const q = cs[0];
+      rows.push({ label: 'f', value: numTex(q.f), big: true, note: `at $${pt(q.x, q.y, 4)}$` });
+      rows.push({ text: `The only candidate in the window: a ${KIND[q.kind]} of $f$ along the curve.` });
+    } else if (fmax !== fmin) {
+      rows.push({ label: bounded ? '\\max_{g = c} f' : '\\text{largest } f \\text{ here}', value: numTex(fmax), big: true, note: `at $${at('isMax')}$` });
+      rows.push({ label: bounded ? '\\min_{g = c} f' : '\\text{smallest } f \\text{ here}', value: numTex(fmin), big: true, note: `at $${at('isMin')}$` });
+      rows.push(
+        bounded
+          ? { text: `Along the curve, $f$ is never more than $${decTex(fmax, 5)}$ or less than $${decTex(fmin, 5)}$. The whole curve lies in the window (closed and bounded), so these are the absolute max and min.`, tone: 'ok' }
+          : { text: 'The largest and smallest values among the candidates in this window. The curve runs off the window, so $f$ may have no absolute max or min on it.' },
+      );
     } else {
-      for (const q of cs.slice(0, 4)) top.push({ label: `\\text{${KIND[q.kind]}}`, value: `f = ${numTex(q.f)}`, note: `at $${pt(q.x, q.y, 4)}$` });
-      if (!bounded) top.push({ text: 'The curve runs off the window, so an absolute max or min may not exist, or may lie outside. Each point is classified on its own.' });
+      rows.push({ label: 'f \\text{ at every candidate}', value: numTex(fmax), big: true });
+      rows.push({ text: '$f$ takes the same value at every candidate: it may be constant on the curve.' });
     }
 
-    const sym = [{ head: 'The equations' }];
+    if (moving) {
+      const [dfx, dfy] = P.df(moving.x, moving.y);
+      const [dgx, dgy] = P.dg(moving.x, moving.y);
+      const deg = (moving.angle * 180) / Math.PI;
+      const off = Math.min(deg, 180 - deg);
+      const hit = off < 0.05 * (180 / Math.PI);
+      rows.push({
+        group: 'The sliding point',
+        open: true,
+        rows: [
+          { label: '(x, y)', value: pt(moving.x, moving.y, 4), note: `$f = ${decTex(P.f(moving.x, moving.y), 5)}$` },
+          { label: '\\nabla f,\\ \\nabla g', value: `${vecTex([dfx, dfy], 3)},\\ ${vecTex([dgx, dgy], 3)}` },
+          { label: '\\text{angle between them}', value: `${decTex(deg, 3)}^\\circ` },
+          {
+            text: hit ? 'Parallel: the level curve of $f$ is tangent to the constraint here, so this is (close to) a candidate.' : `Not parallel (off by $${decTex(off, 3)}^\\circ$): sliding along the curve the way $\\nabla f$ leans still raises $f$.`,
+            tone: hit ? 'ok' : undefined,
+          },
+        ],
+      });
+    }
+    results(page.results, rows);
+    worked(how, steps(st));
+    legend(page.figure, keyItems(st, moving));
+    page.publish({
+      points: cs.map((q) => ({ x: q.x, y: q.y, lambda: q.lambda, f: q.f, kind: kindOf(q) })),
+      max: cs.length ? fmax : null,
+      min: cs.length ? fmin : null,
+      bounded,
+      count: cs.length,
+    });
+  }
+
+  /** ∇f, ∇g → the system → each solution with λ and f → which is the max and the min. */
+  function steps(st) {
+    const { candidates: cs, bounded, fmax, fmin, seeds } = st;
     const fx = deriv(st.fSym, 'x');
     const fy = deriv(st.fSym, 'y');
     const gx = deriv(st.gSym, 'x');
     const gy = deriv(st.gSym, 'y');
-    sym.push({ label: '\\nabla f', value: short(vecNodesTex([fx, fy])) ?? '\\text{(long)}' });
-    sym.push({ label: '\\nabla g', value: short(vecNodesTex([gx, gy])) ?? '\\text{(long)}' });
+    const p = (n) => {
+      const t = tex(n);
+      return n.type === 'bin' && (n.op === '+' || n.op === '-') ? `\\left(${t}\\right)` : t;
+    };
+    const out = [];
+    out.push({ title: 'Gradients of $f$ and $g$', tex: short(`\\nabla f = ${vecNodesTex([fx, fy])}, \\qquad \\nabla g = ${vecNodesTex([gx, gy])}`) ?? '\\nabla f = \\langle f_x, f_y\\rangle,\\ \\nabla g = \\langle g_x, g_y\\rangle' });
     const cTex = form.texOf('c')[0];
-    const system = short(`\\begin{cases} ${tex(fx)} = \\lambda\\,(${tex(gx)}) \\\\ ${tex(fy)} = \\lambda\\,(${tex(gy)}) \\\\ ${tex(st.gSym)} = ${cTex} \\end{cases}`, 520);
-    if (system) sym.push({ label: '\\nabla f = \\lambda \\nabla g,\\ g = c', value: system });
-
-    const after = [];
-    if (moving) {
-      after.push({ head: 'The moving point' });
-      const [dfx, dfy] = P.df(moving.x, moving.y);
-      const [dgx, dgy] = P.dg(moving.x, moving.y);
-      after.push({ label: '(x, y)', value: pt(moving.x, moving.y, 4), note: `$f = ${decTex(P.f(moving.x, moving.y), 5)}$` });
-      after.push({ label: '\\nabla f,\\ \\nabla g', value: `${vecTex([dfx, dfy], 3)},\\ ${vecTex([dgx, dgy], 3)}` });
-      const deg = (moving.angle * 180) / Math.PI;
-      const off = Math.min(deg, 180 - deg);
-      const hit = off < 0.05 * (180 / Math.PI);
-      after.push({ label: '\\text{angle between them}', value: `${decTex(deg, 3)}^\\circ` });
-      after.push({
-        text: hit ? 'Parallel: the level curve of $f$ is tangent to the constraint here, so this is (close to) a candidate.' : `Not parallel (off by $${decTex(off, 3)}^\\circ$): moving along the curve in the direction $\\nabla f$ leans still raises $f$.`,
-        tone: hit ? 'ok' : undefined,
+    out.push({
+      title: 'Set $\\nabla f = \\lambda\\nabla g$ and stay on the curve $g = c$',
+      tex: short(`\\begin{cases} ${tex(fx)} = \\lambda\\,${p(gx)} \\\\ ${tex(fy)} = \\lambda\\,${p(gy)} \\\\ ${tex(st.gSym)} = ${cTex} \\end{cases}`, 520) ?? '\\begin{cases} f_x = \\lambda g_x \\\\ f_y = \\lambda g_y \\\\ g = c \\end{cases}',
+      text: 'Three equations in the three unknowns $x$, $y$, $\\lambda$.',
+    });
+    if (!seeds || !cs.length) {
+      out.push({ title: 'Solve', text: seeds ? 'No solutions in this window.' : 'The curve does not pass through this window, so there is nothing to solve on.' });
+      return out;
+    }
+    const shown = cs.slice(0, 10);
+    const row = (q) => `(${decTex(q.x, 4)},\\ ${decTex(q.y, 4)}) & ${decTex(q.lambda, 4)} & ${decTex(q.f, 5)} & \\text{${typeOf(q, bounded)}}`;
+    out.push({
+      title: `Solve: ${cs.length === 1 ? 'one solution' : `${cs.length} solutions`} in the window`,
+      tex: `\\begin{array}{c|c|c|l} (x, y) & \\lambda & f & \\text{type} \\\\ \\hline ${shown.map(row).join(' \\\\ ')} \\end{array}`,
+      text: `Found numerically (Newton\u2019s method from points along the curve); each is classified on the curve by the bordered Hessian.${cs.length > shown.length ? ` The first ${shown.length} of ${cs.length} are shown.` : ''}`,
+    });
+    if (cs.length > 1 && fmax !== fmin) {
+      out.push({
+        title: 'Compare the values of $f$',
+        tex: `f_{\\max} = ${numTex(fmax)}, \\qquad f_{\\min} = ${numTex(fmin)}`,
+        text: bounded ? 'The curve is closed and bounded, so $f$ has an absolute max and min on it, and they are among these points: the largest value is the max, the smallest the min.' : 'The curve leaves the window, so these are only the largest and smallest among the points found here.',
+        tone: bounded ? 'ok' : undefined,
       });
     }
+    return out;
+  }
 
-    const a = el('div');
-    const b = el('div');
-    const d = el('div');
-    results(a, top);
-    results(b, sym);
-    if (after.length) results(d, after);
-    page.results.replaceChildren(a, b, table(cs, bounded), d);
+  /** The figure's key. */
+  function keyItems({ candidates: cs }, moving) {
+    return [
+      { color: 'muted', mark: 'line', text: 'contours of $f$' },
+      form.get('touch') && cs.length && { color: 'ink', mark: 'line', text: 'level curves of $f$ through the candidates' },
+      { color: 'orange', mark: 'line', text: 'the constraint $g = c$' },
+      cs.some((q) => q.isMax || q.kind === 'max') && { color: 'red', mark: 'dot', text: 'max of $f$ on the curve' },
+      cs.some((q) => q.isMin || q.kind === 'min') && { color: 'blue', mark: 'dot', text: 'min of $f$ on the curve' },
+      cs.some((q) => !q.isMax && !q.isMin && q.kind === 'flat') && { color: 'ink', mark: 'dot', text: 'a candidate the test can\u2019t classify' },
+      moving && { color: 'ink', mark: 'dot', text: 'the sliding point; green where $\\nabla f \\parallel \\nabla g$' },
+      moving && { color: 'blue', mark: 'arrow', text: '$\\nabla f$' },
+      moving && { color: 'red', mark: 'arrow', text: '$\\nabla g$' },
+    ];
   }
 
   return () => fig.destroy();
 }
 
-/** The candidates as a table: x, y, λ, f, and what kind of point each is. */
-function table(cs, bounded) {
-  if (!cs.length) return el('div');
-  const head = el('div', { class: 'lab-out-head', text: `Candidates (${cs.length})` });
-  const cell = (t, cls) => el('td', { class: cls, html: math(t) });
-  const rows = cs.slice(0, 24).map((q, i) => {
-    const absolute = q.isMax ? (bounded ? 'absolute max' : 'largest here') : q.isMin ? (bounded ? 'absolute min' : 'smallest here') : null;
-    const kind = absolute ? `${absolute}${q.kind !== 'flat' && !bounded ? `, ${KIND[q.kind]}` : ''}` : KIND[q.kind];
-    return el(
-      'tr',
-      { class: absolute && bounded ? 'is-hit' : undefined },
-      cell(String(i + 1), 'is-f'),
-      cell(decTex(q.x, 5)),
-      cell(decTex(q.y, 5)),
-      cell(decTex(q.lambda, 5)),
-      cell(decTex(q.f, 6)),
-      el('td', { class: absolute ? 'is-t' : 'is-f', text: kind }),
-    );
-  });
-  const th = (t) => el('th', { html: math(t) });
-  return el(
-    'div',
-    {},
-    head,
-    el('div', { class: 'lab-table-wrap' }, el('table', { class: 'lab-table' }, el('thead', {}, el('tr', {}, th('\\#'), th('x'), th('y'), th('\\lambda'), th('f'), el('th', { text: 'type' }))), el('tbody', {}, ...rows))),
-  );
+/** Published kind: max / min for the largest / smallest value found, else the local type on the curve. */
+function kindOf(q) {
+  if (q.isMax) return 'max';
+  if (q.isMin) return 'min';
+  return q.kind === 'max' ? 'localMax' : q.kind === 'min' ? 'localMin' : 'flat';
+}
+
+/** Words for the type column. */
+function typeOf(q, bounded) {
+  if (q.isMax) return bounded ? 'max' : 'largest';
+  if (q.isMin) return bounded ? 'min' : 'smallest';
+  return KIND[q.kind];
 }

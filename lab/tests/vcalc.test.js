@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { read, fn, tex } from '../src/math/sym.js';
-import { patch, flux, area, circulation, closedness, enclosed, div, curl } from '../src/math/vcalc.js';
+import { patch, flux, area, circulation, closedness, enclosed, div, curl, plain } from '../src/math/vcalc.js';
 import { gauss, gauss2 } from '../src/math/quad.js';
 
 const nodes = (list, vars) => list.map((s) => read(s, { vars, params: false }).node);
@@ -59,4 +59,16 @@ test('a torus is closed but not star-shaped; div and curl read symbolically', ()
   near(area(T), 4 * Math.PI ** 2 * 2 * 0.5);
   assert.equal(tex(div(nodes(['x^2', 'y z', 'z'], ['x', 'y', 'z']))), '2 x + z + 1');
   assert.deepEqual(curl(nodes(['-y', 'x', '0'], ['x', 'y', 'z'])).map(tex), ['0', '0', '2']);
+});
+
+test('plain() writes a node back as text that reads to the same values', () => {
+  const vars = ['x', 'y', 'z'];
+  for (const s of ['x y^2 + sin x', '-(x - y)^2 / (2 z)', 'x - (y - z)', 'e^(-x^2) - ln(abs(y)) / 3', '(x + 1)^(1/2) * -y', '2^-x + pi z', 'x/(y z) - x/y*z']) {
+    const n = read(s, { vars, params: false }).node;
+    const t = plain(n);
+    const back = read(t, { vars, params: false }).node;
+    const [f, g] = [fn(n, vars), fn(back, vars)];
+    for (const p of [[0.3, 1.2, -0.7], [1.7, -0.4, 2.1], [-0.6, 0.9, 0.5]]) near(g(...p), f(...p), 1e-9);
+  }
+  assert.equal(plain(read('x y^2 + sin x', { vars, params: false }).node), 'x*y^2 + sin(x)');
 });

@@ -1,15 +1,29 @@
 /**
- * Optics bench. Three experiments on one page:
+ * Optics bench. Three experiments on one page, each leading with its answer in words:
  *   lens    thin lens or spherical mirror: the three principal rays, the image (solid when real, dashed when virtual),
- *           and 1/f = 1/d_o + 1/d_i with magnification and the nature of the image;
- *   snell   refraction at a flat interface: Snell's law, the reflected share (Fresnel), the critical angle and total
- *           internal reflection, with a plot of the reflected fraction against the angle;
- *   slits   N slits of width a at spacing d: the intensity I(y) on the screen, the bright and dark positions, and the
- *           pattern as it looks, in the colour of the light.
+ *           where the image is, real or virtual, upright or inverted and how much bigger, from 1/f = 1/d_o + 1/d_i;
+ *   snell   refraction at a flat interface: the refracted angle from Snell's law, the critical angle and total
+ *           internal reflection, the reflected share (Fresnel) with a plot of it against the angle;
+ *   slits   N slits of width a at spacing d: the fringe spacing, the intensity I(y) on the screen, the bright and dark
+ *           positions, and the pattern as it looks, in the colour of the light.
+ * "How it's worked out" walks the equation with the numbers; every colour on the figure is in the legend.
+ *
+ * Published (keys depend on mode; error: message when an input doesn't parse):
+ *   all     mode ('lens' | 'snell' | 'slits');
+ *   lens    element ('converging' | 'diverging' | 'concave' | 'convex'), f (cm, signed: negative for diverging lenses
+ *           and convex mirrors), objectDistance, objectHeight (cm), imageDistance (cm, signed d_i; null when the image
+ *           is at infinity), magnification (m = −d_i/d_o; null at infinity), imageHeight (cm), real, upright (booleans;
+ *           false at infinity), atInfinity (boolean);
+ *   snell   n1, n2, theta1 (degrees), theta2 (degrees, null under total internal reflection), tir (boolean),
+ *           criticalAngle (degrees, null when n2 ≥ n1), brewsterAngle (degrees), reflectance, transmittance (0–1);
+ *   slits   lambda (nm), N, d (mm, slit spacing), a (mm, slit width, null when the slits are thin lines), L (m),
+ *           fringeSpacing (mm, λL/d; null for one slit), firstOrderAngle (degrees, null when λ > d or N = 1),
+ *           mMax (highest order), firstDarkAngle (degrees, a sin θ = λ; null without an envelope or when λ > a),
+ *           centralWidth (mm, the envelope's central peak), missingOrders (orders that land on envelope zeros).
  */
 import { C, FILL } from '../../../lectern/src/core/stage.js';
-import { svg } from '../../../lectern/src/core/dom.js';
-import { Form, Figure, FieldError, results, explain, decTex } from '../ui.js';
+import { el, svg } from '../../../lectern/src/core/dom.js';
+import { Form, Figure, FieldError, results, explain, worked, legend, decTex } from '../ui.js';
 import { niceStep } from '../figs.js';
 import {
   thinLens,
@@ -65,25 +79,24 @@ const SLIT_PRESETS = [
 
 const NOTES = {
   lens: [
-    ['The three rays', 'From the tip of the object: a ray parallel to the axis leaves through the focal point $F\'$ (or as if from it, for a diverging lens or a convex mirror); a ray through the centre goes straight on (off a mirror, it reflects symmetrically about the axis); a ray through $F$ leaves parallel. Where they meet is the image of the tip.'],
-    ['Real or virtual', 'If the rays really cross, the image is real (solid arrow) and would show on a screen. If they only seem to come from a point (dashed extensions), the image is virtual: you can see it by looking into the lens or mirror, but no screen catches it.'],
-    ['Signs', 'One equation covers all four: $\\frac1f = \\frac1{d_o} + \\frac1{d_i}$ and $m = -\\frac{d_i}{d_o}$, with $f > 0$ for converging lenses and concave mirrors and $f < 0$ for diverging lenses and convex mirrors. Slide $d_o$ through $2f$ and $f$ and watch the image grow and flip.'],
+    ['What you see', 'Three rays from the tip of the object (orange): one parallel to the axis, one through the centre, one through $F$. Where they meet is the tip of the image; when they only seem to come from a point (dashed), the image is virtual.'],
+    ['Try', 'Pick **Camera** and slide $d_o$ in through $2f$ and $f$: the real, inverted image grows, matches the object\u2019s size at $2f$, runs off to infinity at $F$, then turns into an upright virtual image (the **Magnifier**).'],
   ],
   snell: [
-    ['Bending', 'Light slows to $c/n$ in a medium, and the part of each wavefront that enters first slows first, so the ray turns: $n_1 \\sin\\theta_1 = n_2 \\sin\\theta_2$. Into a denser medium it bends toward the normal, out of one it bends away.'],
-    ['Total internal reflection', 'Going from high $n$ to low $n$, $\\sin\\theta_2 = \\frac{n_1}{n_2}\\sin\\theta_1$ reaches 1 at the critical angle $\\theta_c = \\arcsin\\frac{n_2}{n_1}$. Past it no light gets through and all of it reflects; optical fibres and the sparkle of diamonds rely on it. Turn on the fan of rays to see the cut-off.'],
-    ['How much reflects', 'The right panel is the Fresnel reflectance: a few percent near normal incidence, rising to all of it at grazing incidence or at $\\theta_c$. At Brewster\u2019s angle $\\tan\\theta_B = n_2/n_1$ the p-polarised part ($R_p$) is not reflected at all.'],
+    ['What you see', 'The incoming ray, the reflected one (fainter the less light it carries) and the refracted one. The right panel is the share reflected at every angle, with your angle marked.'],
+    ['Try', 'Pick the preset Glass $\\to$ air and raise $\\theta_1$ past the red critical angle: the refracted ray vanishes and all the light reflects. Tick the fan of rays to see the cut-off at once.'],
   ],
   slits: [
-    ['Where the bright fringes are', 'Waves from neighbouring slits arrive in step when the path difference $d\\sin\\theta$ is a whole number of wavelengths, $d\\sin\\theta = m\\lambda$. For small angles the bright fringes on the screen are $\\Delta y = \\lambda L/d$ apart (blue ticks).'],
-    ['The envelope', 'Each slit has a width $a$, and waves from across one slit cancel at $a\\sin\\theta = p\\lambda$ (red ticks). That single-slit pattern $\\left(\\frac{\\sin\\beta}{\\beta}\\right)^2$, $\\beta = \\frac{\\pi a\\sin\\theta}{\\lambda}$, is the dashed envelope over the fringes; a bright fringe that lands on one of its zeros goes missing.'],
-    ['More slits', 'With $N$ slits the factor $\\left(\\frac{\\sin N\\alpha}{N\\sin\\alpha}\\right)^2$, $\\alpha = \\frac{\\pi d\\sin\\theta}{\\lambda}$, keeps the bright fringes where they were but makes them $N$ times narrower, with $N - 2$ faint ones between. That is why a grating separates colours so sharply.'],
+    ['What you see', 'Top: the screen as it looks. Below: the intensity, with the bright fringes (blue ticks, numbered by order $m$) and the dark ones (red ticks); the dashed curve is the single-slit envelope.'],
+    ['Try', 'On **Young\u2019s double slit**, halve $d$: the fringes spread twice as far apart ($\\Delta y = \\lambda L/d$). Then raise $N$: the bright fringes stay put but get sharper.'],
   ],
 };
 
 export function render(page) {
   const form = new Form(page.controls, { onChange: update });
   const fig = new Figure(page.figure, { label: 'Optics bench' });
+  const how = el('div');
+  page.results.after(how);
   const groups = { lens: [], snell: [], slits: [] };
   let into = 'lens';
   const keep = (node) => groups[into].push(node);
@@ -122,7 +135,7 @@ export function render(page) {
   keep(form.slider('f', { label: 'Focal length $|f|$', min: 2, max: 30, step: 0.5, value: 10, fmt: cm }).box);
   keep(form.slider('dO', { label: 'Object distance $d_o$', min: 1, max: 60, step: 0.5, value: 30, fmt: cm }).box);
   keep(form.slider('hO', { label: 'Object height $h_o$', min: 0.5, max: 5, step: 0.1, value: 2, fmt: cm }).box);
-  hint('The figure stretches heights to keep the rays readable; distances along the axis are to scale.');
+  hint('Lengths in cm. Pick the element for the sign of $f$: positive for a converging lens or concave mirror, negative for the other two. The figure stretches heights to keep the rays readable; distances along the axis are to scale.');
 
   into = 'snell';
   section('Interface');
@@ -160,7 +173,11 @@ export function render(page) {
       else slitMode();
     } catch (err) {
       if (!(err instanceof FieldError)) console.error(err);
-      results(page.results, [{ text: err instanceof FieldError ? err.message : `Can't compute this: ${err.message}`, tone: 'bad' }]);
+      const msg = err instanceof FieldError ? err.message : `Can't compute this: ${err.message}`;
+      results(page.results, [{ text: msg, tone: 'bad' }]);
+      how.replaceChildren();
+      legend(page.figure, []);
+      page.publish({ mode, error: msg });
     }
   }
 
@@ -176,7 +193,28 @@ export function render(page) {
     const img = thinLens(f, dO, h);
     const rays = principalRays(f, dO, h);
     fig.build((s) => drawLens(s, { f, dO, h, mirror, img, rays, kind }));
+    legend(page.figure, [
+      { color: 'orange', mark: 'arrow', text: 'the three principal rays from the tip of the object' },
+      !img.real && !img.infinite && { color: 'orange', mark: 'line', text: 'orange dashed: the outgoing rays traced back to the virtual image' },
+      { color: 'muted', mark: 'line', text: 'dashed: where a ray only aims, or seems to come from' },
+      { color: 'ink', mark: 'arrow', text: 'the object' },
+      { color: 'blue', mark: 'arrow', text: 'the image (dashed when virtual)' },
+      { color: 'ink', mark: 'dot', text: mirror ? 'the focal point $F$ and the centre of curvature $C$' : 'the focal points $F$, $F\'$ and $2F$, $2F\'$' },
+    ]);
     reportLens({ f, dO, h, mirror, img });
+    page.publish({
+      mode: 'lens',
+      element: kind,
+      f,
+      objectDistance: dO,
+      objectHeight: h,
+      imageDistance: img.infinite ? null : img.di,
+      magnification: img.infinite ? null : img.m,
+      imageHeight: img.infinite ? null : img.hi,
+      real: img.real,
+      upright: img.upright,
+      atInfinity: img.infinite,
+    });
   }
 
   function drawLens(s, { f, dO, h, mirror, img, rays }) {
@@ -275,25 +313,33 @@ export function render(page) {
 
   function reportLens({ f, dO, h, mirror, img }) {
     const rows = [];
-    rows.push({ label: '\\frac{1}{d_i} = \\frac{1}{f} - \\frac{1}{d_o}', value: `\\frac{1}{${decTex(f, 4)}} - \\frac{1}{${decTex(dO, 4)}} = ${decTex(1 / f - 1 / dO, 4)}` });
+    const thing = mirror ? 'mirror' : 'lens';
+    const inv = 1 / f - 1 / dO;
     if (img.infinite) {
-      rows.push({ label: 'd_i', value: '\\infty', big: true });
-      rows.push({ text: 'The object sits at the focal point, so the rays leave parallel and never meet: no image forms (it is "at infinity").' });
+      rows.push({ label: 'd_i', value: '\\infty', big: true, note: 'the object sits at the focal point, so the rays leave parallel and never meet: no image forms (it is "at infinity")' });
     } else {
       const where = img.real ? (mirror ? 'in front of the mirror' : 'behind the lens') : mirror ? 'behind the mirror' : 'on the object\u2019s side of the lens';
-      rows.push({ label: 'd_i', value: cm(img.di), big: true, note: `${img.real ? 'positive: a real image' : 'negative: a virtual image'}, ${where}` });
-      rows.push({ label: 'm = -\\dfrac{d_i}{d_o}', value: decTex(img.m, 4) });
-      rows.push({ label: 'h_i = m\\,h_o', value: cm(img.hi) });
       const k = Math.abs(img.m);
-      const size = Math.abs(k - 1) < 1e-9 ? 'the same size' : k > 1 ? `enlarged $${decTex(k, 3)}\\times$` : `reduced to $${decTex(k, 3)}\\times$`;
-      rows.push({ text: `${img.real ? 'Real' : 'Virtual'}, ${img.upright ? 'upright' : 'inverted'}, ${size}.`, tone: 'ok' });
+      const size = Math.abs(k - 1) < 1e-9 ? 'the same size as the object' : k > 1 ? `enlarged $${decTex(k, 3)}\\times$` : `reduced to $${decTex(k, 3)}\\times$`;
+      const catchIt = img.real ? 'a screen there would show it' : `you see it by looking into the ${thing}; no screen catches it`;
+      rows.push({ label: 'd_i', value: cm(img.di), big: true, tone: 'ok', note: `${img.real ? 'a real' : 'a virtual'} image ${decTex(Math.abs(img.di), 3)} cm ${where}, ${img.upright ? 'upright' : 'inverted'} and ${size}: ${catchIt}` });
+      rows.push({ label: 'm = -\\dfrac{d_i}{d_o}', value: decTex(img.m, 4), note: `${img.m > 0 ? 'positive: upright' : 'negative: inverted'}; $|m| ${k > 1 + 1e-9 ? '> 1' : k < 1 - 1e-9 ? '< 1' : '= 1'}$` });
+      rows.push({ label: 'h_i = m\\,h_o', value: cm(img.hi) });
     }
-    rows.push({ head: mirror ? 'The mirror' : 'The lens' });
-    rows.push({ label: 'f', value: cm(f), note: f > 0 ? (mirror ? 'concave: converging' : 'converging') : mirror ? 'convex: diverging' : 'diverging' });
-    if (mirror) rows.push({ label: 'R = 2f', value: cm(2 * f), note: 'radius of curvature' });
-    else rows.push({ label: 'P = 1/f', value: `${decTex(100 / f, 4)}\\text{ D}`, note: 'power in dioptres, with $f$ in metres' });
-    if (!img.infinite && !mirror) rows.push({ label: 'd_o + d_i', value: cm(dO + img.di), note: 'object-to-image distance along the axis' });
+    const more = [{ label: 'f', value: cm(f), note: f > 0 ? (mirror ? 'concave: converging' : 'converging') : mirror ? 'convex: diverging' : 'diverging' }];
+    if (mirror) more.push({ label: 'R = 2f', value: cm(2 * f), note: 'radius of curvature' });
+    else more.push({ label: 'P = 1/f', value: `${decTex(100 / f, 4)}\\text{ D}`, note: 'power in dioptres, with $f$ in metres' });
+    if (!img.infinite && !mirror) more.push({ label: 'd_o + d_i', value: cm(dO + img.di), note: 'object-to-image distance along the axis' });
+    rows.push({ group: mirror ? 'The mirror' : 'The lens', rows: more });
     results(page.results, rows);
+
+    worked(how, [
+      { title: `The ${thing} equation, solved for $d_i$ (lengths in cm, $f ${f > 0 ? '> 0' : '< 0'}$ for a ${f > 0 ? 'converging' : 'diverging'} ${thing})`, tex: `\\frac{1}{d_i} = \\frac{1}{f} - \\frac{1}{d_o} = \\frac{1}{${decTex(f, 4)}} - \\frac{1}{${decTex(dO, 4)}} = ${decTex(inv, 4)}` },
+      img.infinite
+        ? { title: '$1/d_i = 0$: the image is at infinity', text: 'The rays leave the ' + thing + ' parallel.' }
+        : { title: `So $d_i = ${decTex(img.di, 4)}$ cm: ${img.di > 0 ? 'positive, a real image' : 'negative, a virtual image'}`, tex: `d_i = \\frac{1}{${decTex(inv, 4)}} = ${cm(img.di)}` },
+      !img.infinite && { title: `The magnification: ${img.m > 0 ? 'positive, so upright' : 'negative, so inverted'}`, tex: `\\begin{aligned} m &= -\\frac{d_i}{d_o} = -\\frac{${decTex(img.di, 4)}}{${decTex(dO, 4)}} = ${decTex(img.m, 4)} \\\\ h_i &= m\\,h_o = ${cm(img.hi)} \\end{aligned}`, tone: 'ok' },
+    ]);
   }
 
   // ---------------------------------------------------------------- refraction
@@ -306,7 +352,26 @@ export function render(page) {
     const r = snell(n1, n2, th);
     const fan = form.get('fan');
     fig.build((s) => drawSnell(s, { n1, n2, th, r, fan }));
+    legend(page.figure, [
+      { color: 'orange', mark: 'arrow', text: 'the incoming ray, the reflected ray (fainter when less light reflects) and the refracted ray' },
+      r.critical !== null && { color: 'red', mark: 'line', text: 'dashed: the critical angle $\\theta_c$' },
+      { color: 'muted', mark: 'line', text: 'dashed: the normal' },
+      { color: 'ink', mark: 'line', text: 'right: the share reflected, $R$ ($R_s$ and $R_p$ for the two polarisations)' },
+      { color: 'orange', mark: 'dot', text: 'your angle $\\theta_1$ on that plot' },
+    ]);
     reportSnell({ n1, n2, th, r });
+    page.publish({
+      mode: 'snell',
+      n1,
+      n2,
+      theta1: th / DEG,
+      theta2: r.tir ? null : r.theta2 / DEG,
+      tir: r.tir,
+      criticalAngle: r.critical === null ? null : r.critical / DEG,
+      brewsterAngle: r.brewster / DEG,
+      reflectance: r.R,
+      transmittance: r.T,
+    });
   }
 
   function drawSnell(s, { n1, n2, th, r, fan }) {
@@ -393,21 +458,33 @@ export function render(page) {
 
   function reportSnell({ n1, n2, th, r }) {
     const rows = [];
-    rows.push({ label: 'n_1 \\sin\\theta_1 = n_2 \\sin\\theta_2', value: `${decTex(n1, 4)} \\sin ${degTex(th, 3)} = ${decTex(n1 * Math.sin(th), 4)}` });
+    const s2 = (n1 / n2) * Math.sin(th);
     if (r.tir) {
-      rows.push({ label: '\\theta_2', value: '\\text{none}', big: true, note: `$\\sin\\theta_2$ would be $${decTex((n1 / n2) * Math.sin(th), 4)} > 1$` });
-      rows.push({ text: 'Past the critical angle: no refracted ray, all of the light reflects.', tone: 'bad' });
+      rows.push({ label: '\\theta_2', value: '\\text{none}', big: true, tone: 'bad', note: `total internal reflection: $\\theta_1 = ${degTex(th, 3)}$ is past the critical angle $${degTex(r.critical)}$, so no light gets through and all of it reflects` });
     } else {
-      rows.push({ label: '\\theta_2', value: degTex(r.theta2), big: true, note: n2 > n1 ? 'bent toward the normal' : n2 < n1 ? 'bent away from the normal' : 'same index: no bending' });
+      const words = n2 > n1 ? `bent toward the normal: light slows down going into the denser medium ($n_2 > n_1$)` : n2 < n1 ? `bent away from the normal: light speeds up going into the less dense medium ($n_2 < n_1$)` : 'not bent at all: the two indices are equal';
+      rows.push({ label: '\\theta_2', value: degTex(r.theta2), big: true, note: `the refracted ray is ${words}` });
     }
     if (r.critical !== null) rows.push({ label: '\\theta_c = \\arcsin\\dfrac{n_2}{n_1}', value: degTex(r.critical), note: th > r.critical ? 'the incidence angle is past it' : 'beyond this angle, total internal reflection' });
     else rows.push({ text: 'Light enters a denser (or equal) medium, so there is no critical angle.' });
-    rows.push({ head: 'Reflected and transmitted' });
-    rows.push({ label: 'R', value: `${decTex(100 * r.R, 4)}\\%`, note: `$R_s = ${decTex(100 * r.Rs, 3)}\\%$, $R_p = ${decTex(100 * r.Rp, 3)}\\%$ (unpolarised light: the average)` });
-    rows.push({ label: 'T = 1 - R', value: `${decTex(100 * r.T, 4)}\\%` });
-    rows.push({ label: '\\theta_B = \\arctan\\dfrac{n_2}{n_1}', value: degTex(r.brewster), note: 'Brewster\u2019s angle: reflected light is fully s-polarised' });
-    rows.push({ label: 'v_2 / v_1 = n_1 / n_2', value: decTex(n1 / n2, 4), note: 'speed ratio; the wavelength scales the same way' });
+    rows.push({ label: 'R', value: `${decTex(100 * r.R, 4)}\\%`, note: `of the light reflects; $T = 1 - R = ${decTex(100 * r.T, 4)}\\%$ gets through` });
+    rows.push({
+      group: 'Polarisation and speed',
+      rows: [
+        { label: 'R_s,\\ R_p', value: `${decTex(100 * r.Rs, 3)}\\%,\\ ${decTex(100 * r.Rp, 3)}\\%`, note: 'the two polarisations; unpolarised light reflects their average' },
+        { label: '\\theta_B = \\arctan\\dfrac{n_2}{n_1}', value: degTex(r.brewster), note: 'Brewster\u2019s angle: reflected light is fully s-polarised' },
+        { label: 'v_2 / v_1 = n_1 / n_2', value: decTex(n1 / n2, 4), note: 'speed ratio; the wavelength scales the same way' },
+      ],
+    });
     results(page.results, rows);
+
+    worked(how, [
+      { title: 'Snell\u2019s law', tex: `n_1\\sin\\theta_1 = n_2\\sin\\theta_2` },
+      { title: 'Solve for $\\sin\\theta_2$', tex: `\\sin\\theta_2 = \\frac{n_1}{n_2}\\sin\\theta_1 = \\frac{${decTex(n1, 4)}}{${decTex(n2, 4)}}\\sin ${degTex(th, 3)} = ${decTex(s2, 4)}` },
+      r.tir
+        ? { title: 'No angle has a sine above 1', text: `So there is no refracted ray: total internal reflection. That starts at $\\sin\\theta_c = n_2/n_1$, $\\theta_c = ${degTex(r.critical)}$.`, tone: 'ok' }
+        : { title: 'Take the arcsine', tex: `\\theta_2 = \\arcsin ${decTex(s2, 4)} = ${degTex(r.theta2)}`, tone: 'ok' },
+    ]);
   }
 
   // ---------------------------------------------------------------- slits
@@ -421,9 +498,8 @@ export function render(page) {
     const envelope = form.get('envelope') || N === 1;
     const opts = { lambda: nm * 1e-9, d: dmm * 1e-3, a: amm * 1e-3, N, L, envelope };
     if (N >= 2 && envelope && opts.a > opts.d) {
-      results(page.results, [{ text: 'The slits are wider than their spacing ($a > d$): they would overlap. Make $a$ smaller or $d$ larger.', tone: 'bad' }]);
       fig.build((s) => s.text('Slits overlap: $a > d$', { x: 480, y: 300, size: 32, color: C.muted }));
-      return;
+      throw new FieldError('The slits are wider than their spacing ($a > d$): they would overlap. Make $a$ smaller or $d$ larger.');
     }
     const sw = Math.min(0.97, envelope ? 2.2 * (opts.lambda / opts.a) : N >= 2 ? 3.3 * (opts.lambda / opts.d) : 0.5, N >= 2 ? 30 * (opts.lambda / opts.d) : Infinity);
     const Y = yAt(sw, L);
@@ -431,6 +507,12 @@ export function render(page) {
     const n = Math.max(600, Math.min(3000, Math.ceil(fringes * N * 10)));
     const pts = samplePattern(opts, Y, n);
     fig.build((s) => drawSlits(s, { opts, Y, pts, nm }));
+    legend(page.figure, [
+      { color: 'ink', mark: 'line', text: `the intensity $I/I_0$ on the screen (shaded and on the strip above in the colour of ${nm} nm light)` },
+      N >= 2 && envelope && { color: 'muted', mark: 'line', text: 'dashed: the single-slit envelope' },
+      N >= 2 && { color: 'blue', mark: 'line', text: 'bright fringes, numbered by their order $m$' },
+      (envelope || N === 2) && { color: 'red', mark: 'line', text: N === 1 ? 'dark fringes, $a\\sin\\theta = p\\lambda$' : [envelope && 'long red ticks: zeros of the envelope', N === 2 && 'short red ticks: the dark fringes between the bright ones'].filter(Boolean).join('; ') },
+    ]);
     reportSlits({ opts, nm, dmm, amm });
   }
 
@@ -520,35 +602,72 @@ export function render(page) {
   function reportSlits({ opts, nm, dmm, amm }) {
     const { lambda, d, a, N, L, envelope } = opts;
     const rows = [];
-    rows.push({ label: '\\lambda', value: `${nm}\\text{ nm}`, note: `${colourName(nm)} light` });
+    const spacing = N >= 2 ? fringeSpacing(lambda, L, d) * 1e3 : null;
+    const s1 = lambda / d;
+    const first = N >= 2 && s1 < 1 ? Math.asin(s1) : null;
+    const mMax = N >= 2 ? Math.floor(d / lambda - 1e-12) : 0;
+    const sa = lambda / a;
+    const dark = envelope && sa < 1 ? Math.asin(sa) : null;
+    const width = dark !== null ? 2 * yAt(sa, L) * 1e3 : null;
+    const miss = envelope && N >= 2 ? missingOrders(opts).filter((m) => m <= mMax) : [];
+    const colour = `${colourName(nm)} light, $\\lambda = ${nm}$ nm`;
     if (N >= 2) {
-      rows.push({ label: '\\Delta y = \\dfrac{\\lambda L}{d}', value: `${decTex(fringeSpacing(lambda, L, d) * 1e3, 4)}\\text{ mm}`, big: true, note: 'spacing of the bright fringes near the centre (small angles)' });
-      rows.push({ label: 'd', value: `${decTex(dmm, 4)}\\text{ mm}`, note: N >= 3 ? `$${decTex(1 / dmm, 4)}$ lines per mm` : '' });
-      const s1 = lambda / d;
-      rows.push({ label: '\\sin\\theta_1 = \\dfrac{\\lambda}{d}', value: decTex(s1, 4), note: s1 < 1 ? `first-order maximum at $\\theta_1 = ${degTex(Math.asin(s1))}$` : 'no first order: $\\lambda > d$' });
-      rows.push({ label: 'm_{\\max}', value: String(Math.floor(d / lambda - 1e-12)), note: 'highest order that exists, $|m| < d/\\lambda$' });
+      rows.push({ label: '\\Delta y = \\dfrac{\\lambda L}{d}', value: `${decTex(spacing, 4)}\\text{ mm}`, big: true, note: `the bright fringes near the centre are ${decTex(spacing, 3)} mm apart on a screen ${decTex(L, 3)} m away (${colour}, slits $${decTex(dmm, 3)}$ mm apart)` });
+      rows.push({ label: '\\sin\\theta_1 = \\dfrac{\\lambda}{d}', value: decTex(s1, 4), note: first !== null ? `first-order bright fringe at $\\theta_1 = ${degTex(first)}$; orders up to $|m| = ${mMax}$ exist` : 'no first order: $\\lambda > d$' });
+    } else if (width !== null) {
+      rows.push({ label: '\\text{central width}', value: `${decTex(width, 4)}\\text{ mm}`, big: true, note: `the bright central peak on a screen ${decTex(L, 3)} m away, between the first dark fringes at $\\theta = \\pm${degTex(dark)}$ (${colour})` });
     }
+    if (miss.length) rows.push({ text: `Missing orders: $m = \\pm ${miss.slice(0, 4).join(', \\pm ')}${miss.length > 4 ? ', \\dots' : ''}$ land on zeros of the envelope.` });
     if (envelope) {
-      rows.push({ head: 'Single-slit envelope' });
-      rows.push({ label: 'a', value: mmFmt(lg(amm)) });
-      const s1 = lambda / a;
-      if (s1 < 1) {
-        const w = 2 * yAt(s1, L) * 1e3;
-        rows.push({ label: 'a \\sin\\theta = \\lambda', value: `\\theta = ${degTex(Math.asin(s1))}`, big: N === 1, note: 'first dark fringe of each slit' });
-        rows.push({ label: '\\text{central width}', value: `${decTex(w, 4)}\\text{ mm}`, note: `about $2\\lambda L/a = ${decTex((2 * lambda * L * 1e3) / a, 4)}$ mm` });
-        if (N >= 2) {
-          const inside = 2 * Math.ceil(d / a - 1e-9) - 1;
-          rows.push({ label: '\\text{fringes in the central peak}', value: String(inside), note: `$d/a = ${decTex(d / a, 4)}$` });
-        }
-      } else rows.push({ text: `The slit is narrower than the wavelength ($a = ${decTex(amm * 1e3, 3)}\\ \\mu\\text{m}$), so its envelope never reaches zero: it spreads light over every angle.` });
-      const miss = missingOrders(opts).filter((m) => m <= Math.floor(d / lambda));
-      if (miss.length) rows.push({ text: `Missing orders: $m = \\pm ${miss.slice(0, 4).join(', \\pm ')}${miss.length > 4 ? ', \\dots' : ''}$ land on zeros of the envelope.` });
+      const env = [{ label: 'a', value: mmFmt(lg(amm)) }];
+      if (dark !== null) {
+        env.push({ label: 'a \\sin\\theta = \\lambda', value: `\\theta = ${degTex(dark)}`, note: 'first dark fringe of each slit' });
+        if (N >= 2) env.push({ label: '\\text{central width}', value: `${decTex(width, 4)}\\text{ mm}`, note: `about $2\\lambda L/a = ${decTex((2 * lambda * L * 1e3) / a, 4)}$ mm` });
+        if (N >= 2) env.push({ label: '\\text{fringes in the central peak}', value: String(2 * Math.ceil(d / a - 1e-9) - 1), note: `$d/a = ${decTex(d / a, 4)}$` });
+      } else env.push({ text: `The slit is narrower than the wavelength ($a = ${decTex(amm * 1e3, 3)}\\ \\mu\\text{m}$), so its envelope never reaches zero: it spreads light over every angle.` });
+      rows.push({ group: 'Single-slit envelope', open: N === 1, rows: env });
     }
     if (N >= 3) {
-      rows.push({ head: 'Grating' });
-      rows.push({ label: '\\Delta\\lambda_{\\min} = \\dfrac{\\lambda}{mN}', value: `${decTex(nm / N, 4)}\\text{ nm}`, note: `in first order with $N = ${N}$ lit slits; a real grating lights thousands` });
+      rows.push({
+        group: 'Grating',
+        rows: [
+          { label: 'd', value: `${decTex(dmm, 4)}\\text{ mm}`, note: `$${decTex(1 / dmm, 4)}$ lines per mm` },
+          { label: '\\Delta\\lambda_{\\min} = \\dfrac{\\lambda}{mN}', value: `${decTex(nm / N, 4)}\\text{ nm}`, note: `in first order with $N = ${N}$ lit slits; a real grating lights thousands` },
+        ],
+      });
     }
     results(page.results, rows);
+
+    worked(
+      how,
+      N >= 2
+        ? [
+            { title: 'Bright fringes: neighbouring slits arrive in step', tex: 'd\\sin\\theta = m\\lambda' },
+            { title: 'On the screen, for small angles $\\sin\\theta \\approx \\tan\\theta = y/L$', tex: 'y_m = \\frac{m\\lambda L}{d}' },
+            { title: 'Neighbouring orders are one $\\lambda L/d$ apart', tex: `\\Delta y = \\frac{\\lambda L}{d} = \\frac{${nm}\\times 10^{-9}\\,\\text{m} \\times ${decTex(L, 4)}\\,\\text{m}}{${decTex(dmm, 4)}\\times 10^{-3}\\,\\text{m}} = ${decTex(spacing, 4)}\\text{ mm}`, tone: 'ok' },
+          ]
+        : [
+            { title: 'Dark fringes: the two halves of the slit cancel', tex: 'a\\sin\\theta = p\\lambda,\\quad p = \\pm 1, \\pm 2, \\dots' },
+            dark !== null
+              ? { title: 'The first one, $p = 1$', tex: `\\sin\\theta = \\frac{\\lambda}{a} = ${decTex(sa, 4)}, \\quad \\theta = ${degTex(dark)}`, text: `So the central peak is $${decTex(width, 4)}$ mm wide on the screen.`, tone: 'ok' }
+              : { title: '$\\lambda > a$', text: 'No angle satisfies it, so there is no dark fringe at all.' },
+          ],
+    );
+
+    page.publish({
+      mode: 'slits',
+      lambda: nm,
+      N,
+      d: dmm,
+      a: envelope ? amm : null,
+      L,
+      fringeSpacing: spacing,
+      firstOrderAngle: first === null ? null : first / DEG,
+      mMax,
+      firstDarkAngle: dark === null ? null : dark / DEG,
+      centralWidth: width,
+      missingOrders: miss,
+    });
   }
 
   return () => fig.destroy();

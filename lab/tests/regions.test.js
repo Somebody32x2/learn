@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { read, fn } from '../src/math/sym.js';
-import { integrate, integrandNode, forbidden, faces, samples, fullTurn } from '../src/math/regions.js';
+import { integrate, slice, integrandNode, forbidden, faces, samples, fullTurn } from '../src/math/regions.js';
 
 const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 const ALL = ['x', 'y', 'z', 'r', 'theta', 'phi', 'rho'];
@@ -80,4 +80,17 @@ test('boundary faces leave out collapsed pieces and the seam of a full turn', ()
   const tet = { outer: [0, 1], mid: (x) => [0, 1 - x], inner: (x, y) => [0, 1 - x - y] };
   assert.deepEqual(faces('rect3', tet).map((f) => f.key).sort(), ['inner-hi', 'inner-lo', 'mid-lo', 'outer-lo']);
   assert.equal(samples('rect3', tet, 2).length, 27);
+});
+
+test('slice: the inner integrals at a fixed outer value', () => {
+  // ∫₀ˣ x y dy = x³/2
+  near(slice('yx', { outer: [0, 1], mid: (x) => [0, x] }, f7('x y'), 0.5), 0.0625, 1e-12);
+  // polar: ∫₀ᴿ r dr = R²/2 at any θ
+  near(slice('polar', { outer: [0, 2 * Math.PI], mid: c(0, 2) }, one, 1), 2);
+  // tetrahedron at x: ∫₀^{1-x} (1 - x - y) dy = (1 - x)²/2; at (x, y): 1 - x - y
+  const tet = { outer: [0, 1], mid: (x) => [0, 1 - x], inner: (x, y) => [0, 1 - x - y] };
+  near(slice('rect3', tet, one, 0.4), 0.18);
+  near(slice('rect3', tet, one, 0.4, 0.2), 0.4);
+  // spherical ball: ∫₀^π ∫₀¹ ρ² sin φ dρ dφ = 2/3 at any θ; integrating that over θ gives 4π/3
+  near(slice('sph', { outer: [0, 2 * Math.PI], mid: c(0, Math.PI), inner: c(0, 1) }, one, 0.3), 2 / 3);
 });

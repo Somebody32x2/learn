@@ -11,6 +11,9 @@
  *                                              set (parametric vector form) or the offending row, bases, det, inverse
  *   inverseSteps(A) → { steps, R, inverse }    row reduction of [A | I]
  *   pivotsShown(steps, pivots) → [k per step]  how many pivots are in place once each step is done
+ *   stepReasons(start, steps, pivots)          each step with the pivot it uses ({ col, pivot }) and the entry it
+ *                                              targets before the step (target), so the work can say why
+ *   rowStrings(A, bar) → ['1 0 | 2', …]        rows as plain text (fractions as 1/2), a | after `bar` columns
  *   texEquation, texParametric                 TeX for one equation and for x = p + s v₁ + …
  */
 import { F, Frac, ZERO, ONE, parseFrac } from '../../../lectern/src/core/frac.js';
@@ -98,6 +101,31 @@ export function pivotsShown(steps, pivots) {
     const r = st.op === 'add' ? st.j : st.i;
     return Math.min(pivots.length, r + 1);
   });
+}
+
+/**
+ * Why each row operation is made. For each step: `col`, the column of the pivot it works with; `pivot`, that
+ * pivot's value before the step (for a swap, the nonzero entry brought up); `target`, the entry of row i in that
+ * column before the step (cleared to 0 by an add, scaled to 1 by a scale, the 0 that forced a swap).
+ */
+export function stepReasons(start, steps, pivots) {
+  let before = start;
+  return steps.map((st) => {
+    const row = st.op === 'add' ? st.j : st.i;
+    const col = pivots.find(([r]) => r === row)?.[1] ?? null;
+    const out = { ...st, col, target: null, pivot: null };
+    if (col !== null) {
+      out.target = before[st.i][col];
+      out.pivot = before[st.op === 'swap' ? st.j : row][col];
+    }
+    before = st.after;
+    return out;
+  });
+}
+
+/** Rows as plain text a checker can compare: "1 0 -1/2 | 3" (the bar after `bar` columns, null for none). */
+export function rowStrings(A, bar = null) {
+  return A.map((row) => row.map((x, j) => (bar && j === bar ? `| ${F(x)}` : String(F(x)))).join(' '));
 }
 
 /**
