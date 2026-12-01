@@ -226,6 +226,43 @@ export default {
       ],
     },
 
+    // lab ----------------------------------------------------------------------------------------------
+    {
+      id: 'lab-properties',
+      kind: 'lab',
+      title: 'Properties in the relations lab',
+      say: 'The lab\u2019s relations calculator draws a relation as arrows and checks all four properties, naming a counterexample for each one that fails.',
+      prompt: 'The lab\u2019s **relations calculator** draws a relation as arrows and a matrix, tests reflexive, symmetric, antisymmetric and transitive, and names a counterexample for every property that fails.',
+      tool: 'relations',
+      hide: ['presets', 'sets'],
+      example: {
+        values: { sets: 'one', how: 'rule', A: '1..12', rule: 'x | y', view: 'R' },
+        steps: [
+          { note: 'Divisibility on $\\{1, \\dots, 12\\}$: reflexive, antisymmetric and transitive (a partial order), but not symmetric, since $1 \\mid 2$ and $2 \\nmid 1$.' },
+          { note: '“Differ by at most 1” on $\\{1, \\dots, 6\\}$ is reflexive and symmetric but not transitive: $1 \\mathrel{R} 2$ and $2 \\mathrel{R} 3$, but not $1 \\mathrel{R} 3$. The failing triple is listed.', values: { A: '1..6', rule: 'abs(x - y) <= 1' } },
+        ],
+      },
+      task: {
+        prompt: 'On $A = \\{1, 2, 3\\}$, make a relation that is **symmetric and transitive but not reflexive**: change the rule, or switch to a list of pairs.',
+        start: { values: { how: 'rule', A: '1, 2, 3', rule: 'x = y' } },
+        check(snap) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (String(snap.values.A ?? '').replace(/\s+/g, '') !== '1,2,3') return 'Keep $A = \\{1, 2, 3\\}$.';
+          if (typeof r.symmetric !== 'boolean') return false;
+          const w = r.witnesses ?? {};
+          if (!r.size) return 'The empty relation works, but too easily: use at least one pair.';
+          if (!r.symmetric) return `Not symmetric yet: $(${w.symmetric[0]}, ${w.symmetric[1]})$ is in $R$ but $(${w.symmetric[1]}, ${w.symmetric[0]})$ is not.`;
+          if (!r.transitive) return `Not transitive yet: $(${w.transitive[0]}, ${w.transitive[1]})$ and $(${w.transitive[1]}, ${w.transitive[2]})$ are in $R$ but $(${w.transitive[0]}, ${w.transitive[2]})$ is not.`;
+          if (r.reflexive) return 'Symmetric and transitive, but also reflexive: every $(a, a)$ is in $R$. Leave one element out.';
+          return true;
+        },
+        hint: 'Symmetry and transitivity together force $(a, a)$ for every $a$ that appears in some pair. So leave one element out of every pair.',
+        solution: { values: { how: 'pairs', pairs: '(1,1), (1,2), (2,1), (2,2)' }, note: '$\\{(1,1), (1,2), (2,1), (2,2)\\}$ is symmetric and transitive, but $(3, 3)$ is missing, so it is not reflexive.' },
+        success: '**Symmetric, transitive, not reflexive.** The “proof” that symmetric and transitive imply reflexive breaks exactly at an element related to nothing.',
+      },
+    },
+
     // 4 ------------------------------------------------------------------------------------------------
     {
       id: 'try-properties',

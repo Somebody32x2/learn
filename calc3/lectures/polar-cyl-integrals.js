@@ -462,6 +462,42 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-polar',
+      kind: 'lab',
+      title: 'Polar integrals in the lab',
+      say: 'Now set up a polar integral in the calculator. It draws the region your bounds describe, and shows where the extra $r${r} goes.',
+      prompt: 'The lab\u2019s **integrals calculator** in polar mode: you type $f$ in $x, y$ (or $r, \\theta$) and the bounds for $r$ and $\\theta$; it rewrites $f$, puts in the Jacobian $r$, and draws the region.',
+      tool: 'integrals',
+      hide: ['presets', 'notes', 'sys', 'riemann', 'n'],
+      example: {
+        values: { sys: 'polar', f: 'x^2 + y^2', po_o: ['0', '2pi'], po_m: ['0', '2'], strip: true },
+        steps: [
+          { note: 'The disk of radius $2$ with $f = x^2 + y^2 = r^2$. The worked steps show the integrand $r^2 \\cdot r$: the Jacobian adds the extra $r$. Value $8\\pi \\approx 25.13$.' },
+          { note: 'A quarter annulus is a rectangle in $r, \\theta$: $1 \\le r \\le 2$, $0 \\le \\theta \\le \\frac{\\pi}{2}$. Value $\\frac{15\\pi}{8}$.', values: { po_o: ['0', 'pi/2'], po_m: ['1', '2'] } },
+          { note: 'The circle off the origin from the slide: $r$ runs out to $2\\cos\\theta$. With $f = \\frac{1}{\\sqrt{x^2 + y^2}}$ the $r$ cancels and the value is $2$.', values: { f: '1/sqrt(x^2 + y^2)', po_m: ['0', '2cos(theta)'] } },
+        ],
+      },
+      task: {
+        prompt: 'The calculator is back on the unit disk with $f = y$. Change the bounds so it integrates $f = y$ over the upper half of the disk $(x - 1)^2 + y^2 \\le 1$.',
+        start: { values: { f: 'y', po_o: ['0', '2pi'], po_m: ['0', '1'] } },
+        check(snap, h) {
+          const r = snap.results;
+          const f = snap.values.f;
+          if (r.error) return r.error;
+          if (typeof r.value !== 'number') return false;
+          if (!h.sameExpr(f, 'y', ['x', 'y']) && !h.sameExpr(f, 'r sin(theta)', ['r', 'theta'])) return 'Set the integrand to $f = y$ (or $r\\sin\\theta$).';
+          if (!h.near(r.regionMeasure, Math.PI / 2, 1e-4)) return `Your region has area $${r.regionMeasure.toFixed(4)}$; the half disk has area $\\frac{\\pi}{2} \\approx 1.5708$. The circle is $r = 2\\cos\\theta$; which $\\theta$ cover its upper half?`;
+          if (h.near(r.value, -2 / 3, 1e-4)) return 'That\u2019s the lower half, where $y < 0$: you want the upper half.';
+          return h.near(r.value, 2 / 3, 1e-4) || `The value is $${r.value.toFixed(4)}$; check that the region is the upper half of the circle.`;
+        },
+        hint: 'In polar, the circle $(x - 1)^2 + y^2 = 1$ is $r = 2\\cos\\theta$. Rays from the origin cross its upper half for $\\theta$ from $0$ to $\\frac{\\pi}{2}$.',
+        solution: { values: { f: 'y', po_o: ['0', 'pi/2'], po_m: ['0', '2cos(theta)'] }, note: '$\\int_0^{\\pi/2}\\!\\int_0^{2\\cos\\theta} (r\\sin\\theta)\\,r\\,dr\\,d\\theta = \\int_0^{\\pi/2} \\frac{8}{3}\\cos^3\\theta\\sin\\theta\\,d\\theta = \\frac{2}{3}$.' },
+        success: '**$\\frac{2}{3}$.** The region is a plain $\\theta$-range with $r$ out to the circle $r = 2\\cos\\theta$, and $f\\,dA$ becomes $r\\sin\\theta \\cdot r\\,dr\\,d\\theta$.',
+      },
+    },
+
     // 6
     {
       id: 'fill-polar-limits',

@@ -329,6 +329,45 @@ export default {
       ],
     },
 
+    // lab ----------------------------------------------------------------------------------------------
+    {
+      id: 'lab-partition',
+      kind: 'lab',
+      title: 'From a partition to its relation, in the lab',
+      say: 'The relations calculator recognises an equivalence relation and draws each class together; its closure view shows which pairs are still missing.',
+      prompt: 'The lab\u2019s **relations calculator** recognises an equivalence relation and draws its classes as groups. Its $e(R)$ view adds the fewest pairs that make any relation an equivalence.',
+      tool: 'relations',
+      hide: ['presets', 'sets'],
+      example: {
+        values: { sets: 'one', how: 'rule', A: '0..11', rule: 'x mod 3 = y mod 3', view: 'R' },
+        steps: [
+          { note: 'Same remainder mod 3 on $\\{0, \\dots, 11\\}$: an equivalence relation with 3 classes, each drawn as one group.' },
+          { note: 'The rule “$y = x + 1$ with $x$ odd” on $\\{1, \\dots, 6\\}$ gives just $(1,2), (3,4), (5,6)$. Drawn as $e(R)$, the dashed pairs are what reflexive, symmetric and transitive force; the classes are $\\{1,2\\}, \\{3,4\\}, \\{5,6\\}$.', values: { A: '1..6', rule: 'y = x + 1 and x mod 2 = 1', view: 'e' } },
+        ],
+      },
+      task: {
+        prompt: 'On $A = \\{1, \\dots, 6\\}$, make the equivalence relation whose classes are $\\{1, 2\\}$, $\\{3, 4, 5\\}$ and $\\{6\\}$: by a rule, or switch to a list of pairs.',
+        start: { values: { how: 'rule', A: '1..6', rule: 'x = y', view: 'R' } },
+        check(snap) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (String(snap.values.A ?? '').replace(/\s+/g, '') !== '1..6') return 'Keep $A = 1..6$.';
+          if (typeof r.reflexive !== 'boolean') return false;
+          const w = r.witnesses ?? {};
+          if (!r.reflexive) return `Not reflexive yet: $(${w.reflexive[0]}, ${w.reflexive[0]})$ is missing.`;
+          if (!r.symmetric) return `Not symmetric yet: $(${w.symmetric[0]}, ${w.symmetric[1]})$ is in $R$ but $(${w.symmetric[1]}, ${w.symmetric[0]})$ is not.`;
+          if (!r.transitive) return `Not transitive yet: $(${w.transitive[0]}, ${w.transitive[1]})$ and $(${w.transitive[1]}, ${w.transitive[2]})$ are in $R$ but $(${w.transitive[0]}, ${w.transitive[2]})$ is not.`;
+          const norm = (cs) => cs.map((c) => c.map(String).sort().join(',')).sort().join(' | ');
+          if (!Array.isArray(r.classes)) return false;
+          if (norm(r.classes) === norm([[1, 2], [3, 4, 5], [6]])) return true;
+          return `An equivalence relation, but its classes are ${r.classes.map((c) => `$\\{${c.join(', ')}\\}$`).join(', ')}.`;
+        },
+        hint: 'Every element relates to itself, and inside a class every element relates to every other, both ways. Set Draw to $e(R)$ to see the missing pairs dashed.',
+        solution: { values: { how: 'pairs', pairs: '(1,1), (2,2), (3,3), (4,4), (5,5), (6,6), (1,2), (2,1), (3,4), (4,3), (3,5), (5,3), (4,5), (5,4)' }, note: 'All pairs $(a, b)$ with $a$ and $b$ in the same class: the six $(a, a)$, plus $(1,2), (2,1)$ and the six ordered pairs of distinct elements of $\\{3, 4, 5\\}$, $14$ in all.' },
+        success: '**Exactly those three classes.** A partition gives an equivalence relation: relate two elements when they share a block.',
+      },
+    },
+
     // 8 ------------------------------------------------------------------------------------------------
     {
       id: 'quotient',

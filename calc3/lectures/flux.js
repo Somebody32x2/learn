@@ -448,6 +448,44 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-flux',
+      kind: 'lab',
+      title: 'Flux in the lab',
+      say: 'The flux calculator colours a surface by how much field crosses it. Watch the orientation change the sign, then set up a flux with the orientation asked for.',
+      prompt: 'The lab\u2019s **flux calculator**: type $\\Phi(u, v)$ and $\\vec F$ and it works out $\\iint_S \\vec F\\cdot d\\vec S$, colouring the surface blue where the field crosses along the normal and red where it crosses against it.',
+      tool: 'flux',
+      hide: ['ambient'],
+      example: {
+        values: { Phi: ['R sin u cos v', 'R sin u sin v', 'R cos u'], U: ['0', 'pi'], V: ['0', '2pi'], flip: false, F: ['x', 'y', 'z'], normals: true },
+        params: { R: 2 },
+        steps: [
+          { note: 'The sphere of radius $2$ in the radial field $\\langle x, y, z\\rangle$, normal pointing out: all blue, flux $32\\pi \\approx 100.5$.' },
+          { note: 'Flip the normal: same surface, same field, flux $-32\\pi$. The orientation is part of the question.', values: { flip: true } },
+          { note: 'The dome from the slide, $z = 4 - x^2 - y^2$ with $\\vec F = \\langle y, x, z\\rangle$, oriented upward: the red patches count against it, and the flux is $8\\pi \\approx 25.13$.', values: { Phi: ['u cos v', 'u sin v', '4 - u^2'], U: ['0', '2'], V: ['0', '2pi'], F: ['y', 'x', 'z'], flip: false } },
+        ],
+      },
+      task: {
+        prompt: 'Find the flux of the radial field $\\langle x, y, z\\rangle$ through the cup $z = x^2 + y^2$, $z \\le 4$, oriented **outward** (away from the $z$-axis, so the normal points down).',
+        check(snap, h) {
+          const r = snap.results;
+          const v = snap.values;
+          const P = v.Phi ?? [];
+          if (r.error) return r.error;
+          if (typeof r.flux !== 'number') return false;
+          if (!['x', 'y', 'z'].every((c, i) => h.sameExpr(v.F?.[i], c, ['x', 'y', 'z']))) return 'Use the radial field $\\vec F = \\langle x, y, z\\rangle$.';
+          if (!h.sameExpr(P[2], `(${P[0]})^2 + (${P[1]})^2`, ['u', 'v'])) return 'Put the surface on the cup: $z$ must equal $x^2 + y^2$ (the Paraboloid preset is one).';
+          if (!h.near(r.area, (Math.PI / 6) * (17 ** 1.5 - 1), 1e-3)) return 'The cup should go up to height $z = 4$, all the way around.';
+          if (h.near(r.flux, -8 * Math.PI, 1e-4)) return 'This normal points up, into the cup. The question asks for outward: flip it.';
+          return h.near(r.flux, 8 * Math.PI, 1e-4) || `The flux is $${r.flux.toFixed(3)}$; check the surface and its orientation.`;
+        },
+        hint: 'Pick the Paraboloid preset ($u$ is the radius, so the height is $u^2$), then check which way the normals point.',
+        solution: { values: { Phi: ['u cos v', 'u sin v', 'u^2'], U: ['0', '2'], V: ['0', '2pi'], F: ['x', 'y', 'z'], flip: true }, note: 'The Paraboloid preset with the radial field. $\\Phi_u\\times\\Phi_v = \\langle -2u^2\\cos v, -2u^2\\sin v, u\\rangle$ points up into the cup, so flip it. Then $\\vec F\\cdot\\vec N = u^3$ and the flux is $\\int_0^{2\\pi}\\!\\int_0^2 u^3\\,du\\,dv = 8\\pi$.' },
+        success: '**$8\\pi$ outward.** The parametrization hands you one of the two normals; checking its direction against the question is what decides the sign.',
+      },
+    },
+
     // 6
     {
       id: 'try-graph-normal',

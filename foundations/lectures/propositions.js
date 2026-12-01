@@ -557,6 +557,40 @@ export default {
       ],
     },
 
+    // lab ----------------------------------------------------------------------------------------------
+    {
+      id: 'lab-de-morgan',
+      kind: 'lab',
+      title: 'De Morgan in the truth-table lab',
+      say: 'Here is the truth-table calculator from the lab. It checks an equivalence row by row; use it to rebuild $\\land${and} out of $\\lnot${not} and $\\lor${or}.',
+      prompt: 'The lab\u2019s **truth-table calculator** puts two formulas side by side and marks every row where they differ, so a law like De Morgan\u2019s is checked at a glance.',
+      tool: 'logic',
+      hide: ['presets', 'mode', 'prem', 'notation'],
+      example: {
+        values: { mode: 'equiv', phi: '¬(p ∧ q)', psi: '¬p ∨ ¬q' },
+        steps: [
+          { note: '$\\lnot(p \\land q)$ and $\\lnot p \\lor \\lnot q$ have the same value in all four rows: they are equivalent. That is De Morgan\u2019s law.' },
+          { note: 'Negate only $p$: $\\lnot p \\lor q$ differs from $\\lnot(p \\land q)$ in the two rows where $p$ is true, marked red. The $\\lnot$ has to reach both letters.', values: { psi: '¬p ∨ q' } },
+        ],
+      },
+      task: {
+        prompt: 'Now $\\varphi$ is $p \\land q$. Type a formula $\\psi$ equivalent to it that uses **only** $\\lnot$, $\\lor$ and parentheses: no $\\land$.',
+        start: { values: { mode: 'equiv', phi: 'p ∧ q', psi: '¬p ∨ ¬q' } },
+        check(snap) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (r.mode !== 'equiv' || typeof r.equivalent !== 'boolean') return false;
+          if (!['p∧q', 'p&q', 'pandq'].includes(String(snap.values.phi ?? '').replace(/\s+/g, ''))) return 'Keep $\\varphi = p \\land q$ and change $\\psi$.';
+          if (/∧|&|\band\b|→|->|\bimplies\b|↔|<->|\biff\b|⊕|\bxor\b/i.test(String(snap.values.psi ?? ''))) return 'Use only $\\lnot$, $\\lor$ and parentheses in $\\psi$.';
+          if (r.equivalent) return true;
+          return `Not yet: ${r.differ === 1 ? 'one row differs' : `${r.differ} rows differ`} (marked red).`;
+        },
+        hint: 'Negate both sides of De Morgan\u2019s law: what is $\\lnot(\\lnot p \\lor \\lnot q)$?',
+        solution: { values: { psi: '¬(¬p ∨ ¬q)' }, note: '$\\lnot(\\lnot p \\lor \\lnot q) \\equiv \\lnot\\lnot p \\land \\lnot\\lnot q \\equiv p \\land q$, by De Morgan and double negation.' },
+        success: '**Equivalent in every row.** De Morgan\u2019s law lets $\\lnot$ and $\\lor$ do the work of $\\land$.',
+      },
+    },
+
     // 11 -----------------------------------------------------------------------------------------------
     {
       id: 'try-negate-and',

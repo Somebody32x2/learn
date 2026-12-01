@@ -6,7 +6,8 @@
  * scene(), ≥ 1 step, non-empty `say`, `do` a function or absent); interlude kinds and required fields (CONTRACT.md);
  * no `$…$` in narration without `{spoken words}` right after it; choice answers name existing choices; chips contain
  * their answer; every checkable answer spec accepts its own value; generate(rng(seed)) variants are well-formed and
- * self-check. Also unit tests for tts/speech.mjs (narration → spoken words). Subjects without course.js are skipped.
+ * self-check. The #/kit `lab` samples get the same interlude checks. Also unit tests for tts/speech.mjs (narration →
+ * spoken words). Subjects without course.js are skipped.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,7 +20,7 @@ import { spoken, pieces } from '../tts/speech.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SUBJECTS = ['matrix', 'foundations', 'calc3'];
-const KINDS = ['try', 'blanks', 'workout', 'explain'];
+const KINDS = ['try', 'blanks', 'workout', 'explain', 'lab'];
 const SPEC_TYPES = ['number', 'vector', 'matrix', 'basis', 'span', 'solution', 'text', 'choice', 'multi', 'set', 'proof', 'expr', 'point', 'points', 'equation', 'line'];
 
 const nonEmpty = (x) => typeof x === 'string' && x.trim().length > 0;
@@ -206,6 +207,38 @@ function checkBeat(beat, where) {
       assert.ok(nonEmpty(beat.prompt), `${where}: explain needs a prompt`);
       assertParas(beat.points, where, 'points');
       break;
+    case 'lab':
+      checkLab(beat, where);
+      break;
+  }
+}
+
+const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+
+/** A `lab` interlude (CONTRACT.md): a lab tool id, an example to load, and optionally a task with a live check. */
+function checkLab(beat, where) {
+  assert.ok(nonEmpty(beat.prompt), `${where}: lab needs a prompt`);
+  assert.ok(nonEmpty(beat.tool), `${where}: lab needs a tool id (a string)`);
+  if (beat.hide !== undefined) assert.ok(Array.isArray(beat.hide) && beat.hide.every(nonEmpty), `${where}: hide must be field names`);
+  assert.ok(isObj(beat.example) && isObj(beat.example.values), `${where}: lab needs example.values (an object)`);
+  if (beat.example.params !== undefined) assert.ok(isObj(beat.example.params), `${where}: example.params must be an object`);
+  if (beat.example.steps !== undefined) {
+    assert.ok(Array.isArray(beat.example.steps) && beat.example.steps.length > 0, `${where}: example.steps must be a non-empty array`);
+    beat.example.steps.forEach((st, i) => {
+      assert.ok(isObj(st) && nonEmpty(st.note), `${where} example step ${i + 1}: needs a note`);
+      if (st.values !== undefined) assert.ok(isObj(st.values), `${where} example step ${i + 1}: values must be an object`);
+      if (st.params !== undefined) assert.ok(isObj(st.params), `${where} example step ${i + 1}: params must be an object`);
+    });
+  }
+  const task = beat.task;
+  if (task === undefined) return;
+  assert.ok(isObj(task), `${where}: task must be an object`);
+  assert.ok(nonEmpty(task.prompt), `${where}: task needs a prompt`);
+  assert.equal(typeof task.check, 'function', `${where}: task.check must be a function`);
+  if (task.start !== undefined) assert.ok(isObj(task.start) && (task.start.values === undefined || isObj(task.start.values)), `${where}: task.start must be { values, params }`);
+  for (const k of ['hint', 'success']) if (task[k] !== undefined) assert.ok(nonEmpty(task[k]), `${where}: empty task.${k}`);
+  if (task.solution !== undefined) {
+    assert.ok(isObj(task.solution) && isObj(task.solution.values ?? {}) && nonEmpty(task.solution.note), `${where}: task.solution needs values and a note`);
   }
 }
 
@@ -248,6 +281,13 @@ for (const slug of SUBJECTS) {
     }
   });
 }
+
+test('kit samples: lab beats', async () => {
+  const { default: samples } = await import('../src/interlude/samples.js');
+  const labs = samples.filter((b) => b.kind === 'lab');
+  assert.ok(labs.length > 0, 'no lab sample in samples.js');
+  for (const beat of labs) checkBeat(beat, `kit/${beat.id}`);
+});
 
 test('speech: math becomes words, pauses, pronunciation', () => {
   assert.equal(spoken('So $x_1 = 3${x one equals three}.'), 'So x one equals three.');

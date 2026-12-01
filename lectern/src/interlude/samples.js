@@ -434,4 +434,41 @@ export default [
     prompt: 'In your own words: why does a system with more unknowns than equations never have exactly one solution?',
     points: ['Each equation gives at most one pivot, so there are fewer pivots than variables', 'Columns without a pivot give free variables', 'With a free variable, a consistent system has infinitely many solutions', 'It can also be inconsistent: zero solutions'],
   },
+
+  // ---------------------------------------------------------------- lab
+  {
+    id: 'kit-lab-flux',
+    kind: 'lab',
+    title: 'Flux in the lab',
+    say: 'Here is the flux calculator from the lab. Watch the example, then try one yourself.',
+    prompt: 'The lab\u2019s **flux calculator**: type a surface $\\Phi(u, v)$ and a field $\\vec F$ and it works out $\\iint_S \\vec F\\cdot d\\vec S$, shading the surface by how much of the field crosses it.',
+    tool: 'flux',
+    hide: ['ambient', 'presets'],
+    example: {
+      values: { Phi: ['R sin u cos v', 'R sin u sin v', 'R cos u'], U: ['0', 'pi'], V: ['0', '2pi'], flip: false, F: ['x', 'y', 'z'] },
+      params: { R: 2 },
+      steps: [
+        { note: 'A sphere of radius $2$ in the radial field $\\vec F = \\langle x, y, z\\rangle$. Every arrow points straight out, so $\\vec F\\cdot\\hat n = 2$ all over and the flux is $2 \\cdot 16\\pi = 32\\pi$.' },
+        { note: 'Flip the normal: same surface, same field, and the flux changes sign to $-32\\pi$. The orientation is part of the question.', values: { flip: true } },
+        { note: 'Now the constant field $\\langle 0, 0, 1\\rangle$: as much enters through the bottom as leaves through the top, so the flux through the closed sphere is $0$.', values: { flip: false, F: ['0', '0', '1'] } },
+      ],
+    },
+    task: {
+      prompt: 'Only the top half of the sphere is left ($u$ from $0$ to $\\pi/2$), in the upward field $\\langle 0, 0, 1\\rangle$: the flux is $4\\pi$. **Change the field**, not the surface, so the flux is $12\\pi$.',
+      start: { values: { U: ['0', 'pi/2'], F: ['0', '0', '1'], flip: false } },
+      check(snap, h) {
+        const r = snap.results;
+        if (r.error) return r.error;
+        if (typeof r.flux !== 'number') return false;
+        if (!h.near(snap.params.R ?? 2, 2)) return 'Keep the radius at $R = 2$ and change the field instead.';
+        if (!h.near(snap.values.U?.[1], 'pi/2') || !h.near(snap.values.U?.[0], 0)) return 'Keep the top half: $u$ from $0$ to $\\pi/2$.';
+        if (snap.values.flip) return 'Turn the flip off: the normal should point up and out.';
+        if (h.near(r.flux, 12 * Math.PI, 1e-4)) return true;
+        return `The flux is now $${r.flux.toFixed(3)}$; you want $12\\pi \\approx 37.699$.`;
+      },
+      hint: 'A constant upward field $\\langle 0, 0, c\\rangle$ only sees the shadow of the surface: the flux is $c$ times the area of the disk under it, $\\pi \\cdot 2^2 = 4\\pi$.',
+      solution: { values: { F: ['0', '0', '3'] }, note: 'With $\\vec F = \\langle 0, 0, 3\\rangle$, three times as much field crosses the same disk-shaped shadow: $3 \\cdot \\pi \\cdot 2^2 = 12\\pi$.' },
+      success: '**That\u2019s $12\\pi$.** A constant field only sees the shadow of the surface, so tripling it triples the flux.',
+    },
+  },
 ];

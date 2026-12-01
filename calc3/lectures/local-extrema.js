@@ -341,6 +341,40 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-hessian',
+      kind: 'lab',
+      title: 'The second derivative test in the lab',
+      say: 'Here is the surface explorer from the lab. It finds every critical point and runs the second derivative test on each one.',
+      prompt: 'The lab\u2019s **surface explorer** finds the critical points of $f$ in the window and applies the test with $D = f_{xx} f_{yy} - f_{xy}^2$: the picture shows what a minimum and a saddle look like.',
+      tool: 'surface',
+      hide: ['dir', 'theta'],
+      example: {
+        values: { f: 'x^3 - 3x + y^2 - 2y', X: ['-2', '2'], Y: ['-1', '3'], x0: 1, y0: 1, view: '3d', tangent: true, dir: false, crit: true },
+        steps: [
+          { note: 'The two critical points from the board. At $(1, 1)$ the tangent plane is flat and $D = 12 > 0$ with $f_{xx} = 6 > 0$: a minimum, $f = -3$.' },
+          { note: 'Slide to $(-1, 1)$: the plane is flat again, but $D = -12 < 0$. The surface rises one way and falls the other: a saddle.', values: { x0: -1 } },
+        ],
+      },
+      task: {
+        prompt: 'Type $f(x, y) = x^4 + y^4 - 4xy$ (or pick **Two wells**) and slide the point onto a **local minimum**.',
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (!Array.isArray(r.critical)) return false;
+          if (!h.sameExpr(snap.values.f, 'x^4 + y^4 - 4x y', ['x', 'y'])) return 'Set $f = x^4 + y^4 - 4xy$ first.';
+          const p = r.critical.find((q) => Math.hypot(q.x - r.x0, q.y - r.y0) < 0.05);
+          if (!p) return 'The point is not on a critical point yet: there $f_x = f_y = 0$ and the tangent plane is flat.';
+          if (p.kind !== 'min') return `That critical point is a ${p.kind}, with $D = ${p.D.toFixed(0)}$. Find one where $D > 0$ and $f_{xx} > 0$.`;
+          return true;
+        },
+        hint: '$f_x = 4x^3 - 4y$ and $f_y = 4y^3 - 4x$ give $y = x^3$ and $x = y^3$: the critical points are $(0, 0)$ and $\\pm(1, 1)$.',
+        solution: { values: { f: 'x^4 + y^4 - 4x y', X: ['-2', '2'], Y: ['-2', '2'], x0: 1, y0: 1 }, note: 'At $(1, 1)$: $f_{xx} = 12$, $f_{yy} = 12$, $f_{xy} = -4$, so $D = 144 - 16 = 128 > 0$ with $f_{xx} > 0$: a minimum, $f = -2$. $(-1, -1)$ is the other one.' },
+        success: '**A local minimum.** $D > 0$ and $f_{xx} > 0$; the origin, with $D = -16$, is the saddle between the two wells.',
+      },
+    },
+
     // 4
     {
       id: 'try-classify',

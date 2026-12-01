@@ -605,6 +605,41 @@ export default {
       ],
     },
 
+    // lab ----------------------------------------------------------------------------------------------
+    {
+      id: 'lab-ie-three',
+      kind: 'lab',
+      title: 'Inclusion–exclusion in the Venn lab',
+      say: 'The Venn calculator fills in members region by region and adds them up with inclusion and exclusion.',
+      prompt: 'The lab\u2019s **Venn calculator** places each member in its region and counts $|A \\cup B \\cup C|$ by inclusion–exclusion, so you can see what each overlap term corrects.',
+      tool: 'venn',
+      hide: ['presets', 'Y', 'elU'],
+      example: {
+        values: { X: 'A u B u C', Y: '', elA: 'Ana, Ben, Cy, Dee', elB: 'Ben, Dee, Eve', elC: 'Cy, Dee, Fay, Gus', elU: '' },
+        steps: [
+          { note: 'Three clubs: $4 + 3 + 4 - 2 - 2 - 1 + 1 = 7$ people. Dee is in all three clubs: added three times, subtracted three times, so the last term adds her back once.' },
+        ],
+      },
+      task: {
+        prompt: 'Choose members so that $|A| = |B| = |C| = 4$ but $|A \\cup B \\cup C| = 5$.',
+        start: { values: { elA: '1, 2, 3, 4', elB: '5, 6, 7, 8', elC: '1, 5, 9, 10' } },
+        check(snap) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (String(snap.values.X ?? '').replace(/\s+/g, '') !== 'AuBuC') return 'Keep $X = A \\cup B \\cup C$.';
+          const sizes = [r.sizeA, r.sizeB, r.sizeC].map((n) => n ?? 0);
+          const off = 'ABC'.split('').filter((_, i) => sizes[i] !== 4);
+          if (off.length) return `Each set needs 4 members: now ${off.map((s) => `$|${s}| = ${sizes['ABC'.indexOf(s)]}$`).join(', ')}.`;
+          if (typeof r.union !== 'number') return false;
+          if (r.union === 5) return true;
+          return `$|A \\cup B \\cup C| = ${r.union}$; you want 5, so the sets must overlap more.`;
+        },
+        hint: 'Use only the members $1, \\dots, 5$: each set leaves out exactly one of them.',
+        solution: { values: { elA: '1, 2, 3, 4', elB: '1, 2, 3, 5', elC: '1, 2, 4, 5' }, note: '$4 + 4 + 4 - 3 - 3 - 3 + 2 = 5$: the overlaps are large, and the triple overlap $\\{1, 2\\}$ is added back.' },
+        success: '**Twelve memberships, five people.** Inclusion–exclusion subtracts the pairwise overlaps and adds back the triple overlap to land on 5.',
+      },
+    },
+
     // 11 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-count',

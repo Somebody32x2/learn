@@ -394,6 +394,42 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-curl',
+      kind: 'lab',
+      title: 'Paddle wheels in the lab',
+      say: 'Here is a field plotter with a paddle wheel you can move around. Watch which way it turns, then build a field that turns it yourself.',
+      prompt: 'The lab\u2019s **vector field plotter** shades the plane by $\\operatorname{curl}\\vec F = Q_x - P_y$ and spins a paddle wheel at the probe, so you can see the curl and the arrows together.',
+      tool: 'field2d',
+      hide: ['presets', 'notes', 'r', 'T', 'reverse', 'normals'],
+      example: {
+        values: { F: ['-y', 'x'], r: ['1.5 cos t', '1.5 sin t'], T: ['0', '2pi'], px: 0.8, py: 0.6, shade: 'curl' },
+        steps: [
+          { note: 'The rotation field $\\langle -y, x\\rangle$: the wheel turns counterclockwise, and the curl is $2$ everywhere (the shading is even).' },
+          { note: 'The radial field $\\langle x, y\\rangle$: every push is straight out from the axle, so the wheel does not turn. Curl $0$.', values: { F: ['x', 'y'] } },
+          { note: 'The shear $\\langle y, 0\\rangle$: straight, horizontal arrows, but faster on top than below, so the wheel turns clockwise. Curl $-1$.', values: { F: ['y', '0'] } },
+        ],
+      },
+      task: {
+        prompt: 'Make a field whose arrows are **all horizontal** ($Q = 0$) but whose paddle wheel at the probe turns **counterclockwise**.',
+        check(snap, h) {
+          const r = snap.results;
+          const F = snap.values.F ?? [];
+          if (r.error) return r.error;
+          if (!h.sameExpr(F[1], '0', ['x', 'y'])) return 'Keep the arrows horizontal: $Q = 0$.';
+          const c = r.curlAtProbe;
+          if (typeof c !== 'number') return 'The curl is not defined at the probe; pick a field that is defined there.';
+          if (c > 0.05) return true;
+          if (c < -0.05) return `The curl at the probe is $${c.toFixed(2)}$: the wheel turns clockwise. Reverse the shear.`;
+          return 'The curl at the probe is $0$: the wheel does not turn. The arrows must change in size as you move up or down.';
+        },
+        hint: 'With $Q = 0$ the curl is $-P_y$. To turn the wheel counterclockwise, the arrows above it must be weaker (or point left) compared with those below.',
+        solution: { values: { F: ['-y', '0'] }, note: '$\\vec F = \\langle -y, 0\\rangle$: above the $x$-axis the arrows point left, below it they point right, so the wheel turns counterclockwise. $Q_x - P_y = 0 - (-1) = 1$.' },
+        success: '**Counterclockwise, with straight arrows.** Curl is about how the field changes across the wheel, not whether the arrows curve.',
+      },
+    },
+
     // 6
     {
       id: 'curl-3d',

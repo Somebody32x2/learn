@@ -521,6 +521,39 @@ export default {
       ],
     },
 
+    // lab ----------------------------------------------------------------------------------------------
+    {
+      id: 'lab-linear-congruence',
+      kind: 'lab',
+      title: 'Linear congruences in the lab',
+      say: 'The number theory calculator solves $ax \\equiv b${a x congruent to b} mod $n${n} and shows when there is no solution.',
+      prompt: 'The lab\u2019s **number theory calculator** solves $ax \\equiv b \\pmod n$: it finds $\\gcd(a, n)$, decides whether a solution exists, and lists every solution mod $n$.',
+      tool: 'numtheory',
+      hide: ['presets', 'mode'],
+      example: {
+        values: { mode: 'lin', la: '4', lb: '5', ln: '9' },
+        steps: [
+          { note: '$\\gcd(4, 9) = 1$, so $4$ has an inverse mod 9 and $4x \\equiv 5 \\pmod 9$ has exactly one solution mod 9.' },
+          { note: '$6x \\equiv 4 \\pmod 9$: $\\gcd(6, 9) = 3$, and $3 \\nmid 4$, so there is no solution. Every $6x$ is a multiple of 3 mod 9, and the walk never reaches 4.', values: { la: '6', lb: '4' } },
+        ],
+      },
+      task: {
+        prompt: 'Keep $a = 6$ and $n = 9$. Change $b$ so that $6x \\equiv b \\pmod 9$ **has solutions**. How many are there mod 9?',
+        start: { values: { mode: 'lin', la: '6', lb: '4', ln: '9' } },
+        check(snap) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (r.op !== 'lin' || typeof r.solvable !== 'boolean') return false;
+          if (r.a !== 6 || r.n !== 9) return 'Keep $a = 6$ and $n = 9$; change only $b$.';
+          if (r.solvable) return true;
+          return `No solution: $\\gcd(6, 9) = 3$ does not divide $${r.b}$.`;
+        },
+        hint: 'A solution exists exactly when $\\gcd(6, 9) = 3$ divides $b$.',
+        solution: { values: { lb: '3' }, note: '$6x \\equiv 3 \\pmod 9$ reduces to $2x \\equiv 1 \\pmod 3$, so $x \\equiv 2 \\pmod 3$: three solutions mod 9, namely $2, 5, 8$.' },
+        success: '**Solvable, with $\\gcd(6, 9) = 3$ solutions mod 9.** When $g \\mid b$, the solutions repeat every $n/g$, so there are exactly $g$ of them.',
+      },
+    },
+
     // 11 -----------------------------------------------------------------------------------------------
     {
       id: 'fermat',

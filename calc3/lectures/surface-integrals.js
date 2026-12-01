@@ -364,6 +364,41 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-surface-area',
+      kind: 'lab',
+      title: 'Surface area in the lab',
+      say: 'The flux calculator also measures surface area. Compare the bowl with its shadow, then make the bowl taller.',
+      prompt: 'The lab\u2019s **flux calculator** takes any parametrization $\\Phi(u, v)$ and works out $|\\Phi_u\\times\\Phi_v|$ and the surface area $\\iint_D |\\Phi_u\\times\\Phi_v|\\,du\\,dv$ for you.',
+      tool: 'flux',
+      hide: ['presets', 'notes', 'flip', 'arrows', 'normals', 'ambient', 'boundary'],
+      example: {
+        values: { Phi: ['u cos v', 'u sin v', 'u^2'], U: ['0', 'sqrt(2)'], V: ['0', '2pi'], F: ['0', '0', '1'], flip: false },
+        steps: [
+          { note: 'The bowl $z = x^2 + y^2$ up to height $2$, in polar parameters. Its area is $\\frac{13\\pi}{3} \\approx 13.61$. The flux of the upward field $\\langle 0, 0, 1\\rangle$ only counts the shadow, the disk of area $2\\pi \\approx 6.28$: the tilt makes the difference.' },
+          { note: 'Any surface works: the sphere of radius $2$ has area $16\\pi \\approx 50.27$.', values: { Phi: ['R sin u cos v', 'R sin u sin v', 'R cos u'], U: ['0', 'pi'], V: ['0', '2pi'] }, params: { R: 2 } },
+        ],
+      },
+      task: {
+        prompt: 'Back to the bowl $z = x^2 + y^2$. Find the area of the part **up to height $z = 6$**.',
+        start: { values: { Phi: ['u cos v', 'u sin v', 'u^2'], U: ['0', 'sqrt(2)'], V: ['0', '2pi'] } },
+        check(snap, h) {
+          const r = snap.results;
+          const P = snap.values.Phi ?? [];
+          if (r.error) return r.error;
+          if (typeof r.area !== 'number') return false;
+          if (!h.sameExpr(P[2], `(${P[0]})^2 + (${P[1]})^2`, ['u', 'v'])) return 'Keep the surface on the bowl: $z$ must equal $x^2 + y^2$.';
+          const target = (62 * Math.PI) / 3;
+          if (h.near(r.area, target, 1e-4)) return true;
+          return `The area is $${r.area.toFixed(3)}$. Make the bowl reach height $6$: the height is $u^2$, so how far does $u$ go? Keep $v$ all the way around.`;
+        },
+        hint: 'Only the $u$-range changes: the rim is where $u^2 = 6$.',
+        solution: { values: { U: ['0', 'sqrt(6)'] }, note: 'With $0 \\le u \\le \\sqrt6$: $\\int_0^{2\\pi}\\!\\int_0^{\\sqrt6} u\\sqrt{1 + 4u^2}\\,du\\,dv = \\frac{\\pi}{6}\\big(25^{3/2} - 1\\big) = \\frac{62\\pi}{3} \\approx 64.93$.' },
+        success: '**$\\frac{62\\pi}{3}$.** Three times the height gives almost five times the area: the bowl gets steeper as it rises, so each ring of the shadow stands for more and more surface.',
+      },
+    },
+
     // 4
     {
       id: 'try-cone-area',

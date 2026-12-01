@@ -254,6 +254,40 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-collapse',
+      kind: 'lab',
+      title: 'Flipping and flattening in the lab',
+      say: 'Here is the linear map explorer from the lab. The unit square becomes a parallelogram whose signed area is the determinant. Watch it flip, then flatten one yourself.',
+      prompt: 'The lab\u2019s **linear map explorer** draws the unit square\u2019s image under $A$, a parallelogram of signed area $\\det A$, red once the orientation flips. Here is a flip and a collapse.',
+      tool: 'linmap',
+      hide: ['presets', 'notes', 'circle', 'eig'],
+      example: {
+        values: { r1: ['1', '2'], r2: ['3/2', '1/2'], square: true, eig: false, circle: false },
+        steps: [
+          { note: '$\\det A = 1 \\cdot \\tfrac12 - 2 \\cdot \\tfrac32 = -\\tfrac52$: the parallelogram has area $\\tfrac52$, and it is red because $\\mathbf e_1$ and $\\mathbf e_2$ have swapped their turning order. The plane is flipped over.' },
+          { note: 'Here column 2, $(2, 1)$, is twice column 1, $(1, \\tfrac12)$. The square flattens onto a line: $\\det A = 0$, and $A$ is not invertible.', values: { r1: ['1', '2'], r2: ['1/2', '1'] } },
+        ],
+      },
+      task: {
+        prompt: 'Now $A = \\begin{bmatrix} 2 & 1 \\\\ 1 & 3 \\end{bmatrix}$ with $\\det A = 5$. Change **only $a_{22}$** so that the square collapses onto a line.',
+        start: { values: { r1: ['2', '1'], r2: ['1', '3'] } },
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          const A = r.matrix;
+          if (!Array.isArray(A) || typeof r.det !== 'number') return false;
+          if (!h.near(A[0][0], 2) || !h.near(A[0][1], 1) || !h.near(A[1][0], 1)) return 'Keep $a_{11} = 2$, $a_{12} = 1$ and $a_{21} = 1$; change only $a_{22}$.';
+          if (Math.abs(r.det) < 1e-9) return true;
+          return `$\\det A = ${+r.det.toFixed(4)}$: the parallelogram still has area $${+Math.abs(r.det).toFixed(4)}$${r.det < 0 ? ', and it is flipped' : ''}.`;
+        },
+        hint: 'Make column 2, $(1, a_{22})$, a multiple of column 1, $(2, 1)$.',
+        solution: { values: { r2: ['1', '1/2'] }, note: 'With $a_{22} = \\tfrac12$, column 2 is $(1, \\tfrac12) = \\tfrac12 (2, 1)$, half of column 1, so $\\det A = 2 \\cdot \\tfrac12 - 1 \\cdot 1 = 0$.' },
+        success: '**Flat.** Both columns lie on one line, so the square has zero area: $\\det A = 0$, and a map that flattens the plane has no inverse.',
+      },
+    },
+
     // 3
     {
       id: 'formula-2x2',

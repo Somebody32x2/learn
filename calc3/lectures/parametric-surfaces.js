@@ -643,6 +643,42 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-coverage',
+      kind: 'lab',
+      title: 'Covering a surface in the lab',
+      say: 'Here is a surface calculator from the lab. It draws whatever $\\Phi${phi} you type and measures it, so you can see whether you covered the whole surface, once.',
+      prompt: 'The lab\u2019s **surface calculator** draws any $\\Phi(u, v)$, its normals $\\Phi_u \\times \\Phi_v$ and its area: the picture answers the second question, whether $\\Phi$ covers all of the surface.',
+      tool: 'flux',
+      hide: ['presets', 'F', 'arrows', 'ambient', 'boundary'],
+      example: {
+        values: { Phi: ['u', 'v', 'u^2 + v^2'], U: ['-1.5', '1.5'], V: ['-1.5', '1.5'], flip: false, F: ['x', 'y', '0'], normals: true },
+        steps: [
+          { note: 'The graph $z = x^2 + y^2$ written as $\\Phi = \\langle u, v, u^2 + v^2\\rangle$. The normals are $\\Phi_u \\times \\Phi_v = \\langle -2u, -2v, 1\\rangle$: always pointing up, into the bowl.' },
+          { note: 'The trap from the board: $\\Phi = \\langle u^2, uv, v^2\\rangle$ satisfies $y^2 = xz$, but only the half with $x, z \\ge 0$ is drawn. Turn it around: the other half is missing.', values: { Phi: ['u^2', 'u v', 'v^2'], U: ['-1', '1'], V: ['-1', '1'] } },
+        ],
+      },
+      task: {
+        prompt: 'Parametrize the whole cylinder $x^2 + y^2 = 9$, $0 \\le z \\le 4$, going around **exactly once**, with the normals pointing **outward** (use the flip toggle if they point in). The area should be $24\\pi$.',
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (typeof r.area !== 'number') return false;
+          const [x, y] = snap.values.Phi ?? [];
+          if (!h.sameExpr(`(${x})^2 + (${y})^2`, '9', ['u', 'v'])) return 'Every point should satisfy $x^2 + y^2 = 9$: try $x = 3\\cos u$, $y = 3\\sin u$.';
+          if (h.near(r.area, 12 * Math.PI, 1e-3)) return 'The area is $12\\pi$: only half the cylinder is covered. Let the angle run all the way around.';
+          if (h.near(r.area, 48 * Math.PI, 1e-3)) return 'The area is $48\\pi$: the surface is covered twice. Once around is enough.';
+          if (!h.near(r.area, 24 * Math.PI, 1e-3)) return `The area is $${r.area.toFixed(3)}$, not $24\\pi \\approx 75.398$: check the angle and the height ranges.`;
+          if (!(r.flux > 0)) return 'The cylinder is right, but the normals point in toward the axis. Flip them so they point outward.';
+          return true;
+        },
+        hint: 'Use the angle and the height as parameters: $\\Phi = \\langle 3\\cos u, 3\\sin u, v\\rangle$; what ranges cover it once?',
+        solution: { values: { Phi: ['3cos u', '3sin u', 'v'], U: ['0', '2pi'], V: ['0', '4'], flip: false }, note: '$\\Phi = \\langle 3\\cos u, 3\\sin u, v\\rangle$ with $0 \\le u \\le 2\\pi$, $0 \\le v \\le 4$. Here $\\Phi_u \\times \\Phi_v = \\langle 3\\cos u, 3\\sin u, 0\\rangle$ already points outward; the area is $2\\pi \\cdot 3 \\cdot 4 = 24\\pi$.' },
+        success: '**The whole cylinder, once, outward.** The equation only says $\\Phi$ stays on the surface; the ranges decide how much of it you cover, and the order of the cross product decides the side.',
+      },
+    },
+
     // 12
     {
       id: 'wo-surface-plane',

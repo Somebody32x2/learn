@@ -488,6 +488,42 @@ export default {
       ],
     },
 
+    // lab ----------------------------------------------------------------------------------------------
+    {
+      id: 'lab-negate-cond',
+      kind: 'lab',
+      title: 'Negations in the truth-table lab',
+      say: 'The truth-table calculator checks a negation for you: the two formulas must agree in every row.',
+      prompt: 'The lab\u2019s **truth-table calculator** compares two formulas row by row, so you can test a negation you worked out by hand before you trust it.',
+      tool: 'logic',
+      hide: ['presets', 'mode', 'prem', 'notation'],
+      example: {
+        values: { mode: 'equiv', phi: '¬(p → q)', psi: 'p ∧ ¬q' },
+        steps: [
+          { note: 'Equivalent: $p \\to q$ is false only when $p$ is true and $q$ is false, so its negation is $p \\land \\lnot q$.' },
+          { note: 'The tempting wrong answer $\\lnot p \\to \\lnot q$ is not equivalent: the red rows are where the two columns differ.', values: { psi: '¬p → ¬q' } },
+        ],
+      },
+      task: {
+        prompt: 'Negate $p \\to (q \\land r)$: type $\\psi$ equivalent to $\\varphi = \\lnot(p \\to (q \\land r))$ with no $\\to$, and with $\\lnot$ only directly in front of a letter.',
+        start: { values: { mode: 'equiv', phi: '¬(p → (q ∧ r))', psi: 'p ∧ ¬q' } },
+        check(snap) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (r.mode !== 'equiv' || typeof r.equivalent !== 'boolean') return false;
+          if (String(snap.values.phi ?? '').replace(/\s+/g, '') !== '¬(p→(q∧r))') return 'Keep $\\varphi = \\lnot(p \\to (q \\land r))$ and change $\\psi$.';
+          const psi = String(snap.values.psi ?? '');
+          if (/→|->|\bimplies\b|↔|<->|\biff\b/i.test(psi)) return 'No $\\to$ in $\\psi$: rewrite the conditional first.';
+          if (/(¬|~|!|\bnot\b)\s*\(/i.test(psi)) return 'Push every $\\lnot$ inside the parentheses (De Morgan) so it sits directly in front of a letter.';
+          if (r.equivalent) return true;
+          return `Not yet: ${r.differ === 1 ? 'one row differs' : `${r.differ} rows differ`} (marked red).`;
+        },
+        hint: 'The negation of $p \\to Q$ is $p \\land \\lnot Q$; then apply De Morgan to $\\lnot(q \\land r)$.',
+        solution: { values: { psi: 'p ∧ (¬q ∨ ¬r)' }, note: '$\\lnot(p \\to (q \\land r)) \\equiv p \\land \\lnot(q \\land r) \\equiv p \\land (\\lnot q \\lor \\lnot r)$.' },
+        success: '**Equivalent in all eight rows.** A false conditional means the hypothesis holds and the conclusion fails.',
+      },
+    },
+
     // 9 ------------------------------------------------------------------------------------------------
     {
       id: 'try-negate-cond',

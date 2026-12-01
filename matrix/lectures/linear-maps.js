@@ -444,6 +444,43 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-standard',
+      kind: 'lab',
+      title: 'Building maps in the lab',
+      say: 'Here is the linear map explorer from the lab. Type a matrix, and it shows where the basis vectors land and what happens to the whole grid. Then you build a map of your own.',
+      prompt: 'The lab\u2019s **linear map explorer** draws any $2\\times 2$ matrix as a map of the plane: the grid it carries, $\\mathbf e_1, \\mathbf e_2$ and their images (the columns), and the unit square\u2019s image. **Play** animates it from $I$ to $A$.',
+      tool: 'linmap',
+      hide: ['presets', 'notes', 'circle'],
+      example: {
+        values: { r1: ['0', '-1'], r2: ['1', '0'], square: true, eig: true, circle: false },
+        steps: [
+          { note: 'Rotation by $90^\\circ$: column 1 is $(0, 1)$, where $\\mathbf e_1$ lands, and column 2 is $(-1, 0)$, where $\\mathbf e_2$ lands. Press **Play** to watch the grid turn.' },
+          { note: 'The shear $\\begin{bmatrix} 1 & 1 \\\\ 0 & 1 \\end{bmatrix}$ keeps $\\mathbf e_1$ where it is and tilts $\\mathbf e_2$ to $(1, 1)$: the square leans over but keeps its area.', values: { r1: ['1', '1'], r2: ['0', '1'] } },
+        ],
+      },
+      task: {
+        prompt: 'Type the standard matrix of the **reflection across the $x_2$-axis** (the vertical axis).',
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          const A = r.matrix;
+          if (!Array.isArray(A)) return false;
+          const c1 = [A[0][0], A[1][0]];
+          const c2 = [A[0][1], A[1][1]];
+          const ok1 = h.near(c1[0], -1) && Math.abs(c1[1]) < 1e-9;
+          const ok2 = Math.abs(c2[0]) < 1e-9 && h.near(c2[1], 1);
+          if (ok1 && ok2) return true;
+          if (!ok1) return `Column 1 is where $\\mathbf e_1 = (1, 0)$ lands; now it lands on $(${+c1[0].toFixed(3)}, ${+c1[1].toFixed(3)})$. Where does the mirror send it?`;
+          return `Column 2 is where $\\mathbf e_2 = (0, 1)$ lands; now it lands on $(${+c2[0].toFixed(3)}, ${+c2[1].toFixed(3)})$. It lies on the mirror.`;
+        },
+        hint: 'Mirror each basis vector in the vertical axis: $\\mathbf e_1$ flips to the other side, $\\mathbf e_2$ lies on the axis.',
+        solution: { values: { r1: ['-1', '0'], r2: ['0', '1'] }, note: 'The mirror sends $\\mathbf e_1 = (1, 0)$ to $(-1, 0)$ and leaves $\\mathbf e_2 = (0, 1)$ alone, so $A = \\begin{bmatrix} -1 & 0 \\\\ 0 & 1 \\end{bmatrix}$.' },
+        success: '**That\u2019s the reflection.** Its columns are the images of $\\mathbf e_1$ and $\\mathbf e_2$, and the square comes out mirror-reversed: the orientation flips.',
+      },
+    },
+
     // 7
     {
       id: 'fill-standard',

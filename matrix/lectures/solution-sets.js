@@ -161,6 +161,10 @@ function translateSpace(s, { x = 720, y = 290, size = 400, visible = false, shif
   return { sp, hom, pv, shiftL };
 }
 
+/** A matrix typed in a lab field ("1 2 | 3" rows on lines or split by ";") as rows of numbers (NaN if unreadable). */
+const labMatrix = (text, h) =>
+  String(text ?? '').trim().split(/\s*(?:\n|;)\s*/).map((row) => row.replace(/\|/g, ' ').trim().split(/[\s,]+/).filter(Boolean).map((x) => h.num(x)));
+
 // ---------------------------------------------------------------- the lecture
 
 export default {
@@ -432,6 +436,42 @@ export default {
           do: (s, o) => o.uniq.fadeIn(),
         },
       ],
+    },
+
+    // lab
+    {
+      id: 'lab-shift',
+      kind: 'lab',
+      title: 'Shifting the solutions in the lab',
+      say: 'The row reducer from the lab writes the solutions in parametric form, so you can see the particular solution and the homogeneous part side by side.',
+      prompt: 'The lab\u2019s **row reducer** writes the solutions of $A\\mathbf x = \\mathbf b$ in parametric form $\\mathbf p + x_3\\mathbf v$ and draws the three planes. Here it is on this lecture\u2019s system.',
+      tool: 'rref',
+      hide: ['presets', 'notes', 'rows', 'cols', 'aug', 'stop', 'inv'],
+      example: {
+        values: { M: '1 2 -3 1\n2 5 -4 4\n1 3 -1 3', rows: 3, cols: 4, aug: true, stop: 'rref', inv: false },
+        steps: [
+          { note: 'Column 3 has no pivot, so $x_3$ is free and the solutions are $\\mathbf p + x_3\\mathbf v$ with $\\mathbf p = (-3, 2, 0)$ and $\\mathbf v = (7, -2, 1)$: a line of solutions, drawn in orange where the three planes meet.' },
+          { note: 'Now $\\mathbf b = \\mathbf 0$, same $A$. The direction $\\mathbf v = (7, -2, 1)$ is the same, but $\\mathbf p$ is gone: the line now passes through the origin. Theorem 6 says the first line was this one, shifted by $\\mathbf p$.', values: { M: '1 2 -3 0\n2 5 -4 0\n1 3 -1 0' } },
+        ],
+      },
+      task: {
+        prompt: 'Theorem 6 needs $A\\mathbf x = \\mathbf b$ to be **consistent**. Keep $A$ (the first three columns) and choose a right-hand side $\\mathbf b$ for which there is no solution at all.',
+        start: { values: { M: '1 2 -3 1\n2 5 -4 4\n1 3 -1 3' } },
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (typeof r.rank !== 'number') return false;
+          const M = labMatrix(snap.values.M, h);
+          const A = [[1, 2, -3], [2, 5, -4], [1, 3, -1]];
+          if (M.length !== 3 || M.some((row) => row.length !== 4)) return 'Keep three rows of four numbers: $A$ in the first three columns, $\\mathbf b$ last.';
+          if (A.some((row, i) => row.some((x, j) => M[i][j] !== x))) return 'Keep $A$ as it is; change only the last column, $\\mathbf b$.';
+          if (r.solutionKind !== 'none') return 'Still consistent: the solutions are again a line parallel to $\\mathbf v = (7, -2, 1)$. Keep changing $\\mathbf b$.';
+          return true;
+        },
+        hint: 'Change just one entry of $\\mathbf b$, say $b_3$, and watch the last row of the reduced matrix.',
+        solution: { values: { M: '1 2 -3 1\n2 5 -4 4\n1 3 -1 0' }, note: 'Row reduction turns row 3 into $[0\\ 0\\ 0 \\mid b_3 - b_2 + b_1]$, so the system is consistent only when $b_3 = b_2 - b_1$. With $\\mathbf b = (1, 4, 0)$ that fails: $0 \\ne 3$.' },
+        success: '**No solution, so nothing to shift.** The homogeneous line is still there, but there is no particular $\\mathbf p$ to slide it to: Theorem 6 only describes consistent systems.',
+      },
     },
 
     // 7

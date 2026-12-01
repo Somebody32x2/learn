@@ -477,6 +477,40 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-compass',
+      kind: 'lab',
+      title: 'Turning the direction in the lab',
+      say: 'Here is the surface explorer from the lab, on the contour map. Turn the direction and watch the slope run around the circle of slopes.',
+      prompt: 'The lab\u2019s **surface explorer** computes $D_{\\hat u} f = \\nabla f \\cdot \\hat u$ for any direction $\\theta$ you choose: turn $\\hat u$ and watch the slope trace the circle from the board.',
+      tool: 'surface',
+      hide: ['presets', 'f', 'X', 'Y', 'x0', 'y0', 'tangent', 'crit'],
+      example: {
+        values: { f: 'x^2 y + 3y', X: ['0', '4'], Y: ['-3', '1'], x0: 2, y0: -1, theta: 307, view: 'contour', dir: true, tangent: false, crit: false },
+        steps: [
+          { note: 'At $(2, -1)$, $\\nabla f = \\langle -4, 7\\rangle$. With $\\theta = 307^\\circ$, $\\hat u$ is about the direction of $\\langle 3, -4\\rangle$, and $D_{\\hat u} f \\approx -8$: downhill.' },
+          { note: 'Turn $\\hat u$ to $\\theta = 120^\\circ$, almost along $\\nabla f$: the slope is nearly its largest, $|\\nabla f| = \\sqrt{65} \\approx 8.06$.', values: { theta: 120 } },
+        ],
+      },
+      task: {
+        prompt: 'Turn $\\hat u$ (the $\\theta$ slider) until the slope $D_{\\hat u} f$ is $0$.',
+        start: { values: { theta: 120 } },
+        check(snap, h) {
+          const r = snap.results;
+          const v = snap.values;
+          if (r.error) return r.error;
+          if (typeof r.dirDeriv !== 'number') return false;
+          if (!h.sameExpr(v.f, 'x^2 y + 3y', ['x', 'y']) || !h.near(r.x0, 2, 1e-3) || !h.near(r.y0, -1, 1e-3)) return 'Keep $f = x^2 y + 3y$ at the point $(2, -1)$.';
+          if (Math.abs(r.dirDeriv) < 0.15) return true;
+          return `The slope is $${r.dirDeriv.toFixed(2)}$ at $\\theta = ${Math.round(r.theta)}^\\circ$. ${r.dirDeriv > 0 ? 'Still uphill' : 'Downhill'}: keep turning.`;
+        },
+        hint: 'The slope is $|\\nabla f|\\cos\\varphi$: it is zero when $\\hat u$ is perpendicular to $\\nabla f$, about $90^\\circ$ away from $120^\\circ$.',
+        solution: { values: { theta: 30 }, note: 'At $\\theta = 30^\\circ$ (or $210^\\circ$), $\\hat u$ is perpendicular to $\\nabla f = \\langle -4, 7\\rangle$ (which points at about $119.7^\\circ$), so $D_{\\hat u} f \\approx 0$.' },
+        success: '**Slope zero.** $\\hat u$ is perpendicular to $\\nabla f = \\langle -4, 7\\rangle$, so it runs along the level curve: on the map it is tangent to the contour through the point.',
+      },
+    },
+
     // 4
     {
       id: 'try-du',

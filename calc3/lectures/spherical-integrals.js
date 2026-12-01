@@ -465,6 +465,42 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-spherical',
+      kind: 'lab',
+      title: 'Spherical integrals in the lab',
+      say: 'The integrals calculator does spherical coordinates too. Look at the cone, then cut it out of a ball yourself.',
+      prompt: 'The lab\u2019s **integrals calculator** in spherical mode: bounds for $\\theta$, $\\varphi$ and $\\rho$, the factor $\\rho^2\\sin\\varphi$ put in for you, and the solid drawn in space.',
+      tool: 'integrals',
+      hide: ['presets', 'notes', 'sys', 'riemann', 'n', 'strip'],
+      example: {
+        values: { sys: 'sph', f: '1', sp_o: ['0', '2pi'], sp_m: ['0', 'pi/4'], sp_i: ['0', '1'], element: true },
+        steps: [
+          { note: 'The ice-cream cone from the slide: the cone is $\\varphi = \\frac{\\pi}{4}$, the sphere is $\\rho = 1$, and every bound is a constant. Volume $\\frac{\\pi(2 - \\sqrt2)}{3} \\approx 0.6134$.' },
+          { note: 'Under the bigger sphere, $\\rho$ runs to $2\\sqrt2$: the volume grows by the factor $(2\\sqrt2)^3$, to $\\frac{32\\pi(\\sqrt2 - 1)}{3} \\approx 13.88$.', values: { sp_i: ['0', '2sqrt(2)'] } },
+        ],
+      },
+      task: {
+        prompt: 'Now the ball $\\rho \\le 2$ with the ice-cream cone $\\varphi \\le \\frac{\\pi}{4}$ **cut out**. Change the bounds to find its volume.',
+        start: { values: { f: '1', sp_o: ['0', '2pi'], sp_m: ['0', 'pi/4'], sp_i: ['0', '2'] } },
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (typeof r.value !== 'number') return false;
+          if (!h.sameExpr(snap.values.f, '1', ['x', 'y', 'z'])) return 'Keep $f = 1$, so the integral is the volume.';
+          const ball = (32 * Math.PI) / 3;
+          const cone = (16 * Math.PI / 3) * (1 - Math.SQRT1_2);
+          if (h.near(r.value, cone, 1e-4)) return 'That\u2019s the cone itself. You want everything else in the ball.';
+          if (h.near(r.value, ball, 1e-4)) return 'That\u2019s the whole ball, $\\frac{32\\pi}{3}$: the cone is still in it.';
+          return h.near(r.value, ball - cone, 1e-4) || `The value is $${r.value.toFixed(4)}$. Keep $\\rho$ from $0$ to $2$ and $\\theta$ all the way around; what range of $\\varphi$ is outside the cone?`;
+        },
+        hint: 'Outside the cone means $\\varphi$ starts at $\\frac{\\pi}{4}$; it ends at the bottom of the ball, the negative $z$-axis.',
+        solution: { values: { sp_m: ['pi/4', 'pi'], sp_i: ['0', '2'] }, note: '$\\frac{\\pi}{4} \\le \\varphi \\le \\pi$: $\\;2\\pi \\cdot \\big(\\cos\\frac{\\pi}{4} - \\cos\\pi\\big) \\cdot \\frac{8}{3} = \\frac{16\\pi}{3}\\big(1 + \\frac{\\sqrt2}{2}\\big) \\approx 28.60$.' },
+        success: '**About $28.60$**, the ball\u2019s $\\frac{32\\pi}{3}$ minus the cone. In spherical coordinates the cut is just a different $\\varphi$-range, and the bounds stay constants.',
+      },
+    },
+
     // 6
     {
       id: 'fill-sph-int',

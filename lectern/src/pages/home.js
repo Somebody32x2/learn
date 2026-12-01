@@ -8,7 +8,7 @@
  *
  * Progress per lecture comes from `pos:<lecture>` ({ beat, step, furthest, done, total, seen }, written by the
  * player; `seen` = beats actually played or answered, older entries without it fall back to `furthest`) and the
- * practice entries (`q:<lecture>/…` ok, `wo:<lecture>/…` solved now or ever). The bank badge counts
+ * practice entries (`q:<lecture>/…` ok, `lab:<lecture>/…` ok, `wo:<lecture>/…` solved now or ever). The bank badge counts
  * `bankItems(store)` from pages/bank.js, the same list the bank page shows.
  */
 import { el } from '../core/dom.js';
@@ -27,6 +27,7 @@ function progressOf(store, entry) {
   const pos = store.get(`pos:${entry.id}`);
   const solved =
     store.entries(`q:${entry.id}/`).filter(([, v]) => v?.ok).length +
+    store.entries(`lab:${entry.id}/`).filter(([, v]) => v?.ok).length +
     store.entries(`wo:${entry.id}/`).filter(([, v]) => v?.status === 'solved' || v?.everSolved).length;
   if (!pos) return { status: 'new', frac: 0, pos: null, solved };
   if (pos.done) return { status: 'done', frac: 1, pos, solved };

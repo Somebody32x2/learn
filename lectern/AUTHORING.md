@@ -151,6 +151,24 @@ If it is wrong, add a respelling to `LEX` or a phoneme fix to `PHONEME_FIXES` (R
   A written answer that isn't a proof (an integral setup, a sketch description) is `{ type: 'proof', noun: 'setup' }`:
   the card then says "Your setup" / "Compare with a model setup"; give it a `rubric` like a proof.
 - **explain**: exactly one per lecture near the end; `points` are the 3–5 ideas a good answer contains.
+- **lab** (a lab calculator in the lecture; full shape in CONTRACT.md, a working one is `kit-lab-flux` in
+  `src/interlude/samples.js`, shown on `#/kit`):
+  1. Pick the tool and open it at `/lab/#/t/<tool>`. Set it up the way the example should look and copy what the
+     fields say into `example.values`, keyed by the field names in the tool's source (`form.vector('F', …)`; its
+     presets show the shape): raw text, `{ F: ['x', 'y', 'z'], U: ['0', 'pi'], flip: false }`; sliders go in `params`.
+  2. `example.steps`: 1–3 short notes that read the picture and the headline result ("every arrow points out, so
+     … $32\pi$"); a step's `values` change only what that step is about (flip one toggle, swap the field).
+  3. `task.prompt`: one concrete instruction with the target number ("change the field, not the surface, so the
+     flux is $12\pi$"). `start` sets up the task; `hide` the fields that would let the learner dodge it.
+  4. `check(snap, h)`: read the tool's published results (the `Published:` list in the tool's header comment) and
+     guard the rules first, each with a sentence that says what to fix (`if (!h.near(snap.params.R, 2)) return
+     'Keep the radius at $R = 2$.'`); return `true` when it is right. Never throw on missing results (`if
+     (typeof r.flux !== 'number') return false`). Compare numbers with `h.near` (relative 1e-6; pass a looser `tol`
+     for numerically integrated results, e.g. `1e-4`) and typed expressions with `h.sameExpr`.
+  5. `hint` one sentence; `solution.values` the smallest change that solves it, with a `note` that explains it;
+     `success` says why it worked, not just "correct".
+  Open the beat in the lecture and check: example steps, a wrong edit shows your "not yet" text, the right edit
+  solves it, Show me loads the solution, a reload keeps the learner's values.
 - **Calculus answers** (typed expressions; specs in the `core/answer.js` header and CONTRACT.md): use
   `{ type: 'expr', value, vars }`, `number` with an exact value (`'3pi/2'`), `vector` with `vars` (⟨ ⟩ cells),
   `point`, `points`, `equation`, `line`, `matrix` with `vars`. Grading is numeric at seeded points, so any equal

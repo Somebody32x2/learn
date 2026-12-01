@@ -25,7 +25,9 @@
  *
  * Saves `pos:<lecture>` { beat, step, furthest, done } on every step (plus `total` = beat count and `title` = the
  * beat title, for the course home). Dispatches window 'narration' (via the narrator) on play, pause and gate;
- * pauses on 'learn:pause-narration'. Interludes gate: narration stops after their `say` until Continue.
+ * pauses on 'learn:pause-narration'. Interludes gate: narration stops after their `say` until Continue. A lab
+ * exercise with a task, and a private explain-back checkpoint, hold Continue (and stepping on) until `ready`
+ * (`p.locked`); a lab exercise's Skip still goes on.
  */
 import { el, frame, reducedMotion, replay } from '../core/dom.js';
 import { Stage } from '../core/stage.js';
@@ -33,7 +35,7 @@ import { inlineMath } from '../core/mobject.js';
 import { renderInterlude } from '../interlude/index.js';
 import { bankItems } from '../pages/bank.js';
 import { Narrator, captionText } from './narrator.js';
-import { Controls, icon, KIND_LABEL, LOCK_HINT, isInterlude } from './controls.js';
+import { Controls, icon, KIND_LABEL, lockHint, isInterlude } from './controls.js';
 import { tutorThread, tutorIcon } from '../tutor/thread.js';
 
 const FADE_MS = 320;
@@ -378,19 +380,21 @@ export class LecturePlayer {
     }
     const cont = el('button', { class: 'lx-btn ghost lx-go-on', type: 'button', html: `<span>${this.b + 1 >= this.len ? 'Finish' : 'Continue'}</span>${icon.arrow}` });
     cont.addEventListener('click', (e) => this.continue({ keyboard: e.detail === 0 }));
-    const skippable = beat.kind === 'try' || beat.kind === 'blanks' || beat.kind === 'workout';
+    const skippable = beat.kind === 'try' || beat.kind === 'blanks' || beat.kind === 'workout' || (beat.kind === 'lab' && Boolean(beat.task));
     const skip = skippable
       ? el('button', { class: 'lx-btn quiet lx-skip', type: 'button', text: beat.kind === 'workout' ? 'Bank it, go on' : 'Skip' })
       : null;
     skip?.addEventListener('click', (e) => this.skip({ keyboard: e.detail === 0 }));
     // Private mode: an explain-back checkpoint is passed with the tutor (or deferred with "remind me later")
-    // before the lecture goes on; `ready` resolving unlocks it.
+    // before the lecture goes on; `ready` resolving unlocks it. A lab exercise holds Continue until it is solved
+    // or shown (Skip goes on without it), without the checkpoint's warning colour.
     const lock = beat.kind === 'explain' && Boolean(this.bridge) && Boolean(rendered);
+    const hold = lock || (beat.kind === 'lab' && Boolean(beat.task) && Boolean(rendered));
     const note = el('span', {
       class: 'lx-gate-note',
-      text: lock ? LOCK_HINT : beat.kind === 'workout' ? 'Skipped problems wait in the bank.' : 'The lecture waits for you.',
+      text: hold ? lockHint(beat) : beat.kind === 'workout' ? 'Skipped problems wait in the bank.' : 'The lecture waits for you.',
     });
-    if (lock) {
+    if (hold) {
       cont.disabled = true;
       cont.setAttribute('aria-describedby', (note.id = `lx-gate-note-${epoch}`));
     }
@@ -402,10 +406,14 @@ export class LecturePlayer {
     return node;
   }
 
-  /** On a private explain-back checkpoint that has not been passed (or deferred): the lecture may not go on. */
+  /**
+   * Held at an interlude that has not been passed: a private explain-back checkpoint (or deferred), or a lab
+   * exercise with a task (its Skip still goes on). The lecture may not step on.
+   */
   get locked() {
     const beat = this.beats?.[this.b];
-    return this.mode === 'interlude' && beat?.kind === 'explain' && Boolean(this.bridge) && !this.ready;
+    if (this.mode !== 'interlude' || this.ready || !beat) return false;
+    return (beat.kind === 'explain' && Boolean(this.bridge)) || (beat.kind === 'lab' && Boolean(beat.task));
   }
 
   markReady() {
@@ -456,11 +464,11 @@ export class LecturePlayer {
 
   endCard() {
     const banked = bankItems(this.store, this.course).filter((item) => item.lecture === this.id).length;
-    const practice = this.beats.filter((beat) => beat.kind === 'try' || beat.kind === 'blanks' || beat.kind === 'workout');
+    const practice = this.beats.filter((beat) => beat.kind === 'try' || beat.kind === 'blanks' || beat.kind === 'workout' || (beat.kind === 'lab' && beat.task));
     const answered = practice.filter((beat) => {
       const key = `${this.id}/${beat.id}`;
       const wo = this.store.get(`wo:${key}`);
-      return this.store.get(`q:${key}`)?.ok || wo?.status === 'solved' || wo?.everSolved;
+      return this.store.get(`q:${key}`)?.ok || this.store.get(`lab:${key}`)?.ok || wo?.status === 'solved' || wo?.everSolved;
     }).length;
     const goals = this.lecture.goals ?? [];
     const again = el('button', { class: 'lx-btn quiet', type: 'button', text: 'Watch again' });
@@ -725,10 +733,10 @@ export class LecturePlayer {
     else this.pause();
   }
 
-  /** Past an interlude: on to the next beat, playing. */
-  async continue({ keyboard = false } = {}) {
+  /** Past an interlude: on to the next beat, playing. `skip` goes on past a held lab exercise (not a checkpoint). */
+  async continue({ keyboard = false, skip = false } = {}) {
     if (this.mode !== 'interlude') return this.play({ keyboard });
-    if (this.locked) return this.controls.announce(LOCK_HINT);
+    if (this.locked && !(skip && this.beats[this.b]?.kind === 'lab')) return this.controls.announce(lockHint(this.beats[this.b]));
     this.markSeen(this.b); // moving on past it on purpose (answered or skipped) counts as having seen it
     this.narrator.unlock();
     this.playing = true;
@@ -744,7 +752,7 @@ export class LecturePlayer {
       const status = this.store.get(key)?.status;
       if (status !== 'solved' && status !== 'revealed') this.store.put(key, { status: 'banked', bankedAt: Date.now() });
     }
-    return this.continue({ keyboard });
+    return this.continue({ keyboard, skip: true });
   }
 
   // ---------- seeking ----------
@@ -776,7 +784,7 @@ export class LecturePlayer {
     if (this.mode === 'end') return dir < 0 ? this.seekTo(this.len - 1, this.lastN(this.len - 1), { animate }) : undefined;
     if (this.mode === 'interlude') {
       if (dir > 0) {
-        if (this.locked) return this.controls.announce(LOCK_HINT);
+        if (this.locked) return this.controls.announce(lockHint(this.beats[this.b]));
         return this.gated || this.playing ? this.continue({ keyboard }) : this.seekTo(this.b + 1, 0, { animate });
       }
       return this.b > 0 ? this.seekTo(this.b - 1, this.lastN(this.b - 1), { animate }) : this.seekTo(-1, 0, { animate });
@@ -798,7 +806,7 @@ export class LecturePlayer {
 
   beat(dir, { keyboard = false } = {}) {
     if (!this.mounted) return;
-    if (dir > 0 && this.locked) return this.controls.announce(LOCK_HINT);
+    if (dir > 0 && this.locked) return this.controls.announce(lockHint(this.beats[this.b]));
     const from = this.mode === 'title' ? -1 : this.mode === 'end' ? this.len : this.b;
     const b = Math.max(-1, Math.min(this.len - 1, from + dir));
     if (b === this.b && this.mode !== 'end') return;

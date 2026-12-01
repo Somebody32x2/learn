@@ -448,6 +448,42 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-rotscale',
+      kind: 'lab',
+      title: 'Rotation–scaling in the lab',
+      say: 'Here is the linear map explorer from the lab. For a matrix with complex eigenvalues it reports $a \\pm bi${a plus or minus b i}, and you can read off the turn and the stretch. Then you build one to order.',
+      prompt: 'The lab\u2019s **linear map explorer** finds complex eigenvalues $\\lambda = a \\pm bi$ too, and **Play** shows what one application of $C$ does to the plane: a turn by $\\varphi$ and a stretch by $r = |\\lambda|$.',
+      tool: 'linmap',
+      hide: ['presets', 'notes', 'eig'],
+      example: {
+        values: { r1: ['0', '-1/2'], r2: ['1/2', '0'], square: true, eig: false, circle: false },
+        steps: [
+          { note: 'Here $a = 0$ and $b = \\tfrac12$: $\\lambda = \\pm\\tfrac12 i$, the point $(0, \\tfrac12)$, at angle $\\varphi = 90^\\circ$ and distance $r = \\tfrac12$. Press **Play**: a quarter turn, and every length halves.' },
+          { note: 'With the unit circle shown: it becomes a circle of radius $\\tfrac12$, since a rotation–scaling matrix stretches every direction by the same $r$. Applied again and again, points spiral in, because $r < 1$.', values: { circle: true } },
+        ],
+      },
+      task: {
+        prompt: 'Type a matrix $\\begin{bmatrix} a & -b \\\\ b & a \\end{bmatrix}$ that **turns by $60^\\circ$** counterclockwise and **doubles** every length.',
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          const A = r.matrix;
+          if (!Array.isArray(A)) return false;
+          if (!h.near(A[0][0], A[1][1], 1e-9) || !h.near(A[0][1], -A[1][0], 1e-9)) return 'Keep the shape $\\begin{bmatrix} a & -b \\\\ b & a \\end{bmatrix}$: equal diagonal entries, and $a_{12} = -a_{21}$.';
+          const [a, b] = [A[0][0], A[1][0]];
+          const rr = Math.hypot(a, b);
+          const deg = (Math.atan2(b, a) * 180) / Math.PI;
+          if (h.near(rr, 2, 1e-6) && h.near(deg, 60, 1e-6)) return true;
+          return `Now $(a, b) = (${+a.toFixed(4)}, ${+b.toFixed(4)})$: $r \\approx ${+rr.toFixed(4)}$ and $\\varphi \\approx ${+deg.toFixed(2)}^\\circ$. You want $r = 2$ and $\\varphi = 60^\\circ$.`;
+        },
+        hint: '$(a, b)$ is the point at distance $r$ and angle $\\varphi$: $a = r\\cos\\varphi$ and $b = r\\sin\\varphi$. Entries like "sqrt(3)" are fine.',
+        solution: { values: { r1: ['1', '-sqrt(3)'], r2: ['sqrt(3)', '1'] }, note: '$a = 2\\cos 60^\\circ = 1$ and $b = 2\\sin 60^\\circ = \\sqrt3$, so $C = \\begin{bmatrix} 1 & -\\sqrt3 \\\\ \\sqrt3 & 1 \\end{bmatrix}$ and $\\lambda = 1 \\pm \\sqrt3\\, i$, with $|\\lambda| = 2$.' },
+        success: '**A $60^\\circ$ turn and a doubling.** $\\lambda = 1 \\pm \\sqrt3\\,i$ sits at angle $60^\\circ$ and distance $2$: the angle of $\\lambda$ is the turn and its size is the stretch, so repeated, points spiral out.',
+      },
+    },
+
     // 3
     {
       id: 'worked-complex',

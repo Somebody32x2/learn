@@ -394,6 +394,40 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-tangent-plane',
+      kind: 'lab',
+      title: 'Tangent planes in the lab',
+      say: 'Here is the surface explorer from the lab. It draws the tangent plane at any point you pick; zoom in and the surface flattens out to it.',
+      prompt: 'The lab\u2019s **surface explorer** draws $z = f(x, y)$ with its tangent plane $z = f(a, b) + f_x(a, b)(x - a) + f_y(a, b)(y - b)$ at a point you slide around: the linearization from the board, live.',
+      tool: 'surface',
+      hide: ['presets', 'dir', 'theta', 'crit'],
+      example: {
+        values: { f: 'x^2 y', X: ['0', '4'], Y: ['1', '5'], x0: 2, y0: 3, view: '3d', tangent: true, dir: false, crit: false },
+        steps: [
+          { note: 'At $(2, 3)$: $f = 12$, $f_x = 2xy = 12$, $f_y = x^2 = 4$, so the plane is $z = 12 + 12(x - 2) + 4(y - 3)$. Read it in the tangent plane row.' },
+          { note: 'Zoom the window in to $[1.8, 2.2] \\times [2.8, 3.2]$: the surface and the plane can hardly be told apart. That is why $L(2.05, 2.97) \\approx 12.48$ is so close.', values: { X: ['1.8', '2.2'], Y: ['2.8', '3.2'] } },
+        ],
+      },
+      task: {
+        prompt: 'On the same surface $f = x^2 y$, slide $(x_0, y_0)$ to the point whose tangent plane is $z = 4x + 4y - 8$.',
+        start: { values: { X: ['0', '3'], Y: ['0', '3'], x0: 1.5, y0: 1.5 } },
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (typeof r.fx !== 'number') return false;
+          if (!h.sameExpr(snap.values.f, 'x^2 y', ['x', 'y'])) return 'Keep $f = x^2 y$.';
+          if (!h.near(r.fx, 4, 1e-3) || !h.near(r.fy, 4, 1e-3)) return `Here the slopes are $f_x = ${r.fx.toFixed(2)}$ and $f_y = ${r.fy.toFixed(2)}$; the plane $z = 4x + 4y - 8$ needs both to be $4$.`;
+          const c = r.f - r.fx * r.x0 - r.fy * r.y0;
+          return h.near(c, -8, 1e-3) ? true : `The slopes match, but this plane is $z = 4x + 4y ${c >= 0 ? '+' : '-'} ${Math.abs(c).toFixed(2)}$: try another point with the same slopes.`;
+        },
+        hint: 'The coefficients of $x$ and $y$ are $f_x$ and $f_y$: solve $2xy = 4$ and $x^2 = 4$.',
+        solution: { values: { x0: 2, y0: 1 }, note: 'At $(2, 1)$: $f = 4$, $f_x = 4$, $f_y = 4$, so $z = 4 + 4(x - 2) + 4(y - 1) = 4x + 4y - 8$. (At $(-2, -1)$ the slopes match too, but the plane is $z = 4x + 4y + 8$.)' },
+        success: '**$(2, 1)$.** The slopes of the tangent plane are the partial derivatives, and the constant term pins down which point it touches.',
+      },
+    },
+
     // 4
     {
       id: 'try-linear',

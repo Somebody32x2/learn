@@ -362,6 +362,42 @@ export default {
       ],
     },
 
+    // lab ----------------------------------------------------------------------------------------------
+    {
+      id: 'lab-bijection',
+      kind: 'lab',
+      title: 'One-to-one and onto, in the lab',
+      say: 'The relations calculator also checks functions between two sets: whether a rule is a function, one-to-one, onto, or both.',
+      prompt: 'The lab\u2019s **relations calculator** draws a rule $A \\to B$ as arrows and says whether it is a function, one-to-one, onto, or a bijection.',
+      tool: 'relations',
+      hide: ['presets', 'sets', 'how'],
+      example: {
+        values: { sets: 'two', how: 'rule', A: '1..7', B: '0..2', rule: 'y = x mod 3' },
+        steps: [
+          { note: '$x \\bmod 3$ from $\\{1, \\dots, 7\\}$ to $\\{0, 1, 2\\}$: every output gets an arrow, so it is onto, but $1$ and $4$ share an output, so it is not one-to-one.' },
+          { note: '$x^2$ from $\\{0, \\dots, 4\\}$ to $\\{0, \\dots, 16\\}$: no two arrows meet, so it is one-to-one, but most of $B$ is never hit: not onto.', values: { A: '0..4', B: '0..16', rule: 'y = x^2' } },
+        ],
+      },
+      task: {
+        prompt: 'From $\\{0, \\dots, 5\\}$ to itself, write a rule **other than $y = x$** that is a bijection. Try $y = kx \\bmod 6$: which $k$ work?',
+        start: { values: { A: '0..5', B: '0..5', rule: 'y = 2x mod 6' } },
+        check(snap) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          const flat = (t) => String(t ?? '').replace(/\s+/g, '');
+          if (flat(snap.values.A) !== '0..5' || flat(snap.values.B) !== '0..5') return 'Keep $A = B = \\{0, \\dots, 5\\}$.';
+          if (typeof r.function !== 'boolean') return false;
+          if (!r.function) return 'Not a function yet: every $x$ needs exactly one arrow out.';
+          if (!r.bijective) return r.injective ? 'One-to-one but not onto: some output is never hit.' : 'Not one-to-one: two inputs land on the same output, so some output is never hit.';
+          if (Array.isArray(r.functionPairs) && r.functionPairs.every(([x, y]) => String(x) === String(y))) return 'That is $y = x$ again, however it is written. Try another rule.';
+          return true;
+        },
+        hint: 'Watch $x = 0$ and $x = 3$: when do $0 \\cdot k$ and $3k$ land on the same residue mod 6? Avoid $k$ sharing a factor with 6.',
+        solution: { values: { rule: 'y = 5x mod 6' }, note: '$k = 5$: the outputs of $0, 1, 2, 3, 4, 5$ are $0, 5, 4, 3, 2, 1$, each hit once. Any $k$ sharing a factor with 6 collapses two inputs.' },
+        success: '**A bijection.** On a finite set to itself, one-to-one and onto come together: no collisions means every output is hit.',
+      },
+    },
+
     // 7 ------------------------------------------------------------------------------------------------
     {
       id: 'try-inj-surj',

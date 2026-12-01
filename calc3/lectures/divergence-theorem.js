@@ -410,6 +410,42 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-divergence',
+      kind: 'lab',
+      title: 'The divergence theorem in the lab',
+      say: 'The flux calculator checks the divergence theorem on closed surfaces. See it on the sphere, then build a surface with a flux we choose.',
+      prompt: 'The lab\u2019s **flux calculator**: for a closed surface it also works out $\\iiint_E \\nabla\\cdot\\vec F\\,dV$ over the solid inside (open the divergence theorem check), so you can compare it with the flux.',
+      tool: 'flux',
+      hide: ['ambient'],
+      example: {
+        values: { Phi: ['R sin u cos v', 'R sin u sin v', 'R cos u'], U: ['0', 'pi'], V: ['0', '2pi'], flip: false, F: ['x', 'y', 'z'] },
+        params: { R: 2 },
+        steps: [
+          { note: 'The sphere of radius $2$ in the radial field: $\\nabla\\cdot\\vec F = 3$, so the flux is $3$ times the volume, $3 \\cdot \\frac{32\\pi}{3} = 32\\pi$.' },
+          { note: '$\\vec F = \\langle x, y, -2z\\rangle$ has divergence $0$: nothing is made inside, so the flux out is $0$ even though the field crosses the sphere.', values: { F: ['x', 'y', '-2z'] } },
+        ],
+      },
+      task: {
+        prompt: 'Back to $\\vec F = \\langle x, y, z\\rangle$. Build a **closed** surface whose outward flux is $24\\pi \\approx 75.40$.',
+        start: { values: { F: ['x', 'y', 'z'], flip: false } },
+        check(snap, h) {
+          const r = snap.results;
+          const v = snap.values;
+          if (r.error) return r.error;
+          if (typeof r.flux !== 'number') return false;
+          if (!['x', 'y', 'z'].every((c, i) => h.sameExpr(v.F?.[i], c, ['x', 'y', 'z']))) return 'Keep the radial field $\\vec F = \\langle x, y, z\\rangle$ and change the surface.';
+          if (!r.closed) return 'The surface must be closed, with no edge, so it encloses a solid.';
+          if (h.near(r.flux, -24 * Math.PI, 0.01)) return 'That is the inward flux: flip the normal so it points out.';
+          return h.near(r.flux, 24 * Math.PI, 0.01) || `The flux is $${r.flux.toFixed(2)}$; you want $24\\pi \\approx 75.40$.`;
+        },
+        hint: '$\\nabla\\cdot\\vec F = 3$, so the flux is $3$ times the enclosed volume: you need a solid of volume $8\\pi$. The Ellipsoid preset has volume $\\frac43\\pi abc$.',
+        solution: { values: { Phi: ['a sin u cos v', 'b sin u sin v', 'c cos u'], U: ['0', 'pi'], V: ['0', '2pi'], flip: false }, params: { a: 3, b: 2, c: 1 }, note: 'The ellipsoid with $a = 3$, $b = 2$, $c = 1$ has volume $\\frac43\\pi \\cdot 6 = 8\\pi$, so the flux is $3 \\cdot 8\\pi = 24\\pi$.' },
+        success: '**$24\\pi$** from volume alone. With constant divergence the flux through any closed surface is that constant times the volume inside: no normals needed.',
+      },
+    },
+
     // 3
     {
       id: 'cube',

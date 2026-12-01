@@ -406,6 +406,42 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-stokes',
+      kind: 'lab',
+      title: "Stokes' theorem in the lab",
+      say: 'The flux calculator checks Stokes\' theorem on any surface you type. Keep the rim, change the surface, and watch the curl flux stay put.',
+      prompt: 'The lab\u2019s **flux calculator** works out both sides of Stokes\u2019 theorem for any surface: the circulation $\\oint_{\\partial S}\\vec F\\cdot d\\vec r$ around its boundary and the curl flux $\\iint_S \\operatorname{curl}\\vec F\\cdot d\\vec S$ (open the Stokes check).',
+      tool: 'flux',
+      hide: ['ambient', 'arrows'],
+      example: {
+        values: { Phi: ['u cos v', 'u sin v', '0'], U: ['0', '1'], V: ['0', '2pi'], flip: false, F: ['-y', 'x', '0'], boundary: true },
+        steps: [
+          { note: 'The flat unit disk in $\\vec F = \\langle -y, x, 0\\rangle$: $\\operatorname{curl}\\vec F = \\langle 0, 0, 2\\rangle$, so the curl flux is $2\\cdot\\pi = 2\\pi$, and the circulation around the rim is $2\\pi$ too.' },
+          { note: 'Balloon it into the upper hemisphere: twice the area, same rim, and still $2\\pi$.', values: { Phi: ['R sin u cos v', 'R sin u sin v', 'R cos u'], U: ['0', 'pi/2'] }, params: { R: 1 } },
+        ],
+      },
+      task: {
+        prompt: 'Build a **third surface** whose edge is the unit circle in the $xy$-plane, counterclockwise from above, and check that its curl flux is still $2\\pi$.',
+        check(snap, h) {
+          const r = snap.results;
+          const v = snap.values;
+          if (r.error) return r.error;
+          if (typeof r.curlFlux !== 'number' || typeof r.circulation !== 'number') return false;
+          if (!['-y', 'x', '0'].every((c, i) => h.sameExpr(v.F?.[i], c, ['x', 'y', 'z']))) return 'Keep the field $\\vec F = \\langle -y, x, 0\\rangle$ and change the surface.';
+          if (r.closed) return 'This surface is closed: it has no edge. Leave the unit circle open as its rim.';
+          if (h.near(r.circulation, -2 * Math.PI, 1e-3)) return 'The rim runs clockwise: flip the normal so it points up and the rim runs counterclockwise.';
+          if (!h.near(r.circulation, 2 * Math.PI, 1e-3)) return `The circulation around this edge is $${r.circulation.toFixed(3)}$, not $2\\pi$: the edge must be the unit circle $x^2 + y^2 = 1$, $z = 0$.`;
+          if (h.near(r.area, Math.PI, 1e-3) || h.near(r.area, 2 * Math.PI, 1e-3)) return 'That one we have seen. Try a new shape with the same rim: a cone, or a bowl below the plane.';
+          return h.near(r.curlFlux, 2 * Math.PI, 1e-3) || `The curl flux is $${r.curlFlux.toFixed(3)}$.`;
+        },
+        hint: 'Start from the disk $\\langle u\\cos v, u\\sin v, 0\\rangle$, $0 \\le u \\le 1$, and give it a height that is $0$ at $u = 1$: for example $z = 1 - u$ (a cone) or $z = u^2 - 1$ (a bowl).',
+        solution: { values: { Phi: ['u cos v', 'u sin v', '1 - u'], U: ['0', '1'], V: ['0', '2pi'], flip: false }, note: 'The cone $z = 1 - u$ has area $\\sqrt2\\,\\pi$ and the same rim, and its curl flux is $2\\pi$ again.' },
+        success: '**$2\\pi$ again.** The curl flux only depends on the rim (and its direction), so you may always swap in the easiest surface with the same boundary.',
+      },
+    },
+
     // 6
     {
       id: 'plane-cylinder',

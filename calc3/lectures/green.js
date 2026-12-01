@@ -567,6 +567,42 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-green',
+      kind: 'lab',
+      title: "Green's theorem in the lab",
+      say: 'Now areas from line integrals in the field plotter. See the circulation track the area, then pick a field that measures an ellipse.',
+      prompt: 'The lab\u2019s **vector field plotter** works out the circulation $\\oint_C \\vec F\\cdot d\\vec r$ around a closed curve and checks it against $\\iint_R (Q_x - P_y)\\,dA$ over the region inside.',
+      tool: 'field2d',
+      hide: ['presets', 'notes', 'r', 'T', 'px', 'py', 'motion', 'normals'],
+      example: {
+        values: { F: ['-y', 'x'], r: ['1.5 cos t', '1.5 sin t'], T: ['0', '2pi'], reverse: false, shade: 'curl' },
+        steps: [
+          { note: 'The rotation field has curl $2$ everywhere, so around the circle of radius $1.5$ the circulation is twice the area: $2 \\cdot 2.25\\pi = 4.5\\pi \\approx 14.14$.' },
+          { note: 'Reverse the direction of $C$: the circulation becomes $-4.5\\pi$. Green\u2019s theorem needs the counterclockwise direction.', values: { reverse: true } },
+        ],
+      },
+      task: {
+        prompt: 'The curve is now the ellipse $\\langle 2\\cos t, \\sin t\\rangle$, counterclockwise. Change $\\vec F$ so that the circulation **equals the enclosed area**, $\\pi \\cdot 2 \\cdot 1 = 2\\pi \\approx 6.283$.',
+        start: { values: { r: ['2cos t', 'sin t'], T: ['0', '2pi'], reverse: false, F: ['-y', 'x'] } },
+        check(snap, h) {
+          const r = snap.results;
+          const ellipse = h.sameExpr(snap.values.r?.[0], '2cos(t)', ['t']) && h.sameExpr(snap.values.r?.[1], 'sin(t)', ['t']);
+          if (r.error) return r.error;
+          if (typeof r.circulation !== 'number' || typeof r.area !== 'number') return false;
+          if (snap.values.reverse) return 'Turn the reverse off: Green\u2019s theorem goes counterclockwise.';
+          if (!ellipse) return 'Keep the ellipse and change the field.';
+          if (!h.near(r.circulation, r.area, 1e-4)) return `The circulation is $${r.circulation.toFixed(3)}$, the area is $${r.area.toFixed(3)}$. You need $Q_x - P_y = 1$.`;
+          if (typeof r.curlAtProbe !== 'number' || !h.near(r.curlAtProbe, 1, 1e-4)) return 'That works for this ellipse, but the trick needs $Q_x - P_y = 1$ everywhere, so that it works for every region.';
+          return true;
+        },
+        hint: 'The rotation field has $Q_x - P_y = 2$, twice too much.',
+        solution: { values: { F: ['-y/2', 'x/2'] }, note: '$\\vec F = \\frac12\\langle -y, x\\rangle$ has $Q_x - P_y = \\frac12 + \\frac12 = 1$, so the circulation is $\\iint_R 1\\,dA = \\pi ab = 2\\pi$. ($\\langle 0, x\\rangle$ or $\\langle -y, 0\\rangle$ work too.)' },
+        success: '**Circulation $=$ area.** Any field with $Q_x - P_y = 1$ turns Green\u2019s theorem into an area formula: $A = \\oint_C x\\,dy = \\oint_C -y\\,dx$.',
+      },
+    },
+
     // 7
     {
       id: 'fill-green',

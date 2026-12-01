@@ -710,6 +710,44 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-ds',
+      kind: 'lab',
+      title: 'Mass of a wire in the lab',
+      say: 'Here is the line integral calculator from the lab. Watch it add up $f\\,ds${f d s} along a curve, then find the mass of a wire yourself.',
+      prompt: 'The lab\u2019s **line integral calculator** computes $\\int_C f\\,ds$ for any curve you type: the same recipe as on the board, $f(\\vec r(t))$ times the speed $|\\vec r\\,\'(t)|$, integrated over $t$.',
+      tool: 'line-integral',
+      hide: ['presets', 'notes', 'dim', 'r3', 'Fmode', 'F2', 'F3', 'phi2', 'phi3', 'f3', 'segment', 'levels', 'field'],
+      example: {
+        values: { dim: '2', Fmode: 'field', r2: ['2cos t', '2sin t'], T: ['0', 'pi/2'], f2: 'x', segment: false },
+        steps: [
+          { note: 'The quarter circle of radius $2$: the speed is $|\\vec r\\,\'| = 2$, so the arc length is $\\int_0^{\\pi/2} 2\\,dt = \\pi$.' },
+          { note: 'With $f = x$, each bit of length is weighted by its $x$: $\\int_C x\\,ds = \\int_0^{\\pi/2} 2\\cos t \\cdot 2\\,dt = 4$. Read it off the $\\int_C f\\,ds$ row.' },
+          { note: 'Run the same quarter circle the other way, $\\vec r(t) = \\langle 2\\sin t, 2\\cos t\\rangle$: $\\int_C x\\,ds$ is still $4$. Direction doesn\u2019t matter for $ds$.', values: { r2: ['2sin t', '2cos t'] } },
+        ],
+      },
+      task: {
+        prompt: 'A wire lies along $y = x^2$ from $(0, 0)$ to $(1, 1)$, with density $\\delta(x, y) = x$. Type a parametrization, its $t$-range and the density, and find the wire\u2019s mass.',
+        check(snap, h) {
+          const r = snap.results;
+          const v = snap.values;
+          if (r.error) return r.error;
+          if (typeof r.scalarIntegral !== 'number') return false;
+          if (!h.sameExpr(v.f2, 'x', ['x', 'y'])) return 'Set $f$ to the density, $x$.';
+          const [x, y] = v.r2 ?? [];
+          if (!h.sameExpr(y, `(${x})^2`, ['t'])) return 'The curve must stay on $y = x^2$: make $y(t)$ the square of $x(t)$ (for example $x = t$, $y = t^2$).';
+          const ends = [r.start, r.end].map((p) => `${Math.round(p[0] * 1e4) / 1e4},${Math.round(p[1] * 1e4) / 1e4}`).sort().join(' ');
+          if (ends !== '0,0 1,1') return 'Run $t$ so the curve goes from $(0, 0)$ to $(1, 1)$.';
+          if (!h.near(r.arcLength, (Math.sqrt(5) / 2 + Math.asinh(2) / 4), 1e-3)) return 'Cover the arc exactly once: the length should be about $1.479$.';
+          return h.near(r.scalarIntegral, (5 * Math.sqrt(5) - 1) / 12, 1e-4) ? true : `The integral is $${r.scalarIntegral.toFixed(4)}$; check the parametrization and density.`;
+        },
+        hint: 'Let $x = t$, so $y = t^2$ and $t$ runs from $0$ to $1$.',
+        solution: { values: { r2: ['t', 't^2'], T: ['0', '1'], f2: 'x' }, note: 'With $\\vec r(t) = \\langle t, t^2\\rangle$ the speed is $\\sqrt{1 + 4t^2}$, so the mass is $\\int_0^1 t\\sqrt{1 + 4t^2}\\,dt = \\frac{5\\sqrt5 - 1}{12} \\approx 0.848$.' },
+        success: '**That\u2019s the mass, $\\frac{5\\sqrt5 - 1}{12}$.** Any parametrization of the same arc, in either direction, gives the same $\\int_C f\\,ds$.',
+      },
+    },
+
     // 13
     {
       id: 'mistake-ds',

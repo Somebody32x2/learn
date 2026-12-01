@@ -374,6 +374,45 @@ export default {
       ],
     },
 
+    // lab ----------------------------------------------------------------------------------------------
+    {
+      id: 'lab-inverse',
+      kind: 'lab',
+      title: 'Flip the arrows: an inverse in the lab',
+      say: 'In the relations calculator a bijection is a set of arrows. Its inverse is the same arrows, flipped.',
+      prompt: 'The lab\u2019s **relations calculator** draws a function as arrows; a bijection of a set to itself shows up as cycles. Its inverse is the same picture with every arrow reversed.',
+      tool: 'relations',
+      hide: ['presets', 'sets', 'view'],
+      example: {
+        values: { sets: 'one', how: 'rule', A: '0..6', rule: 'y = 2x mod 7', view: 'R' },
+        steps: [
+          { note: '$f(x) = 2x \\bmod 7$ on $\\{0, \\dots, 6\\}$ is a bijection: $0$ is fixed and the rest form the cycles $1 \\to 2 \\to 4 \\to 1$ and $3 \\to 6 \\to 5 \\to 3$.' },
+        ],
+      },
+      task: {
+        prompt: 'Type a rule for $f^{-1}$, or switch to a list of pairs (the tool lists the arrows of $f$) and flip them.',
+        start: { values: { how: 'rule', A: '0..6', rule: 'y = 2x mod 7' } },
+        check(snap) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (String(snap.values.A ?? '').replace(/\s+/g, '') !== '0..6') return 'Keep $A = \\{0, \\dots, 6\\}$.';
+          if (!Array.isArray(r.pairs)) return false;
+          const got = new Set(r.pairs.map(([x, y]) => `${x},${y}`));
+          const f = [0, 1, 2, 3, 4, 5, 6].map((x) => [x, (2 * x) % 7]);
+          const want = new Set(f.map(([x, y]) => `${y},${x}`));
+          const same = (s) => s.size === got.size && [...s].every((p) => got.has(p));
+          if (same(want)) return true;
+          if (same(new Set(f.map(([x, y]) => `${x},${y}`)))) return 'These are still the arrows of $f$: reverse every one.';
+          const wrong = [...got].filter((p) => !want.has(p));
+          if (wrong.length) return `$(${wrong[0].replace(',', ', ')})$ is not an arrow of $f^{-1}$: is $(${wrong[0].split(',').reverse().join(', ')})$ an arrow of $f$?`;
+          return `${want.size - got.size} arrow${want.size - got.size === 1 ? '' : 's'} still missing.`;
+        },
+        hint: '$f(a) = b$ exactly when $f^{-1}(b) = a$. As a rule: which $k$ has $2k \\equiv 1 \\pmod 7$?',
+        solution: { values: { how: 'rule', rule: 'y = 4x mod 7' }, note: '$f^{-1}(y) = 4y \\bmod 7$, since $2 \\cdot 4 = 8 \\equiv 1 \\pmod 7$. Its arrows are those of $f$ reversed: $(2,1), (4,2), (6,3), \\dots$' },
+        success: '**That is $f^{-1}$:** the same cycles, run backwards. Composing it with $f$ sends every element home.',
+      },
+    },
+
     // 6 ------------------------------------------------------------------------------------------------
     {
       id: 'fill-inverse',

@@ -43,7 +43,8 @@ lectern/
   src/viz/               common.js (cards, stamps, scratch, strike, ring, symbols), shapes.js, matrix.js, plane.js,
                          fields.js (2D calculus on planes), space.js (3D, canvas-backed), surface.js (surfaces,
                          curves, solids, fields in 3D), logic.js, sets.js; index.js registers them all; demos*.js feed #/kit
-  src/interlude/         index.js (renderInterlude), try.js, blanks.js, workout.js, explain.js, common.js, samples.js
+  src/interlude/         index.js (renderInterlude), try.js, blanks.js, workout.js, explain.js, lab.js, common.js,
+                         samples.js
   src/player/            player.js (LecturePlayer), narrator.js, controls.js
   src/pages/             home.js, bank.js, kit.js, audit.js
   src/progress/store.js  Store
@@ -103,7 +104,7 @@ export default {
 - `do` returns nothing, a Promise or an array of Promises; the step ends when the clip **and** its animations end.
   Steps must be deterministic given the scene (seeking replays them instantly).
 
-**Interlude beats** (`kind`: try, blanks, workout, explain) share `{ id, kind, title, say?, prompt, figure?(s) }`
+**Interlude beats** (`kind`: try, blanks, workout, explain, lab) share `{ id, kind, title, say?, prompt, figure?(s) }`
 (`prompt`, hints and solutions are Markdown + `$math$`; `figure` builds a small static stage).
 
 - `try`: `answer` (core/answer.js spec), `choices: [{ id, label, why? }]` for choice/multi, `hint`, `solution: [md]`.
@@ -119,6 +120,25 @@ export default {
   A written answer that isn't a proof names itself: `{ type: 'proof', noun: 'setup' }` → "Your setup", "Compare
   with a model setup", "Check your setup: does it…".
 - `explain`: `points: [md]` (the key ideas; the public self-check list, never sent to the tutor).
+- `lab`: a calculator from the hub's lab (`<hub>/lab/`, loaded on demand) as a guided exercise. `prompt` says what
+  the tool is and why it is here (1–2 sentences); the card then shows a worked example on the tool and "Your turn".
+  ```js
+  { id, kind: 'lab', title, say?, prompt,
+    tool: 'flux',                          // a lab tool id (lab/src/tools/index.js)
+    hide?: ['ambient', 'presets'],         // field names to hide; 'presets' = the preset chips, 'notes' = the notes
+    example: { values, params?,            // form.load() input: raw field text ({ F: ['x','y','z'], flip: false })
+               steps?: [{ note: md, values?, params? }] },   // "Next" loads each step on top of the ones before
+    task?: { prompt: md,                   // what to do, concretely
+             start?: { values, params? },  // loaded (on top of the example's last step) when the task opens
+             check(snap, h) → true | false | 'why not' | { ok, why? },
+             hint?: md, solution?: { values, params?, note: md }, success?: md } }
+  ```
+  `snap` = the tool's `page.snapshot()`: `{ values, params, results }` (`results` = what the tool publishes; each
+  tool lists its keys in its header comment as `Published: …`, and `results.error` is set when inputs don't parse).
+  `h` = `{ near(a, b, tol = 1e-6 relative), num(text), sameExpr(text, expected, vars) }` (lab/src/math/check.js;
+  `a`/`b` may be typed text like `'pi/2'`). The check runs on every change; a string or `why` is shown as "not
+  yet" only once the learner changed something; a check that throws counts as not yet. "Show me" loads `solution`
+  and shows its note. Without `task` the beat is explore-only and `ready` at once.
 
 ### Answer specs (src/core/answer.js)
 
@@ -167,6 +187,9 @@ localStorage, namespace = course slug. Only the three `.v1` keys are synced by t
   - `pos:<lecture>` `{ beat, step, furthest, done, total, title, seen: [beat index] }`; `done` = every beat seen and
     the end reached.
   - `q:<lecture>/<beat>` (try, blanks) `{ value, results, ok, revealed, tries, hint? }`.
+  - `lab:<lecture>/<beat>` `{ phase: 'example'|'task', step, values, params, ok, revealed, hint, edited }`
+    (`values` / `params` are the learner's own task state, restored on reload). Progress: `mark(id, true)` when the
+    check passes live, `mark(id, false)` when "Show me" is used before solving.
   - `wo:<lecture>/<beat>` `{ status: 'open'|'solved'|'banked'|'revealed', answer, work, hintsShown, verdict,
     feedback, verdictFor, seed, rubric: [bool], tries, chat: { kind: 'grade'|'help', thread, since, turns, log },
     everSolved, bankedAt, lastCheck: { ok, why, wrongAt } }`. `everSolved` survives 'New numbers'.
@@ -202,9 +225,11 @@ ids). `bridge` is the tutor bridge or null. `onDone()` fires on a live completio
 'remind me later'. All inputs restore from the store and save as the learner types.
 
 The player shows the interlude in place of the stage with a gate: **Continue** (active once `ready`), plus **Skip**
-for try/blanks and **Bank it, go on** for workouts. In private mode (bridge present) an explain checkpoint locks
+for try/blanks/lab and **Bank it, go on** for workouts. In private mode (bridge present) an explain checkpoint locks
 Continue until it is passed with the tutor or deferred ('remind me later', which puts it in the bank); publicly it
-is a written self-check against `points`.
+is a written self-check against `points`. A lab exercise with a task holds Continue (and stepping on, `p.locked`)
+until it is solved or shown; its Skip goes on without it. Solved labs count as practice answered (home, outline, end
+card).
 
 ## Tutor bridge (private side)
 

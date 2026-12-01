@@ -465,6 +465,40 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-eigen',
+      kind: 'lab',
+      title: 'Eigenvalues in the lab',
+      say: 'Here is the linear map explorer from the lab, on the same matrix. It draws the lines the map keeps and works out the characteristic polynomial. Then you design a matrix with the eigenvalues you want.',
+      prompt: 'The lab\u2019s **linear map explorer** finds the eigenvalues of any $2\\times 2$ matrix the way the board does (trace, determinant, characteristic polynomial) and draws the real eigen-directions, the lines $A$ keeps.',
+      tool: 'linmap',
+      hide: ['presets', 'notes', 'circle'],
+      example: {
+        values: { r1: ['4', '-2'], r2: ['1', '1'], square: false, eig: true, circle: false },
+        steps: [
+          { note: 'Trace $5$, determinant $6$: $p(\\lambda) = \\lambda^2 - 5\\lambda + 6 = (\\lambda - 2)(\\lambda - 3)$, so the eigenvalues are $3$ and $2$, as on the board.' },
+          { note: 'The two drawn lines are the eigen-directions, through $(2, 1)$ for $\\lambda = 3$ and $(1, 1)$ for $\\lambda = 2$. Press **Play**: points on them only stretch; every other vector turns.' },
+        ],
+      },
+      task: {
+        prompt: 'Build a matrix with eigenvalues $1$ and $4$ that is **not triangular**: both $a_{12}$ and $a_{21}$ nonzero.',
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          const A = r.matrix;
+          if (!Array.isArray(A) || typeof r.trace !== 'number') return false;
+          if (Math.abs(A[0][1]) < 1e-9 || Math.abs(A[1][0]) < 1e-9) return 'Make both $a_{12}$ and $a_{21}$ nonzero: a triangular matrix shows its eigenvalues on the diagonal, which is too easy.';
+          const ev = r.eigenvalues;
+          if (r.eigenKind === 'distinct' && Array.isArray(ev) && h.near(ev[0], 4) && h.near(ev[1], 1)) return true;
+          return `Now the trace is $${+r.trace.toFixed(4)}$ and the determinant $${+r.det.toFixed(4)}$. For eigenvalues $1$ and $4$, $p(\\lambda) = (\\lambda - 1)(\\lambda - 4)$.`;
+        },
+        hint: 'The trace is the sum of the eigenvalues and the determinant their product: you need trace $5$ and determinant $4$.',
+        solution: { values: { r1: ['2', '1'], r2: ['2', '3'] }, note: '$A = \\begin{bmatrix} 2 & 1 \\\\ 2 & 3 \\end{bmatrix}$ has trace $2 + 3 = 5$ and determinant $6 - 2 = 4$, so $p(\\lambda) = \\lambda^2 - 5\\lambda + 4 = (\\lambda - 1)(\\lambda - 4)$.' },
+        success: '**Eigenvalues $1$ and $4$.** For a $2\\times 2$ matrix, $p(\\lambda) = \\lambda^2 - (\\operatorname{tr} A)\\lambda + \\det A$, so trace $5$ and determinant $4$ pin the eigenvalues down.',
+      },
+    },
+
     // 6
     {
       id: 'fill-char',

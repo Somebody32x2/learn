@@ -210,6 +210,10 @@ function bigP(s, { x = 790, y = 300, visible = false } = {}) {
   return s.matrix(PCELLS, { x, y, size: 44, visible });
 }
 
+/** A matrix typed in a lab field (rows on lines or split by ";") as rows of numbers (NaN if unreadable). */
+const labMatrix = (text, h) =>
+  String(text ?? '').trim().split(/\s*(?:\n|;)\s*/).map((row) => row.trim().split(/[\s,]+/).filter(Boolean).map((x) => h.num(x)));
+
 // ---------------------------------------------------------------- the lecture
 
 export default {
@@ -513,6 +517,43 @@ export default {
           },
         },
       ],
+    },
+
+    // lab
+    {
+      id: 'lab-steady',
+      kind: 'lab',
+      title: 'Steady states in the lab',
+      say: 'Here is the matrix calculator from the lab, finding the eigenvalues and eigenvectors of our chain. A steady state is an eigenvector for the eigenvalue one. Then you design a chain with the steady state you want.',
+      prompt: 'The lab\u2019s **matrix calculator** finds eigenvalues and eigenspaces exactly. A steady state is an eigenvector of $P$ for $\\lambda = 1$, scaled so its entries add to $1$.',
+      tool: 'matcalc',
+      hide: ['presets', 'notes', 'op', 'k', 'B', 'b'],
+      example: {
+        values: { op: 'eig', A: '0.9 0.2\n0.1 0.8' },
+        steps: [
+          { note: 'The chain from the board. Its eigenvalues are $1$ and $\\tfrac{7}{10}$, and the eigenspace for $\\lambda = 1$ is spanned by $(2, 1)$: that is the null space of $P - I$ we just found.' },
+          { note: 'Divide by the sum $2 + 1 = 3$: $\\mathbf q = (\\tfrac23, \\tfrac13)$. The other eigenvalue, $\\tfrac{7}{10}$, is below $1$, so that part of any start dies away and the chain settles at $\\mathbf q$.' },
+        ],
+      },
+      task: {
+        prompt: 'Design a $2\\times 2$ **stochastic** matrix $P$ (entries $\\ge 0$, each column adding to $1$), other than $I$, whose steady state is $\\mathbf q = (\\tfrac14, \\tfrac34)$.',
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          const P = labMatrix(snap.values.A, h);
+          if (P.length !== 2 || P.some((row) => row.length !== 2) || P.flat().some((x) => !Number.isFinite(x))) return 'Make $P$ a $2\\times 2$ matrix: two rows of two numbers.';
+          if (P.flat().some((x) => x < 0)) return 'Probabilities can\u2019t be negative: every entry must be $\\ge 0$.';
+          const sums = [0, 1].map((j) => P[0][j] + P[1][j]);
+          if (sums.some((s) => !h.near(s, 1, 1e-9))) return `Each **column** must add to $1$; now they add to $${+sums[0].toFixed(4)}$ and $${+sums[1].toFixed(4)}$.`;
+          if (h.near(P[0][0], 1, 1e-9) && h.near(P[1][1], 1, 1e-9)) return 'The identity keeps every vector, so every $\\mathbf q$ is steady. Make the chain actually move.';
+          const Pq = [0, 1].map((i) => P[i][0] / 4 + (3 * P[i][1]) / 4);
+          if (h.near(Pq[0], 0.25, 1e-9) && h.near(Pq[1], 0.75, 1e-9)) return true;
+          return `$P\\mathbf q = (${+Pq[0].toFixed(4)}, ${+Pq[1].toFixed(4)})$, not $(0.25, 0.75)$. Look at the eigenvector for $\\lambda = 1$ the calculator finds.`;
+        },
+        hint: 'In the steady state as much probability flows from state 1 to state 2 as back: $p_{21}\\cdot\\tfrac14 = p_{12}\\cdot\\tfrac34$, so $p_{21} = 3p_{12}$.',
+        solution: { values: { A: '0.7 0.1\n0.3 0.9' }, note: '$P = \\begin{bmatrix} 0.7 & 0.1 \\\\ 0.3 & 0.9 \\end{bmatrix}$: columns add to $1$, and $p_{21} = 0.3 = 3 \\cdot 0.1$. The eigenspace for $\\lambda = 1$ is spanned by $(\\tfrac13, 1)$, a multiple of $(1, 3)$, and dividing $(1, 3)$ by $4$ gives $(\\tfrac14, \\tfrac34)$.' },
+        success: '**Steady at $(\\tfrac14, \\tfrac34)$.** $P\\mathbf q = \\mathbf q$ says $\\mathbf q$ is an eigenvector for $\\lambda = 1$; since the other eigenvalue has size below $1$, the chain settles there from any start.',
+      },
     },
 
     // 7

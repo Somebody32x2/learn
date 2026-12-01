@@ -213,6 +213,10 @@ function gsPicture(s, show = [], { x = 700, y = 290, size = 380 } = {}) {
 const PROJ_FORMULA =
   '\\hat{\\mathbf{y}} = \\frac{\\mathbf{y}\\cdot\\mathbf{u}_1}{\\mathbf{u}_1\\cdot\\mathbf{u}_1}\\mathbf{u}_1 + \\frac{\\mathbf{y}\\cdot\\mathbf{u}_2}{\\mathbf{u}_2\\cdot\\mathbf{u}_2}\\mathbf{u}_2';
 
+/** A matrix typed in a lab field (rows on lines or split by ";") as rows of numbers (NaN if unreadable). */
+const labMatrix = (text, h) =>
+  String(text ?? '').trim().split(/\s*(?:\n|;)\s*/).map((row) => row.trim().split(/[\s,]+/).filter(Boolean).map((x) => h.num(x)));
+
 // ---------------------------------------------------------------- the lecture
 
 export default {
@@ -455,6 +459,45 @@ export default {
           },
         },
       ],
+    },
+
+    // lab
+    {
+      id: 'lab-perp',
+      kind: 'lab',
+      title: 'Projections in the lab',
+      say: 'Here is the matrix calculator from the lab, projecting onto the column space of a matrix. With our plane as the columns, it finds the closest point and the distance. Then you find a vector whose shadow is zero.',
+      prompt: 'The lab\u2019s **matrix calculator** projects $\\mathbf b$ onto $\\operatorname{Col} A$: put the basis $\\mathbf u_1, \\mathbf u_2$ of $W$ in the columns of $A$, and $\\mathbf y$ in $\\mathbf b$.',
+      tool: 'matcalc',
+      hide: ['presets', 'notes', 'op', 'k', 'B'],
+      example: {
+        values: { op: 'proj', A: '1 1\n1 -1\n0 1', b: '3 1 4' },
+        steps: [
+          { note: 'The columns are $\\mathbf u_1 = (1, 1, 0)$ and $\\mathbf u_2 = (1, -1, 1)$, and $\\mathbf y = (3, 1, 4)$. The projection is $\\hat{\\mathbf y} = (4, 0, 2)$, the closest point of $W$ to $\\mathbf y$.' },
+          { note: 'The leftover $\\mathbf z = \\mathbf y - \\hat{\\mathbf y} = (-1, 1, 2)$ is orthogonal to both columns, and its length $\\sqrt6 \\approx 2.449$ is the distance from $\\mathbf y$ to $W$.' },
+        ],
+      },
+      task: {
+        prompt: 'Keep $W$ (the columns of $A$). Type a **nonzero** $\\mathbf y$ (in $\\mathbf b$) whose projection onto $W$ is $\\hat{\\mathbf y} = \\mathbf 0$.',
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (r.op !== 'proj') return false;
+          const A = labMatrix(snap.values.A, h);
+          const keep = [[1, 1], [1, -1], [0, 1]];
+          if (A.length !== 3 || A.some((row) => row.length !== 2) || keep.some((row, i) => row.some((x, j) => A[i][j] !== x))) return 'Keep $A$ with columns $(1, 1, 0)$ and $(1, -1, 1)$.';
+          const y = labMatrix(snap.values.b, h).flat();
+          if (y.length !== 3 || y.some((x) => !Number.isFinite(x))) return 'Type $\\mathbf y$ as three numbers on one line.';
+          if (y.every((x) => x === 0)) return 'That is $\\mathbf y = \\mathbf 0$; find a nonzero one.';
+          const d1 = y[0] + y[1];
+          const d2 = y[0] - y[1] + y[2];
+          if (Math.abs(d1) < 1e-12 && Math.abs(d2) < 1e-12) return true;
+          return `Not yet: $\\mathbf y\\cdot\\mathbf u_1 = ${+d1.toFixed(4)}$ and $\\mathbf y\\cdot\\mathbf u_2 = ${+d2.toFixed(4)}$, so $\\hat{\\mathbf y} \\ne \\mathbf 0$.`;
+        },
+        hint: 'In the formula for $\\hat{\\mathbf y}$, both coefficients have to be $0$: $\\mathbf y\\cdot\\mathbf u_1 = 0$ and $\\mathbf y\\cdot\\mathbf u_2 = 0$.',
+        solution: { values: { b: '1 -1 -2' }, note: '$\\mathbf y = (1, -1, -2)$: $\\mathbf y\\cdot\\mathbf u_1 = 1 - 1 + 0 = 0$ and $\\mathbf y\\cdot\\mathbf u_2 = 1 + 1 - 2 = 0$, so $\\hat{\\mathbf y} = \\mathbf 0$ and $\\mathbf z = \\mathbf y$.' },
+        success: '**$\\hat{\\mathbf y} = \\mathbf 0$.** This $\\mathbf y$ is in $W^\\perp$: the closest point of $W$ is the origin, and the distance from $\\mathbf y$ to $W$ is $\\|\\mathbf y\\|$ itself.',
+      },
     },
 
     // 6

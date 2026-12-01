@@ -193,6 +193,46 @@ export default {
       ],
     },
 
+    // lab ----------------------------------------------------------------------------------------------
+    {
+      id: 'lab-validity',
+      kind: 'lab',
+      title: 'Validity in the truth-table lab',
+      say: 'The truth-table calculator runs this test for any argument: it keeps the rows where every premise is true and checks the conclusion there.',
+      prompt: 'The lab\u2019s **truth-table calculator** does the validity test of this section for any argument: it keeps only the rows where every premise is true and flags a row where the conclusion fails.',
+      tool: 'logic',
+      hide: ['presets', 'mode', 'psi', 'notation'],
+      example: {
+        values: { mode: 'entail', prem: 'p → q, p', phi: 'q' },
+        steps: [
+          { note: 'Modus ponens: both premises are true only in the row $p$ true, $q$ true, and $q$ is true there, so the argument is valid.' },
+          { note: 'Swap the roles, $p \\to q,\\ q \\;\\therefore\\; p$: the row with $p$ false and $q$ true makes every premise true and the conclusion false. A counterexample, so not valid.', values: { prem: 'p → q, q', phi: 'p' } },
+        ],
+      },
+      task: {
+        prompt: 'The premises are $p \\lor q$ and $\\lnot q \\lor r$. Type a conclusion that mentions $p$ and $r$ but not $q$ and **follows** from them (and is not true on its own).',
+        start: { values: { mode: 'entail', prem: 'p ∨ q, ¬q ∨ r', phi: 'p' } },
+        check(snap) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (r.mode !== 'entail' || typeof r.entails !== 'boolean') return false;
+          if (String(snap.values.prem ?? '').replace(/\s+/g, '') !== 'p∨q,¬q∨r') return 'Keep the premises $p \\lor q,\\ \\lnot q \\lor r$ and change the conclusion.';
+          const words = String(snap.values.phi ?? '').match(/[A-Za-z]+/g) ?? [];
+          const letters = words.filter((w) => !/^(not|and|or|implies|iff|xor|T|F)$/i.test(w));
+          if (letters.includes('q')) return 'Leave $q$ out of the conclusion.';
+          if (!letters.includes('p') || !letters.includes('r')) return 'The conclusion should mention both $p$ and $r$.';
+          if (r.kind === 'tautology') return 'That is true in every row, premises or not. Say something that needs the premises.';
+          if (r.entails) return true;
+          const c = r.counterexample;
+          const row = c ? Object.entries(c).map(([k, v]) => `$${k}$ ${v ? 'true' : 'false'}`).join(', ') : null;
+          return row ? `Not valid: with ${row}, both premises are true and the conclusion is false.` : 'Not valid yet.';
+        },
+        hint: 'Split on $q$: if $q$ is false, the first premise gives $p$; if $q$ is true, the second gives $r$.',
+        solution: { values: { phi: 'p ∨ r' }, note: 'In every row where both premises hold, $p$ or $r$ is true: $q$ false forces $p$, $q$ true forces $r$. So $p \\lor r$ follows.' },
+        success: '**Valid:** the conclusion is true in every row where all the premises are, which is exactly the table test.',
+      },
+    },
+
     // 3 ------------------------------------------------------------------------------------------------
     {
       id: 'rules',

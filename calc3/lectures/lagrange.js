@@ -343,6 +343,40 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-lagrange',
+      kind: 'lab',
+      title: 'Lagrange multipliers in the lab',
+      say: 'Here is the Lagrange calculator from the lab. It solves the system for you and shows the level curves of $f${f} touching the constraint.',
+      prompt: 'The lab\u2019s **Lagrange calculator** solves $\\nabla f = \\lambda \\nabla g$, $g = c$ for any $f$ and curve you type, and shows why it works: at the max and min a level curve of $f$ just touches the constraint.',
+      tool: 'lagrange',
+      example: {
+        values: { f: 'x y', g: 'x^2 + y^2', c: '1', X: ['-2', '2'], Y: ['-1.25', '1.25'] },
+        steps: [
+          { note: 'The four candidates from the board: $f = \\frac12$ at $\\pm\\big(\\frac1{\\sqrt2}, \\frac1{\\sqrt2}\\big)$, the max, and $f = -\\frac12$ at the other two, the min.' },
+          { note: 'Slide the point along the circle: where $\\nabla f$ and $\\nabla g$ line up the arrows turn green, and that is exactly at the candidates.' },
+        ],
+      },
+      task: {
+        prompt: 'Find the maximum of $f = x + 2y$ on the circle $x^2 + y^2 = 5$, then slide the point to it and see the gradients line up.',
+        start: { values: { X: ['-3.6', '3.6'], Y: ['-2.4', '2.4'] } },
+        check(snap, h) {
+          const r = snap.results;
+          const v = snap.values;
+          if (r.error) return r.error;
+          if (!h.sameExpr(v.f, 'x + 2y', ['x', 'y'])) return 'Set $f = x + 2y$.';
+          if (!h.sameExpr(`(${v.g}) / (${v.c})`, '(x^2 + y^2) / 5', ['x', 'y'])) return 'The constraint should be the circle $x^2 + y^2 = 5$: $g = x^2 + y^2$ and $c = 5$.';
+          if (typeof r.max !== 'number') return 'No candidates in the window yet: make sure the whole circle fits.';
+          if (!r.bounded) return 'Part of the circle is outside the window; widen it so the max is the absolute max.';
+          return h.near(r.max, 5, 1e-4) ? true : `The largest value found is $${r.max.toFixed(3)}$; check $f$ and the window.`;
+        },
+        hint: '$\\nabla f = \\langle 1, 2\\rangle$ and $\\nabla g = \\langle 2x, 2y\\rangle$, so the candidates lie on the line $y = 2x$.',
+        solution: { values: { f: 'x + 2y', g: 'x^2 + y^2', c: '5' }, note: '$1 = 2\\lambda x$, $2 = 2\\lambda y$ give $y = 2x$; on the circle $5x^2 = 5$, so $(1, 2)$ with $f = 5$ (the max) and $(-1, -2)$ with $f = -5$ (the min).' },
+        success: '**The max is $5$, at $(1, 2)$.** There the line $x + 2y = 5$ just touches the circle, so $\\nabla f$ and $\\nabla g$ point the same way.',
+      },
+    },
+
     // 4
     {
       id: 'try-lagrange-setup',

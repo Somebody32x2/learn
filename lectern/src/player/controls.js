@@ -39,15 +39,19 @@ export const icon = {
   workout: S('<path d="M4 1.75h5.5L12.5 4.75v9.5H4z"/><path d="M9.25 1.75v3.25h3.25M6 8.5h4.5M6 11h3"/>'),
   explain: S('<path d="M2.5 3.25h11v7.5h-6L4.5 13.25v-2.5h-2z"/>'),
   ask: S('<path d="M2.5 3.25h11v7.5h-6L4.5 13.25v-2.5h-2z"/><path d="M6.6 5.9a1.45 1.45 0 1 1 1.9 1.38c-.32.12-.5.4-.5.74v.18M8 9.6h.01"/>'),
+  lab: S('<path d="M6 2h4M6.75 2v4l-3.6 6.3A1.1 1.1 0 0 0 4.1 14h7.8a1.1 1.1 0 0 0 .95-1.7L9.25 6V2M5 10h6"/>'),
   scene: S('<rect x="1.75" y="3" width="12.5" height="10" rx="1.5"/>'),
   dot: S('<circle class="fill" cx="8" cy="8" r="3"/>'),
 };
 
-export const KIND_LABEL = { try: 'Your turn', blanks: 'Fill in the blanks', workout: 'Work it out', explain: 'Explain it back' };
+export const KIND_LABEL = { try: 'Your turn', blanks: 'Fill in the blanks', workout: 'Work it out', explain: 'Explain it back', lab: 'Try it in the lab' };
 export const isInterlude = (beat) => Boolean(beat && KIND_LABEL[beat.kind]);
 export const RATES = [0.75, 1, 1.25, 1.5, 1.75];
-/** Shown while a private explain-back checkpoint holds the lecture (player.locked). */
+/** Shown while an interlude holds the lecture (player.locked): a private explain-back checkpoint, or a lab exercise
+ * not yet solved (its Skip still goes on). */
 export const LOCK_HINT = 'Explain it to the tutor to continue \u2014 or choose \u2018remind me later\u2019.';
+export const LAB_HINT = 'Solve the exercise, or use \u2018Show me\u2019, to continue \u2014 or Skip it.';
+export const lockHint = (beat) => (beat?.kind === 'lab' ? LAB_HINT : LOCK_HINT);
 const SWIPE_PX = 48;
 const TAP_PX = 10;
 const rateText = (r) => `${r}×`;
@@ -126,6 +130,7 @@ export class Controls {
   update() {
     const st = this.player.state;
     const { mode, b, n, steps, running, playing, gated, ready, locked, furthest, len } = st;
+    const hold = locked ? lockHint(this.player.beats?.[b]) : '';
 
     // play / continue
     const cont = gated || (mode === 'interlude' && ready && !playing && !running);
@@ -135,19 +140,19 @@ export class Controls {
     if (cont) {
       const last = b + 1 >= len;
       this.playBtn.innerHTML = `<span>${last ? 'Finish' : 'Continue'}</span>${icon.arrow}`;
-      this.setLabel(this.playBtn, locked ? LOCK_HINT : last ? 'Finish the lecture' : 'Continue the lecture');
+      this.setLabel(this.playBtn, locked ? hold : last ? 'Finish the lecture' : 'Continue the lecture');
     } else {
       this.playBtn.innerHTML = playing ? icon.pause : icon.play;
       this.setLabel(this.playBtn, playing ? 'Pause' : mode === 'title' ? 'Start the lecture' : 'Play');
     }
     this.playBtn.disabled = cont && locked;
     if (this.wasGated !== gated) {
-      this.live.textContent = !gated ? '' : locked ? `Narration paused. ${LOCK_HINT}` : 'Narration paused for this exercise. Continue when you are ready.';
+      this.live.textContent = !gated ? '' : locked ? `Narration paused. ${hold}` : 'Narration paused for this exercise. Continue when you are ready.';
       this.wasGated = gated;
     }
     this.prev.disabled = mode === 'title';
     this.nextBtn.disabled = mode === 'end' || locked;
-    this.setLabel(this.nextBtn, locked ? LOCK_HINT : 'Next step');
+    this.setLabel(this.nextBtn, locked ? hold : 'Next step');
 
     // scrubber
     this.segs.forEach((seg, i) => {
@@ -294,7 +299,7 @@ export class Controls {
       e.preventDefault();
       e.stopPropagation();
       // stepping on past a held checkpoint is blocked; jumping (Home / End, pointer, outline) is not
-      if (p.locked && (k === 'ArrowRight' || k === 'ArrowUp')) return this.announce(LOCK_HINT);
+      if (p.locked && (k === 'ArrowRight' || k === 'ArrowUp')) return this.announce(lockHint(p.beats[p.b]));
       p.seekTo(Math.max(0, Math.min(p.len - 1, to)), 0);
     });
   }
@@ -404,7 +409,7 @@ export class Controls {
       // the same "solved" the course home counts (answered right at some point, not first-try correctness)
       const key = `${p.id}/${beat.id}`;
       const wo = inter ? p.store.get(`wo:${key}`) : null;
-      const ok = inter && Boolean(p.store.get(`q:${key}`)?.ok || wo?.status === 'solved' || wo?.everSolved || p.store.get(`cp:${key}`)?.status === 'passed');
+      const ok = inter && Boolean(p.store.get(`q:${key}`)?.ok || p.store.get(`lab:${key}`)?.ok || wo?.status === 'solved' || wo?.everSolved || p.store.get(`cp:${key}`)?.status === 'passed');
       const mark = current ? icon.dot : ok || (done && !inter) ? icon.check : inter ? icon[beat.kind] : '';
       const meta = inter ? `${KIND_LABEL[beat.kind]}${ok ? ' · solved' : wo?.status === 'banked' ? ' · in the bank' : ''}` : `${beat.steps?.length ?? 0} steps`;
       const beatBtn = el('button', { class: 'ol-beat', type: 'button', 'aria-current': current ? 'step' : false, dataset: { olKey: `b${i}` } },

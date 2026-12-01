@@ -211,6 +211,11 @@ function node(s, str, x, y, { color = C.ink, fill } = {}) {
   return { txt, box, b, show: (o) => Promise.all([box.draw(o), txt.fadeIn({ shift: [0, 0], ...o })]) };
 }
 
+/** A matrix typed in a lab field ("1 2 | 3" rows on lines or split by ";") as rows of numbers (NaN if unreadable). */
+const labMatrix = (text, h) =>
+  String(text ?? '').trim().split(/\s*(?:\n|;)\s*/).map((row) => row.replace(/\|/g, ' ').trim().split(/[\s,]+/).filter(Boolean).map((x) => h.num(x)));
+const labNum = (x) => String(+x.toFixed(4));
+
 // ---------------------------------------------------------------- the lecture
 
 export default {
@@ -507,6 +512,41 @@ export default {
           },
         },
       ],
+    },
+
+    // lab
+    {
+      id: 'lab-consistent',
+      kind: 'lab',
+      title: 'Consistency in the lab',
+      say: 'Here is the row reducer from the lab. It finds the echelon form for you, so you can watch Theorem 2 decide whether a system has solutions.',
+      prompt: 'The lab\u2019s **row reducer** takes any augmented matrix to reduced echelon form and names every row operation. Use it to watch Theorem 2 at work: a pivot in the last column means no solution.',
+      tool: 'rref',
+      hide: ['presets', 'notes', 'rows', 'cols', 'aug', 'stop', 'inv'],
+      example: {
+        values: { M: '1 1 1 3\n1 2 3 6\n2 3 4 10', rows: 3, cols: 4, aug: true, stop: 'rref', inv: false },
+        steps: [
+          { note: 'Three equations in $x_1, x_2, x_3$. The reduction ends with the row $[0\\ 0\\ 0 \\mid 1]$, which says $0 = 1$: the rightmost column is a pivot column, so the system has **no solution**.' },
+          { note: 'Look at the coefficient part: only two pivots, so row 3 of the coefficients is a combination of rows 1 and 2. Whether the system is consistent now depends only on the right-hand sides.' },
+        ],
+      },
+      task: {
+        prompt: 'Change **only** the last right-hand side (the $10$ in row 3) so that the system has solutions.',
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (typeof r.rank !== 'number') return false;
+          const M = labMatrix(snap.values.M, h);
+          const keep = [[1, 1, 1, 3], [1, 2, 3, 6], [2, 3, 4]];
+          if (M.length !== 3 || M.some((row) => row.length !== 4)) return 'Keep three rows of four numbers: three equations in $x_1, x_2, x_3$ with the right-hand side last.';
+          if (keep.some((row, i) => row.some((x, j) => M[i][j] !== x))) return 'Change only the last number of row 3; put the other entries back.';
+          if (r.solutionKind === 'none') return `Still no solution: row 3 minus rows 1 and 2 leaves $0 = ${labNum(M[2][3] - 9)}$, so the last column is still a pivot column.`;
+          return true;
+        },
+        hint: 'Row 3 of the coefficients is row 1 plus row 2. What must its right-hand side be so that row 3 says nothing new?',
+        solution: { values: { M: '1 1 1 3\n1 2 3 6\n2 3 4 9' }, note: 'With $9 = 3 + 6$, row 3 is exactly row 1 plus row 2, so it reduces to $[0\\ 0\\ 0 \\mid 0]$: $0 = 0$. The last column is no longer a pivot column.' },
+        success: '**Consistent.** With $9$ the bad row becomes $0 = 0$, so the last column is not a pivot column (Theorem 2). Column 3 has no pivot, so $x_3$ is free: **infinitely many** solutions.',
+      },
     },
 
     // 9

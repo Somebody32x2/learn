@@ -367,6 +367,41 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-conservative',
+      kind: 'lab',
+      title: 'Testing a field in the lab',
+      say: 'The line integral calculator runs the curl test and looks for a potential. See it pass on one field, then prove that another one fails.',
+      prompt: 'The lab\u2019s **line integral calculator** tests $P_y = Q_x$, finds a potential $\\varphi$ when there is one and then uses $\\varphi(B) - \\varphi(A)$; without one it has to integrate along the curve.',
+      tool: 'line-integral',
+      hide: ['presets', 'notes', 'dim', 'r3', 'F3', 'Fmode', 'phi2', 'phi3', 'f2', 'f3'],
+      example: {
+        values: { dim: '2', Fmode: 'field', F2: ['3 + 2x y', 'x^2 - 3y^2'], r2: ['t', 't^2'], T: ['0', '1'], segment: true, levels: true },
+        steps: [
+          { note: '$\\vec F = \\langle 3 + 2xy, x^2 - 3y^2\\rangle$: $P_y = 2x = Q_x$, and the calculator finds $\\varphi = 3x + x^2y - y^3$. Along the parabola the work is $\\varphi(1, 1) - \\varphi(0, 0) = 3$, the same as along the straight segment.' },
+          { note: 'A wilder path between the same points: still $3$.', values: { r2: ['sin(pi t/2)', 't^3'] } },
+        ],
+      },
+      task: {
+        prompt: 'The field is now $\\vec F = \\langle x^2y, xy\\rangle$, which fails the test. Show directly that it is **not conservative**: find a **closed** curve around which the work is not $0$.',
+        start: { values: { F2: ['x^2 y', 'x y'] } },
+        check(snap, h) {
+          const r = snap.results;
+          const v = snap.values;
+          if (r.error) return r.error;
+          if (typeof r.work !== 'number') return false;
+          if (!h.sameExpr(v.F2?.[0], 'x^2 y', ['x', 'y']) || !h.sameExpr(v.F2?.[1], 'x y', ['x', 'y'])) return 'Keep the field $\\vec F = \\langle x^2y, xy\\rangle$ and change the curve.';
+          if (!r.closed) return 'Make the curve closed: it has to end where it starts (a circle with $t$ from $0$ to $2\\pi$, say).';
+          if (Math.abs(r.work) > 0.05) return true;
+          return `The work around this loop is $${r.work.toFixed(4)}$, about $0$. Try a different loop.`;
+        },
+        hint: 'Try the unit circle: $\\vec r(t) = \\langle \\cos t, \\sin t\\rangle$, $0 \\le t \\le 2\\pi$.',
+        solution: { values: { r2: ['cos t', 'sin t'], T: ['0', '2pi'] }, note: 'Around the unit circle the work is $-\\frac{\\pi}{4} \\approx -0.785$. A gradient field would give $0$ around every closed curve.' },
+        success: '**Nonzero work around a loop.** For a gradient, $\\oint \\nabla\\varphi\\cdot d\\vec r = \\varphi(A) - \\varphi(A) = 0$, so one loop with work $\\ne 0$ proves the field is not conservative.',
+      },
+    },
+
     // 3
     {
       id: 'try-conservative',

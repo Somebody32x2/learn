@@ -362,6 +362,41 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-triple',
+      kind: 'lab',
+      title: 'Sticks and shadows in the lab',
+      say: 'Let\'s set up a triple integral in the calculator. It draws the solid your bounds describe, so you can see whether the stick and the shadow are right.',
+      prompt: 'The lab\u2019s **integrals calculator** draws the solid $E$ from your bounds, $z$ innermost (the stick), then $y$ and $x$ (the shadow). With $f = 1$ the integral is the volume.',
+      tool: 'integrals',
+      hide: ['presets', 'notes', 'sys', 'riemann', 'n', 'strip'],
+      example: {
+        values: { sys: 'rect3', f: '1', r3_o: ['0', '2'], r3_m: ['0', '3'], r3_i: ['0', '9 - y^2'], element: true },
+        steps: [
+          { note: 'The solid from the slide: a stick from the floor $z = 0$ up to the cylinder $z = 9 - y^2$, over the rectangle $0 \\le x \\le 2$, $0 \\le y \\le 3$. The volume is $36$.' },
+          { note: 'A slanted roof: the plane $3x + 8y + 4z = 24$. The stick stops at $z = \\frac{24 - 3x - 8y}{4}$; the shadow is the triangle under the line where the roof meets the floor, $3x + 8y = 24$. Volume $24$.', values: { r3_o: ['0', '8'], r3_m: ['0', '(24 - 3x)/8'], r3_i: ['0', '(24 - 3x - 8y)/4'] } },
+        ],
+      },
+      task: {
+        prompt: 'Find the volume of the solid in the first octant under the plane $x + 2y + 3z = 6$: type the stick ($z$), then the shadow ($y$, then $x$), with $f = 1$.',
+        check(snap, h) {
+          const r = snap.results;
+          const v = snap.values;
+          if (r.error) return r.error;
+          if (typeof r.value !== 'number') return false;
+          if (!h.sameExpr(v.f, '1', ['x', 'y', 'z'])) return 'Use $f = 1$, so the integral is the volume.';
+          if (!h.near(v.r3_i?.[0], 0) || !h.sameExpr(v.r3_i?.[1], '(6 - x - 2y)/3', ['x', 'y'])) return 'The stick runs from the floor $z = 0$ up to the plane: solve $x + 2y + 3z = 6$ for $z$.';
+          if (!h.near(v.r3_m?.[0], 0) || !h.sameExpr(v.r3_m?.[1], '(6 - x)/2', ['x'])) return 'The stick is right. Now the shadow: the plane meets the floor ($z = 0$) along $x + 2y = 6$; for a fixed $x$, $y$ runs from $0$ up to that line.';
+          if (!h.near(v.r3_o?.[0], 0) || !h.near(v.r3_o?.[1], 6)) return 'Last, $x$: from $0$ to where the line $x + 2y = 6$ meets the $x$-axis.';
+          return h.near(r.value, 6, 1e-4) || `The value is $${r.value.toFixed(4)}$; check the bounds again.`;
+        },
+        hint: 'Stick: $0 \\le z \\le \\frac{6 - x - 2y}{3}$. Shadow: the triangle in the $xy$-plane cut off by $x + 2y = 6$.',
+        solution: { values: { r3_o: ['0', '6'], r3_m: ['0', '(6 - x)/2'], r3_i: ['0', '(6 - x - 2y)/3'] }, note: 'Stick from $z = 0$ to $z = \\frac{6 - x - 2y}{3}$; shadow $0 \\le y \\le \\frac{6 - x}{2}$, $0 \\le x \\le 6$. The volume is $6$.' },
+        success: '**Volume $6$**, which is $\\frac16 \\cdot 6 \\cdot 3 \\cdot 2$, a sixth of the box through the intercepts, as it must be for a tetrahedron. The stick comes from the roof, the shadow from where the roof meets the floor.',
+      },
+    },
+
     // 5
     {
       id: 'fill-triple',

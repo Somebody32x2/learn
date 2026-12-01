@@ -146,6 +146,10 @@ function imtLayout(s, visible) {
   return { hub, ring, square, items, arrows };
 }
 
+/** A matrix typed in a lab field ("1 2 | 3" rows on lines or split by ";") as rows of numbers (NaN if unreadable). */
+const labMatrix = (text, h) =>
+  String(text ?? '').trim().split(/\s*(?:\n|;)\s*/).map((row) => row.replace(/\|/g, ' ').trim().split(/[\s,]+/).filter(Boolean).map((x) => h.num(x)));
+
 // ---------------------------------------------------------------- the lecture
 
 export default {
@@ -355,6 +359,42 @@ export default {
           },
         },
       ],
+    },
+
+    // lab
+    {
+      id: 'lab-inverse',
+      kind: 'lab',
+      title: 'Row reducing [A | I] in the lab',
+      say: 'Here is the row reducer from the lab, running the same algorithm on $[A \\mid I]${A augmented with I}. Then you break it.',
+      prompt: 'The lab\u2019s **row reducer** can append $I$ and reduce $[A \\mid I]$ for you, every step shown. Here it is on the same $A$, and then on one where the algorithm fails.',
+      tool: 'rref',
+      hide: ['presets', 'notes', 'rows', 'cols', 'aug', 'stop', 'inv'],
+      example: {
+        values: { M: '1 2 0\n0 1 1\n2 4 1', rows: 3, cols: 3, aug: false, stop: 'rref', inv: true },
+        steps: [
+          { note: 'Open **Row-reducing $[A \\mid I]$** under the results: the left half reaches $I$, so the right half is $A^{-1} = \\begin{bmatrix} -3 & -2 & 2 \\\\ 2 & 1 & -1 \\\\ -2 & 0 & 1 \\end{bmatrix}$, the matrix from the board.' },
+          { note: 'Under **Bases, $\\det A$ and $A^{-1}$**: $\\det A = 1$, which is why $A^{-1}$ has whole-number entries. A missing pivot on the left would mean no inverse.' },
+        ],
+      },
+      task: {
+        prompt: 'Change **one entry** of $A$ so that $[A \\mid I]$ can no longer be reduced to $[I \\mid A^{-1}]$.',
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (typeof r.rank !== 'number') return false;
+          const M = labMatrix(snap.values.M, h);
+          const A = [[1, 2, 0], [0, 1, 1], [2, 4, 1]];
+          if (M.length !== 3 || M.some((row) => row.length !== 3)) return 'Keep $A$ square: three rows of three numbers.';
+          const changed = A.flat().filter((x, k) => M[Math.floor(k / 3)][k % 3] !== x).length;
+          if (changed > 1) return `You changed ${changed} entries; change just one of them.`;
+          if (r.invertible) return `Still invertible: $\\det A = ${r.detText}$, and the left half still reaches $I$.`;
+          return true;
+        },
+        hint: 'Row 3, $(2, 4, 1)$, is almost twice row 1, $(1, 2, 0)$.',
+        solution: { values: { M: '1 2 0\n0 1 1\n2 4 0' }, note: 'With $a_{33} = 0$, row 3 is $2 \\times$ row 1. The reduction makes it a zero row, the left half gets only two pivots, and $\\det A = 0$.' },
+        success: '**Not invertible.** The left half can\u2019t reach $I$ because a pivot is missing, and the algorithm says so: that is the test, no separate determinant needed.',
+      },
     },
 
     // 6

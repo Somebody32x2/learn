@@ -117,6 +117,10 @@ function composePlane(s, x, visible, { y = 290, width = 330 } = {}) {
   return { p, shape, b };
 }
 
+/** A matrix typed in a lab field (rows on lines or split by ";") as rows of numbers (NaN if unreadable). */
+const labMatrix = (text, h) =>
+  String(text ?? '').trim().split(/\s*(?:\n|;)\s*/).map((row) => row.trim().split(/[\s,]+/).filter(Boolean).map((x) => h.num(x)));
+
 // ---------------------------------------------------------------- the lecture
 
 export default {
@@ -386,6 +390,43 @@ export default {
           },
         },
       ],
+    },
+
+    // lab
+    {
+      id: 'lab-commute',
+      kind: 'lab',
+      title: 'Products in the lab',
+      say: 'Here is the matrix calculator from the lab, multiplying our rotation and shear in both orders. Then you look for a matrix that does commute with the shear.',
+      prompt: 'The lab\u2019s **matrix calculator** multiplies exactly and shows every entry as a row times a column. Here are $R$ and $S$ from the picture, in both orders.',
+      tool: 'matcalc',
+      hide: ['presets', 'notes', 'op', 'k', 'b'],
+      example: {
+        values: { op: 'mul', A: '0 -1\n1 0', B: '1 1\n0 1' },
+        steps: [
+          { note: '$A = R$ (the quarter turn) and $B = S$ (the shear): $RS = \\begin{bmatrix} 0 & -1 \\\\ 1 & 1 \\end{bmatrix}$, shear first, then rotate.' },
+          { note: 'Swap them: $SR = \\begin{bmatrix} 1 & -1 \\\\ 1 & 0 \\end{bmatrix} \\ne RS$. The calculator checks $BA$ too and says these two don\u2019t commute.', values: { A: '1 1\n0 1', B: '0 -1\n1 0' } },
+        ],
+      },
+      task: {
+        prompt: 'Keep the shear $A = \\begin{bmatrix} 1 & 1 \\\\ 0 & 1 \\end{bmatrix}$. Find a $2\\times 2$ matrix $B$ that **does** commute with it, $AB = BA$, and is not a multiple of $I$.',
+        start: { values: { op: 'mul', A: '1 1\n0 1', B: '0 -1\n1 0' } },
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (r.op !== 'mul') return false;
+          const A = labMatrix(snap.values.A, h);
+          const B = labMatrix(snap.values.B, h);
+          if (A.length !== 2 || A.some((row) => row.length !== 2) || [[1, 1], [0, 1]].some((row, i) => row.some((x, j) => A[i][j] !== x))) return 'Keep $A$ the shear: rows "1 1" and "0 1".';
+          if (B.length !== 2 || B.some((row) => row.length !== 2)) return 'Make $B$ a $2\\times 2$ matrix: two rows of two numbers.';
+          if (B[0][1] === 0 && B[1][0] === 0 && B[0][0] === B[1][1]) return 'A multiple of $I$ commutes with everything; find a more interesting $B$.';
+          if (r.commutes === true) return true;
+          return '$AB \\ne BA$ for this $B$: the calculator shows both products. Keep looking.';
+        },
+        hint: 'Every power of $A$ commutes with $A$: $A \\cdot A^2 = A^3 = A^2 \\cdot A$.',
+        solution: { values: { B: '1 2\n0 1' }, note: '$B = \\begin{bmatrix} 1 & 2 \\\\ 0 & 1 \\end{bmatrix} = A^2$, the shear by $2$. Doing a shear by $1$ and a shear by $2$ in either order is a shear by $3$: $AB = BA = \\begin{bmatrix} 1 & 3 \\\\ 0 & 1 \\end{bmatrix}$.' },
+        success: '**They commute.** Some pairs do, like two shears along the same line, but that is the exception: in general $AB \\ne BA$.',
+      },
     },
 
     // 7

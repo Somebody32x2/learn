@@ -195,6 +195,41 @@ export default {
       ],
     },
 
+    // lab ----------------------------------------------------------------------------------------------
+    {
+      id: 'lab-compute',
+      kind: 'lab',
+      title: 'Set expressions in the Venn lab',
+      say: 'The lab\u2019s Venn calculator shades the regions a set expression covers, so two expressions are equal exactly when they shade the same regions.',
+      prompt: 'The lab\u2019s **Venn calculator** shades the regions an expression covers and fills in members, so you can see when two different-looking expressions name the same set.',
+      tool: 'venn',
+      hide: ['presets', 'elC'],
+      example: {
+        values: { X: 'A - B', Y: "A n B'", elA: '1, 2, 3, 4', elB: '3, 4, 5', elC: '', elU: '1..6' },
+        steps: [
+          { note: '$A \\setminus B$ and $A \\cap B^c$ shade the same region, *in $A$ and not in $B$*, so they are equal for every choice of sets. Here both are $\\{1, 2\\}$.' },
+        ],
+      },
+      task: {
+        prompt: 'Now $X = A \\triangle B$ (typed `A ^ B`). Write the same set in $Y$ using only $\\cup$, $\\cap$ and complements: no $\\setminus$, no $\\triangle$.',
+        start: { values: { X: 'A ^ B', Y: "A n B'" } },
+        check(snap) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (String(snap.values.X ?? '').replace(/\s+/g, '') !== 'A^B') return 'Keep $X = A \\triangle B$ and change $Y$.';
+          const y = String(snap.values.Y ?? '');
+          if (!y.trim()) return 'Type an expression in $Y$.';
+          if (/[-\\∖△]|\bminus\b|\bxor\b/i.test(y) || /\^(?!\s*c\b)/i.test(y)) return 'Use only $\\cup$, $\\cap$ and complements in $Y$.';
+          if (r.equal === true) return true;
+          if (r.equal !== false) return false;
+          return `Not yet: they differ in ${r.differ.length === 1 ? 'one region' : `${r.differ.length} regions`}, marked red.`;
+        },
+        hint: '$A \\triangle B$ is the two crescents: in $A$ but not $B$, or in $B$ but not $A$.',
+        solution: { values: { Y: "(A n B') u (A' n B)" }, note: '$A \\triangle B = (A \\cap B^c) \\cup (A^c \\cap B)$: the two crescents, each written with a complement.' },
+        success: '**Same regions, same set.** Any set built from $A$ and $B$ is a union of regions, and each region is an intersection of sets and complements.',
+      },
+    },
+
     // 3 ------------------------------------------------------------------------------------------------
     {
       id: 'try-compute',
@@ -429,6 +464,41 @@ export default {
           },
         },
       ],
+    },
+
+    // lab ----------------------------------------------------------------------------------------------
+    {
+      id: 'lab-counterexample',
+      kind: 'lab',
+      title: 'From a red region to a counterexample',
+      say: 'The Venn calculator shows where two sides differ. Turning that region into actual sets is what makes it a disproof.',
+      prompt: 'The lab\u2019s **Venn calculator** marks the regions where two sides differ. The picture suggests a counterexample; typing in real members makes it one.',
+      tool: 'venn',
+      hide: ['presets', 'elU'],
+      example: {
+        values: { X: 'A - (B - C)', Y: '(A - B) - C', elA: '', elB: '', elC: '', elU: '' },
+        steps: [
+          { note: 'The red region is $A \\cap C$ (with or without $B$): there the two sides differ, so this is not an identity.' },
+        ],
+      },
+      task: {
+        prompt: 'Keep both sides. Type members for $A$, $B$ and $C$ so that $A \\setminus (B \\setminus C)$ and $(A \\setminus B) \\setminus C$ really come out as **different sets**.',
+        start: { values: { X: 'A - (B - C)', Y: '(A - B) - C', elA: '1, 2', elB: '2, 3', elC: '3' } },
+        check(snap) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          const v = snap.values;
+          const flat = (t) => String(t ?? '').replace(/\s+/g, '');
+          if (flat(v.X) !== 'A-(B-C)' || flat(v.Y) !== '(A-B)-C') return 'Keep both sides as they are and change only the members.';
+          if (!Array.isArray(r.members) || !Array.isArray(r.yMembers)) return 'Give $A$ some members.';
+          const ys = new Set(r.yMembers);
+          if (r.members.length !== ys.size || r.members.some((x) => !ys.has(x))) return true;
+          return 'Both sides still come out as the same set for these members. Which region is red?';
+        },
+        hint: 'The sides differ only in the red region, $A \\cap C$: put one member in both $A$ and $C$.',
+        solution: { values: { elA: '1', elB: '1', elC: '1' }, note: 'With $A = B = C = \\{1\\}$: $A \\setminus (B \\setminus C) = \\{1\\} \\setminus \\varnothing = \\{1\\}$, but $(A \\setminus B) \\setminus C = \\varnothing$.' },
+        success: '**A real counterexample.** The red region told you where to look; concrete sets turn the picture into a disproof.',
+      },
     },
 
     // 8 ------------------------------------------------------------------------------------------------

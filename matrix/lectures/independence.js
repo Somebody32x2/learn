@@ -106,6 +106,10 @@ function tripleSpace(s, { x = 670, y = 310, size = 420, visible = false, labels 
 }
 const EDGE_ON = [-52, 20];
 
+/** A matrix typed in a lab field ("1 2 | 3" rows on lines or split by ";") as rows of numbers (NaN if unreadable). */
+const labMatrix = (text, h) =>
+  String(text ?? '').trim().split(/\s*(?:\n|;)\s*/).map((row) => row.replace(/\|/g, ' ').trim().split(/[\s,]+/).filter(Boolean).map((x) => h.num(x)));
+
 // ---------------------------------------------------------------- the lecture
 
 export default {
@@ -233,6 +237,40 @@ export default {
           },
         },
       ],
+    },
+
+    // lab
+    {
+      id: 'lab-independent',
+      kind: 'lab',
+      title: 'The columns test in the lab',
+      say: 'Here is the row reducer from the lab, with our three vectors as the columns. Watch for the column without a pivot, then repair it.',
+      prompt: 'The lab\u2019s **row reducer** runs the columns test for you: type the vectors as the columns of $A$, read $A\\mathbf x = \\mathbf 0$, and look for a column without a pivot.',
+      tool: 'rref',
+      hide: ['presets', 'notes', 'rows', 'cols', 'aug', 'stop', 'inv'],
+      example: {
+        values: { M: '1 0 1\n1 1 3\n0 1 2', rows: 3, cols: 3, aug: false, stop: 'rref', inv: false },
+        steps: [
+          { note: 'The columns are $\\mathbf v_1 = (1, 1, 0)$, $\\mathbf v_2 = (0, 1, 1)$, $\\mathbf v_3 = (1, 3, 2)$, and the system is $A\\mathbf x = \\mathbf 0$. Rank $2$: column 3 has no pivot, so $x_3$ is free.' },
+          { note: 'A free variable means a nontrivial solution. The null space basis the tool lists, $(-1, -2, 1)$, is the relation $-\\mathbf v_1 - 2\\mathbf v_2 + \\mathbf v_3 = \\mathbf 0$: the vectors are **dependent**.' },
+        ],
+      },
+      task: {
+        prompt: 'Change **one entry of $\\mathbf v_3$** (the third column) so that the three vectors become linearly independent.',
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (typeof r.rank !== 'number') return false;
+          const M = labMatrix(snap.values.M, h);
+          if (M.length !== 3 || M.some((row) => row.length !== 3)) return 'Keep three vectors in $\\mathbb R^3$ as the columns: three rows of three numbers.';
+          if ([[1, 0], [1, 1], [0, 1]].some((row, i) => row.some((x, j) => M[i][j] !== x))) return 'Keep $\\mathbf v_1 = (1, 1, 0)$ and $\\mathbf v_2 = (0, 1, 1)$ in columns 1 and 2; change only column 3.';
+          if (r.rank < 3) return `Column 3 still has no pivot: this $\\mathbf v_3$ is still a combination of $\\mathbf v_1$ and $\\mathbf v_2$.`;
+          return true;
+        },
+        hint: 'Every combination $a\\mathbf v_1 + b\\mathbf v_2 = (a, a + b, b)$ has middle entry equal to the sum of the other two. Break that.',
+        solution: { values: { M: '1 0 1\n1 1 3\n0 1 3' }, note: 'With $\\mathbf v_3 = (1, 3, 3)$, the middle entry $3$ is not $1 + 3 = 4$, so $\\mathbf v_3$ is not in the span of $\\mathbf v_1, \\mathbf v_2$. All three columns get pivots.' },
+        success: '**Independent.** Every column now has a pivot, so $A\\mathbf x = \\mathbf 0$ has no free variable and only the trivial solution.',
+      },
     },
 
     // 4

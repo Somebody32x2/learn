@@ -390,6 +390,48 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-fit',
+      kind: 'lab',
+      title: 'Fitting lines in the lab',
+      say: 'Here is the least-squares fitter from the lab, on our three points. It draws the residuals and their squares. Then you add a point that levels the line out.',
+      prompt: 'The lab\u2019s **least-squares fitter** solves $A\\mathbf c \\approx \\mathbf y$ for any data you type and draws the residuals, and on request their squares, whose total area is what the best line makes smallest.',
+      tool: 'leastsq',
+      hide: ['presets', 'notes', 'model', 'deg', 'basis', 'logview'],
+      example: {
+        values: { model: 'line', data: '0 6\n1 0\n2 0', resid: true, squares: false, mean: false },
+        steps: [
+          { note: 'The three points from the board. The best line is $y = 5 - 3x$, and the residuals $y_i - \\hat y_i$ are $1$, $-2$ and $1$ (blue above the line, red below).' },
+          { note: 'Now the squares of the residuals: areas $1$, $4$ and $1$, so $\\text{SSE} = 6$, and $\\|\\mathbf b - A\\hat{\\mathbf x}\\| = \\sqrt6$. Any other line has more total area.', values: { squares: true } },
+        ],
+      },
+      task: {
+        prompt: 'Keep the three points and **add one more** so that the best-fit line becomes horizontal (slope $0$).',
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (!Array.isArray(r.coeffs) || r.model !== 'line') return false;
+          const pts = String(snap.values.data ?? '').split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('#'))
+            .map((line) => line.split(/[\s,]+/).map((x) => h.num(x)));
+          const left = [...pts];
+          const kept = [[0, 6], [1, 0], [2, 0]].every(([x, y]) => {
+            const k = left.findIndex(([u, v]) => u === x && v === y);
+            if (k >= 0) left.splice(k, 1);
+            return k >= 0;
+          });
+          if (!kept) return 'Keep the three points $(0, 6)$, $(1, 0)$ and $(2, 0)$.';
+          if (r.points !== 4) return `Add exactly one point: there are $${r.points}$ now, and there should be $4$.`;
+          const slope = r.coeffs[1];
+          if (Math.abs(slope) < 1e-9) return true;
+          return `The best line is now $${r.equation}$: slope $${+slope.toFixed(4)}$, ${slope < 0 ? 'still tilting down' : 'now tilting up'}. Move the new point.`;
+        },
+        hint: 'The three points pull the line down to the right. A point far to the right and high up pulls the other way; symmetry helps.',
+        solution: { values: { data: '0 6\n1 0\n2 0\n3 6' }, note: 'Add $(3, 6)$: the data are now symmetric about $x = 1.5$, so tilting the line either way can only make it worse. The best line is $y = 3$, the mean of the $y$ values.' },
+        success: '**Level.** The new point balances the others, so the best slope is $0$, and the best horizontal line is the mean $\\bar y$: least squares in its simplest form.',
+      },
+    },
+
     // 5
     {
       id: 'try-normal',

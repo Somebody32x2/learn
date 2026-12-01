@@ -1,5 +1,5 @@
 /*
- * lectern interludes: practice cards (try, blanks, workout, explain), answer inputs, feedback, hint / solution
+ * lectern interludes: practice cards (try, blanks, workout, explain, lab), answer inputs, feedback, hint / solution
  * reveals and the #/bank page. Tokens from tokens.css only. Inputs use 16px+ text (no iOS zoom) and 44px targets.
  * Classes are prefixed `ix-`.
  */
@@ -17,7 +17,7 @@
   color: var(--ink);
   font-family: var(--sans);
   padding: 0 0 18px;
-  overflow: hidden;
+  overflow: clip; /* rounds the corners like hidden, but lets content inside stick (a lab exercise's status) */
 }
 .ix-head {
   display: flex;
@@ -44,6 +44,10 @@
 .ix-extra { margin: 0 18px; display: grid; gap: 12px; }
 /* workout responses placed between the feedback and the buttons */
 .ix-card > .ix-tutor, .ix-card > .ix-hints { margin-left: 18px; margin-right: 18px; }
+/* lab: a lab calculator fills the card body (its own layout and styles: lab/css/exercise.css) */
+.ix-lab .ix-body { justify-items: stretch; }
+.ix-lab-host { min-width: 0; }
+.ix-lab-loading { margin: 0; padding: 12px 0; color: var(--muted); font-size: 0.9375rem; }
 .ix-btn.is-busy .ix-icon { display: none; }
 .ix-extra:empty { display: none; }
 
@@ -409,6 +413,7 @@
   .ix-title, .ix-prompt, .ix-figure, .ix-body, .ix-feedback, .ix-actions { margin-left: 14px; margin-right: 14px; }
   .ix-extra { margin: 0 14px; }
   .ix-card > .ix-tutor, .ix-card > .ix-hints { margin-left: 14px; margin-right: 14px; }
+  .ix-lab .ix-body { margin-left: 10px; margin-right: 10px; }
   .ix-actions-more { margin-left: 0; }
   .ix-actions-main { width: 100%; }
   .ix-actions-main .ix-btn-primary { flex: 1; }

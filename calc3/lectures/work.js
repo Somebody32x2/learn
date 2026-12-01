@@ -328,6 +328,41 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-work',
+      kind: 'lab',
+      title: 'Work along a path in the lab',
+      say: 'Let\'s race the two paths in the line integral calculator, then find a path that does even better.',
+      prompt: 'The lab\u2019s **line integral calculator** walks a marker along $\\vec r(t)$, plots the integrand $\\vec F(\\vec r(t))\\cdot\\vec r\\,\'(t)$ and adds it up into the work, so you can compare paths between the same two points.',
+      tool: 'line-integral',
+      hide: ['presets', 'notes', 'dim', 'r3', 'F3', 'Fmode', 'phi2', 'phi3', 'f2', 'f3', 'levels'],
+      example: {
+        values: { dim: '2', Fmode: 'field', F2: ['y^2', 'x'], r2: ['t', 't'], T: ['0', '1'], field: true },
+        steps: [
+          { note: 'The straight segment from $(0, 0)$ to $(1, 1)$ in $\\vec F = \\langle y^2, x\\rangle$: the integrand is $t^2 + t$ and the work is $\\frac56 \\approx 0.8333$. Drag the marker to watch the running total.' },
+          { note: 'The parabola $\\langle t, t^2\\rangle$, same end points: the work is $\\frac{13}{15} \\approx 0.8667$. The path matters.', values: { r2: ['t', 't^2'] } },
+        ],
+      },
+      task: {
+        prompt: 'Find a path from $(0, 0)$ to $(1, 1)$ along which $\\vec F = \\langle y^2, x\\rangle$ does **more work** than along the parabola, more than $\\frac{13}{15} \\approx 0.8667$.',
+        check(snap, h) {
+          const r = snap.results;
+          const v = snap.values;
+          if (r.error) return r.error;
+          if (typeof r.work !== 'number' || !Array.isArray(r.start) || !Array.isArray(r.end)) return false;
+          if (!h.sameExpr(v.F2?.[0], 'y^2', ['x', 'y']) || !h.sameExpr(v.F2?.[1], 'x', ['x', 'y'])) return 'Keep the field $\\vec F = \\langle y^2, x\\rangle$ and change the path.';
+          if (!h.near(r.start[0], 0) || !h.near(r.start[1], 0)) return 'The path must start at $(0, 0)$.';
+          if (!h.near(r.end[0], 1) || !h.near(r.end[1], 1)) return 'The path must end at $(1, 1)$.';
+          if (r.work > 13 / 15 + 1e-3) return true;
+          return `The work along this path is $${r.work.toFixed(4)}$, not more than $\\frac{13}{15}$ yet.`;
+        },
+        hint: 'The push $Q = x$ in the $y$-direction is strongest where $x$ is large. Stay low first and climb late: try $y = t^3$ or a higher power.',
+        solution: { values: { r2: ['t', 't^3'], T: ['0', '1'] }, note: 'Along $\\langle t, t^3\\rangle$: $\\vec F\\cdot\\vec r\\,\' = t^6 + 3t^3$, so the work is $\\frac17 + \\frac34 = \\frac{25}{28} \\approx 0.8929$.' },
+        success: '**More work, same end points.** For this field the work depends on the whole path, not just where it starts and ends: $\\vec F$ is not conservative.',
+      },
+    },
+
     // 4
     {
       id: 'try-work',

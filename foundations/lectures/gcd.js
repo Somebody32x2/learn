@@ -370,6 +370,38 @@ const lecture = {
       ],
     },
 
+    // lab ----------------------------------------------------------------------------------------------
+    {
+      id: 'lab-euclid',
+      kind: 'lab',
+      title: 'Euclid’s algorithm in the lab',
+      say: 'The lab\u2019s number theory calculator runs Euclid\u2019s algorithm one division per row. Find a pair of small numbers that keeps it busy.',
+      prompt: 'The lab\u2019s **number theory calculator** runs Euclid\u2019s algorithm one division per row, $a = qb + r$, and reads the gcd off the last nonzero remainder.',
+      tool: 'numtheory',
+      hide: ['presets', 'mode'],
+      example: {
+        values: { mode: 'gcd', ga: '240', gb: '46' },
+        steps: [
+          { note: 'Each row divides the last divisor by the last remainder. The remainders $10, 6, 4, 2, 0$ shrink fast; the last nonzero one, $2$, is $\\gcd(240, 46)$, after 5 divisions.' },
+        ],
+      },
+      task: {
+        prompt: 'Find $a$ and $b$ with $0 < b < a \\le 100$ for which Euclid\u2019s algorithm takes **at least 8 divisions**.',
+        start: { values: { mode: 'gcd', ga: '100', gb: '7' } },
+        check(snap) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (r.op !== 'gcd' || typeof r.divisions !== 'number' || typeof r.a !== 'number' || typeof r.b !== 'number') return false;
+          if (!(r.b > 0 && r.b < r.a && r.a <= 100)) return 'Choose $0 < b < a \\le 100$.';
+          if (r.divisions >= 8) return true;
+          return `${r.divisions} division${r.divisions === 1 ? '' : 's'}. Big quotients finish quickly; you want every quotient small.`;
+        },
+        hint: 'It is slowest when every quotient is 1, so each remainder is the difference of the two before it. Which sequence does that?',
+        solution: { values: { ga: '89', gb: '55' }, note: 'Consecutive Fibonacci numbers: every quotient is 1 (until the last), and $89, 55, 34, 21, 13, 8, 5, 3, 2, 1$ takes 9 divisions.' },
+        success: '**Slow on purpose.** Fibonacci pairs are the worst case, and even they need only about five divisions per decimal digit, so Euclid stays fast.',
+      },
+    },
+
     // 4 ------------------------------------------------------------------------------------------------
     {
       id: 'try-gcd',

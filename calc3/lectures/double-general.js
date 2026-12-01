@@ -559,6 +559,41 @@ export default {
       ],
     },
 
+    // lab
+    {
+      id: 'lab-switch',
+      kind: 'lab',
+      title: 'Switching the order in the lab',
+      say: 'Here is the same move in the integrals calculator. Watch it redraw the triangle both ways, then switch the order of a new integral yourself.',
+      prompt: 'The lab\u2019s **integrals calculator** draws the region your bounds describe and evaluates the iterated integral. Switching the order is right exactly when the picture and the value stay the same.',
+      tool: 'integrals',
+      hide: ['presets', 'notes', 'sys', 'riemann', 'n'],
+      example: {
+        values: { sys: 'rect2', order: 'yx', f: 'sin(y^2)', yx_o: ['0', '1'], yx_m: ['x', '1'], strip: true },
+        steps: [
+          { note: 'The integral from the slide, $dy\\,dx$: each vertical strip runs from $y = x$ up to $y = 1$, so the region is the triangle above the diagonal. The value is $\\frac{1 - \\cos 1}{2} \\approx 0.2298$, even though nobody could do the inner integral by hand.' },
+          { note: 'Now $dx\\,dy$: horizontal strips from $x = 0$ to $x = y$, for $0 \\le y \\le 1$. Same triangle, same value; look at the worked steps for the inner integral, which is now easy.', values: { order: 'xy', xy_o: ['0', '1'], xy_m: ['0', 'y'] } },
+        ],
+      },
+      task: {
+        prompt: 'The calculator now shows $\\displaystyle\\int_0^4\\!\\int_{\\sqrt x}^{2} xy\\,dy\\,dx = \\frac{16}{3}$. Switch the order to $dx\\,dy$ and type bounds for the **same region**: the value should stay $\\frac{16}{3} \\approx 5.3333$.',
+        start: { values: { order: 'yx', f: 'x y', yx_o: ['0', '4'], yx_m: ['sqrt(x)', '2'] } },
+        check(snap, h) {
+          const r = snap.results;
+          if (r.error) return r.error;
+          if (typeof r.value !== 'number') return false;
+          if (!h.sameExpr(snap.values.f, 'x y', ['x', 'y'])) return 'Keep the integrand $f = xy$; only the bounds change.';
+          if (r.coords !== 'xy') return 'Switch the order of integration to $dx\\,dy$ ($x$ first).';
+          if (!h.near(r.regionMeasure, 8 / 3, 1e-4)) return `Not the same region yet: yours has area $${r.regionMeasure.toFixed(4)}$, the original has area $\\frac83 \\approx 2.6667$. For a fixed $y$, where does a horizontal strip start and stop?`;
+          if (!h.near(r.value, 16 / 3, 1e-4)) return `The area is right but the value is $${r.value.toFixed(4)}$, not $\\frac{16}{3}$: the region is a different shape with the same area.`;
+          return true;
+        },
+        hint: 'Sketch it: the region lies between the $y$-axis and the curve $y = \\sqrt x$, below the line $y = 2$. Solve the curve for $x$.',
+        solution: { values: { order: 'xy', xy_o: ['0', '2'], xy_m: ['0', 'y^2'] }, note: 'The curve $y = \\sqrt x$ is $x = y^2$. A horizontal strip at height $y$ starts on the $y$-axis and stops on the curve, and $y$ runs from $0$ to $2$: $\\int_0^2\\!\\int_0^{y^2} xy\\,dx\\,dy = \\frac{16}{3}$.' },
+        success: '**Same region, same $\\frac{16}{3}$.** Switching the order never changes the integral, only how you slice the region, so read the region off the old bounds first.',
+      },
+    },
+
     // 9
     {
       id: 'try-switch',
