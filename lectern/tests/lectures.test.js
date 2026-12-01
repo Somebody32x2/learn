@@ -19,7 +19,7 @@ import { texNum } from '../src/core/calc.js';
 import { spoken, pieces } from '../tts/speech.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const SUBJECTS = ['matrix', 'foundations', 'calc3'];
+const SUBJECTS = ['matrix', 'foundations', 'calc3', 'os', 'systems-lectures'];
 const KINDS = ['try', 'blanks', 'workout', 'explain', 'lab'];
 const SPEC_TYPES = ['number', 'vector', 'matrix', 'basis', 'span', 'solution', 'text', 'choice', 'multi', 'set', 'proof', 'expr', 'point', 'points', 'equation', 'line'];
 

@@ -1,0 +1,15 @@
+/* JetBrains Mono (SIL OFL), vendored for offline use. Only Regular + Bold: code doesn't need italic. */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./JetBrainsMono-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./JetBrainsMono-Bold.woff2') format('woff2');
+}

@@ -355,12 +355,21 @@ export class Text extends Mob {
   }
 }
 
-/** "text with $x^2$ and **bold**" → HTML (escaped; math via KaTeX inline). */
+/** "text with $x^2$ and `code` and **bold**" → HTML (escaped; math via KaTeX inline, code via lx-icode). */
 export function inlineMath(str) {
   const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  // Split on $math$ and `code` (with optional {spoken} suffix for captions that kept the code span)
   return String(str)
-    .split(/(\$[^$]+\$)/g)
-    .map((part) => (part.startsWith('$') && part.endsWith('$') && part.length > 2 ? katexHtml(part.slice(1, -1), { display: false }) : esc(part).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>')))
+    .split(/(\$[^$]+\$|`[^`]+`(?:\{[^}]*\})?)/g)
+    .map((part) => {
+      if (part.startsWith('$') && part.endsWith('$') && part.length > 2) return katexHtml(part.slice(1, -1), { display: false });
+      if (part.startsWith('`') && part.includes('`')) {
+        // `code`{spoken} or `code` — show the code part only
+        const code = part.slice(1, part.indexOf('`', 1));
+        return `<code class="lx-icode">${esc(code)}</code>`;
+      }
+      return esc(part).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>');
+    })
     .join('');
 }
 

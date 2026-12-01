@@ -13,6 +13,7 @@
 import { el, svg } from './dom.js';
 import { Clock } from './tween.js';
 import { Mob, Tex, Text, Group } from './mobject.js';
+import { CodeMob } from './code-mob.js';
 
 export const W = 960;
 export const H = 600;
@@ -109,6 +110,11 @@ export class Stage {
   /** Plain text with inline $math$. opts: x, y, size (default 34), color, weight, font ('sans' | 'serif'), width (wraps), align. */
   text(str, opts) {
     return new Text(this, str, opts);
+  }
+
+  /** Syntax-highlighted code block. opts: lang ('c'|'sh'|'asm'|'plain'|'strace'), x, y, size (default 24), hl (lines to highlight), anchor. */
+  code(source, opts) {
+    return new CodeMob(this, source, opts);
   }
 
   /** A group that moves and fades as one (children keep their own positions relative to the stage). */

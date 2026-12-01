@@ -94,13 +94,15 @@ export const LEX = [
 
 const TAG = /<\s*(short pause|long pause|pause)\s*>/gi;
 
-/** `$tex${words}` → words; leftover `$…$` dropped with a warning. */
+/** `$tex${words}` and `\`code\`{words}` → words; leftover `$…$` and bare `\`…\`` handled. */
 function mathToWords(say, warn) {
   let t = say.replace(/\$((?:[^$\\]|\\.)+)\$\{([^}]*)\}/g, (_, _tex, words) => words);
+  t = t.replace(/`([^`]+)`\{([^}]*)\}/g, (_, _code, words) => words);  // `code`{spoken} → spoken
   t = t.replace(/\$((?:[^$\\]|\\.)+)\$/g, (m) => {
     warn?.(`speech: dropped unspoken math ${m} in "${say.slice(0, 80)}"`);
     return '';
   });
+  t = t.replace(/`([^`]+)`/g, (_, code) => code);  // bare `code` → code text
   return t;
 }
 

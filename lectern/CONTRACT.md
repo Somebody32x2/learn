@@ -35,11 +35,12 @@ lectern/
   docs/                  component references: viz-common.md, viz-la.md, viz-logic.md, viz-calc2d.md,
                          viz-calc3d.md, scene-player.md
   vendor/katex/          KaTeX 0.16 (MIT)
+  vendor/fonts/          JetBrains Mono (SIL OFL), vendored for offline code rendering
   css/                   tokens.css (variables, stage base), stage.css, stage-logic.css, app.css, interlude.css
   src/core/              dom.js (el, svg, helpers), tween.js (Clock, ease), stage.js (Stage, C, FILL, extend),
                          mobject.js (Mob, Tex, Text, Group, katexHtml, inlineMath), frac.js, linalg.js, answer.js,
                          expr.js (safe expression reader), calc.js (numeric calculus for answer keys),
-                         hash.js (fnv64, clipKey, rng), md.js
+                         hash.js (fnv64, clipKey, rng), md.js, highlight.js (syntax highlighter), code-mob.js (CodeMob)
   src/viz/               common.js (cards, stamps, scratch, strike, ring, symbols), shapes.js, matrix.js, plane.js,
                          fields.js (2D calculus on planes), space.js (3D, canvas-backed), surface.js (surfaces,
                          curves, solids, fields in 3D), logic.js, sets.js; index.js registers them all; demos*.js feed #/kit
@@ -61,8 +62,9 @@ dev/serve.mjs            dev server (private repo only): public :5173, tutor emu
 ## Stage (src/core/stage.js, mobject.js)
 
 `new Stage(host)`: 960 × 600 logical units scaled to `host`, layers `s.back` (SVG), `s.html`, `s.front` (SVG), one
-pausable `s.clock`. Factories `s.tex(latex, opts)`, `s.text(str, opts)`, `s.group(...mobs)`, `s.svgMob(node, opts)`,
-`s.htmlMob(node, opts)`; timing `s.all(...)`, `s.wait(ms)`, `s.stagger(fns, gap)`; `s.reset()`, `s.destroy()`.
+pausable `s.clock`. Factories `s.tex(latex, opts)`, `s.text(str, opts)`, `s.code(source, opts)`,
+`s.group(...mobs)`, `s.svgMob(node, opts)`, `s.htmlMob(node, opts)`; timing `s.all(...)`, `s.wait(ms)`,
+`s.stagger(fns, gap)`; `s.reset()`, `s.destroy()`.
 Colors `C`, soft fills `FILL` (same names: ink, muted, blue, red, green, yellow, purple, teal, orange).
 Readable text is ≥ 30 logical px; content stays inside the 24 px safe margin.
 
@@ -73,6 +75,39 @@ Mob animations (Promises on the stage clock): `fadeIn({ shift })`, `fadeOut()`, 
 
 TeX extensions (katexHtml, everywhere on the stage): `\col{blue}{…}` colors with a stage color; `\part{name}{…}`
 marks a part for `part()` / `color()` / `partBox()`.
+
+## Code blocks and inline code (src/core/code-mob.js, highlight.js)
+
+**Never put code through KaTeX.** `$tex$` is for real math only; `\texttt{}` mangles `#`, `\`, `%`, `&`.
+
+**Stage code block:** `s.code(source, { lang, x, y, size, anchor, visible, hl })` → `CodeMob` on the HTML
+layer. `lang`: `'c'`, `'sh'`, `'asm'`, `'plain'`, `'strace'`. Source is HTML-escaped and syntax-highlighted
+(never raw HTML). `size` default 24. Methods: `highlightLines([1, 3])` (1-based), `clearHighlights()`,
+`lineEl(n)`, `lineBox(n)`. Mob animations (`fadeIn`, `write`, `shift`, etc.) all work. Font: `--code`
+(JetBrains Mono, vendored at `vendor/fonts/`).
+
+```js
+const c = s.code('#include <unistd.h>\nint main() {\n  write(1, "hello\\n", 6);\n  return 0;\n}', { lang: 'c', x: 480, y: 300, size: 24 });
+await c.write();
+c.highlightLines([3]);
+```
+
+**Inline code in narration (`say`):** `` `code`{spoken words} `` — the caption shows `code` in a monospace
+pill (`<code class="lx-icode">`), the voice reads the spoken words. A bare `` `code` `` without `{…}` shows
+the code and the voice reads the identifier as-is. Example:
+
+```
+say: 'The kernel calls `sys_write`{sys write} to handle the request.'
+caption: "The kernel calls sys_write to handle the request."  (sys_write in mono pill)
+voice:   "The kernel calls sys write to handle the request."
+```
+
+**Inline code in text, markdown, and interlude prompts:** backticks `` `code` `` render as
+`<code class="lx-icode">` (JetBrains Mono, light background pill). In markdown (`md.js`), fenced
+` ``` ` blocks are plain `<code>` and backtick spans use the same `lx-icode` class.
+
+**Formulas that mention identifiers:** prefer splitting code out of the formula. For remaining `\texttt` or
+`\mathtt` inside KaTeX, a CSS override in `tokens.css` renders them in the code font.
 
 **Every stage animation goes through `stage.clock`** (tweens or Mob methods), so pause, rate, instant seeking and
 `kill()` work; never setTimeout, CSS transitions or WAAPI. Components register factories with

@@ -43,6 +43,18 @@
   --sans: 'Geist', 'SF Pro Display', 'Helvetica Neue', system-ui, sans-serif;
   --serif: 'Newsreader', 'Lyon Text', Georgia, serif;
   --mono: 'Geist Mono', 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
+  --code: 'JetBrains Mono', 'Geist Mono', 'SF Mono', ui-monospace, monospace;
+
+  /* syntax-highlighting tokens (subdued so stage semantic colors still pop) */
+  --hl-keyword: #7c3aed;
+  --hl-type: #0f766e;
+  --hl-string: #b45309;
+  --hl-escape: #db2777;
+  --hl-number: #0369a1;
+  --hl-comment: #858380;
+  --hl-preproc: #9333ea;
+  --hl-function: #1d4ed8;
+  --hl-punct: #6b7280;
 
   /* motion (emil-design-eng): strong ease-out for responses, ease-in-out for movement */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -94,6 +106,16 @@
     --lx-teal: #79c7bb;   --lx-teal-bg: rgba(121, 199, 187, 0.14);
     --lx-orange: #eda877; --lx-orange-bg: rgba(237, 168, 119, 0.14);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+
+    --hl-keyword: #c4b5fd;
+    --hl-type: #5eead4;
+    --hl-string: #fbbf24;
+    --hl-escape: #f472b6;
+    --hl-number: #7dd3fc;
+    --hl-comment: #6b7280;
+    --hl-preproc: #d8b4fe;
+    --hl-function: #93c5fd;
+    --hl-punct: #9ca3af;
   }
 }
 
@@ -139,3 +161,43 @@
 .lx-c-purple { color: var(--lx-purple); }
 .lx-c-teal { color: var(--lx-teal); }
 .lx-c-orange { color: var(--lx-orange); }
+
+/* s.code() — syntax-highlighted code blocks on the stage */
+.lx-code {
+  font-family: var(--code);
+  line-height: 1.55;
+  white-space: pre;
+  tab-size: 4;
+  margin: 0;
+  padding: 0;
+  color: var(--lx-ink);
+  background: none;
+  border: none;
+}
+.lx-code code { font-family: inherit; }
+.lx-code-line { display: block; min-height: 1em; }
+.lx-code-line.lx-hl { background: var(--lx-yellow-bg); border-radius: 3px; }
+
+/* Syntax token classes */
+.hl-kw  { color: var(--hl-keyword); }
+.hl-ty  { color: var(--hl-type); }
+.hl-str { color: var(--hl-string); }
+.hl-esc { color: var(--hl-escape); font-weight: 700; }
+.hl-num { color: var(--hl-number); }
+.hl-cmt { color: var(--hl-comment); font-style: italic; }
+.hl-pp  { color: var(--hl-preproc); }
+.hl-fn  { color: var(--hl-function); }
+.hl-pun { color: var(--hl-punct); }
+
+/* Inline code (captions, text, md) */
+.lx-icode {
+  font-family: var(--code);
+  font-size: 0.88em;
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+  background: var(--lx-ink-bg);
+}
+
+/* Override KaTeX \texttt / \mathtt to use the code font too */
+.lx-stage .katex .mathrm, .lx-stage .katex .mathtt,
+.lx-stage .katex .texttt { font-family: var(--code) !important; }

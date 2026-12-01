@@ -36,15 +36,19 @@ const SILENCE = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfA
 /** What the voice reads. */
 export function spokenText(say) {
   return String(say ?? '')
-    .replace(/\$([^$]+)\$\{([^}]*)\}/g, '$2')
-    .replace(/\$[^$]*\$/g, '')
+    .replace(/\$([^$]+)\$\{([^}]*)\}/g, '$2')   // $tex${words} → words
+    .replace(/`([^`]+)`\{([^}]*)\}/g, '$2')      // `code`{words} → words
+    .replace(/\$[^$]*\$/g, '')                    // stray $tex$ dropped
+    .replace(/`([^`]+)`/g, '$1')                  // stray `code` → code text
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 /** What the caption shows (TeX kept as $…$ for inlineMath, spoken words dropped). */
 export function captionText(say) {
-  return String(say ?? '').replace(/(\$[^$]+\$)\{[^}]*\}/g, '$1');
+  return String(say ?? '')
+    .replace(/(\$[^$]+\$)\{[^}]*\}/g, '$1')      // $tex${words} → $tex$
+    .replace(/(`[^`]+`)\{[^}]*\}/g, '$1');        // `code`{words} → `code`
 }
 
 /** Timed-caption duration of a text at a rate, in ms. */

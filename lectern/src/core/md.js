@@ -12,6 +12,7 @@
  */
 import { katexHtml } from './mobject.js';
 import { escapeHtml } from './dom.js';
+import { highlightLine } from './highlight.js';
 
 const OPEN = '\u0001';
 const CLOSE = '\u0002';
@@ -25,7 +26,7 @@ export function md(text, { inline = false } = {}) {
   const hold = (html) => `${OPEN}${held.push(html) - 1}${CLOSE}`;
 
   src = src.replace(/\\\$/g, () => hold('$'));
-  src = src.replace(/`([^`\n]+)`/g, (_, code) => hold(`<code>${escapeHtml(code)}</code>`));
+  src = src.replace(/`([^`\n]+)`/g, (_, code) => hold(`<code class="lx-icode">${escapeHtml(code)}</code>`));
   src = src.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => hold(`<span class="md-display">${katexHtml(tex.trim(), { display: true })}</span>`));
   src = src.replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => hold(`<span class="md-display">${katexHtml(tex.trim(), { display: true })}</span>`));
   src = src.replace(/\\\(([\s\S]+?)\\\)/g, (_, tex) => hold(katexHtml(tex.trim(), { display: false })));
