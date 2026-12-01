@@ -460,9 +460,10 @@ tr:last-child td { border-bottom: 0; }
 }
 
 /* ---------- lab ---------- */
-.lab-tools, .lab-form, .drill-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+/* .lab-form is also the lab calculators' form class (ui/lab.js): leave theirs alone */
+.lab-tools, .lab-form:not(.lab-tool *), .drill-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .lab-tools { padding: 10px 0; }
-.lab-form { padding: 2px 0 6px; }
+.lab-form:not(.lab-tool *) { padding: 2px 0 6px; }
 .lab-msg { font-size: 13px; color: var(--red); min-height: 1em; }
 .lab-history-wrap { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .lab-history { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; max-height: 180px; overflow-y: auto; }
@@ -848,3 +849,30 @@ p.tts-now, ul.tts-now, ol.tts-now, h2.tts-now, h3.tts-now { background: var(--bl
   .tts-from, .tts-from:active { transform: none; }
 }
 @media print { .tts-bar, .tts-from, .tts-gate { display: none; } }
+
+/* ---------- lab exercises (ui/lab.js): a lab calculator in a figure card ----------
+   The lab's stylesheets read the lectern tokens (loaded with the lab, before this file). This site is light only,
+   so the tokens it does not define itself are pinned to their light values here. */
+:root { color-scheme: light; }
+.fig-head .tg[hidden] { display: none; }
+.lab-host {
+  --accent: var(--blue); --accent-bg: var(--blue-bg);
+  --ok: var(--green); --ok-bg: var(--green-bg);
+  --bad: var(--red); --bad-bg: var(--red-bg);
+  --warn: var(--yellow); --warn-bg: var(--yellow-bg);
+  --btn: #111111; --btn-ink: #ffffff; --btn-hover: #333333;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06);
+  --lx-stage: #ffffff; --lx-ink: #24282b; --lx-ink-bg: rgba(36, 40, 43, 0.06);
+  --lx-muted: #858380; --lx-faint: #c9c7c2; --lx-line: #e7e5e0;
+  --lx-blue: #1f6c9f;   --lx-blue-bg: #e1f3fe;
+  --lx-red: #b8433f;    --lx-red-bg: #fdebec;
+  --lx-green: #3b7a40;  --lx-green-bg: #e8f2e7;
+  --lx-yellow: #b07a00; --lx-yellow-bg: #fbf3db;
+  --lx-purple: #6a55a0; --lx-purple-bg: #efeaf7;
+  --lx-teal: #2f7a70;   --lx-teal-bg: #e3f1ee;
+  --lx-orange: #b0602f; --lx-orange-bg: #fbeee4;
+  padding-top: 12px;
+}
+.lab-lead { padding-top: 10px; font-size: 15px; color: var(--ink); }
+.lab-lead p { margin: 0; }
+.lab-loading { margin: 0; padding: 24px 0; font-size: 14px; color: var(--muted); }

@@ -1,3 +1,4 @@
+import { labBeat } from '../ui/lab.js';
 import { h, p } from '../ui/dom.js';
 import { Player } from '../ui/player.js';
 import { PhysView } from '../core/phys-view.js';
@@ -213,6 +214,70 @@ const C_Q = 5e-6;
 const fRatio = lcOmega(L_Q, 4 * C_Q) / lcOmega(L_Q, C_Q);
 const PICK_ANALOGY = { draw: analogyPickDraw, p: {}, box: PBOX };
 
+// Lab exercises in the lab's circuit calculator: the LC period, then tuning a radio with C.
+const periodLab = {
+  title: 'Lab: the period of an LC circuit',
+  tool: 'circuits',
+  prompt: 'The lab\u2019s **circuit calculator** discharges a real capacitor into a coil and plots what follows. With **Show** on Energy you see the two kinds of field energy trade places.',
+  hide: ['presets', 'notes', 'mode', 'type', 'sw'],
+  example: {
+    values: { mode: 'step', type: 'LC', sw: 'discharge', L: '100', C: '10', V0: '5', view: 'E', zoom: 0, t: 0.3 },
+    steps: [
+      { note: '$L = 100$ mH and $C = 10\\ \\mu$F: $\\omega_0 = 1/\\sqrt{LC} = 1000$ rad/s, so the period is $T = 2\\pi/\\omega_0 = 6.28$ ms ($f_0 = 159$ Hz). $U_C$ and $U_L$ trade places twice per period; their sum stays $\\tfrac12 C\\mathcal E^2 = 0.125$ mJ.' },
+      { note: 'Add a resistor, $R = 40\\ \\Omega$ (type $RLC$, Show on Voltages): the oscillation dies away inside the envelope $e^{-t/\\tau}$ with $\\tau = 2L/R = 5$ ms. That is the "friction" in the figure\u2019s note.', values: { type: 'RLC', R: '40', view: 'V' } },
+    ],
+  },
+  task: {
+    prompt: 'Back to the plain LC circuit ($L = 100$ mH, $C = 10\\ \\mu$F, $T = 6.28$ ms). **Double the period, changing only $C$.**',
+    start: { values: { type: 'LC', view: 'E' } },
+    check(snap, h) {
+      const r = snap.results;
+      if (r.error) return r.error;
+      if (r.mode !== 'step' || r.type !== 'LC') return 'Keep the LC circuit.';
+      if (!h.near(r.L * 1e3, 100)) return 'Keep $L = 100$ mH and change $C$.';
+      if (typeof r.period !== 'number') return false;
+      const ratio = r.period / (2 * Math.PI * 1e-3);
+      if (h.near(ratio, 2, 1e-2)) return true;
+      return `$T = ${Number((r.period * 1e3).toPrecision(3))}$ ms, $${Number(ratio.toPrecision(3))}$ times the start. You want $2$ times.`;
+    },
+    hint: '$T = 2\\pi\\sqrt{LC}$: the period goes as the square root of $C$.',
+    solution: { values: { C: '40' }, note: '$C = 40\\ \\mu$F: four times the capacitance, $\\sqrt 4 = 2$ times the period, $T = 12.6$ ms.' },
+    success: '**$T = 12.6$ ms.** The period grows only as $\\sqrt C$: four times the capacitance doubles $T$ and halves the frequency. That is why a radio dial has to sweep $C$ over a wide range.',
+  },
+};
+
+const tunerLab = {
+  title: 'Lab: tuning a radio',
+  tool: 'circuits',
+  prompt: 'The same calculator with an **AC source**: a radio station drives a series $RLC$ circuit, and the current is large only when the station\u2019s frequency matches the circuit\u2019s own $f_0 = 1/(2\\pi\\sqrt{LC})$. Left: the current against frequency; right: the phasors.',
+  hide: ['presets', 'notes', 'mode', 'type'],
+  example: {
+    values: { mode: 'ac', type: 'RLC', R: '10', L: '0.25', C: '0.000365', V0: '1', f: '530000', t: 0.1 },
+    steps: [
+      { note: 'An AM tuner: $R = 10\\ \\Omega$, $L = 0.25$ mH and $C = 365$ pF (typed in $\\mu$F as $0.000365$). Its $f_0 \\approx 527$ kHz, and the source is a station at $530$ kHz: close, but already off the peak.' },
+      { note: 'At $f = f_0$ (the **Tune to $f_0$** button does this) $X_L = X_C$, the two cancel, $\\varphi = 0$, and the current peaks at $I_0 = \\mathcal E_0/R = 100$ mA.', values: { f: '526870' } },
+      { note: 'Another station, at $1000$ kHz: now $X_L$ is far bigger than $X_C$ and the current is under $1$ mA. The circuit ignores that station.', values: { f: '1000000' } },
+    ],
+  },
+  task: {
+    prompt: '**Tune in the station at $1000$ kHz** by turning the dial: change only $C$ until the circuit resonates at the station\u2019s frequency.',
+    start: { values: { C: '0.000365', f: '1000000' } },
+    check(snap, h) {
+      const r = snap.results;
+      if (r.error) return r.error;
+      if (r.mode !== 'ac' || r.type !== 'RLC') return 'Keep the series $RLC$ circuit on the AC source.';
+      if (!h.near(r.f / 1e6, 1, 1e-3)) return 'The station stays at $f = 1000$ kHz: leave $f$ alone and change $C$.';
+      if (!h.near(r.L * 1e3, 0.25) || !h.near(r.R, 10)) return 'Change only $C$: keep $L = 0.25$ mH and $R = 10\\ \\Omega$.';
+      if (typeof r.f0 !== 'number') return false;
+      if (Math.abs(r.f0 - r.f) <= r.bandwidth / 2) return true;
+      return `$f_0 = ${(r.f0 / 1e3).toFixed(1)}$ kHz: ${r.f0 > r.f ? 'too high, so make $C$ bigger' : 'too low, so make $C$ smaller'}. The station has to land inside the peak.`;
+    },
+    hint: '$f_0$ goes as $1/\\sqrt C$. From $527$ kHz to $1000$ kHz is $\\times 1.9$, so $C$ must shrink by $1.9^2 \\approx 3.6$. $C$ is in $\\mu$F: $100$ pF is $0.0001$.',
+    solution: { values: { C: '0.0001013' }, note: '$C = \\dfrac{1}{(2\\pi f)^2 L} \\approx 1.01\\times 10^{-10}$ F $= 101$ pF ($0.000101\\ \\mu$F), about $3.6$ times smaller than $365$ pF. A real dial sweeps roughly $365$ pF down to $40$ pF to cover the AM band.' },
+    success: '**Tuned to $1000$ kHz.** At the station\u2019s frequency $X_L = X_C$ and the current peaks, while the next station on the dial, $10$ kHz away, gets less than a tenth of the power.',
+  },
+};
+
 const quiz = [
   {
     type: 'input',
@@ -369,7 +434,9 @@ export default {
 
     root.append(
       callout('key', 'Two kinds of field energy, trading places', 'An LC circuit stores energy alternately in an <b>electric</b> field (\u00bdQ<sup>2</sup>/C, charge on the capacitor) and a <b>magnetic</b> field (\u00bdLI<sup>2</sup>, current in the coil). Charge is maximum when current is zero and vice versa, and the total stays constant.'),
+      labBeat('inductance.lab-period', periodLab),
       p('Two consequences. First, <b>tuning</b>: an LC circuit responds strongly only to signals near its own frequency, so turning a radio dial (changing C) picks one station out of all those in the air. With AC, inductors and capacitors act like frequency-dependent resistors ("reactance"): an inductor fights fast changes, a capacitor blocks slow ones. Second, and bigger: the LC circuit trades energy between an electric and a magnetic field. In empty space a changing E makes B and a changing B makes E directly, with no wires, and the pair travels: an <b>electromagnetic wave</b>, where the next chapter starts.'),
+      labBeat('inductance.lab-tuner', tunerLab),
       checkpoint(quiz),
     );
   },

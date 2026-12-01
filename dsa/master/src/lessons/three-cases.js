@@ -1,4 +1,5 @@
 import { h, p } from '../../../shared/ui/dom.js';
+import { labBeat } from '../../../shared/ui/lab.js';
 import { Player } from '../../../shared/ui/player.js';
 import { figure, segmented, callout } from '../../../shared/ui/figure.js';
 import { checkpoint } from '../../../shared/ui/quiz.js';
@@ -92,6 +93,39 @@ const EPS_PR = D(4, 2, Q(1));
 const K_PR = D(4, 2, Q(2), 1);
 const kChoices = answerChoices(K_PR, rng(4));
 
+// Lab exercise: "log^k in, log^(k+1) out", in the lab's recurrence solver.
+const logLab = {
+  title: 'Lab: the case 2 log rule',
+  tool: 'recurrence',
+  prompt: 'The lab\u2019s **recurrence solver** reads $a$, $b$ and $f(n)$, compares $f$ with the watershed $n^{\\log_b a}$ and names the case. Left: the cost of each level of the recursion tree; right: $T(n)$ divided by the answer, which levels off when the $\\Theta$ is right.',
+  hide: ['presets', 'notes'],
+  example: {
+    values: { a: '2', b: '2', f: 'n log n', k: 6 },
+    steps: [
+      { note: '$2T(n/2) + n\\log n$: the watershed is $n^{\\log_2 2} = n$, and $f(n) = n\\log^1 n$ is the watershed times one log. Case 2 with $k = 1$: $T(n) = \\Theta(n\\log^2 n)$. Every level of the tree costs about the same.' },
+      { note: 'Strassen, $7T(n/2) + n^2$: the watershed $n^{\\log_2 7} \\approx n^{2.81}$ is polynomially bigger than $n^2$. Case 1: the level costs grow toward the leaves, and $T(n) = \\Theta(n^{\\log_2 7})$.', values: { a: '7', f: 'n^2' } },
+      { note: '$T(n/2) + n^2$: the watershed is $n^0 = 1$ and $f$ is polynomially bigger. Case 3, regular with $c = 1/4$: the root wins, $T(n) = \\Theta(n^2)$.', values: { a: '1', f: 'n^2' } },
+    ],
+  },
+  task: {
+    prompt: 'Now $a = 8$, $b = 2$ and $f(n) = n^3$: the watershed is $n^3$ and $T(n) = \\Theta(n^3\\log n)$. **Change $f(n)$ so that $T(n) = \\Theta(n^3\\log^2 n)$.**',
+    start: { values: { a: '8', b: '2', f: 'n^3' } },
+    check(snap, h) {
+      const r = snap.results;
+      if (r.error) return r.error;
+      if (!h.near(r.a, 8) || !h.near(r.b, 2)) return 'Keep $a = 8$ and $b = 2$ and change only $f(n)$.';
+      if (r.case === 2 && !r.extended && h.near(r.thetaK, 3) && h.near(r.thetaP, 2) && !r.thetaLogLog) return true;
+      if (r.case === 1) return 'That $f(n)$ is polynomially smaller than $n^3$: case 1, $T(n) = \\Theta(n^3)$. Keep the $n^3$ and change the logs.';
+      if (r.case === 3) return 'That $f(n)$ is polynomially bigger than $n^3$: case 3, $T(n) = \\Theta(f(n))$. Keep the $n^3$ and change the logs.';
+      if (r.case === 2) return `Case 2, so $T(n) = \\Theta(${r.theta})$. You want $n^3\\log^2 n$.`;
+      return 'The theorem does not apply to this $f(n)$. Try $n^3$ times a power of $\\log n$.';
+    },
+    hint: 'Case 2: $\\log^k n$ in, $\\log^{k+1} n$ out. Which $k$ gives $\\log^2 n$?',
+    solution: { values: { f: 'n^3 log n' }, note: '$f(n) = n^3\\log n$ is the watershed times $\\log^1 n$: case 2 with $k = 1$, so $T(n) = \\Theta(n^3\\log^2 n)$.' },
+    success: '**$\\Theta(n^3\\log^2 n)$.** In case 2 every one of the about $\\log_b n$ levels costs about $f(n)$, so the total is $f(n)$ times one more log.',
+  },
+};
+
 const quiz = [
   caseQuestion('three-cases.nine-thirds', D(9, 3, Q(1))),
   {
@@ -171,6 +205,7 @@ export default {
     );
     root.append(
       callout('warn', 'Classic mistakes', `Comparing f(n) with ${m('n<sup>log<sub>a</sub> b</sup>')} (the log upside down). Calling ${m('T(n) = 2T(n/2) + n log n')} case 3 because n log n is bigger than n: it is bigger only by a log, so it is case 2 with k = 1. Answering ${m(`\u0398(${W} log<sup>k</sup> n)`)} in case 2 and forgetting the extra log.`),
+      labBeat('three-cases.lab-log', logLab),
     );
 
     root.append(checkpoint(quiz, { title: 'Checkpoint' }));

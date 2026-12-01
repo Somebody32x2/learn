@@ -1,3 +1,4 @@
+import { labBeat } from '../ui/lab.js';
 import { h, p } from '../ui/dom.js';
 import { Player } from '../ui/player.js';
 import { PhysView } from '../core/phys-view.js';
@@ -241,6 +242,38 @@ function qEnvDraw(d, p) {
 
 const cw = centralWidth(500e-9, 2, 0.1e-3) * 1000;
 
+// Lab exercise: a grating as a spectrometer, in the lab's optics bench.
+const gratingLab = {
+  title: 'Lab: a grating as a spectrometer',
+  tool: 'optics',
+  prompt: 'The lab\u2019s **optics bench** computes the full pattern of $N$ slits on a screen, with each bright order $m$ marked and its angle from $d\\sin\\theta = m\\lambda$.',
+  hide: ['presets', 'notes', 'mode', 'logd', 'loga', 'envelope'],
+  example: {
+    values: { mode: 'slits', lambda: 532, N: 20, logd: Math.log10(1 / 600), loga: Math.log10(0.0008), L: 1, envelope: true },
+    steps: [
+      { note: 'A grating with $600$ lines per mm, so $d = 1/600$ mm $\\approx 1.66\\ \\mu$m, lit by a green laser, $\\lambda = 532$ nm. $\\sin\\theta_1 = \\lambda/d = 0.32$ puts the first order at $\\theta_1 = 18.7^\\circ$, and only orders up to $m = 3$ exist, since $\\sin\\theta \\le 1$.' },
+      { note: 'Only $N = 2$ slits at the same spacing: the bright fringes sit at the same angles, but they are broad. More slits only sharpen them.', values: { N: 2 } },
+      { note: 'Back to $20$ slits, with red light ($650$ nm): every order moves out, $\\theta_1 \\approx 23.1^\\circ$. Each wavelength lands at its own angle.', values: { N: 20, lambda: 650 } },
+    ],
+  },
+  task: {
+    prompt: 'Use the grating as a spectrometer: a lamp seen through it shows a line in **first order at $22.0^\\circ$**. **Find the line\u2019s wavelength** with the $\\lambda$ slider.',
+    start: { values: { lambda: 532, N: 20 } },
+    check(snap, h) {
+      const r = snap.results;
+      if (r.error) return r.error;
+      if (r.mode !== 'slits') return false;
+      if (!h.near(r.d * 1000, 1.66, 1e-2)) return 'Keep the grating at $600$ lines per mm.';
+      if (typeof r.firstOrderAngle !== 'number') return false;
+      if (Math.abs(r.firstOrderAngle - 22) <= 0.05) return true;
+      return `First order at $${r.firstOrderAngle.toFixed(2)}^\\circ$: ${r.firstOrderAngle < 22 ? 'a longer' : 'a shorter'} wavelength would land at $22.0^\\circ$.`;
+    },
+    hint: '$d\\sin\\theta = m\\lambda$ with $m = 1$: $\\lambda = d\\sin 22^\\circ$, with $d \\approx 1660$ nm.',
+    solution: { values: { lambda: 622 }, note: '$\\lambda = d\\sin 22^\\circ \\approx 1660\\ \\text{nm} \\times 0.375 \\approx 622$ nm: orange-red light.' },
+    success: '**About $622$ nm.** Measure the angle, and $d\\sin\\theta = m\\lambda$ gives the wavelength: this is how spectral lines identify the atoms that made them.',
+  },
+};
+
 const quiz = [
   {
     type: 'mcq',
@@ -385,6 +418,7 @@ export default {
     gRedraw();
 
     root.append(
+      labBeat('diffraction.lab-grating', gratingLab),
       h('h2', { text: 'Real double slits: interference inside a diffraction envelope', class: 'reveal' }),
       p('Real slits have a width a as well as a separation d, so both effects happen at once. Each slit by itself spreads light into a single-slit pattern; the two slits\u2019 waves then interfere. The result is the double-slit fringes <b>multiplied</b> by the single-slit <b>envelope</b>. Where an interference maximum falls on a zero of the envelope, it vanishes: a <b>missing order</b>, which happens when an order m lands where m\u00b7a/d is a whole number (for d = 3a: m = \u00b13, \u00b16, \u2026).'),
     );

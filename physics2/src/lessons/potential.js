@@ -1,3 +1,4 @@
+import { labBeat } from '../ui/lab.js';
 import { h, p } from '../ui/dom.js';
 import { Player } from '../ui/player.js';
 import { PhysView } from '../core/phys-view.js';
@@ -237,6 +238,37 @@ function qmDraw(d, p) {
   });
 }
 
+// Lab exercise: V and E in numbers, then a point on one equipotential, in the lab's point-charge calculator.
+const voltsLab = {
+  title: 'Lab: height and slope in numbers',
+  tool: 'charges',
+  prompt: 'The lab\u2019s **point-charge calculator** gives $V$ (the height) and $\\vec E$ (the slope) at the probe $P$ as numbers, with the equipotentials labelled in volts. First the classic mistake above, in numbers; then a point on one equipotential.',
+  hide: ['presets', 'notes', 'unit', 'arrows'],
+  example: {
+    values: { charges: '4, -2, 0; -4, 2, 0', unit: 'nC', px: 0, py: 2, q0: '1', lines: true, equip: true, arrows: false, probeE: true },
+    steps: [
+      { note: 'A dipole, $+4$ and $-4$ nC, with $P$ on the line halfway between them: $V(P) = 0$, but $\\vec E \\approx \\langle 6.36, 0\\rangle$ N/C. Zero height, steep ground: the $0$ V equipotential runs straight through $P$ and $\\vec E$ crosses it at a right angle.' },
+      { note: 'Two $+4$ nC charges with $P$ midway: now $\\vec E = 0$, but $V(P) \\approx 36.0$ V. A flat spot high up. $V$ adds as signed numbers, $\\vec E$ as vectors.', values: { charges: '4, -2, 0; 4, 2, 0', px: 0, py: 0 } },
+    ],
+  },
+  task: {
+    prompt: 'One $+5$ nC charge at the origin. **Put the probe on the $15$ V equipotential.**',
+    start: { values: { charges: '5, 0, 0', px: 1, py: 1 } },
+    check(snap, h) {
+      const r = snap.results;
+      if (r.error) return r.error;
+      const c = r.charges ?? [];
+      if (c.length !== 1 || !h.near(c[0][0], 5) || !h.near(c[0][1], 0) || !h.near(c[0][2], 0)) return 'Keep the single $+5$ nC charge at the origin and move only $P$.';
+      if (typeof r.V !== 'number') return 'Move $P$ off the charge.';
+      if (h.near(r.V, 15, 1e-2)) return true;
+      return `$V(P) = ${r.V.toFixed(2)}$ V: ${r.V > 15 ? 'too high, so move $P$ farther from the charge' : 'too low, so move $P$ closer to the charge'}.`;
+    },
+    hint: 'For one point charge $V = kq/r$. Solve $15 = (8.99\\times 10^{9})(5\\times 10^{-9})/r$ for $r$, then put $P$ that far from the origin.',
+    solution: { values: { px: 3, py: 0 }, note: '$r = kq/V = 44.95/15 \\approx 3.00$ m. Any point $3$ m from the charge works: the $15$ V equipotential is a circle of radius $3$ m.' },
+    success: '**On the $15$ V equipotential.** Every point $3$ m from the charge has the same $V$: around a point charge the equipotentials are circles, and $\\vec E$ crosses them at right angles.',
+  },
+};
+
 const e1000 = accelerate(-E_CHARGE, 1000, M_E);
 const quiz = [
   {
@@ -386,6 +418,7 @@ export default {
     root.append(
       p('Two important cases. Between parallel plates the equipotentials are <b>evenly spaced planes</b>: V drops by the same amount every centimeter, which is what a uniform field means. And every <b>conductor</b> in equilibrium is an equipotential: E = 0 inside means no slope, so the whole piece of metal (surface included) sits at one potential. A wire in a circuit diagram is treated the same way for a different reason: it carries current, so it is not in equilibrium, but its resistance is negligible, so almost no voltage drops along it.'),
       callout('warn', 'Classic mistakes', '<b>1.</b> "V = 0 means E = 0." No: V is the height, E is the slope. Halfway between +q and \u2212q the height is zero but the ground is steep. Likewise E = 0 halfway between two + charges, where V is not zero. <b>2.</b> Adding potentials as vectors, or forgetting their signs. V is a signed scalar. <b>3.</b> Getting electron directions backward: electrons go toward <b>higher</b> V.'),
+      labBeat('potential.lab-volts', voltsLab),
       h('h2', { text: 'Energy conservation with charges' }),
       p('Because the electric force is conservative, K + U is constant for a charge moving in an electrostatic field. Falling through a potential difference turns qV into kinetic energy, exactly like a dropped ball turns mgh into \u00bdmv<sup>2</sup>. This is how every particle accelerator, X-ray tube and old TV tube works.'),
       equation({

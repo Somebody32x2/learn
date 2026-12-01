@@ -1,4 +1,5 @@
 import { h, p } from '../../../shared/ui/dom.js';
+import { labBeat } from '../../../shared/ui/lab.js';
 import { figure, segmented, callout } from '../../../shared/ui/figure.js';
 import { checkpoint } from '../../../shared/ui/quiz.js';
 import { Q, analyze, walkthrough, answerChoices, recurrenceHtml, levels, generate, rng, parseNum, fCoreHtml, qstr } from '../model/master.js';
@@ -100,6 +101,38 @@ const trap = (id, pr, seed, lead) => {
 
 const REG_Q = D(3, 2, Q(2));
 
+// Lab exercise: an f(n) in the gap between the cases, in the lab's recurrence solver.
+const gapLab = {
+  title: 'Lab: the gap between the cases',
+  tool: 'recurrence',
+  prompt: 'The lab\u2019s **recurrence solver** goes a little past the textbook: when $f(n)$ is the watershed times $\\log^k n$ with a **negative** $k$, it answers with an *extended* case 2. Your exam uses the three cases above, and there the answer is still **does not apply**.',
+  hide: ['presets', 'notes'],
+  example: {
+    values: { a: '2', b: '2', f: 'n/log n', k: 6 },
+    steps: [
+      { note: '$2T(n/2) + n/\\log n$: the watershed is $n$, and $f$ is smaller by just one log, $k = -1$. None of the three cases fits; the lab\u2019s extended case 2 gives $\\Theta(n\\log\\log n)$, the answer the recursion tree gave above.' },
+      { note: 'The other side: $f(n) = n\\log n$ is bigger than $n$, but only by a log. Case 2 with $k = 1$, $\\Theta(n\\log^2 n)$, not case 3.', values: { f: 'n log n' } },
+    ],
+  },
+  task: {
+    prompt: 'Now $a = 4$ and $b = 2$, so the watershed is $n^2$. **Type an $f(n)$ that falls in the gap**: smaller than $n^2$, but not polynomially smaller, so none of the three cases fits.',
+    start: { values: { a: '4', b: '2', f: 'n^2' } },
+    check(snap, h) {
+      const r = snap.results;
+      if (r.error) return r.error;
+      if (!h.near(r.a, 4) || !h.near(r.b, 2)) return 'Keep $a = 4$ and $b = 2$ and change only $f(n)$.';
+      if (r.extended) return true;
+      if (r.case === 1) return 'That $f(n)$ is smaller than $n^2$ by a power of $n$: case 1, $T(n) = \\Theta(n^2)$. The gap is closer to $n^2$ than that.';
+      if (r.case === 2) return 'That is case 2 with $k \\ge 0$: $f(n)$ is not smaller than the watershed. Make it a little smaller.';
+      if (r.case === 3) return 'That $f(n)$ is bigger than $n^2$ by a power of $n$: case 3.';
+      return 'The theorem does not apply to this $f(n)$, but not because of the gap: it is not $n^2$ times a power of $\\log n$. Try one that is.';
+    },
+    hint: 'Divide the watershed by a log. That is smaller than $n^2$, but not by any factor $n^{\\varepsilon}$.',
+    solution: { values: { f: 'n^2/log n' }, note: '$f(n) = n^2/\\log n$ is the watershed times $\\log^{-1} n$: $k = -1$, in the gap. On the exam: the master theorem does not apply. The recursion tree, like the lab\u2019s extended case 2, gives $\\Theta(n^2\\log\\log n)$.' },
+    success: '**In the gap.** Smaller by a log is not smaller by $n^{\\varepsilon}$, and $k < 0$ is not case 2 in your textbook: the master theorem does not apply.',
+  },
+};
+
 const quiz = [
   trap('fine-print.gap', GAP, 7, ''),
   trap('fine-print.var-a', VAR_A, 7, ''),
@@ -145,6 +178,7 @@ export default {
     );
     root.append(
       callout('warn', 'Smaller is not enough', `\u201cf(n) is smaller than ${W}\u201d is not case 1. It has to be smaller by a factor ${m('n<sup>\u03b5</sup>')}. The same holds on the other side: ${m('n log n')} is larger than n, but not polynomially, so ${m('2T(n/2) + n log n')} is case 2 (k = 1), not case 3.`),
+      labBeat('fine-print.lab-gap', gapLab),
     );
 
     root.append(section('Regularity: why you rarely have to worry'));

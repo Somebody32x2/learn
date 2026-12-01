@@ -1,3 +1,4 @@
+import { labBeat } from '../ui/lab.js';
 import { h, p } from '../ui/dom.js';
 import { Player } from '../ui/player.js';
 import { PhysView } from '../core/phys-view.js';
@@ -146,6 +147,37 @@ function ssDraw(d0, p) {
 const zeroRes = () => `res-${['R1', 'R2', 'R3'].find((k) => Math.abs(ss.I[k]) < 1e-6)}`;
 const tauQ = tau(2000, 50e-6);
 
+// Lab exercise: τ = RC with real parts, in the lab's circuit calculator.
+const tauLab = {
+  title: 'Lab: designing a time constant',
+  tool: 'circuits',
+  prompt: 'The lab\u2019s **circuit calculator** flips the switch on a real RC circuit and plots what follows, with $\\tau$ and the $63\\,\\%$ level marked. Drag **Time** along the plot to read the values at any moment.',
+  hide: ['presets', 'notes', 'mode', 'type', 'sw'],
+  example: {
+    values: { mode: 'step', type: 'RC', sw: 'charge', R: '1000', C: '100', V0: '12', view: 'V', zoom: 0, t: 0.3 },
+    steps: [
+      { note: '$R = 1000\\ \\Omega$ and $C = 100\\ \\mu$F charging from $12$ V: $\\tau = RC = 0.1$ s. On the plot, at $t = \\tau$ the capacitor is at $63\\,\\%$ of $12$ V, about $7.6$ V; after $5\\tau = 0.5$ s it is practically full.' },
+      { note: 'Show is now **Energy** (the numbers are under **Where the energy goes**): the battery delivers $C\\mathcal E^2 = 14.4$ mJ in all, the capacitor keeps half of it, $\\tfrac12 C\\mathcal E^2 = 7.2$ mJ, and the other half becomes heat in $R$, whatever $R$ is.', values: { view: 'E' } },
+    ],
+  },
+  task: {
+    prompt: 'A timer needs this capacitor (still $100\\ \\mu$F on $12$ V) to be **full one second** after the switch closes. **Choose $R$.**',
+    start: { values: { view: 'V' } },
+    check(snap, h) {
+      const r = snap.results;
+      if (r.error) return r.error;
+      if (r.mode !== 'step' || r.type !== 'RC') return 'Keep the RC circuit.';
+      if (!h.near(r.C * 1e6, 100)) return 'Keep $C = 100\\ \\mu$F and change $R$.';
+      if (typeof r.tau !== 'number') return false;
+      if (r.tau >= 0.19 && r.tau <= 0.22) return true;
+      return `$\\tau = ${Number(r.tau.toPrecision(3))}$ s, so the capacitor is full after about $5\\tau = ${Number((5 * r.tau).toPrecision(3))}$ s. You want that to be $1$ s.`;
+    },
+    hint: '"Full" takes about $5\\tau$. So you need $\\tau = 0.2$ s, and $\\tau = RC$.',
+    solution: { values: { R: '2000' }, note: '$5\\tau = 1$ s gives $\\tau = 0.2$ s, and $R = \\tau / C = 0.2 / (100\\times 10^{-6}) = 2000\\ \\Omega$. (Exactly $99\\,\\%$ at $1$ s would be $\\tau = 1/\\ln 100 \\approx 0.217$ s, $R \\approx 2.2$ k$\\Omega$.)' },
+    success: '**$\\tau = RC \\approx 0.2$ s, so $5\\tau \\approx 1$ s.** One $\\tau$ only gets you to $63\\,\\%$; "full" takes about five.',
+  },
+};
+
 const quiz = [
   {
     type: 'input',
@@ -283,6 +315,7 @@ export default {
     new Player(thost, { frames: tauFrames(), View: PhysView, view: { height: 280 } });
 
     root.append(
+      labBeat('rc.lab-tau', tauLab),
       p('Where it shows up: camera flashes and defibrillators (charge slowly from a battery, dump fast through a small R), the delay in windshield wipers and blinking lights, and every digital circuit, where the RC time of tiny wires and transistor gates limits how fast a chip can switch. In the inductance chapter you will meet the RL circuit, which has the same exponential with \u03c4 = L/R.'),
       callout('warn', 'Classic mistakes', 'Reading \u03c4 as "the time to fully charge". After one \u03c4 it is only 63% charged; "full" takes about 5\u03c4. And unit slips: k\u03a9 \u00d7 \u03bcF gives milliseconds, not seconds.'),
       checkpoint(quiz),

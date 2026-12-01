@@ -27,7 +27,7 @@ app.append(
       h('button', {
         class: 'link',
         text: 'Reset quiz progress',
-        onclick: () => confirm('Clear all saved quiz answers?') && progress.reset(),
+        onclick: () => confirm('Clear all saved quiz answers and lab exercises?') && progress.reset(),
       }),
     ),
   ),

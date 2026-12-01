@@ -30,7 +30,7 @@ export function mountSite({ site, chapters, hero = null, legend = [] }) {
       brand(),
       nav,
       h('div', { class: 'side-foot' },
-        h('button', { class: 'link', text: 'Reset quiz progress', onclick: () => confirm('Clear all saved quiz answers?') && progress.reset() }),
+        h('button', { class: 'link', text: 'Reset quiz progress', onclick: () => confirm('Clear all saved quiz answers and lab exercises?') && progress.reset() }),
       ),
     ),
     main,

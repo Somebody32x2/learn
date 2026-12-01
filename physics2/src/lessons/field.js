@@ -1,3 +1,4 @@
+import { labBeat } from '../ui/lab.js';
 import { h, p } from '../ui/dom.js';
 import { Player } from '../ui/player.js';
 import { PhysView } from '../core/phys-view.js';
@@ -249,6 +250,40 @@ const E2 = 900;
 const r2over6 = pointE(1, 2) / pointE(1, 6);
 const quizDefl = deflection({ V: 300, d: PL_D, L: PL_L, v0: 2.5e7 });
 
+// Lab exercise: where E = 0 between two unequal charges, in the lab's point-charge calculator.
+const zeroLab = {
+  title: 'Lab: where does the field vanish?',
+  tool: 'charges',
+  prompt: 'The lab\u2019s **point-charge calculator** adds up $k q\\,\\hat r / r^2$ from every charge at the probe $P$ and draws the field lines. The sandbox above parks $q_0$ where $\\vec E = 0$ between *equal* charges; with unequal charges the zero moves.',
+  hide: ['presets', 'notes', 'unit', 'equip'],
+  example: {
+    values: { charges: '4, -2, 0; 4, 2, 0', unit: 'nC', px: 0, py: 0, q0: '1', lines: true, equip: false, arrows: false, probeE: true },
+    steps: [
+      { note: 'Two $+4$ nC charges $4$ m apart, with $P$ midway. Their fields there are equal and opposite, so $\\vec E = 0$ (the row $\\vec E(P)$ reads $\\langle 0, 0\\rangle$). The field lines bend away from this point; none runs through it.' },
+      { note: 'Move $P$ up to $(0,\\ 1.5)$: the sideways parts cancel and the upward parts add, so $\\vec E$ points straight up, about $6.90$ N/C. Superposition is vector addition.', values: { py: 1.5 } },
+    ],
+  },
+  task: {
+    prompt: 'Now the right charge is only $+1$ nC. **Move $P$ to the point between the charges where $\\vec E = 0$.** Watch $|\\vec E|$ in the results and which way the arrow at $P$ points.',
+    start: { values: { charges: '4, -2, 0; 1, 2, 0', px: 0, py: 0 } },
+    check(snap, h) {
+      const r = snap.results;
+      if (r.error) return r.error;
+      const c = r.charges ?? [];
+      const same = c.length === 2 && [[4, -2, 0], [1, 2, 0]].every((want, i) => want.every((v, j) => h.near(c[i][j], v)));
+      if (!same) return 'Keep the charges as they are ($+4$ nC at $x = -2$, $+1$ nC at $x = 2$) and move only $P$.';
+      if (typeof r.E !== 'number') return 'Move $P$ off the charge.';
+      const [x, y] = r.probe;
+      if (r.E < 0.5 && Math.abs(x) < 2 && Math.abs(y) < 0.5) return true;
+      if (Math.abs(y) > 0.05) return `$|\\vec E| = ${r.E.toFixed(2)}$ N/C. Off the line through the charges their fields are not opposite, so they cannot cancel: bring $P$ back to $y = 0$.`;
+      return `$|\\vec E| = ${r.E.toFixed(2)}$ N/C, pointing ${r.Ex > 0 ? 'right: the $+4$ nC charge wins here, so move $P$ toward the $+1$ nC one' : 'left: the $+1$ nC charge wins here, so move $P$ toward the $+4$ nC one'}.`;
+    },
+    hint: 'Where the two fields cancel, $\\dfrac{k \\cdot 4}{(x+2)^2} = \\dfrac{k \\cdot 1}{(2-x)^2}$. Take the square root of both sides.',
+    solution: { values: { px: 0.667, py: 0 }, note: '$\\dfrac{2}{x+2} = \\dfrac{1}{2-x}$ gives $x = 2/3 \\approx 0.67$ m. $P$ is then twice as far from the $+4$ nC charge as from the $+1$ nC one, because $\\sqrt 4 = 2$.' },
+    success: '**$\\vec E = 0$ near $x = 2/3$ m**, closer to the smaller charge: the field falls off as $1/r^2$, so the weaker charge has to be nearer to keep up.',
+  },
+};
+
 const quiz = [
   {
     type: 'pick',
@@ -406,6 +441,7 @@ export default {
     redraw();
 
     root.append(
+      labBeat('field.lab-zero', zeroLab),
       callout('warn', 'Classic mistake', 'The field arrow tells you the force on a <b>positive</b> charge. An electron at the same point is pushed the <b>opposite</b> way. And the field at a point does not depend on whether anything is sitting there: E belongs to the source charges, F = qE to the pair.'),
       h('h2', { text: 'Continuous charge and uniform fields' }),
       p('Real objects carry charge spread over lines, surfaces and volumes. The recipe is still superposition: chop the object into little pieces, treat each as a point charge, and <b>add up the field of every piece</b>. That sum is an integral, ' + eq('E = \u222b k dq/r<sup>2</sup>') + ' (with directions), and in this course you mostly need its famous results as scaling facts:'),

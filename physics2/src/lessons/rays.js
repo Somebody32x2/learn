@@ -1,3 +1,4 @@
+import { labBeat } from '../ui/lab.js';
 import { h, p } from '../ui/dom.js';
 import { Player } from '../ui/player.js';
 import { PhysView } from '../core/phys-view.js';
@@ -200,6 +201,69 @@ function wrongRayFrame(reveal) {
 const thcWater = toDeg(criticalAngle(MEDIA.water.n, MEDIA.air.n));
 const inside = thinLens(10, 6);
 
+// Lab exercises in the lab's optics bench: total internal reflection in a fibre, then a concave mirror.
+const fibreLab = {
+  title: 'Lab: what keeps light in a fibre',
+  tool: 'optics',
+  prompt: 'The lab\u2019s **optics bench** takes any two indices, so you can try real materials: it gives $\\theta_2$ from Snell\u2019s law, the critical angle, and how much of the light reflects.',
+  hide: ['presets', 'notes', 'mode'],
+  example: {
+    values: { mode: 'snell', n1: '1.333', n2: '1', theta: 50, fan: false },
+    steps: [
+      { note: 'Water to air at $50^\\circ$: there is no refracted ray. $\\sin\\theta_c = 1/1.333$ gives $\\theta_c = 48.6^\\circ$, and $50^\\circ$ is past it, so all the light reflects.' },
+      { note: 'At $40^\\circ$ the light gets out, bent **away** from the normal into the faster medium: $\\theta_2 = 59.0^\\circ$.', values: { theta: 40 } },
+      { note: 'Diamond ($n = 2.417$) to air: $\\theta_c = 24.4^\\circ$, so at $30^\\circ$ all the light already reflects. Light inside a cut diamond hits most faces past $\\theta_c$ and bounces around before it leaves: the sparkle.', values: { n1: '2.417', theta: 30 } },
+    ],
+  },
+  task: {
+    prompt: 'An optical fibre: a glass core ($n_1 = 1.48$) inside a cladding. A ray hits the wall at $80^\\circ$ and, with $n_2 = 1.46$, part of it escapes. **Find the largest cladding index $n_2$ (two decimals) that still traps the ray.**',
+    start: { values: { n1: '1.48', n2: '1.46', theta: 80 } },
+    check(snap, h) {
+      const r = snap.results;
+      if (r.error) return r.error;
+      if (r.mode !== 'snell') return false;
+      if (!h.near(r.n1, 1.48) || !h.near(r.theta1, 80)) return 'Keep the core at $n_1 = 1.48$ and the ray at $80^\\circ$: change only $n_2$.';
+      if (!r.tir) return `With $n_2 = ${r.n2}$ the ray still gets out at $\\theta_2 = ${r.theta2.toFixed(1)}^\\circ$ (critical angle ${r.criticalAngle === null ? 'none: $n_2 \\ge n_1$' : `$${r.criticalAngle.toFixed(1)}^\\circ$, above $80^\\circ$`}). Lower $n_2$.`;
+      if (r.n2 >= 1.445) return true;
+      return `Trapped, but $n_2 = ${r.n2}$ is lower than it needs to be. Find the **largest** $n_2$ that still traps the ray.`;
+    },
+    hint: 'Total internal reflection needs $\\theta_1 \\ge \\theta_c$, that is $\\sin 80^\\circ \\ge n_2/n_1$. Solve for $n_2$.',
+    solution: { values: { n2: '1.45' }, note: '$n_2 \\le n_1 \\sin 80^\\circ = 1.48 \\times 0.985 = 1.4575$, so $n_2 = 1.45$ to two decimals (critical angle $78.4^\\circ$). The cladding only has to be slightly slower than the core.' },
+    success: '**Trapped.** Past $\\theta_c$ nothing gets out, and $\\sin\\theta_c = n_2/n_1$: the closer the cladding\u2019s index to the core\u2019s, the more grazing a ray has to be to stay in.',
+  },
+};
+
+const mirrorLab = {
+  title: 'Lab: images in a curved mirror',
+  tool: 'optics',
+  prompt: 'The lab\u2019s **optics bench** traces the principal rays for mirrors too, and solves $\\frac1f = \\frac1{d_o} + \\frac1{d_i}$ with the signs done for you: a negative $d_i$ is a virtual image behind the mirror.',
+  hide: ['presets', 'notes', 'mode'],
+  example: {
+    values: { mode: 'lens', kind: 'concave', f: 15, dO: 8, hO: 1.5 },
+    steps: [
+      { note: 'A shaving mirror: concave, $f = 15$ cm, your face $8$ cm away, inside $F$. $d_i = -17.1$ cm and $m = +2.14$: a virtual, upright image, more than twice as big, behind the mirror.' },
+      { note: 'A car\u2019s side mirror: convex, $f = -12$ cm, a car $30$ cm away (scaled down). $d_i = -8.57$ cm and $m = +0.29$: virtual, upright and smaller, wherever the object is.', values: { kind: 'convex', f: 12, dO: 30, hO: 3 } },
+    ],
+  },
+  task: {
+    prompt: 'A concave mirror with $f = 10$ cm. **Place the object so that its image is real, inverted, and twice as tall.**',
+    start: { values: { kind: 'concave', f: 10, dO: 30, hO: 2 } },
+    check(snap, h) {
+      const r = snap.results;
+      if (r.error) return r.error;
+      if (r.mode !== 'lens') return false;
+      if (r.element !== 'concave' || !h.near(r.f, 10)) return 'Keep the concave mirror with $f = 10$ cm and move the object.';
+      if (r.atInfinity) return 'At $d_o = f$ the rays come out parallel: no image at all. Move the object.';
+      if (h.near(r.magnification, -2, 1e-2)) return true;
+      if (!r.real) return `The image is virtual ($m = ${r.magnification.toFixed(2)}$): the object is inside $F$. A real image needs $d_o > f$.`;
+      return `$m = ${r.magnification.toFixed(2)}$: real and inverted, but ${Math.abs(r.magnification) < 2 ? 'too small, so bring the object closer to $F$' : 'too big, so move the object farther out'}.`;
+    },
+    hint: '$m = -d_i/d_o = -2$ means $d_i = 2d_o$. Put that into $\\frac1f = \\frac1{d_o} + \\frac1{d_i}$.',
+    solution: { values: { dO: 15 }, note: '$\\frac1{10} = \\frac1{d_o} + \\frac1{2d_o} = \\frac{3}{2d_o}$, so $d_o = 15$ cm and $d_i = 30$ cm: $m = -30/15 = -2$. The object sits between $f$ and $2f$.' },
+    success: '**Real, inverted, twice as tall.** With the object between $f$ and $2f$ the image forms in front of the mirror, at $d_i = 30$ cm, where a screen would catch it.',
+  },
+};
+
 const quiz = [
   {
     type: 'input',
@@ -310,6 +374,7 @@ export default {
       p('Going from a <b>slower</b> medium into a <b>faster</b> one (glass to air, water to air), the refracted ray bends away from the normal, and at some incoming angle it would have to leave at 90\u00b0, skimming the surface. That angle is the <b>critical angle</b>, ' + eq('sin \u03b8<sub>c</sub> = n<sub>2</sub>/n<sub>1</sub>') + '. Beyond it there is no refracted ray at all: <b>100% of the light reflects</b>. This <b>total internal reflection</b> keeps light trapped inside optical fibers for kilometers and makes diamonds (n = 2.42, \u03b8<sub>c</sub> \u2248 24\u00b0) sparkle.'),
       p('The index also depends slightly on wavelength: in glass, violet light has a higher n than red, so it bends more. A prism therefore fans white light out into its colors. This is <b>dispersion</b>, and it is also why rainbows have red on the outside.'),
       callout('key', 'Snell in one sentence', 'Measure angles from the <b>normal</b>. Into higher n: bend <b>toward</b> the normal. Into lower n: bend away, and past \u03b8<sub>c</sub> nothing gets out. Total internal reflection needs <b>n<sub>1</sub> &gt; n<sub>2</sub></b>.'),
+      labBeat('rays.lab-fibre', fibreLab),
     );
 
     // Lenses
@@ -384,6 +449,7 @@ export default {
         h('li', { html: '<b>Camera</b>: the same, onto a sensor; focusing moves the lens to change d<sub>i</sub>.' }),
         h('li', { html: '<b>Magnifier</b>: object just inside F gives a large, upright, virtual image.' }),
       ),
+      labBeat('rays.lab-mirror', mirrorLab),
       checkpoint(quiz),
     );
   },

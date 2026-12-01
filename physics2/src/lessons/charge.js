@@ -1,3 +1,4 @@
+import { labBeat } from '../ui/lab.js';
 import { h, p } from '../ui/dom.js';
 import { Player } from '../ui/player.js';
 import { PhysView } from '../core/phys-view.js';
@@ -82,6 +83,42 @@ const pickCharges = [
 ];
 const netMag = (cs, i) => Math.hypot(...forceOn(cs, i));
 const biggest = () => [0, 1, 2].reduce((a, b) => (netMag(pickCharges, b) > netMag(pickCharges, a) ? b : a));
+
+// Lab exercise: the ratio rules with real numbers, in the lab's point-charge calculator.
+const F0 = (8.99e9 * 5e-9 * 1e-9) / 2 ** 2; // N: +5 nC on +1 nC at 2 m, the example's first step
+const sci = (x) => {
+  const [m, e] = x.toExponential(2).split('e');
+  return `${m}\\times 10^{${Number(e)}}`;
+};
+const forceLab = {
+  title: 'Lab: Coulomb\u2019s law with numbers',
+  tool: 'charges',
+  prompt: 'The lab\u2019s **point-charge calculator** works out the force on a test charge $q_0$ at the probe $P$ in newtons, so you can test the ratio habit on real numbers. Read the row $\\vec F = q_0\\vec E$: its size $|\\vec F|$ is the force.',
+  hide: ['presets', 'notes', 'unit', 'equip', 'arrows', 'probeE'],
+  example: {
+    values: { charges: '5, 0, 0', unit: 'nC', px: 2, py: 0, q0: '1', lines: true, equip: false, arrows: false, probeE: false },
+    steps: [
+      { note: `A $+5$ nC charge at the origin and a $+1$ nC test charge $2$ m away: $|\\vec F| = k\\dfrac{q\\,q_0}{r^2} = ${sci(F0)}$ N, pointing away (like charges repel). Call it $F_0$.` },
+      { note: `Move $P$ to $x = 4$ m, twice as far: the force drops to a **quarter**, $${sci(F0 / 4)}$ N. Distance divides by its square.`, values: { px: 4 } },
+      { note: `Now double the test charge to $q_0 = 2$ nC at the same spot: the force doubles, $${sci(F0 / 2)}$ N. Each charge multiplies.`, values: { q0: '2' } },
+    ],
+  },
+  task: {
+    prompt: `Back at the start ($q_0 = 1$ nC, $2$ m away, force $F_0$). Make the force on the test charge exactly **$12F_0 = ${sci(12 * F0)}$ N**, changing only $q_0$ and where $P$ is. Leave the $+5$ nC charge alone.`,
+    start: { values: { px: 2, py: 0, q0: '1' } },
+    check(snap, h) {
+      const r = snap.results;
+      if (r.error) return r.error;
+      if (r.charges?.length !== 1 || !h.near(r.charges[0][0], 5) || !h.near(r.charges[0][1], 0) || !h.near(r.charges[0][2], 0)) return 'Leave the $+5$ nC charge where it is: change only $q_0$ and $P$.';
+      if (typeof r.F !== 'number') return 'Move $P$ off the charge.';
+      if (h.near(r.F / F0, 12, 1e-2)) return true; // compare in units of F0: near() is absolute below 1
+      return `$|\\vec F| = ${sci(r.F)}$ N, which is $${(r.F / F0).toPrecision(3)}F_0$. You want $12F_0$.`;
+    },
+    hint: '$12 = 3 \\times 4$. A charge factor multiplies $F$; bringing $P$ closer by a factor $n$ multiplies it by $n^2$.',
+    solution: { values: { q0: '3', px: 1, py: 0 }, note: 'Triple $q_0$ ($\\times 3$) and halve the distance to $1$ m ($\\times 4$): $3 \\times 4 = 12$. Keeping $P$ at $2$ m and setting $q_0 = 12$ nC works too.' },
+    success: '**That\u2019s $12F_0$.** Ask what got multiplied: each charge factor multiplies $F$, and the distance factor divides it by its square.',
+  },
+};
 
 const quiz = [
   {
@@ -187,6 +224,7 @@ export default {
     redraw();
 
     root.append(
+      labBeat('charge.lab-force', forceLab),
       callout('warn', 'Classic mistake', 'Adding force <b>magnitudes</b> instead of vectors. Two equal pulls in opposite directions add to zero, not to twice the pull. Draw the arrows first, then add components.'),
       checkpoint(quiz),
     );
