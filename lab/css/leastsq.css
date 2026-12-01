@@ -1,0 +1,16 @@
+/* Least-squares fitting tool: the data box and the residual table. */
+.lsq-data {
+  min-height: 168px;
+  resize: vertical;
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+.lsq-resid { margin-top: 14px; }
+.lsq-caption { margin: 0 0 8px; font-size: 0.9rem; color: var(--muted); }
+.lsq-table { max-height: 420px; overflow-y: auto; }
+.lsq-table .lsq-pos { color: var(--lx-blue); }
+.lsq-table .lsq-neg { color: var(--lx-red); }

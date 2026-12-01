@@ -1,0 +1,49 @@
+/* Point charges tool: the per-charge rows and dragging on the figure. Tokens only. */
+.charges-list { display: flex; flex-direction: column; }
+.charges-row {
+  display: grid;
+  grid-template-columns: 28px repeat(3, minmax(0, 1fr)) 34px;
+  gap: 6px 8px;
+  align-items: end;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.charges-row:first-child { border-top: 0; padding-top: 2px; }
+.charges-tag {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 7px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 500 0.8rem var(--mono);
+  color: var(--lx-stage);
+  background: var(--lx-muted);
+}
+.charges-row.is-pos .charges-tag { background: var(--lx-red); }
+.charges-row.is-neg .charges-tag { background: var(--lx-blue); }
+.charges-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.charges-cell-name { font-size: 0.78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.charges-cell > .lab-in { min-height: 40px; padding: 6px 8px; }
+.charges-del {
+  width: 34px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.charges-del:disabled { opacity: 0.35; cursor: default; }
+.charges-row > .lab-slider { grid-column: 2 / 5; min-height: 26px; }
+.charges-add { align-self: flex-start; }
+.charges-add:disabled { opacity: 0.45; cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .charges-del:not(:disabled):hover { border-color: var(--line-strong); color: var(--ink-strong); }
+}
+.charges-fig .lx-stage { cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.charges-fig .lx-stage.is-grab { cursor: grab; }
+.charges-fig .lx-stage.is-dragging { cursor: grabbing; }

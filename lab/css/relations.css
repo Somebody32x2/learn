@@ -1,0 +1,10 @@
+/* Relations tool: the 0/1 matrix under the figure (tokens only). */
+.rel-matrix { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.rel-matrix:empty { display: none; }
+.rel-matrix-head { margin: 0; font-size: 0.86rem; color: var(--muted); }
+.rel-matrix .lab-table { width: auto; min-width: 100%; }
+.rel-matrix .lab-table th, .rel-matrix .lab-table td { padding: 5px 9px; }
+.rel-matrix .lab-table tbody th { position: sticky; left: 0; text-align: right; }
+.rel-matrix .lab-table td.is-t { color: var(--ink-strong); font-weight: 600; }
+.rel-matrix .lab-table td.is-f { color: var(--faint); }
+.rel-matrix .lab-table td.rel-add { color: var(--lx-orange); background: var(--lx-orange-bg); }

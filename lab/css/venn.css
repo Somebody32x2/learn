@@ -1,0 +1,8 @@
+/* Venn tool: the membership table under the results (tokens only) */
+.venn-table { margin-top: 16px; }
+.venn-table > .lab-out-head { margin: 0; padding: 0 0 8px; }
+.venn-table .venn-num { color: var(--muted); }
+.venn-table .is-final { font-weight: 600; }
+.venn-table tr.is-diff td { background: var(--bad-bg); }
+.venn-table tr.is-diff .is-final { color: var(--bad); }
+.venn-table-note { margin: 8px 0 0; font-size: 0.84rem; line-height: 1.5; color: var(--muted); }

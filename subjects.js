@@ -62,6 +62,7 @@ export const subjects = [
         blurb: 'Red-black, splay and B-trees, skip lists, Bloom filters, tries, union-find, segment and Fenwick trees.',
         storage: 'extra',
       },
+      { title: 'Calculators & explorers', href: 'lab/#/c/dsa', meta: 'lab \u00b7 1 tool', blurb: 'A master theorem solver for any f(n), with the recursion tree drawn level by level.' },
     ],
     // Line-art mark for the card: a small tree beside shrinking level-cost bars.
     art: '<svg viewBox="0 0 160 72" aria-hidden="true"><path d="M30 12 16 36M30 12l14 24M16 36 9 60M16 36l7 24" /><circle cx="30" cy="12" r="6" /><circle cx="16" cy="36" r="6" /><circle cx="44" cy="36" r="6" class="dot" /><circle cx="9" cy="60" r="6" /><circle cx="23" cy="60" r="6" /><rect x="74" y="8" width="78" height="10" rx="2" /><rect x="74" y="26" width="56" height="10" rx="2" /><rect x="74" y="44" width="36" height="10" rx="2" /><rect x="74" y="62" width="18" height="6" rx="2" class="dot" /></svg>',
@@ -89,6 +90,7 @@ export const subjects = [
       { title: 'Magnetism', href: 'physics2/#/toc/magnetism', meta: '4 chapters', blurb: 'F = qv \u00d7 B, fields of currents, Faraday and Lenz, LC oscillations.' },
       { title: 'Light & optics', href: 'physics2/#/toc/light-optics', meta: '4 chapters', blurb: 'EM waves, Snell and lenses, interference, diffraction.' },
       { title: 'Quantum & nuclear', href: 'physics2/#/toc/quantum-nuclear', meta: '3 chapters', blurb: 'Photons, Bohr atoms and matter waves, binding energy and decay.' },
+      { title: 'Calculators & explorers', href: 'lab/#/c/physics2', meta: 'lab \u00b7 3 tools', blurb: 'Point charges with field lines and equipotentials, RC/RL/RLC transients and resonance, an optics bench.' },
     ],
     // Line-art mark: a charge with field lines, and a light wave.
     art: '<svg viewBox="0 0 160 72" aria-hidden="true"><path d="M30 36H6M30 36h24M30 36 13 19M30 36l17-17M30 36 13 53M30 36l17 17M30 36V8M30 36v28" style="fill:none" /><circle cx="30" cy="36" r="9" class="dot" /><path d="M26 36h8M30 32v8" style="fill:none" /><path d="M72 36c6-24 12-24 18 0s12 24 18 0 12-24 18 0 12 24 18 0" style="fill:none" /><path d="M146 30l8 6-8 6" style="fill:none" /></svg>',
@@ -105,6 +107,7 @@ export const subjects = [
     topics: [
       { title: 'All lectures', href: 'matrix/', meta: 'Lay, chapters 1\u20137', blurb: 'Linear systems, matrix algebra, determinants, vector spaces, eigenvalues, orthogonality, symmetric matrices.', storage: 'matrix' },
       { title: 'Problem bank', href: 'matrix/#/bank', meta: 'skipped problems', blurb: 'The work-it-out problems you skipped, ready when you are.' },
+      { title: 'Calculators & explorers', href: 'lab/#/c/matrix', meta: 'lab \u00b7 4 tools', blurb: 'Row reduction step by step, a 2\u00d72 matrix as a map, an exact matrix calculator, least-squares fitting.' },
     ],
     art: '<svg viewBox="0 0 160 72" aria-hidden="true"><path d="M8 6v60M8 6h6M8 66h6M62 6v60M62 6h-6M62 66h-6" style="fill:none" /><rect x="16" y="12" width="12" height="12" rx="2" class="dot" /><rect x="42" y="12" width="12" height="12" rx="2" /><rect x="16" y="48" width="12" height="12" rx="2" /><rect x="42" y="48" width="12" height="12" rx="2" class="dot" /><path d="M84 62 152 62M84 62 84 8" style="fill:none" /><path d="M84 62 116 50M84 62 98 28" style="fill:none" /><path d="M116 50 130 16 98 28" style="fill:none;stroke-dasharray:3 3" /></svg>',
   },
@@ -120,6 +123,7 @@ export const subjects = [
     topics: [
       { title: 'All lectures', href: 'foundations/', meta: 'logic to the real numbers', blurb: 'Logic, proof techniques, sets, induction, functions, relations, integers, counting, cardinality, limits.', storage: 'foundations' },
       { title: 'Problem bank', href: 'foundations/#/bank', meta: 'skipped problems', blurb: 'The proofs and problems you skipped, ready when you are.' },
+      { title: 'Calculators & explorers', href: 'lab/#/c/foundations', meta: 'lab \u00b7 4 tools', blurb: 'Truth tables and normal forms, Venn diagrams and set identities, relations and Hasse diagrams, number theory.' },
     ],
     art: '<svg viewBox="0 0 160 72" aria-hidden="true"><circle cx="34" cy="36" r="24" style="fill:none" /><circle cx="60" cy="36" r="24" style="fill:none" /><path d="M47 16a24 24 0 0 1 0 40a24 24 0 0 1 0-40z" class="dot" /><path d="M96 14h56M96 30h40M96 46h48M104 62h20" style="fill:none" /><rect x="140" y="56" width="10" height="10" class="dot" /></svg>',
   },
@@ -135,7 +139,7 @@ export const subjects = [
     topics: [
       { title: 'All lectures', href: 'calc3/', meta: 'workbook, chapters 1\u20135', blurb: 'Geometry of R\u00b3, curves and surfaces, partial derivatives and optimization, multiple integrals, vector calculus and the big theorems.', storage: 'calc3' },
       { title: 'Problem bank', href: 'calc3/#/bank', meta: 'skipped problems', blurb: 'The work-it-out problems you skipped, ready when you are.' },
-      { title: 'Calculators & explorers', href: 'lab/#/c/calc3', meta: 'lab', blurb: 'Type your own surface and field: flux, area, and the divergence and Stokes theorems checked live in 3D.' },
+      { title: 'Calculators & explorers', href: 'lab/#/c/calc3', meta: 'lab \u00b7 7 tools', blurb: 'Flux through any surface, surfaces and critical points, space curves, line and multiple integrals, Green\u2019s theorem, Lagrange multipliers.' },
     ],
     // Line-art mark: a saddle drawn by its slices, and a gradient arrow on the floor.
     art: '<svg viewBox="0 0 160 72" aria-hidden="true"><path d="M10 30c14 10 30 10 44 0M10 30c10 -12 26 -16 44 0M32 14c-4 14 -4 30 0 44M54 30c4 12 4 22 0 28M10 30c2 12 4 20 10 28" style="fill:none" /><circle cx="32" cy="36" r="5" class="dot" /><path d="M86 60c16 -4 34 -18 46 -44M86 60h66M86 60V10" style="fill:none" /><path d="M110 44l22 -18M126 26h6v6" style="fill:none" /><circle cx="110" cy="44" r="5" class="dot" /></svg>',

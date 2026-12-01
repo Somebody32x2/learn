@@ -1,0 +1,29 @@
+/* Row reduction tool: the matrix textarea and the list of row operations. Tokens only. */
+.rref-in {
+  min-height: 8.6em;
+  line-height: 1.55;
+  resize: vertical;
+  white-space: pre;
+  overflow-x: auto;
+  tab-size: 4;
+}
+.rref-steps { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.rref-steps-head { margin: 0; font: 500 11.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.rref-phase {
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--sunk);
+  font: 500 11.5px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.rref-phase:first-child { border-radius: var(--radius) var(--radius) 0 0; }
+.rref-n { display: inline-block; min-width: 2em; font: 500 0.78rem var(--mono); color: var(--faint); }
+.rref-op { display: flex; align-items: baseline; gap: 4px; }
+.rref-op .katex { color: var(--ink-strong); font-size: 1.05em; }
+.rref-m { justify-self: end; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; max-width: 100%; color: var(--ink-strong); }
+.rref-step-end .lab-step-op { color: var(--ok); }
+@media (max-width: 560px) {
+  .rref-m { justify-self: start; }
+}

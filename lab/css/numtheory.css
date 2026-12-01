@@ -1,0 +1,15 @@
+/* Number theory workbench: step tables and long integers (tokens only). Loaded by src/tools/numtheory.js. */
+.nt-block { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.nt-cap { margin: 0; font: 500 11.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.nt-table td { font-family: var(--mono); font-size: 0.86rem; color: var(--ink-strong); }
+.nt-table td.nt-op { font-family: var(--sans); color: var(--muted); }
+.nt-table td.nt-l { text-align: left; }
+.nt-table td.is-f { color: var(--muted); }
+.nt-table td.is-t { color: var(--ok); }
+.nt-table tr.nt-gap td { color: var(--muted); font-family: var(--sans); font-style: italic; }
+.nt-long, .nt-list { font-family: var(--mono); font-size: 0.88rem; line-height: 1.6; overflow-wrap: anywhere; word-break: break-all; }
+.nt-list { word-break: normal; }
+.nt-digits { display: block; font-family: var(--sans); font-size: 0.82rem; color: var(--muted); }
+.nt-steps .lab-step > div:first-child { min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.nt-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+textarea.lab-in { resize: vertical; min-height: 120px; line-height: 1.5; }

@@ -1,0 +1,39 @@
+/* Propositional logic tool (src/tools/logic.js): symbol keys, truth-table emphasis, Karnaugh map. Tokens only. */
+.logic-keys { gap: 6px; }
+.logic-key { min-width: 40px; padding: 0 10px; font: 500 1rem var(--mono); color: var(--ink-strong); }
+
+.logic-table-block { display: flex; flex-direction: column; gap: 8px; }
+.logic-table-block > .lab-table-wrap { max-height: min(70vh, 760px); overflow: auto; }
+.logic-table th { vertical-align: bottom; }
+.logic-table th .katex { font-size: 1em; }
+.logic-table .is-sep { border-left: 1px solid var(--line-strong); }
+.logic-table .is-main { border-left: 1px solid var(--line-strong); font-weight: 600; }
+.logic-table th.is-main { color: var(--ink-strong); }
+.logic-tag { display: block; margin-top: 2px; font-size: 0.78rem; color: var(--accent); }
+.logic-table .logic-m { width: 1%; padding-right: 6px; color: var(--faint); font-size: 0.76rem; font-weight: 400; }
+.logic-table tr.is-support td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.logic-table tr.is-counter { background: var(--bad-bg); }
+.logic-table tr.is-counter td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
+.logic-cap { margin: 0; padding: 0 4px; font-size: 0.86rem; line-height: 1.5; color: var(--muted); }
+
+.logic-kmap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.logic-kmap[hidden] { display: none; }
+.logic-kmap-cap { margin: 0; font-size: 0.9rem; line-height: 1.5; color: var(--muted); }
+.logic-kmap-grid { overflow-x: auto; }
+.logic-kmap .lab-table { width: auto; margin: 0 auto; font: 1.05rem var(--mono); }
+.logic-kmap .lab-table th { position: static; font: 500 0.88rem var(--mono); }
+.logic-kmap .lab-table td { position: relative; width: clamp(52px, 14vw, 84px); height: clamp(52px, 14vw, 76px); padding: 0; border: 1px solid var(--line); }
+.logic-kmap .lab-table td.is-t { background: var(--lx-blue-bg); color: var(--lx-blue); }
+.logic-kmap .lab-table td.is-hit { background: var(--bad-bg); color: var(--bad); }
+.logic-kmap .lab-table td.is-support { box-shadow: inset 0 0 0 2px var(--accent); }
+.logic-kmap-corner { white-space: nowrap; }
+.logic-kmap-m { position: absolute; top: 4px; right: 6px; font-size: 0.68rem; color: var(--faint); }

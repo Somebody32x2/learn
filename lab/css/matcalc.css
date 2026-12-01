@@ -1,0 +1,12 @@
+/* Matrix calculator: matrix text areas, worked steps under the results. Tokens only. */
+.mc-in { min-height: 0; resize: vertical; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: pre; overflow-x: auto; }
+.mc-preview { font-size: 0.9rem; }
+.mc-preview .katex { font-size: 0.95em; }
+.mc-work { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.mc-step-math { min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.mc-step-math .katex-display { margin: 0.1em 0; text-align: left; }
+.mc-step-math .katex-display > .katex { text-align: left; }
+.mc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mc-work .lab-step { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+/* fields and the parameter box this tool hides (display rules on .lab-field would otherwise win over [hidden]) */
+.lab-tool [hidden] { display: none !important; }
