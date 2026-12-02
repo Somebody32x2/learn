@@ -144,6 +144,22 @@ export const subjects = [
     // Line-art mark: a saddle drawn by its slices, and a gradient arrow on the floor.
     art: '<svg viewBox="0 0 160 72" aria-hidden="true"><path d="M10 30c14 10 30 10 44 0M10 30c10 -12 26 -16 44 0M32 14c-4 14 -4 30 0 44M54 30c4 12 4 22 0 28M10 30c2 12 4 20 10 28" style="fill:none" /><circle cx="32" cy="36" r="5" class="dot" /><path d="M86 60c16 -4 34 -18 46 -44M86 60h66M86 60V10" style="fill:none" /><path d="M110 44l22 -18M126 26h6v6" style="fill:none" /><circle cx="110" cy="44" r="5" class="dot" /></svg>',
   },
+  {
+    slug: 'os',
+    title: 'Operating Systems',
+    course: 'CSE 4202 \u00b7 WashU',
+    short: 'OS',
+    blurb:
+      'The Linux kernel from the inside: system calls, processes, scheduling, virtual memory, file systems, synchronization and interrupts, animated step by step while a professor talks you through the mechanisms, with real C, shell and assembly on screen. Every few slides you try it yourself; skipped problems wait in a bank.',
+    line: 'System calls to interrupts: the Linux kernel, mechanism by mechanism.',
+    size: '24 lectures \u00b7 6 h',
+    topics: [
+      { title: 'All lectures', href: 'os/', meta: 'LKD + LPI, kernel 6.12', blurb: 'The kernel and system calls, processes, timing and tracing, synchronization, scheduling, memory management, file I/O and IPC, signals and interrupts.', storage: 'os' },
+      { title: 'Problem bank', href: 'os/#/bank', meta: 'skipped problems', blurb: 'The work-it-out problems you skipped, ready when you are.' },
+    ],
+    // Line-art mark: user space over kernel space, with a system call crossing the boundary and a page table beside it.
+    art: '<svg viewBox="0 0 160 72" aria-hidden="true"><rect x="6" y="6" width="64" height="24" rx="2" /><rect x="6" y="42" width="64" height="24" rx="2" class="dot" /><path d="M2 36h72" style="fill:none;stroke-dasharray:3 3" /><path d="M38 18v36M33 49l5 5 5-5" style="fill:none" /><rect x="96" y="6" width="22" height="60" rx="2" /><path d="M96 21h22M96 36h22M96 51h22" style="fill:none" /><rect x="136" y="38" width="18" height="12" rx="2" class="dot" /><path d="M118 28C130 28 128 44 136 44" style="fill:none" /></svg>',
+  },
 ];
 
 /**

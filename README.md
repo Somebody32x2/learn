@@ -11,7 +11,8 @@ exactly where an answer went wrong. This repo is the hub page plus one folder pe
 | [`matrix/`](matrix/) | Matrix Algebra: narrated, animated lectures following Lay, chapters 1–7, with practice after every idea |
 | [`foundations/`](foundations/) | Foundations of Higher Math: logic, proofs, sets, functions, relations, induction, counting, cardinality, narrated |
 | [`calc3/`](calc3/) | Calculus III: narrated lectures with live 3D surfaces, solids and vector fields, following the workbook chapters 1–5 |
-| [`lectern/`](lectern/) | the lecture engine behind `matrix/`, `foundations/` and `calc3/` (see `lectern/CONTRACT.md`) |
+| [`os/`](os/) | Operating Systems: narrated lectures on the Linux kernel (system calls to interrupts) with syntax-highlighted code, following the WashU CSE 4202 schedule |
+| [`lectern/`](lectern/) | the lecture engine behind `matrix/`, `foundations/`, `calc3/` and `os/` (see `lectern/CONTRACT.md`) |
 | [`lab/`](lab/) | the lab: calculators and explorers for every class (flux, integrals, surfaces, row reduction, truth tables…), built on `lectern/` |
 
 ## Run locally
