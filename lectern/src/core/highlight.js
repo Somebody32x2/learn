@@ -329,17 +329,130 @@ function tokenizeAsm(line) {
   return tokens;
 }
 
+// ---- x86-64 AT&T Assembly ----
+
+const ATT_REGS = new Set([
+  ...['rax','rbx','rcx','rdx','rsi','rdi','rbp','rsp','r8','r9','r10','r11','r12','r13','r14','r15','rip'],
+  ...['eax','ebx','ecx','edx','esi','edi','ebp','esp','r8d','r9d','r10d','r11d','r12d','r13d','r14d','r15d'],
+  ...['ax','bx','cx','dx','si','di','bp','sp'],
+  ...['al','bl','cl','dl','sil','dil','bpl','spl','r8b','r9b','r10b','r11b','r12b','r13b','r14b','r15b'],
+  ...['xmm0','xmm1','xmm2','xmm3','xmm4','xmm5','xmm6','xmm7','xmm8','xmm9','xmm10','xmm11','xmm12','xmm13','xmm14','xmm15'],
+  'cs','ds','es','fs','gs','ss','cr0','cr2','cr3','cr4',
+]);
+const ATT_INSNS = new Set([
+  'mov','movl','movq','movb','movw','movabs','movzbl','movzwl','movsbl','movswl','movslq',
+  'lea','leaq','leal',
+  'push','pushq','pushl','pop','popq','popl',
+  'add','addl','addq','sub','subl','subq','imul','imull','imulq','idiv','idivl','idivq','mul','mull','mulq','div','divl','divq',
+  'and','andl','andq','or','orl','orq','xor','xorl','xorq','not','notl','notq','neg','negl','negq',
+  'shl','shll','shlq','shr','shrl','shrq','sar','sarl','sarq','sal',
+  'cmp','cmpl','cmpq','cmpb','cmpw','test','testl','testq','testb',
+  'jmp','je','jne','jz','jnz','jl','jle','jg','jge','ja','jae','jb','jbe','js','jns','jo','jno',
+  'call','callq','ret','retq','leave','nop','syscall','int','hlt','endbr64',
+  'sete','setne','setl','setle','setg','setge','seta','setae','setb','setbe',
+  'cmove','cmovne','cmovl','cmovle','cmovg','cmovge',
+  'cltq','cqto','cltd','cwtl',
+]);
+
+function tokenizeAtt(line) {
+  const tokens = [];
+  let i = 0;
+  // labels
+  const labelMatch = line.match(/^(\s*)(\w+)(:)/);
+  if (labelMatch) {
+    tokens.push(labelMatch[1]);
+    tokens.push({ cls: 'hl-fn', text: labelMatch[2] });
+    tokens.push({ cls: 'hl-pun', text: ':' });
+    i = labelMatch[0].length;
+  }
+  while (i < line.length) {
+    // comment (# in AT&T)
+    if (line[i] === '#') {
+      tokens.push({ cls: 'hl-cmt', text: line.slice(i) });
+      return tokens;
+    }
+    // directive
+    if (line[i] === '.') {
+      const m = line.slice(i).match(/^\.\w+/);
+      if (m && ASM_DIRECTIVES.has(m[0])) {
+        tokens.push({ cls: 'hl-pp', text: m[0] });
+        i += m[0].length;
+        continue;
+      }
+    }
+    // immediate $0x... or $number
+    if (line[i] === '$') {
+      const m = line.slice(i).match(/^\$(0[xX][0-9a-fA-F]+|-?[0-9]+)/);
+      if (m) {
+        tokens.push({ cls: 'hl-pun', text: '$' });
+        tokens.push({ cls: 'hl-num', text: m[1] });
+        i += m[0].length;
+        continue;
+      }
+    }
+    // register %rax
+    if (line[i] === '%') {
+      const m = line.slice(i + 1).match(/^[a-zA-Z]\w*/);
+      if (m && ATT_REGS.has(m[0])) {
+        tokens.push({ cls: 'hl-pun', text: '%' });
+        tokens.push({ cls: 'hl-ty', text: m[0] });
+        i += 1 + m[0].length;
+        continue;
+      }
+    }
+    // number (displacement, etc.)
+    if (/[0-9]/.test(line[i]) && (i === 0 || /[\s,(]/.test(line[i - 1]))) {
+      const m = line.slice(i).match(/^(0[xX][0-9a-fA-F]+|-?[0-9]+)/);
+      if (m) {
+        tokens.push({ cls: 'hl-num', text: m[0] });
+        i += m[0].length;
+        continue;
+      }
+    }
+    // string
+    if (line[i] === '"') {
+      let j = i + 1;
+      while (j < line.length && line[j] !== '"') { if (line[j] === '\\') j++; j++; }
+      j++;
+      tokens.push({ cls: 'hl-str', text: line.slice(i, j) });
+      i = j;
+      continue;
+    }
+    // word (instruction or identifier)
+    if (/[a-zA-Z_]/.test(line[i])) {
+      const m = line.slice(i).match(/^[a-zA-Z_]\w*/);
+      const word = m[0];
+      if (ATT_INSNS.has(word)) {
+        tokens.push({ cls: 'hl-kw', text: word });
+      } else {
+        tokens.push(word);
+      }
+      i += word.length;
+      continue;
+    }
+    // punctuation
+    if (/[,():]/.test(line[i])) {
+      tokens.push({ cls: 'hl-pun', text: line[i] });
+      i++;
+      continue;
+    }
+    tokens.push(line[i]);
+    i++;
+  }
+  return tokens;
+}
+
 // ---- Public API ----
 
 function renderTokens(tokens) {
   return tokens.map((t) => (typeof t === 'string' ? esc(t) : span(t.cls, t.text))).join('');
 }
 
-const TOKENIZERS = { c: tokenizeC, sh: tokenizeSh, asm: tokenizeAsm };
+const TOKENIZERS = { c: tokenizeC, sh: tokenizeSh, asm: tokenizeAsm, 'asm-att': tokenizeAtt };
 
 /**
  * Highlight one line of source code. Returns an HTML string.
- * lang: 'c', 'sh', 'asm', 'plain', 'strace', or falsy (plain).
+ * lang: 'c', 'sh', 'asm', 'asm-att', 'plain', 'strace', or falsy (plain).
  */
 export function highlightLine(source, lang) {
   const tokenize = TOKENIZERS[lang];
@@ -352,5 +465,5 @@ export function highlightLine(source, lang) {
  * Each line is independently tokenized (no multi-line state for block comments — keep code short).
  */
 export function highlight(source, lang) {
-  return source.split('\n').map((line) => `<span class="lx-code-line">${highlightLine(line, lang)}</span>`).join('\n');
+  return source.split('\n').map((line) => `<span class="lx-code-line">${highlightLine(line, lang)}</span>`).join('');
 }

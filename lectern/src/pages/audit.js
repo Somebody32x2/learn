@@ -347,6 +347,7 @@ function measure(stage, lectureId, beatId, step, lr) {
 
   // (b) small text: smallest rendered size per mob (HTML) or per label (SVG)
   for (const tm of textMobs) {
+    if (tm.node.closest('.lx-code, .lx-icode')) continue; // code blocks/inline code use smaller sizes by design
     let min = Infinity;
     for (const t of tm.texts) {
       const p = t.parentElement;

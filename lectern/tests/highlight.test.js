@@ -2,11 +2,13 @@
  * Tests for lectern/src/core/highlight.js — the dependency-free syntax highlighter.
  * Covers C (#include, strings with escapes, comments, function calls, types, keywords),
  * shell (prompts, strings, comments), AArch64 assembly (instructions, registers, immediates),
- * and plain (passthrough with HTML escaping).
+ * x86-64 AT&T assembly (%rax, $imm, movl), and plain (passthrough with HTML escaping).
+ * Also tests md.js fenced code blocks (which use the highlighter).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { highlight, highlightLine } from '../src/core/highlight.js';
+import { md } from '../src/core/md.js';
 
 // ---- helpers ----
 
@@ -179,10 +181,60 @@ test('strace: no highlighting', () => {
 
 // ---- Multi-line ----
 
-test('highlight: multiple lines get lx-code-line wrappers', () => {
+test('highlight: lines joined without extra newlines (no double-spacing)', () => {
   const html = highlight('int x;\nreturn 0;', 'c');
-  const lines = html.split('\n');
-  assert.equal(lines.length, 2);
-  assert.ok(lines[0].startsWith('<span class="lx-code-line">'));
-  assert.ok(lines[1].startsWith('<span class="lx-code-line">'));
+  // Should NOT contain literal newlines between line spans (they cause double-spacing in white-space:pre)
+  assert.ok(!html.includes('</span>\n<span'), 'lines must be joined without newline separator');
+  // Both lines present
+  const lineCount = (html.match(/lx-code-line/g) || []).length;
+  assert.equal(lineCount, 2);
+});
+
+// ---- x86-64 AT&T ----
+
+test('asm-att: movl with register and immediate', () => {
+  const html = highlightLine('  movl $0x2, %eax', 'asm-att');
+  has(html, 'hl-kw', 'movl');
+  has(html, 'hl-num', '0x2');
+  has(html, 'hl-ty', 'eax');
+});
+
+test('asm-att: register %rax', () => {
+  const html = highlightLine('  pushq %rbp', 'asm-att');
+  has(html, 'hl-kw', 'pushq');
+  has(html, 'hl-ty', 'rbp');
+});
+
+test('asm-att: comment with #', () => {
+  const html = highlightLine('  ret  # return', 'asm-att');
+  has(html, 'hl-kw', 'ret');
+  hasClass(html, 'hl-cmt');
+});
+
+test('asm-att: label', () => {
+  const html = highlightLine('main:', 'asm-att');
+  has(html, 'hl-fn', 'main');
+});
+
+test('asm-att: syscall instruction', () => {
+  const html = highlightLine('  syscall', 'asm-att');
+  has(html, 'hl-kw', 'syscall');
+});
+
+// ---- md.js fenced code blocks ----
+
+
+test('md: fenced code block renders as lx-code', () => {
+  const html = md('before\n\n```c\nint x = 1;\n```\n\nafter');
+  assert.ok(html.includes('lx-code'), 'should contain lx-code class');
+  assert.ok(html.includes('lx-md-fence'), 'should contain lx-md-fence class');
+  assert.ok(html.includes('lx-code-line'), 'should contain lx-code-line spans');
+  // Should not have literal backticks in output
+  assert.ok(!html.includes('```'), 'backtick fences should not appear in output');
+});
+
+test('md: fenced code block without lang renders plain', () => {
+  const html = md('```\nhello\n```');
+  assert.ok(html.includes('lx-md-fence'), 'should still get the fence class');
+  assert.ok(!html.includes('hl-kw'), 'no highlighting without a language');
 });

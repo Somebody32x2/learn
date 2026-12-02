@@ -26,6 +26,13 @@ export function md(text, { inline = false } = {}) {
   const hold = (html) => `${OPEN}${held.push(html) - 1}${CLOSE}`;
 
   src = src.replace(/\\\$/g, () => hold('$'));
+  // Fenced code blocks: ```lang\n...\n``` → highlighted <pre><code>
+  src = src.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
+    const hl = lang ? highlightLine : null;
+    const lines = code.replace(/\n$/, '').split('\n');
+    const inner = lines.map((l) => `<span class="lx-code-line">${lang ? highlightLine(l, lang) : escapeHtml(l)}</span>`).join('');
+    return hold(`<pre class="lx-code lx-md-fence"><code>${inner}</code></pre>`);
+  });
   src = src.replace(/`([^`\n]+)`/g, (_, code) => hold(`<code class="lx-icode">${escapeHtml(code)}</code>`));
   src = src.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => hold(`<span class="md-display">${katexHtml(tex.trim(), { display: true })}</span>`));
   src = src.replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => hold(`<span class="md-display">${katexHtml(tex.trim(), { display: true })}</span>`));
