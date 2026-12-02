@@ -73,6 +73,18 @@ export const LEX = [
   [/\bPeano\b/g, 'Peeahno'],
   [/\bM(?:ö|oe)bius\b/g, 'Mobius'],
   [/\bhelices\b/gi, 'helisees'],
+  // Systems vocabulary (os/): acronyms espeak reads as one word, and kernel names it splits wrongly.
+  [/\bAArch64\b/g, 'Eh arch sixty four'],
+  [/\bEEVDF\b/g, 'E E V D F'],
+  [/\bASIDs\b/g, 'Eh S I Dees'],
+  [/\bASID\b/g, 'Eh S I D'],
+  [/\blibc\b/g, 'lib C'],
+  [/\bsysfs\b/g, 'sys F S'],
+  [/\bsoftirq(s?)\b/g, 'soft I R Q$1'],
+  [/\bkobject(s?)\b/g, 'K object$1'],
+  [/\binode(s?)\b/g, 'eye node$1'],
+  [/\bepoll\b/g, 'E poll'],
+  [/\bvruntime\b/g, 'V runtime'],
   // Symbols that slip into plain narration.
   [/(\d)\s*×\s*(\d)/g, '$1 by $2'],
   [/\s*×\s*/g, ' times '],

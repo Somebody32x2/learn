@@ -123,6 +123,9 @@ Kokoro's English front end is espeak, which guesses names and rare words. What i
 | jth, kth, nth, mth, pth | J-T-H | jayth, kayth, enth | LEX |
 | xi | "Roman eleven" | zye | LEX |
 | sin, cos, arcsin, arccos, arctan | sin, koss, ARK-sin | sine, cosine, arc sine | LEX |
+| AArch64, EEVDF, ASID | uh-arch, EEVDF as one word, uh-SID | ay-arch sixty-four, E-E-V-D-F, ay-S-I-D | LEX |
+| libc, sysfs, softirq, kobject | libk, sisfs, soft-erk, KAB-ject | lib C, sys F S, soft I-R-Q, K object | LEX |
+| inode, epoll, vruntime | in-ODE, EP-oll, VRUN-time | eye-node, E poll, V runtime | LEX |
 | du (in d u d v) | doo | d u | LEX |
 | LU, IH, EVT | loo, eye, evt | L U, I H, E V T | LEX |
 
