@@ -85,8 +85,13 @@ export const LEX = [
   [/\binode(s?)\b/g, 'eye node$1'],
   [/\bepoll\b/g, 'E poll'],
   [/\bvruntime\b/g, 'V runtime'],
+  [/\bOSTEP\b/g, 'O step'],
+  [/\bFAT\b/g, 'fat'],
+  [/\bXOR\b/g, 'ex or'],
+  [/(\d)\s*KB\b/g, '$1 kilobytes'],
   // Symbols that slip into plain narration.
   [/(\d)\s*×\s*(\d)/g, '$1 by $2'],
+  [/\s*→\s*/g, ' to '],
   [/\s*×\s*/g, ' times '],
   [/\s*≤\s*/g, ' at most '],
   [/\s*≥\s*/g, ' at least '],

@@ -110,11 +110,13 @@ export function renderHome(root, { course, store, bridge, shell }) {
         bridge && el('span', { class: 'lx-badge lx-badge-tutor' }, el('span', { class: 'lx-dot', 'aria-hidden': 'true' }), 'Tutor connected')));
     if (latest) cont = null; // already placed in the hero
 
-    const units = (course.units ?? []).map((unit, u) =>
-      el('section', { class: 'lx-unit', 'aria-labelledby': `lx-unit-${u}` },
+    const units = (course.units ?? []).map((unit, u) => {
+      const isSupp = unit.supplementary;
+      return el('section', { class: ['lx-unit', isSupp && 'lx-unit-supp'], 'aria-labelledby': `lx-unit-${u}` },
         el('div', { class: 'lx-unit-head' },
-          el('p', { class: 'eyebrow', text: `Unit ${u + 1}` }),
-          el('h2', { id: `lx-unit-${u}`, html: inlineMath(unit.title) })),
+          el('p', { class: 'eyebrow', text: isSupp ? 'Supplementary' : `Unit ${u + 1}` }),
+          el('h2', { id: `lx-unit-${u}`, html: inlineMath(unit.title) }),
+          isSupp && unit.note && el('p', { class: 'lx-unit-note', html: inlineMath(unit.note) })),
         el('ol', { class: 'lx-rows' },
           lectures.filter((l) => l.unitIndex === u).map((l) => {
             const p = progress.get(l.id);
@@ -130,12 +132,26 @@ export function renderHome(root, { course, store, bridge, shell }) {
                 el('span', { class: 'lx-row-status' },
                   el('span', { class: 'lx-ring-wrap', html: ring(p.frac, p.status) }),
                   el('span', { class: 'lx-status-text', text: STATUS[p.status] }))));
-          }))));
+          })));
+    });
+
+    // Sources section (optional, from course.sources)
+    let sourcesEl = null;
+    if (Array.isArray(course.sources) && course.sources.length) {
+      sourcesEl = el('section', { class: 'lx-sources' },
+        el('h2', { text: 'Sources' }),
+        ...course.sources.map((s) =>
+          typeof s === 'string'
+            ? el('p', { html: inlineMath(s) })
+            : el('p', {},
+                s.url ? el('a', { href: s.url, text: s.title ?? s.url, target: '_blank', rel: 'noopener' }) : el('strong', { text: s.title ?? '' }),
+                s.detail ? el('span', { html: ' — ' + inlineMath(s.detail) }) : null)));
+    }
 
     const foot = el('footer', { class: 'lx-foot' },
       el('a', { href: '../', text: 'All subjects' }));
 
-    page.replaceChildren(...[hero, cont, ...units, foot].filter(Boolean));
+    page.replaceChildren(...[hero, cont, ...units, sourcesEl, foot].filter(Boolean));
   };
 
   paint();

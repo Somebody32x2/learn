@@ -251,6 +251,14 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; color: var(--ink-stron
 
 .lx-unit { margin-top: 64px; }
 .lx-unit-head h2 { font-size: 30px; line-height: 1.15; margin: 6px 0 16px; }
+.lx-unit-note { font-size: 14px; color: var(--muted); line-height: 1.5; margin: 0 0 8px; }
+.lx-unit-supp .lx-unit-head .eyebrow { color: var(--warn); font-weight: 600; }
+.lx-unit-supp { border-top: 2px dashed var(--line-strong); padding-top: 32px; }
+.lx-sources { margin-top: 72px; padding-top: 24px; border-top: 1px solid var(--line); }
+.lx-sources h2 { font-size: 22px; margin: 0 0 16px; }
+.lx-sources p { font-size: 14px; color: var(--muted); line-height: 1.6; margin: 0 0 8px; }
+.lx-sources a { color: var(--accent); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { .lx-sources a:hover { text-decoration: underline; } }
 .lx-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .lx-row {
   display: grid;

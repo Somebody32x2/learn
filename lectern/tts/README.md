@@ -126,6 +126,7 @@ Kokoro's English front end is espeak, which guesses names and rare words. What i
 | AArch64, EEVDF, ASID | uh-arch, EEVDF as one word, uh-SID | ay-arch sixty-four, E-E-V-D-F, ay-S-I-D | LEX |
 | libc, sysfs, softirq, kobject | libk, sisfs, soft-erk, KAB-ject | lib C, sys F S, soft I-R-Q, K object | LEX |
 | inode, epoll, vruntime | in-ODE, EP-oll, VRUN-time | eye-node, E poll, V runtime | LEX |
+| OSTEP, FAT, XOR, 4 KB, → | AH-step, F-A-T, X-O-R, four K-B, "right arrow" | O step, fat, ex-or, four kilobytes, to | LEX |
 | du (in d u d v) | doo | d u | LEX |
 | LU, IH, EVT | loo, eye, evt | L U, I H, E V T | LEX |
 

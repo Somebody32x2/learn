@@ -123,9 +123,20 @@ export default {
   course: 'MATH 3300 · WashU',
   voice: 'am_michael',            // Kokoro voice of every clip (foundations: 'af_heart')
   blurb: '…',
-  units: [{ title, lectures: [{ id, title, section, minutes, summary, load: () => import('./lectures/<id>.js') }] }],
+  units: [{ title, lectures: [...] }],
+  sources: [...],                  // optional: rendered at the bottom of the home page
 };
 ```
+
+**Unit fields:** `{ title, lectures: [{ id, title, section, minutes, summary, load }] }`. Optional:
+`supplementary: true` marks the unit as supplementary (home page shows "Supplementary" instead of "Unit N",
+dashed border, amber label); `note: 'markdown string'` adds a note below the unit heading. These are for
+material that accompanies but is not part of the main syllabus.
+
+**Sources:** `course.sources` is an optional array rendered as a "Sources" section at the bottom of the home
+page, before the footer. Each entry is either a plain string (rendered as a paragraph with inline math) or an
+object `{ title, url?, detail? }` (rendered as a linked title + detail text). Use it to cite textbooks,
+syllabi, and attribution. Courses without `sources` show nothing.
 
 ## A lecture (`<subject>/lectures/<id>.js`, default export)
 

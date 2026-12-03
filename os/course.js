@@ -1,9 +1,10 @@
 /**
  * Operating Systems (WashU CSE 4202, Operating Systems Organization): the course manifest.
- * Default export in the shape fixed by lectern/CONTRACT.md: units → lectures, each lecture lazily loaded from
- * ./lectures/<id>.js. Units follow the CSE 4202 schedule: kernel fundamentals, synchronization, scheduling,
- * memory management, file systems & I/O, signals & interrupts.  Textbooks: Love's *Linux Kernel Development*
- * (LKD) and Kerrisk's *The Linux Programming Interface* (LPI); kernel version 6.12.
+ *
+ * Units 1–6 follow the CSE 4202 schedule (LKD + LPI, kernel 6.12, Raspberry Pi / AArch64).
+ * Units 7–8 are supplementary: classic OS concepts from OSTEP and Silberschatz that the
+ * Linux-kernel-focused 4202 schedule does not cover in depth. The home page marks them clearly.
+ *
  * The lecture-by-lecture design (beats, problems, answers) lives in ./PLAN.md.
  */
 export default {
@@ -12,8 +13,8 @@ export default {
   course: 'CSE 4202 · WashU',
   voice: 'am_adam',
   blurb:
-    'The Linux kernel from the inside: system calls, processes, scheduling, virtual memory, file systems, synchronization and interrupts, animated step by step while a professor talks you through the mechanisms. ' +
-    'Each lecture builds the picture first, states the design exactly, works a full example, and stops for you to try it yourself.',
+    'The Linux kernel from the inside, following the WashU CSE 4202 schedule: system calls, processes, scheduling, virtual memory, file systems, synchronization and interrupts, animated step by step. ' +
+    'A supplementary section adds classic OS concepts — scheduling policies, deadlock, page replacement, file system internals — from OSTEP and Silberschatz.',
   units: [
     {
       title: 'The Linux kernel',
@@ -117,5 +118,59 @@ export default {
           load: () => import('./lectures/review-2.js') },
       ],
     },
+    // ---- Supplementary: classic OS concepts not covered in depth by CSE 4202 ----
+    {
+      title: 'Beyond 4202: CPU & memory concepts',
+      supplementary: true,
+      note: 'Classic OS topics from OSTEP and Silberschatz that the Linux-kernel-focused CSE 4202 schedule does not cover. Not part of the 4202 exams.',
+      lectures: [
+        { id: 'classic-scheduling', title: 'Classic scheduling policies', section: 'OSTEP 7', minutes: 16,
+          summary: 'FIFO, SJF/STCF, round robin with worked Gantt charts: turnaround time, response time, and the convoy effect.',
+          load: () => import('./lectures/classic-scheduling.js') },
+        { id: 'mlfq', title: 'MLFQ and lottery scheduling', section: 'OSTEP 8–9', minutes: 15,
+          summary: 'Multi-level feedback queues (priority boost, gaming prevention), lottery tickets, and stride scheduling.',
+          load: () => import('./lectures/mlfq.js') },
+        { id: 'segmentation', title: 'Segmentation and address translation', section: 'OSTEP 15–16', minutes: 15,
+          summary: 'Base-and-bounds, segmentation with a segment table, external fragmentation, and step-by-step address translation.',
+          load: () => import('./lectures/segmentation.js') },
+        { id: 'page-replacement', title: 'Page replacement policies', section: 'OSTEP 22', minutes: 16,
+          summary: 'FIFO, OPT, LRU, the clock algorithm, Bélády\'s anomaly, and worked fault-count problems.',
+          load: () => import('./lectures/page-replacement.js') },
+        { id: 'swapping-thrashing', title: 'Swapping and thrashing', section: 'OSTEP 21–23', minutes: 14,
+          summary: 'Swap space, page-fault handling, working sets, the thrashing cliff, and the resident set model.',
+          load: () => import('./lectures/swapping-thrashing.js') },
+      ],
+    },
+    {
+      title: 'Beyond 4202: concurrency & persistence',
+      supplementary: true,
+      note: 'Classic concurrency problems, deadlock theory, storage hardware, and file system internals from OSTEP.',
+      lectures: [
+        { id: 'classic-sync', title: 'Classic synchronization problems', section: 'OSTEP 31', minutes: 15,
+          summary: 'Producer–consumer, readers–writers, and dining philosophers solved with semaphores and monitors.',
+          load: () => import('./lectures/classic-sync.js') },
+        { id: 'deadlock', title: 'Deadlock', section: 'OSTEP 32', minutes: 16,
+          summary: 'The four conditions, resource-allocation graphs, the Banker\'s algorithm, and detection vs. prevention.',
+          load: () => import('./lectures/deadlock.js') },
+        { id: 'storage-hw', title: 'HDDs, SSDs, and disk scheduling', section: 'OSTEP 37, 44', minutes: 15,
+          summary: 'Disk geometry, seek/rotation/transfer, SSTF, SCAN, C-SCAN, flash translation layers, and wear leveling.',
+          load: () => import('./lectures/storage-hw.js') },
+        { id: 'fs-impl', title: 'File system implementation', section: 'OSTEP 40–41', minutes: 16,
+          summary: 'Contiguous, linked, and indexed allocation; inodes and indirect blocks; FAT; the Berkeley FFS and cylinder groups.',
+          load: () => import('./lectures/fs-impl.js') },
+        { id: 'crash-consistency', title: 'Crash consistency and journaling', section: 'OSTEP 38, 42–43', minutes: 15,
+          summary: 'The crash-consistency problem, fsck, write-ahead journaling (ext3/ext4), log-structured file systems, and RAID levels.',
+          load: () => import('./lectures/crash-consistency.js') },
+      ],
+    },
+  ],
+  sources: [
+    { title: 'CSE 4202: Operating Systems Organization', url: 'https://classes.engineering.wustl.edu/cse422/',
+      detail: 'Spring 2027, instructor James Orr. Materials originally developed by David Ferry (2016), revised and extended by Chris Gill, Brian Kocoloski, James Orr, and Marion Sudvarg. Used: lecture schedule, topic order, per-lecture LKD/LPI reading assignments, kernel version (6.12.1), and the Raspberry Pi / AArch64 platform.' },
+    { title: 'Linux Kernel Development', detail: 'Robert Love, 3rd ed., 2010 (Addison-Wesley). Referenced as LKD in Units 1–6.' },
+    { title: 'The Linux Programming Interface', detail: 'Michael Kerrisk, 2010 (No Starch Press). Referenced as LPI in Units 1–6.' },
+    { title: 'Operating Systems: Three Easy Pieces', url: 'https://pages.cs.wisc.edu/~remzi/OSTEP/',
+      detail: 'Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau, v1.10, 2023. Primary source for the supplementary units (scheduling policies, deadlock, page replacement, file system internals). CSE 4202 also recommends OSTEP ch. 21–22, 38, 42, and 44.' },
+    'This is an independent study companion. It is not affiliated with or endorsed by Washington University in St. Louis or the CSE 4202 instructors.',
   ],
 };

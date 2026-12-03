@@ -152,9 +152,9 @@ export const subjects = [
     blurb:
       'The Linux kernel from the inside: system calls, processes, scheduling, virtual memory, file systems, synchronization and interrupts, animated step by step while a professor talks you through the mechanisms, with real C, shell and assembly on screen. Every few slides you try it yourself; skipped problems wait in a bank.',
     line: 'System calls to interrupts: the Linux kernel, mechanism by mechanism.',
-    size: '24 lectures \u00b7 6 h',
+    size: '34 lectures \u00b7 8.5 h',
     topics: [
-      { title: 'All lectures', href: 'os/', meta: 'LKD + LPI, kernel 6.12', blurb: 'The kernel and system calls, processes, timing and tracing, synchronization, scheduling, memory management, file I/O and IPC, signals and interrupts.', storage: 'os' },
+      { title: 'All lectures', href: 'os/', meta: 'LKD + LPI, kernel 6.12; OSTEP', blurb: 'The kernel and system calls, processes, timing and tracing, synchronization, scheduling, memory management, file I/O and IPC, signals and interrupts, plus supplementary classic topics: scheduling policies, page replacement, deadlock, storage and file-system internals.', storage: 'os' },
       { title: 'Problem bank', href: 'os/#/bank', meta: 'skipped problems', blurb: 'The work-it-out problems you skipped, ready when you are.' },
     ],
     // Line-art mark: user space over kernel space, with a system call crossing the boundary and a page table beside it.
