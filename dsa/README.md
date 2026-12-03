@@ -10,7 +10,7 @@ Part of [the lessons hub](../README.md): this folder is served at `<hub>/dsa/`.
 | Analysis & recursion | [`analysis/`](analysis/) | Sorted arrays and shifting costs, the seven functions and their growth, big-Oh/Omega/Theta with c and n₀ on a figure, counting primitive operations, justification techniques (counterexample, contrapositive, contradiction, induction, loop invariants), recursion traces and designing recursive algorithms |
 | Trees & AVL rotations | [`trees/`](trees/) | BSTs, height and balance, rotations, trinode restructure(x), AVL insertion and deletion, running times (O(1) rotations and restructures, O(log n) search, insert, delete), drills, playground |
 | The master theorem | [`master/`](master/) | Divide-and-conquer recurrences, recursion trees, the three cases, memorization drills, generated practice with guided walkthroughs, a step-by-step solver |
-| Heaps | [`heaps/`](heaps/) | Heap order, complete binary trees stored in arrays (0-based index arithmetic), insert with up-heap, removeMin with down-heap, O(log n) running times, a sandbox |
+| Heaps | [`heaps/`](heaps/) | The priority queue ADT and its unsorted/sorted list implementations, heap order and complete binary trees stored in arrays (0-based index arithmetic), insert with up-heap, removeMin with down-heap, bottom-up construction in O(n), sorting with a priority queue (selection-sort, insertion-sort, heap-sort and in-place heap-sort), adaptable priority queues (location-aware entries, remove(e), replaceKey(e, k), replaceValue(e, v)), a sandbox |
 | Maps & hash tables | [`maps/`](maps/) | The map ADT, hash codes (polynomial, cyclic shift) and compression (division, MAD), separate chaining, open addressing with linear and quadratic probing and double hashing, removal with a defunct marker, load factor and rehashing, sorted maps with floor/ceiling/lower/higher and subMap, sets, multisets and multimaps, a sandbox |
 | Graphs & traversals | [`graphs/`](graphs/) | Terminology and degree facts, edge list / adjacency list / adjacency map / adjacency matrix with a running-time table, DFS and BFS step-throughs with tree/back/forward/cross edges, DAGs and topological sort (in-counts and reverse finishing order), the cut property, Prim-Jarník and Kruskal with running times, union-find with union by size and path compression |
 | Dijkstra's algorithm | [`dijkstra/`](dijkstra/) | Single-source shortest paths with nonnegative weights: dist labels and relaxation, a step-through from any source, why a removed vertex is final, the negative-edge counterexample, O((n + m) log n) with a heap and with lazy deletion |
@@ -71,8 +71,8 @@ master/             Master theorem compartment
   src/ui/           practice tool (generated questions + guided walkthrough)
   tests/            model tests
 heaps/              Heaps compartment
-  src/model/heap.js min-heap (insert/up-heap, removeMin/down-heap) and tree + array frame builders
-  src/lessons/      heaps.js (the chapter); index.js sets the order
+  src/model/        heap.js (up-heap/down-heap, tree + array frames), lists.js, bottomup.js, sorting.js (PQ-sort, in-place heap-sort), adaptable.js (location-aware entries)
+  src/lessons/      pq-lists.js, heaps.js, bottom-up.js, sorting.js, adaptable.js; index.js sets the order
   tests/            model tests
 dijkstra/           Dijkstra compartment
   src/model/dijkstra.js  the run (one snapshot per step), Bellman-Ford reference, graph + queue frame builders

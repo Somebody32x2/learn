@@ -4,7 +4,7 @@ import { chapters, hero, legend } from './lessons/index.js';
 mountSite({
   site: {
     title: 'Heaps',
-    eyebrow: 'Priority queues \u00b7 Complete binary trees \u00b7 Arrays',
+    eyebrow: 'Priority queues \u00b7 Heap-sort \u00b7 Adaptable PQs',
     heroTitle: 'Heaps, <em>seen</em>.',
     heroLede:
       'The smallest key always on top, in a tree that fits in a plain array. Watch a new key climb by up-heap bubbling and the last key sink by down-heap bubbling, and see why neither takes more than log n swaps.',

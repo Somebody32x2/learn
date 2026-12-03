@@ -31,10 +31,10 @@ export const topics = [
   {
     href: 'heaps/',
     title: 'Heaps',
-    blurb: 'Heap order and complete binary trees stored in an array: insert with up-heap, removeMin with down-heap, both O(log n).',
-    chapters: ['Heaps'],
+    blurb: 'Priority queues from lists to heaps: up-heap and down-heap in O(log n), bottom-up construction in O(n), heap-sort in place, and adaptable priority queues with location-aware entries.',
+    chapters: ['Priority queues and lists', 'Heaps', 'Bottom-up heap construction', 'Sorting with a priority queue', 'Adaptable priority queues'],
     storage: 'heaps',
-    art: '<svg viewBox="0 0 120 80"><path d="M60 12 36 34M60 12l24 22M36 34 24 52M36 34l12 18" /><circle cx="60" cy="12" r="8" fill="var(--blue-bg)" /><circle cx="36" cy="34" r="8" fill="var(--surface)" /><circle cx="84" cy="34" r="8" fill="var(--surface)" /><circle cx="24" cy="52" r="8" fill="var(--surface)" /><circle cx="48" cy="52" r="8" fill="var(--surface)" /><rect x="25" y="64" width="70" height="12" rx="2" fill="var(--surface)" /><path d="M39 64v12M53 64v12M67 64v12M81 64v12" /></svg>',
+    art: '<svg viewBox="0 0 120 80"><path d="M60 12 36 34M60 12l24 22M36 34 24 52M36 34l12 18" /><circle cx="60" cy="12" r="8" fill="var(--blue-bg)" /><circle cx="36" cy="34" r="8" fill="var(--surface)" /><circle cx="84" cy="34" r="8" fill="var(--surface)" /><circle cx="24" cy="52" r="8" fill="var(--surface)" /><circle cx="48" cy="52" r="8" fill="var(--surface)" /><rect x="25" y="64" width="70" height="12" rx="2" fill="var(--surface)" /><path d="M39 64v12M53 64v12M67 64v12M81 64v12" /><rect x="81" y="64" width="14" height="12" rx="2" fill="var(--green-bg)" /></svg>',
   },
   {
     href: 'maps/',

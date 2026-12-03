@@ -17,8 +17,9 @@
  *   heapFrame(heap, opts)                one frame: tree on top, array below, index under every slot
  *   heroFrames()                         looping home figure (insert, then removeMin)
  *
- * ctx: { frames, F, max, n }: frames to push to (omit for no frames), F(heap, o) the frame builder,
- *      max: true for a max-heap, n: the heap is heap[0 .. n - 1] (default: all of it).
+ * ctx: { frames, F, max, n, stats }: frames to push to (omit for no frames), F(heap, o) the frame builder,
+ *      max: true for a max-heap, n: the heap is heap[0 .. n - 1] (default: all of it),
+ *      stats: an object whose `cmp` field counts key comparisons (sorting.js compares sorts with it).
  * Location-aware elements carry an `index`; every move updates it (see adaptable.js).
  * opts: { slots } fixes the layout to that many array slots (keeps the camera still across operations),
  *       { array: false } draws only the tree (pick quizzes), { size } draws only heap[0 .. size - 1] as a
@@ -128,7 +129,7 @@ function place(heap, j, e) {
  * Up-heap bubbling: while heap[j] belongs above its parent, swap them. Mutates heap; pushes one frame per
  * comparison and per swap to ctx.frames (if given). Returns the keys that moved down, in order.
  */
-export function upheap(heap, j, { frames, F = heapFrame, max = false, n = heap.length } = {}) {
+export function upheap(heap, j, { frames, F = heapFrame, max = false, n = heap.length, stats } = {}) {
   const O = order(max);
   const el = heap[j];
   const key = el.key;
@@ -137,6 +138,7 @@ export function upheap(heap, j, { frames, F = heapFrame, max = false, n = heap.l
   while (j > 0) {
     const p = parent(j);
     const P = heap[p];
+    if (stats) stats.cmp++;
     if (!O.first(key, P.key)) {
       push({
         roles: { [el.id]: 'found', [P.id]: 'path' },
@@ -170,7 +172,7 @@ export function upheap(heap, j, { frames, F = heapFrame, max = false, n = heap.l
  * Down-heap bubbling: while heap[j] has a child that belongs above it, swap it with that child (the smaller
  * one in a min-heap). Mutates heap; pushes frames like upheap. Returns the keys that moved up, in order.
  */
-export function downheap(heap, j, { frames, F = heapFrame, max = false, n = heap.length } = {}) {
+export function downheap(heap, j, { frames, F = heapFrame, max = false, n = heap.length, stats } = {}) {
   const O = order(max);
   const el = heap[j];
   const key = el.key;
@@ -187,6 +189,7 @@ export function downheap(heap, j, { frames, F = heapFrame, max = false, n = heap
       return moved;
     }
     const c = r < n && O.first(heap[r].key, heap[l].key) ? r : l;
+    if (stats) stats.cmp += r < n ? 2 : 1;
     const C = heap[c];
     const other = c === l ? (r < n ? heap[r] : null) : heap[l];
     const kids = other ? `Its children are ${b(heap[l].key)} and ${b(heap[r].key)}; the ${O.better} is ${b(C.key)}.` : `Its only child is ${b(C.key)}.`;
