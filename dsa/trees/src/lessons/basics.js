@@ -2,9 +2,12 @@ import { h, p } from '../ui/dom.js';
 import { Player } from '../ui/player.js';
 import { figure, callout } from '../ui/figure.js';
 import { checkpoint } from '../ui/quiz.js';
-import { bst, still, paint, ids, section } from './kit.js';
+import { bst, still, paint, ids, section, withEmpties } from './kit.js';
 
 const KEYS = [50, 30, 70, 20, 40, 60, 80, 35];
+const IMPROPER = [50, 25, 75, 10, 30, 60, 90, 5, 28, 95];
+/** Nodes with exactly one child: what keeps a binary tree from being proper. */
+const oneChild = (t) => t.inorder().filter((n) => !!n.left !== !!n.right);
 
 function anatomy() {
   const t = bst(KEYS);
@@ -16,7 +19,7 @@ function anatomy() {
       view: v,
     }),
     still(t, 'A <b>leaf</b> has no children: 20, 35, 60 and 80. Every other node is an <b>internal</b> node.', { roles: paint(t, [20, 35, 60, 80], 'found'), view: v }),
-    still(t, 'Every node is the root of its own <b>subtree</b>: itself plus all of its descendants. Highlighted: the subtree rooted at 30. 50, 30 and 40 are <b>ancestors</b> of 35.', {
+    still(t, 'Every node is the root of its own <b>subtree</b>: itself plus all of its descendants. Highlighted: the subtree rooted at 30. The <b>ancestors</b> of 35 are 35 itself, 40, 30 and 50; leaving 35 out gives its <b>proper</b> ancestors.', {
       roles: { ...paint(t, [30, 20, 40, 35], 'path'), ...paint(t, [30], 'visit') },
       view: v,
     }),
@@ -24,12 +27,24 @@ function anatomy() {
       roles: paint(t, [35], 'visit'),
       view: v,
     }),
-    still(
-      t,
-      'The <b>height</b> of a node counts the nodes on the longest path from it down to a leaf. This site counts a leaf as height 1 and an empty subtree as 0 (some books count a leaf as 0; differences of heights come out the same either way). The height of the tree is the height of its root: 4.',
-      { roles: paint(t, [50, 30, 40, 35], 'path'), view: { showHeights: true } },
-    ),
+    still(t, 'The <b>height</b> of a node is the number of edges on the longest path from it down to a leaf, so a leaf has height 0. The height of the tree is its root\u2019s height, 3 (50 \u2192 30 \u2192 40 \u2192 35), which is also the largest depth.', {
+      roles: paint(t, [50, 30, 40, 35], 'path'),
+      view: v,
+    }),
+    emptiesFrame(t),
   ];
+}
+
+/** The same tree with an empty spot hung under every missing child: the convention every search-tree figure uses. */
+function emptiesFrame(t) {
+  const roles = paint(t, [50, 30, 40, 35], 'path');
+  const n = t.keys().length;
+  const added = withEmpties(t);
+  return still(
+    t,
+    `Search trees draw every missing child as an empty spot, an <b>external</b> node (dashed). Then all ${n} keys are internal and the ${added} empty spots are the leaves, with height 0. A key with nothing below it gets height 1, and the tree\u2019s height becomes 4. That is the h shown in every search-tree figure from here on; differences of heights, which are all that balance needs, come out the same. (In the text, \u201cleaf\u201d keeps meaning a key with no keys below it.)`,
+    { roles, view: { showHeights: true } },
+  );
 }
 
 function inorderFrames() {
@@ -67,7 +82,7 @@ const quiz = [
     prompt: 'A tree has root 8, whose left child is 4 and right child is 12. 4 has a left child 2 and a right child 6. What is the inorder listing?',
     choices: ['8, 4, 2, 6, 12', '2, 4, 6, 8, 12', '2, 6, 4, 12, 8', '8, 4, 12, 2, 6'],
     answer: 1,
-    explain: 'Left subtree (2, 4, 6), then the root 8, then the right subtree (12). The other options are preorder, postorder and level order.',
+    explain: 'Left subtree (2, 4, 6), then the root 8, then the right subtree (12). The other options are preorder, postorder and breadth-first (level by level).',
   },
   {
     type: 'pick',
@@ -82,10 +97,28 @@ const quiz = [
   {
     type: 'mcq',
     id: 'basics.height',
-    prompt: 'Using leaf = height 1, what is the height of a tree whose longest root-to-leaf path is 50 \u2192 30 \u2192 40 \u2192 35?',
+    prompt: 'Counting the empty spots below the keys as the leaves (so a key with no children has height 1), what is the height of a tree whose longest root-to-key path is 50 \u2192 30 \u2192 40 \u2192 35?',
     choices: ['3', '4', '5', 'Depends on the number of leaves'],
     answer: 1,
-    explain: 'Height counts nodes on the longest downward path: 50, 30, 40, 35 is four nodes. (Counting edges instead would give 3; the convention just shifts every height by one.)',
+    explain: 'Height counts edges down to a leaf. From 50 to 35 is 3 edges, and one more reaches the empty spot below 35: 4, the number of keys on the path. Without the empty spots, 35 would be the leaf and the height would be 3; the convention shifts every height by one.',
+  },
+  {
+    type: 'pick',
+    id: 'basics.proper',
+    prompt: 'This binary tree is not <b>proper</b>. Click every node that keeps it from being proper.',
+    build: () => {
+      const t = bst(IMPROPER);
+      return { frame: still(t), answer: oneChild(t).map((n) => n.id) };
+    },
+    explain: `In a proper binary tree every node has 0 or 2 children. ${oneChild(bst(IMPROPER)).map((n) => n.key).join(', ')} have exactly one child each.`,
+  },
+  {
+    type: 'mcq',
+    id: 'basics.external',
+    prompt: 'A proper binary tree has 12 internal nodes. How many leaves does it have?',
+    choices: ['11', '12', '13', '24'],
+    answer: 2,
+    explain: 'In a nonempty proper binary tree, leaves = internal nodes + 1. Each internal node has two child links, 24 in all, and every node except the root is the end of exactly one, so the tree has 25 nodes: 12 internal and 13 leaves.',
   },
 ];
 
@@ -97,11 +130,21 @@ export default {
   quiz,
   render(root) {
     root.append(
-      p('A <b>binary tree</b> is a set of nodes where each node has at most two children, a <em>left</em> child and a <em>right</em> child, and every node except the root has exactly one parent. Step through the figure to name the parts.'),
+      p('A tree is <b>ordered</b> when the children of each node come in a fixed order, first, second and so on. A <b>binary tree</b> is an ordered tree in which each node has at most two children, a <em>left</em> child and a <em>right</em> child (left before right), and every node except the root has exactly one parent. (Trees with any number of children are the next chapter.) Step through the figure to name the parts.'),
     );
     const f1 = figure({ title: 'Anatomy of a binary tree', note: 'Use the arrow buttons, or click the figure and press the arrow keys.' });
     root.append(f1);
     new Player(f1.querySelector('.fig-body'), { frames: anatomy(), view: { height: 300 } });
+
+    root.append(section('Proper binary trees'));
+    root.append(
+      p('A binary tree is <b>proper</b> (some say <b>full</b>) when every node has either zero or two children, never exactly one. Expression trees are proper: every operator takes two operands. Hanging an empty spot under every missing child, as in the last step of the figure, turns any binary tree into a proper one.'),
+      callout(
+        'key',
+        'Counting facts',
+        'Depth d can hold at most 2<sup>d</sup> nodes, because each level at most doubles the one above it. So a binary tree of height h (in edges) has between h + 1 and 2<sup>h+1</sup> \u2212 1 nodes, and its height is at least log\u2082(n + 1) \u2212 1 and at most n \u2212 1. In a nonempty <b>proper</b> binary tree, the leaves outnumber the internal nodes by exactly one: n keys with their empty spots make n internal nodes and n + 1 leaves.',
+      ),
+    );
 
     root.append(section('Inorder traversal'));
     root.append(

@@ -1,8 +1,9 @@
+import pqLists from './pq-lists.js';
 import heaps from './heaps.js';
 import { heroFrames } from '../model/heap.js';
 
 /** Reading order. */
-export const chapters = [heaps];
+export const chapters = [pqLists, heaps];
 
 export const hero = () => ({ title: 'Insert 2, then removeMin', frames: heroFrames(), view: { height: 400 } });
 
