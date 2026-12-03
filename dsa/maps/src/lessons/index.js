@@ -1,8 +1,14 @@
 import mapAdt from './map-adt.js';
+import hashCodes from './hash-codes.js';
+import chaining from './chaining.js';
+import openAddressing from './open-addressing.js';
+import loadRehash from './load-rehash.js';
+import sortedMaps from './sorted-maps.js';
+import sets from './sets.js';
 import { heroFrames } from '../model/hashtable.js';
 
 /** Reading order. */
-export const chapters = [mapAdt];
+export const chapters = [mapAdt, hashCodes, chaining, openAddressing, loadRehash, sortedMaps, sets];
 
 export const hero = () => ({ title: 'Linear probing: a collision, a removal, a search past the marker', frames: heroFrames(), view: { height: 260 } });
 

@@ -11,6 +11,7 @@ Part of [the lessons hub](../README.md): this folder is served at `<hub>/dsa/`.
 | Trees & AVL rotations | [`trees/`](trees/) | BSTs, height and balance, rotations, trinode restructure(x), AVL insertion and deletion, running times (O(1) rotations and restructures, O(log n) search, insert, delete), drills, playground |
 | The master theorem | [`master/`](master/) | Divide-and-conquer recurrences, recursion trees, the three cases, memorization drills, generated practice with guided walkthroughs, a step-by-step solver |
 | Heaps | [`heaps/`](heaps/) | Heap order, complete binary trees stored in arrays (0-based index arithmetic), insert with up-heap, removeMin with down-heap, O(log n) running times, a sandbox |
+| Maps & hash tables | [`maps/`](maps/) | The map ADT, hash codes (polynomial, cyclic shift) and compression (division, MAD), separate chaining, open addressing with linear and quadratic probing and double hashing, removal with a defunct marker, load factor and rehashing, sorted maps with floor/ceiling/lower/higher and subMap, sets, multisets and multimaps, a sandbox |
 | Dijkstra's algorithm | [`dijkstra/`](dijkstra/) | Single-source shortest paths with nonnegative weights: dist labels and relaxation, a step-through from any source, why a removed vertex is final, the negative-edge counterexample, O((n + m) log n) with a heap and with lazy deletion |
 | Huffman coding | [`huffman/`](huffman/) | Prefix-free codes as binary trees, the greedy merge of the two lightest trees (step-through, or type your own text), decoding bit by bit, why greedy is optimal, cost = sum of merged weights, O(n + d log d) |
 | Dominance | [`dominance/`](dominance/) | Control-flow graphs: dominators (click a block, the iterative algorithm in reverse postorder), immediate dominators and the dominator tree, back edges and natural loops; dominance frontiers (Cooper, Harvey & Kennedy's runner algorithm) and φ-placement for SSA with the iterated frontier; post-dominators via the reverse CFG, reconvergence, control dependence |
@@ -36,7 +37,7 @@ their own quieter section below the topics (`extras` in `shared/topics.js`), not
 No build step, no dependencies. ES modules need to be served over HTTP. From the repository root:
 
 ```sh
-npm start        # http://localhost:5173/dsa/ (compartments at /dsa/analysis/, /dsa/trees/, /dsa/master/, /dsa/heaps/, /dsa/dijkstra/, /dsa/huffman/, /dsa/dominance/, /dsa/extra/)
+npm start        # http://localhost:5173/dsa/ (compartments at /dsa/analysis/, /dsa/trees/, /dsa/master/, /dsa/heaps/, /dsa/maps/, /dsa/dijkstra/, /dsa/huffman/, /dsa/dominance/, /dsa/extra/)
 npm test         # model tests for every subject (node:test, Node 22+)
 ```
 

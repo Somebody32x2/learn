@@ -37,6 +37,14 @@ export const topics = [
     art: '<svg viewBox="0 0 120 80"><path d="M60 12 36 34M60 12l24 22M36 34 24 52M36 34l12 18" /><circle cx="60" cy="12" r="8" fill="var(--blue-bg)" /><circle cx="36" cy="34" r="8" fill="var(--surface)" /><circle cx="84" cy="34" r="8" fill="var(--surface)" /><circle cx="24" cy="52" r="8" fill="var(--surface)" /><circle cx="48" cy="52" r="8" fill="var(--surface)" /><rect x="25" y="64" width="70" height="12" rx="2" fill="var(--surface)" /><path d="M39 64v12M53 64v12M67 64v12M81 64v12" /></svg>',
   },
   {
+    href: 'maps/',
+    title: 'Maps & hash tables',
+    blurb: 'Find a value by its key: hash codes and compression, chaining, linear and quadratic probing and double hashing, rehashing, and sorted maps for nearest-key queries.',
+    chapters: ['The map ADT', 'Hash codes and compression', 'Separate chaining', 'Open addressing', 'Load factor and rehashing', 'Sorted maps', 'Sets, multisets and multimaps'],
+    storage: 'maps',
+    art: '<svg viewBox="0 0 120 80"><rect x="14" y="14" width="92" height="16" rx="2" fill="var(--surface)" /><path d="M32.4 14v16M50.8 14v16M69.2 14v16M87.6 14v16" /><rect x="51.8" y="15" width="16.4" height="14" fill="var(--blue-bg)" /><path d="M60 30v12" /><circle cx="60" cy="50" r="8" fill="var(--blue-bg)" /><circle cx="60" cy="70" r="7" fill="var(--surface)" /><path d="M60 58v5M23 30v8" /><circle cx="23" cy="44" r="6" fill="var(--surface)" /></svg>',
+  },
+  {
     href: 'dijkstra/',
     title: 'Dijkstra\u2019s algorithm',
     blurb: 'Shortest paths from one source with nonnegative weights: labels, relaxation, why the nearest vertex is final, and O((n + m) log n) with a heap.',
