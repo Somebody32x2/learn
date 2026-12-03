@@ -9,15 +9,22 @@ export const subjects = [
     course: 'CSE 2407 \u00b7 WashU',
     short: 'DSA', // button label
     blurb:
-      'Lessons built around figures you can step through: balanced trees and rotations, divide-and-conquer recurrences, heaps, shortest paths, Huffman codes, dominators. Every idea ends in a checkpoint, and practice problems walk you through the step you got wrong.',
-    line: 'Trees, recurrences, heaps, shortest paths, Huffman codes and dominators, stepped through figure by figure.', // overview tile
-    size: '6 topics \u00b7 23 chapters',
+      'Lessons built around figures you can step through: analysis and recursion, trees and their traversals, balanced trees and rotations, divide-and-conquer recurrences, priority queues and heaps, hash tables and maps, graph traversals and spanning trees, shortest paths, Huffman codes, dominators. Every idea ends in a checkpoint, and practice problems walk you through the step you got wrong.',
+    line: 'Analysis, trees, recurrences, heaps, hash tables, graphs, shortest paths, Huffman codes and dominators, stepped through figure by figure.', // overview tile
+    size: '9 topics \u00b7 48 chapters',
     topics: [
+      {
+        title: 'Analysis & recursion',
+        href: 'dsa/analysis/',
+        meta: '6 chapters',
+        blurb: 'Arrays and shifting, the seven functions, big-Oh with c and n\u2080, counting operations, justification techniques, recursion traces.',
+        storage: 'analysis',
+      },
       {
         title: 'Trees & AVL rotations',
         href: 'dsa/trees/',
-        meta: '9 chapters',
-        blurb: 'BSTs, balance factors, single and double rotations, restructure(x), AVL insertion and deletion.',
+        meta: '11 chapters',
+        blurb: 'General trees and traversals, BSTs, balance factors, single and double rotations, restructure(x), AVL insertion and deletion.',
         storage: 'tree-rotations', // localStorage namespace of the topic's checkpoint progress
       },
       {
@@ -30,9 +37,23 @@ export const subjects = [
       {
         title: 'Heaps',
         href: 'dsa/heaps/',
-        meta: '1 chapter',
-        blurb: 'Heap order, complete binary trees stored in an array, insert with up-heap, removeMin with down-heap.',
+        meta: '5 chapters',
+        blurb: 'Priority queues from lists to heaps, up-heap and down-heap, bottom-up construction, heap-sort, adaptable priority queues.',
         storage: 'heaps',
+      },
+      {
+        title: 'Maps & hash tables',
+        href: 'dsa/maps/',
+        meta: '7 chapters',
+        blurb: 'Hash codes and compression, chaining, open addressing, rehashing, sorted maps, sets and multimaps.',
+        storage: 'maps',
+      },
+      {
+        title: 'Graphs & traversals',
+        href: 'dsa/graphs/',
+        meta: '6 chapters',
+        blurb: 'Graph vocabulary and representations, DFS and BFS, topological sort, minimum spanning trees, union-find.',
+        storage: 'graphs',
       },
       {
         title: 'Dijkstra\u2019s algorithm',
@@ -58,8 +79,8 @@ export const subjects = [
       {
         title: 'Extras (not on the syllabus)',
         href: 'dsa/extra/',
-        meta: '8 chapters',
-        blurb: 'Red-black, splay and B-trees, skip lists, Bloom filters, tries, union-find, segment and Fenwick trees.',
+        meta: '7 chapters',
+        blurb: 'Red-black, splay and B-trees, skip lists, Bloom filters, tries, segment and Fenwick trees.',
         storage: 'extra',
       },
       { title: 'Calculators & explorers', href: 'lab/#/c/dsa', meta: 'lab \u00b7 1 tool', blurb: 'A master theorem solver for any f(n), with the recursion tree drawn level by level.' },
