@@ -102,7 +102,7 @@ const LS = 65536;
 const quiz = [
   {
     type: 'pick',
-    id: 'union-find.compress',
+    id: 'graphs.uf.compress',
     prompt: `This tree came from naive unions. Run <b>find(${QX})</b> with path compression. Click every element whose parent pointer <b>changes</b>.`,
     build: () => ({
       frame: forestFrame(qBefore, { array: false }),
@@ -114,7 +114,7 @@ const quiz = [
   },
   {
     type: 'pick',
-    id: 'union-find.size',
+    id: 'graphs.uf.size',
     prompt: `Two trees, built with union by size. Now <b>union(${SU[1]}, ${SU[2]})</b>, still by size. Click the root that becomes a <b>child</b>.`,
     build: () => ({
       frame: forestFrame(sBefore, { array: false }),
@@ -126,7 +126,7 @@ const quiz = [
   },
   {
     type: 'input',
-    id: 'union-find.height',
+    id: 'graphs.uf.height',
     prompt: `${HN.toLocaleString('en-US')} elements, union by size, no path compression. What is the greatest height a tree can reach, whatever the unions?`,
     answers: [String(hMax)],
     placeholder: 'height',
@@ -134,7 +134,7 @@ const quiz = [
   },
   {
     type: 'input',
-    id: 'union-find.logstar',
+    id: 'graphs.uf.logstar',
     prompt: `log* n counts how many times you apply log<sub>2</sub> to n before the result is 1 or less. What is <b>log* ${LS.toLocaleString('en-US')}</b>?`,
     answers: [String(logStar(LS))],
     placeholder: 'log* n',
@@ -146,7 +146,7 @@ const quiz = [
   },
   {
     type: 'mcq',
-    id: 'union-find.kruskal',
+    id: 'graphs.uf.kruskal',
     prompt: 'Kruskal\u2019s algorithm takes the edges in order of weight. It reaches edge (u, v) and find(u) = find(v). What does it do?',
     choices: [
       'Adds the edge and calls union(u, v)',
@@ -159,7 +159,7 @@ const quiz = [
   },
   {
     type: 'mcq',
-    id: 'union-find.worst',
+    id: 'graphs.uf.worst',
     prompt: 'Union by size <b>and</b> path compression. What is the worst-case cost of a <b>single</b> find on n elements?',
     choices: ['O(1)', 'O(log* n)', 'O(log n)', 'O(n)'],
     answer: 2,
@@ -170,7 +170,7 @@ const quiz = [
 export default {
   id: 'union-find',
   title: 'Union-find',
-  group: 'Sets and strings',
+  group: 'Spanning trees',
   blurb: 'Keep a collection of disjoint sets under merges, and answer "same set?" in nearly constant time: a forest of parent pointers, union by size and path compression.',
   quiz,
   render(root) {
@@ -181,15 +181,7 @@ export default {
 
     root.append(section('What it is for'));
     root.append(
-      p('<b>Kruskal\u2019s minimum spanning tree</b> algorithm is the classic user. It takes edges from lightest to heaviest and keeps an edge only if it joins two different components of the edges kept so far. The components are the sets:'),
-      h('pre', { class: 'code reveal', html: `<span class="kw">Algorithm</span> Kruskal(G):
-  <span class="kw">for each</span> vertex v: makeSet(v)
-  T \u2190 empty
-  <span class="kw">for each</span> edge (u, v) <span class="kw">in order of</span> weight:
-    <span class="kw">if</span> find(u) \u2260 find(v):          <span class="cm">// different components: no cycle</span>
-      add (u, v) to T
-      union(u, v)
-  <span class="kw">return</span> T` }),
+      p('<b>Kruskal\u2019s algorithm</b> from the previous chapter is the classic user: its clusters are the sets. Each vertex starts with makeSet; an edge (u, v) is kept only when find(u) \u2260 find(v), and keeping it calls union(u, v). So Kruskal does at most m rounds of finds and n \u2212 1 unions, and how fast those are decides whether sorting the edges stays the slowest part.'),
       p('The same pattern answers <b>connectivity</b> as edges arrive one by one (union on each edge, compare finds to ask), labels <b>connected regions</b> in an image, and decides <b>equivalence</b>: given facts like a = b and b = c, union each pair, and a = c holds when find(a) = find(c). Compilers do this to unify types.'),
     );
 
@@ -217,7 +209,7 @@ export default {
     root.append(
       callout('key', 'Union by size: height at most log\u2082 n', 'Follow one element x. Its depth grows by one only when the root of its tree goes under another root, and with union by size that happens only when the other tree is at least as large. So every time x gets one level deeper, the tree containing x at least <b>doubles</b>. A tree holds at most n elements, so this happens at most log<sub>2</sub> n times: every find on n elements climbs at most \u230alog<sub>2</sub> n\u230b pointers, and find and union are O(log n).'),
       callout('warn', 'Without a rule, a find can cost O(n)', 'With the naive union, union(0, 1), union(1, 2), \u2026, union(n \u2212 2, n \u2212 1) builds a chain 0 \u2192 1 \u2192 \u2026 \u2192 n \u2212 1, and find(0) then climbs n \u2212 1 pointers. m operations can cost O(mn).'),
-      callout('note', 'Union by rank', 'Many texts (CLRS among them) use <b>union by rank</b> instead: each root keeps a rank, an upper bound on its height, the root of lower rank goes under the other, and on a tie the new root\u2019s rank goes up by one. The same doubling argument gives height \u2264 log<sub>2</sub> n, and all the bounds below hold for either rule. Size has the advantage of also telling you how big every set is.'),
+      callout('note', 'Union by rank', 'Another common rule is <b>union by rank</b>: each root keeps a rank, an upper bound on its height, the root of lower rank goes under the other, and on a tie the new root\u2019s rank goes up by one. The same doubling argument gives height \u2264 log<sub>2</sub> n, and all the bounds below hold for either rule. Size has the advantage of also telling you how big every set is.'),
     );
 
     root.append(section('Path compression'));

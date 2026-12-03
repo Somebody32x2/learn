@@ -19,10 +19,10 @@
  *   heroFrames()                  a short looping showcase (union by size with path compression)
  *
  * ops: ['union', a, b] or ['find', x]. Follows the tree-based partition
- * (makeSet is sometimes called makeCluster): union(a, b) first finds both roots; union by SIZE makes the root of the
+ * union(a, b) first finds both roots; union by SIZE makes the root of the
  * smaller tree a child of the root of the larger one (ties: a's root goes under b's root, as with the naive
  * union, which always puts a's root under b's root). find with path compression points every node on the
- * path straight at the root. With both, m operations on n elements take O(m log* n) time (G&T), even
+ * path straight at the root. With both, m operations on n elements take O(m log* n) time, even
  * O(m alpha(n)) (Tarjan).
  *
  * Steps: init | find { x, path, root } | compress { moved, root } | roots { a, b, pa, pb, same } |

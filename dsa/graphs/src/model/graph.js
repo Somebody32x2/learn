@@ -23,7 +23,7 @@
  * row entries `r<key>` with caption `rhead`, structure cells `s<...>`.
  * Edge types: tree, back, forward, cross. Tree edges are green; other explored edges are dashed and labeled.
  */
-import { run as ufRun, rootOf } from '../../../extra/src/model/union-find.js';
+import { run as ufRun, rootOf } from './union-find.js';
 import { graphFrame as keyFrame } from '../../../dijkstra/src/model/dijkstra.js';
 
 const INF = Infinity;
@@ -975,7 +975,7 @@ function primCaption(s, root) {
       return `Start the cloud at ${b(root)}: key[${root}] = 0 and every other key = \u221e. A vertex\u2019s key is the weight of the ${b('cheapest edge')} known that would join it to the cloud.`;
     case 'remove':
       return s.via
-        ? `removeMin returns ${b(s.u)} (key ${s.dist[s.u]}): edge ${b(`${s.via}${s.u}`)} is the lightest edge leaving the cloud, so it joins the tree. Tree weight ${b(s.weight)}. Now look at ${s.u}\u2019s edges.`
+        ? `removeMin returns ${b(s.u)} (key ${s.dist[s.u]}): edge ${b(`${s.via}${s.u}`)} is the lightest edge leaving the cloud, so it joins the tree. Tree weight ${b(s.weight)}. Now look at ${s.u}\u2019s edges to vertices outside the cloud.`
         : `removeMin returns the root ${b(s.u)}. It joins the cloud with no edge. Look at its edges.`;
     case 'relax':
       return s.better
@@ -991,15 +991,16 @@ function primCaption(s, root) {
 /**
  * One frame per Prim-Jarník step, drawn with dijkstra's graphFrame: key[v] beside each vertex, the queue
  * below (sorted by key), the cloud green, and each vertex's best edge into the cloud blue until it joins.
+ * Edges back into the cloud (skip steps) get no frame of their own, to keep the run short.
  */
 export function primFrames(graph, root) {
-  return prim(graph, root).steps.map((s) => {
+  return prim(graph, root).steps.filter((s) => s.kind !== 'skip').map((s) => {
     const roles = {};
     if (s.kind === 'remove') roles[`v${s.u}`] = 'visit';
-    if (s.kind === 'relax' || s.kind === 'skip') {
+    if (s.kind === 'relax') {
       roles[`v${s.u}`] = 'visit';
       roles[s.link] = 'path';
-      if (s.kind === 'relax') roles[`v${s.z}`] = 'path';
+      roles[`v${s.z}`] = 'path';
     }
     return keyFrame(graph, {
       dist: s.dist,

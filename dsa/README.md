@@ -12,6 +12,7 @@ Part of [the lessons hub](../README.md): this folder is served at `<hub>/dsa/`.
 | The master theorem | [`master/`](master/) | Divide-and-conquer recurrences, recursion trees, the three cases, memorization drills, generated practice with guided walkthroughs, a step-by-step solver |
 | Heaps | [`heaps/`](heaps/) | Heap order, complete binary trees stored in arrays (0-based index arithmetic), insert with up-heap, removeMin with down-heap, O(log n) running times, a sandbox |
 | Maps & hash tables | [`maps/`](maps/) | The map ADT, hash codes (polynomial, cyclic shift) and compression (division, MAD), separate chaining, open addressing with linear and quadratic probing and double hashing, removal with a defunct marker, load factor and rehashing, sorted maps with floor/ceiling/lower/higher and subMap, sets, multisets and multimaps, a sandbox |
+| Graphs & traversals | [`graphs/`](graphs/) | Terminology and degree facts, edge list / adjacency list / adjacency map / adjacency matrix with a running-time table, DFS and BFS step-throughs with tree/back/forward/cross edges, DAGs and topological sort (in-counts and reverse finishing order), the cut property, Prim-Jarník and Kruskal with running times, union-find with union by size and path compression |
 | Dijkstra's algorithm | [`dijkstra/`](dijkstra/) | Single-source shortest paths with nonnegative weights: dist labels and relaxation, a step-through from any source, why a removed vertex is final, the negative-edge counterexample, O((n + m) log n) with a heap and with lazy deletion |
 | Huffman coding | [`huffman/`](huffman/) | Prefix-free codes as binary trees, the greedy merge of the two lightest trees (step-through, or type your own text), decoding bit by bit, why greedy is optimal, cost = sum of merged weights, O(n + d log d) |
 | Dominance | [`dominance/`](dominance/) | Control-flow graphs: dominators (click a block, the iterative algorithm in reverse postorder), immediate dominators and the dominator tree, back edges and natural loops; dominance frontiers (Cooper, Harvey & Kennedy's runner algorithm) and φ-placement for SSA with the iterated frontier; post-dominators via the reverse CFG, reconvergence, control dependence |
@@ -29,7 +30,6 @@ their own quieter section below the topics (`extras` in `shared/topics.js`), not
 | Skip lists | Levels by coin flips, SkipSearch, insert and remove with towers, expected O(log n) time and O(n) space |
 | Bloom filters | k hash functions over m bits, no false negatives, the false-positive rate and the best k, no deletion |
 | Tries | Standard tries, insert, search and prefix queries, compressed tries |
-| Union-find | Tree-based partitions, union by size, path compression, O(log n) height and amortized log* n |
 | Segment & Fenwick trees | Range sums with point updates: canonical nodes of a query, lowbit walks, O(log n) for both |
 
 ## Run locally
@@ -37,7 +37,7 @@ their own quieter section below the topics (`extras` in `shared/topics.js`), not
 No build step, no dependencies. ES modules need to be served over HTTP. From the repository root:
 
 ```sh
-npm start        # http://localhost:5173/dsa/ (compartments at /dsa/analysis/, /dsa/trees/, /dsa/master/, /dsa/heaps/, /dsa/maps/, /dsa/dijkstra/, /dsa/huffman/, /dsa/dominance/, /dsa/extra/)
+npm start        # http://localhost:5173/dsa/ (compartments at /dsa/analysis/, /dsa/trees/, /dsa/master/, /dsa/heaps/, /dsa/maps/, /dsa/graphs/, /dsa/dijkstra/, /dsa/huffman/, /dsa/dominance/, /dsa/extra/)
 npm test         # model tests for every subject (node:test, Node 22+)
 ```
 
@@ -88,7 +88,7 @@ dominance/          Dominance compartment
   tests/            model tests (checked against brute-force dominance, Cooper-Harvey-Kennedy idoms, and the
                     definition of the frontier on random CFGs)
 extra/              Extras compartment (not on the syllabus): one chapter per structure
-  src/model/        red-black.js, splay.js, b-trees.js, skip-lists.js, bloom.js, tries.js, union-find.js, range-trees.js
+  src/model/        red-black.js, splay.js, b-trees.js, skip-lists.js, bloom.js, tries.js, range-trees.js
   src/lessons/      one file per chapter; index.js sets the order
   tests/            model tests (each checked against a reference set, brute force or formula on random input)
 ```

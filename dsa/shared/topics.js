@@ -45,6 +45,14 @@ export const topics = [
     art: '<svg viewBox="0 0 120 80"><rect x="14" y="14" width="92" height="16" rx="2" fill="var(--surface)" /><path d="M32.4 14v16M50.8 14v16M69.2 14v16M87.6 14v16" /><rect x="51.8" y="15" width="16.4" height="14" fill="var(--blue-bg)" /><path d="M60 30v12" /><circle cx="60" cy="50" r="8" fill="var(--blue-bg)" /><circle cx="60" cy="70" r="7" fill="var(--surface)" /><path d="M60 58v5M23 30v8" /><circle cx="23" cy="44" r="6" fill="var(--surface)" /></svg>',
   },
   {
+    href: 'graphs/',
+    title: 'Graphs & traversals',
+    blurb: 'Vertices, edges and degrees; edge lists, adjacency lists, maps and matrices; DFS and BFS with edge types; topological sort; minimum spanning trees with Prim-Jarn\u00edk and Kruskal; union-find.',
+    chapters: ['Graphs and their vocabulary', 'Storing a graph', 'DFS and BFS', 'DAGs and topological sort', 'Minimum spanning trees', 'Union-find'],
+    storage: 'graphs',
+    art: '<svg viewBox="0 0 120 80"><path d="M22 20h76M22 20l38 44M98 20 60 64M22 20 60 40l38-20M60 40v24" /><circle cx="22" cy="20" r="7" fill="var(--blue-bg)" /><circle cx="98" cy="20" r="7" fill="var(--surface)" /><circle cx="60" cy="40" r="7" fill="var(--surface)" /><circle cx="60" cy="64" r="7" fill="var(--green-bg)" /></svg>',
+  },
+  {
     href: 'dijkstra/',
     title: 'Dijkstra\u2019s algorithm',
     blurb: 'Shortest paths from one source with nonnegative weights: labels, relaxation, why the nearest vertex is final, and O((n + m) log n) with a heap.',
@@ -87,7 +95,6 @@ export const extras = {
     { id: 'skip-lists', title: 'Skip lists', blurb: 'Sorted linked lists stacked in levels by coin flips: expected O(log n) search with no rotations.' },
     { id: 'bloom', title: 'Bloom filters', blurb: 'A bit array and k hash functions: "definitely not here" or "probably here" in very little space.' },
     { id: 'tries', title: 'Tries', blurb: 'A tree of characters: search and prefix queries in time set by the word, not by how many words.' },
-    { id: 'union-find', title: 'Union-find', blurb: 'Disjoint sets as a forest: union by size and path compression make every operation nearly O(1).' },
     { id: 'range-trees', title: 'Segment & Fenwick trees', blurb: 'Range sums with point updates, both in O(log n): a tree of interval sums and a lowbit trick on an array.' },
   ],
 };
