@@ -7,7 +7,8 @@
  * (null on the public site), builds the shell (top bar with the hub link `../` and the course, `<main>`), then
  * routes on the hash:
  *   #/                    course home (pages/home.js)
- *   #/l/<lecture>[/<beat>] lecture player (player/player.js); a beat change inside the same lecture reuses it
+ *   #/l/<lecture>[/<beat>[/<step>]]  lecture player (player/player.js); a beat change inside the same lecture
+ *                         reuses it; `step` (from 1) shows that step of the beat (links from the tutor)
  *   #/bank                problem bank (pages/bank.js)
  *   #/kit                 authoring kit (pages/kit.js, loaded on demand, not linked)
  *   #/audit[/<lecture>]   layout audit for authors (pages/audit.js, on demand, not linked; report in window.__audit)
@@ -41,7 +42,7 @@ function parse(hash) {
       return p;
     }
   });
-  if (parts[0] === 'l' && parts[1]) return { kind: 'lecture', id: parts[1], beat: parts[2] ?? null };
+  if (parts[0] === 'l' && parts[1]) return { kind: 'lecture', id: parts[1], beat: parts[2] ?? null, step: /^\d+$/.test(parts[3] ?? '') ? Number(parts[3]) : null };
   if (parts[0] === 'bank') return { kind: 'bank' };
   if (parts[0] === 'kit') return { kind: 'kit' };
   if (parts[0] === 'audit') return { kind: 'audit', id: parts[1] ?? null };
@@ -88,7 +89,7 @@ export async function boot(course) {
   async function route() {
     const r = parse(location.hash);
     if (r.kind === 'lecture' && current?.kind === 'lecture' && current.id === r.id && current.page) {
-      current.page.openBeat(r.beat);
+      current.page.openBeat(r.beat, r.step);
       return;
     }
     const my = ++token;
@@ -114,7 +115,7 @@ export async function boot(course) {
       shell.setTop({ back: { href: '#/', label: course.title }, title: entry.title });
       page = new LecturePlayer(main, { course, entry, next: lectures[i + 1] ?? null, store, bridge, shell });
       current = { kind: 'lecture', id: r.id, page };
-      await page.mount(r.beat);
+      await page.mount(r.beat, r.step);
       return;
     }
     if (r.kind === 'bank') {

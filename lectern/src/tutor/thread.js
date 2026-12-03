@@ -4,7 +4,8 @@
  *
  *   const t = tutorThread({ bridge, kind, context, saved, lead, badge, placeholder, onView, onSave });
  *   t.node                      the thread: messages, a status line (Stop), errors (Try again), a reply box
- *   t.start({ spoken })         sends the first message (bridge.conversation(…).start()); spoken: it was dictated
+ *   t.start({ spoken, images })  sends the first message (bridge.conversation(…).start()); spoken: it was dictated;
+ *                               images: prepared images to go with it (attach.js)
  *   t.view                      the latest view from the bridge (null before the first)
  *   t.setReplyOpen(on)          shows / hides the reply box (hidden after a pass, for instance)
  *   t.focus()                   focuses the reply box
@@ -13,11 +14,19 @@
  * kind / context: as bridge.conversation (context may be a function, read when the message is sent).
  * saved: { thread, since, turns, log } from onSave: shows `log` at once and resumes watching (no resend); without
  *   a mark nothing is sent until start().
- * lead: Markdown shown as the learner's first message (their explanation, their question), or null.
+ * lead: Markdown shown as the learner's first message (their explanation, their question), or null. The images
+ *   sent with the first message show under it (a row of their own when there is no lead).
  * badge(view, message, index) → { label, tone } | null: a chip on a tutor reply (index: its place among the tutor's
  *   replies); the workout shows each reply's verdict.
  * onView(view): every update. onSave({ thread, since, turns, log }): where the conversation is, and its finished
  *   messages (log: [{ role, text, error, verdict? }], capped), to restore it after a reload.
+ *
+ * Images (when the bridge has `images`, src/tutor/attach.js): an attach button in the reply box, and pasting or
+ * dropping an image on it; the thumbnails wait above the box and go out with the next reply (which may then be
+ * empty). A learner message shows the thumbnails of its images.
+ *
+ * Links: tutor replies may link a slide or lecture (`lecture:<course>/<lecture>/<beat>[/<step>]`, src/tutor/links.js);
+ * they open it (in place when it is this course's), web links open in a new tab.
  *
  * Streaming replies render through md() at most every 50 ms, with an unfinished $…$ held back so half-typed
  * math never flashes. Finished replies are announced (polite live region); the status line is role=status.
@@ -31,6 +40,8 @@
 import { el, svg, reducedMotion, nextId } from '../core/dom.js';
 import { md } from '../core/md.js';
 import { micButton, speakToggle, sayButton, insertText } from './voice.js';
+import { imageAttach } from './attach.js';
+import { tutorLink } from './links.js';
 
 const LOG_MAX = 16;
 const TEXT_MAX = 6000;
@@ -93,10 +104,12 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
   const sendBtn = btn('', 'primary', 'send', () => submit(), { class: 'tt-send', 'aria-label': 'Send to the tutor', title: 'Send (Enter)' });
   const mic = voice ? micButton(voice, { onText: (text) => dictated(text) }) : null;
   const speakInForm = voice ? speakToggle(voice) : null;
-  const form = el('form', { class: 'tt-reply', hidden: true }, el('label', { class: 'ix-sr', for: inputId, text: placeholder.replace(/…$/, '') }), input, mic?.node, speakInForm?.node, sendBtn);
+  const attach = imageAttach(bridge);
+  const form = el('form', { class: 'tt-reply', hidden: true }, attach?.tray, el('label', { class: 'ix-sr', for: inputId, text: placeholder.replace(/…$/, '') }), input, attach?.button, mic?.node, speakInForm?.node, sendBtn);
+  attach?.listen(form);
   const node = el('div', { class: 'tt', hidden: true }, log, status, errorRow, form, mic?.strip, announcer);
 
-  const rows = new Map(); // id → { li, head, body, text, done, chip, extra, say, speech }
+  const rows = new Map(); // id → { li, head, body, text, done, chip, extra, say, speech, pics }
   let conv = null;
   let view = null;
   let replyOpen = true;
@@ -107,6 +120,8 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
   let cached = Array.isArray(saved?.log) ? saved.log : [];
   /** The reply box holds dictated text (until it is cleared): it goes out marked as spoken. */
   let spoken = false;
+  /** A reply waits on its images being prepared: Enter again does not send it twice. */
+  let submitting = false;
   /** Tutor replies that were there when the thread opened: never read aloud by themselves. */
   let heard = null;
 
@@ -117,7 +132,7 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
     if (r) return r;
     const body = el('div', { class: 'tt-text ix-md' });
     const who = el('span', { class: 'tt-who', text: role === 'tutor' ? 'Tutor' : 'You' });
-    r = { li: null, head: who, body, text: null, done: true, role, chip: null, extra: null, say: null, speech: '' };
+    r = { li: null, head: who, body, text: null, done: true, role, chip: null, extra: null, say: null, speech: '', pics: null };
     if (voice && role === 'tutor') {
       const rr = r;
       r.say = sayButton(voice, `${vid}:${key}`, () => (rr.done ? rr.speech : ''));
@@ -137,9 +152,15 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
       r.text = text;
       r.done = msg.done;
       r.speech = msg.text ?? '';
-      r.body.innerHTML = md(msg.done ? text : streamSafe(text));
+      r.body.innerHTML = md(msg.done ? text : streamSafe(text), { link: tutorLink });
       if (live && msg.done && msg.role === 'tutor' && msg.text) announcer.textContent = `Tutor: ${plain(msg.text).slice(0, 600)}`;
       r.say?.sync();
+    }
+    const picsKey = (msg.images ?? []).join('|');
+    if ((r.pics?.dataset.key ?? '') !== picsKey) {
+      r.pics?.remove();
+      r.pics = picsKey ? el('div', { class: 'tt-images', dataset: { key: picsKey } }, msg.images.map((src) => (src ? el('img', { src, alt: 'Image sent to the tutor' }) : el('span', { class: 'tt-image-blank', text: 'Image' })))) : null;
+      if (r.pics) r.body.after(r.pics);
     }
     const chipSpec = msg.badge ?? null;
     const chipKey = chipSpec ? `${chipSpec.label}|${chipSpec.tone}` : '';
@@ -157,7 +178,8 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
 
   function messagesFor(v) {
     const out = [];
-    if (lead) out.push({ key: 'lead', role: 'learner', text: lead, done: true });
+    const leadImages = v?.images ?? [];
+    if (lead || leadImages.length) out.push({ key: 'lead', role: 'learner', text: lead ?? '', images: leadImages, done: true });
     const live = v?.messages?.length ? v.messages : null;
     const source = live ?? cached;
     source.forEach((m, i) => {
@@ -294,6 +316,8 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
       onMark: (mark) => onSave?.(mark),
       onUpdate: (v) => {
         view = v;
+        // the first message's images (v.images) show under the lead
+        dirty.add('lead');
         if (v.messages.length) {
           for (const m of v.messages) dirty.add(`m${m.id}`);
           if (v.status === 'ready' || (v.status === 'error' && !v.moved)) {
@@ -308,17 +332,24 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
     });
   }
 
-  function submit() {
+  async function submit() {
     const text = input.value.trim();
-    if (!text || input.disabled) return;
-    const wasSpoken = spoken;
+    if ((!text && !attach?.count) || input.disabled || submitting) return;
+    const wasSpoken = spoken && !!text;
     spoken = false;
     input.value = '';
     autosize();
     // a new message: the reading of the last reply gives way
     halt();
     voice?.unlock();
-    conv?.reply(text, { spoken: wasSpoken });
+    submitting = true;
+    try {
+      const images = attach ? await attach.take() : [];
+      if (!text && !images.length) return;
+      conv?.reply(text, { spoken: wasSpoken, images });
+    } finally {
+      submitting = false;
+    }
   }
 
   function autosize() {
@@ -356,13 +387,13 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
     get view() {
       return view;
     },
-    start({ spoken: dictatedStart = false } = {}) {
+    start({ spoken: dictatedStart = false, images = [] } = {}) {
       cached = [];
       // a new conversation: its replies are read aloud (when on) from the first
       heard = new Set();
       if (!conv) connect(null);
       voice?.unlock();
-      return conv.start({ spoken: dictatedStart });
+      return conv.start({ spoken: dictatedStart, images });
     },
     setLead(text) {
       lead = text;
@@ -382,6 +413,7 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
       conv?.close();
       halt();
       mic?.destroy();
+      attach?.destroy();
       speakInStatus?.destroy();
       speakInForm?.destroy();
       for (const r of rows.values()) r.say?.destroy();

@@ -49,12 +49,13 @@ lectern/
   src/player/            player.js (LecturePlayer), narrator.js, controls.js
   src/pages/             home.js, bank.js, kit.js, audit.js
   src/progress/store.js  Store
-  src/tutor/             detect.js (getBridge()), thread.js (inline tutor conversations), voice.js (mic, read aloud)
+  src/tutor/             detect.js (getBridge()), thread.js (inline tutor conversations), voice.js (mic, read aloud),
+                         attach.js (images for the tutor), links.js (slide links in replies)
   src/app.js             boot(course): shell and router
   src/scene-player.js    Player for the tutor's show_scene
   tests/*.test.js        node:test (pure modules and structural checks of every lecture)
   tts/                   Kokoro narration generator: gen.mjs, speech.mjs, kokoro_say.py (not deployed)
-lectern-tutor/           PRIVATE (served only by the tutor): bridge.js, prompts.js, voice.js
+lectern-tutor/           PRIVATE (served only by the tutor): bridge.js, prompts.js, voice.js, images.js
 matrix/, foundations/, calc3/   subjects: index.html, course.js, lectures/*.js, audio/, PLAN.md
 dev/serve.mjs            dev server (private repo only): public :5173, tutor emulation :5174
 ```
@@ -289,13 +290,16 @@ lectern-tutor/bridge.js):
 bridge.open() → boolean                 // the tutor panel, for the full chat history
 bridge.reveal() → boolean               // scrolls to the newest figure the tutor drew on the page
 bridge.conversation({ kind: 'explain'|'grade'|'help'|'ask', context, saved, onUpdate, onMark }) → {
-  start({ spoken }), reply(text, { spoken }), retry(), stop(), close()   // start/reply/retry → Promise<{ ok, error }>
+  start({ spoken, images }), reply(text, { spoken, images }), retry(), stop(), close()   // → Promise<{ ok, error }>
 }
   // onUpdate({ status: 'idle'|'sending'|'waiting'|'writing'|'ready'|'busy'|'error', activity, messages:
-  //   [{ id, role: 'tutor'|'learner', text, done, error, asking, effects, verdict? }], passed, verdict, verdictAt,
-  //   feedback, error, retry, moved, thread, since, turns }); onMark({ thread, since, turns }) → store it, pass it
-  //   back as `saved`. Grading: every tutor reply carries its own `verdict`; the view's `verdict` is the newest
-  //   (`verdictAt`: that reply's id), so a follow-up that re-grades the answer moves it.
+  //   [{ id, role: 'tutor'|'learner', text, images?, done, error, asking, effects, verdict? }], images, passed,
+  //   verdict, verdictAt, feedback, error, retry, moved, thread, since, turns }); onMark({ thread, since, turns }) →
+  //   store it, pass it back as `saved`. `images`: thumbnails (data URLs) of the images sent with the first message
+  //   (view) or a follow-up (message). Grading: every tutor reply carries its own `verdict`; the view's `verdict` is
+  //   the newest (`verdictAt`: that reply's id), so a follow-up that re-grades the answer moves it.
+bridge.images                           // optional: { max, prepare(blob) → Promise<{ data, mimeType, thumb }> }
+  //   a picture made ready to send (downscaled, with a thumbnail); rejects with a learner-facing message
 bridge.voice                            // dictation and spoken replies through the tutor
   .stt, .tts                            // set up on the tutor (false until known)
   .subscribe(fn) → unsubscribe          // fn() on any change below
@@ -322,12 +326,22 @@ shows the level, the time and the words heard so far; the transcription lands in
 spoken), **Read replies aloud** (reply box and status line: replies arriving while it is on are read as they stream,
 and a dictated reply is then sent at once, a spoken conversation) and a play button on each finished reply.
 
+Images (`src/tutor/attach.js`, shown only when the bridge has `images`): every tutor reply box, the Ask box's
+question and the workout's proof / work box take images, pasted, dropped or picked with an attach button (**Add a
+photo** in the workout; a phone offers its camera). Thumbnails wait with a remove button and go out with the message
+(a reply may then have no text); a workout's photos stay attached and go with every grading and help request of the
+card until removed (memory only, not stored). Sent images show as thumbnails under their message.
+
+Links (`src/tutor/links.js`): tutor replies render Markdown links (`md(text, { link: tutorLink })`). The tutor
+links a slide as `lecture:<course>/<lecture>[/<beat>[/<step>]]`, which opens it (a hash change when it is this
+course, else the sibling course's page); `http(s)` links open in a new tab; anything else shows as plain text.
+
 ## Player and routes
 
 `boot(course)` (src/app.js) routes on the hash:
-`#/` home · `#/l/<lecture>` (resumes) · `#/l/<lecture>/<beat>` (also `/end`) · `#/bank` · `#/kit` (every viz demo and
-interlude sample, in-memory store) · `#/audit[/<lecture>]` (dev layout audit, not linked; report in
-`window.__audit`).
+`#/` home · `#/l/<lecture>` (resumes) · `#/l/<lecture>/<beat>` (also `/end`) · `#/l/<lecture>/<beat>/<step>`
+(step from 1: that step shown, paused; the tutor's slide links) · `#/bank` · `#/kit` (every viz demo and interlude
+sample, in-memory store) · `#/audit[/<lecture>]` (dev layout audit, not linked; report in `window.__audit`).
 
 - Lecture page: `<article class="page">` → `<figure class="lx-figure">` with `h2.fig-title`, `.lx-screen` (stage,
   interlude, title or end card) and `.player` (`.caption`, `.count`); the tutor overlay reads these.

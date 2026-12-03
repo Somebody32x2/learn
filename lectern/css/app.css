@@ -912,13 +912,41 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; color: var(--ink-stron
 .tt-error-text { flex: 1 1 220px; min-width: 0; }
 .tt-error-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
-.tt-reply { display: flex; align-items: flex-end; gap: 8px; width: 100%; }
+/* wraps only for the attached images' tray (tutor/attach.js), which takes a row of its own above the box */
+.tt-reply { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; width: 100%; }
 /* .ix-in (interlude.css, loaded later) sets a mono font and 44px rows: the reply box reads as prose */
 /* width 0 + flex 1: the box fills the row without its intrinsic (cols) width widening the card on phones */
 .ix-in.tt-input { flex: 1; width: 0; min-width: 0; min-height: 44px; max-height: 168px; padding: 10px 12px; font: max(16px, 1rem)/1.45 var(--sans); resize: none; overflow-y: auto; }
 .tt-reply.is-waiting .tt-input { background: var(--sunk); }
 .ix-btn.tt-send { flex: none; width: 44px; padding: 0; }
 .tt-send .ix-icon { width: 18px; height: 18px; stroke-width: 2; }
+
+/* images for the tutor (src/tutor/attach.js): thumbnails waiting above the reply box (or under a workout's proof),
+   with a remove button; an image dragged over the box outlines it. Sent images show under their message. */
+.tt-attach-tray { flex: 0 0 100%; display: grid; gap: 6px; min-width: 0; }
+.tt-attach-tray[hidden], .tt-attach-error[hidden], .tt-attach[hidden] { display: none !important; }
+.tt-thumbs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.tt-thumb { position: relative; width: 64px; height: 64px; display: grid; place-items: center; border-radius: var(--radius-sm); overflow: hidden; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); }
+.tt-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tt-thumb.is-loading img, .tt-thumb:not(.is-loading) > .ix-spinner { display: none; }
+.tt-thumb-remove { position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / 0.62); color: #fff; cursor: pointer; }
+.tt-thumb-remove .ix-icon { width: 14px; height: 14px; stroke-width: 2.2; }
+.tt-thumb-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tt-attach-error { margin: 0; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--warn-bg); color: var(--ink-strong); font-size: 0.875rem; line-height: 1.4; }
+.ix-btn.tt-attach { flex: none; }
+.ix-dictate .tt-attach { min-height: 40px; }
+.is-drop { outline: 2px dashed var(--accent); outline-offset: 3px; border-radius: var(--radius-sm); }
+.tt-images { display: flex; flex-wrap: wrap; gap: 6px; }
+.tt-images > * { width: 96px; height: 96px; border-radius: var(--radius-sm); object-fit: cover; background: var(--line); }
+.tt-image-blank { display: grid; place-items: center; font-size: 0.75rem; color: var(--muted); }
+@media (pointer: coarse) {
+  .tt-thumb { width: 72px; height: 72px; }
+  .tt-thumb-remove { width: 32px; height: 32px; top: 2px; right: 2px; }
+}
+
+/* links in tutor replies (tutor/links.js): a slide or lecture opens in place, a web page in a new tab */
+.tt-text .md-link { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .tt-text .md-link:hover { text-decoration-thickness: 2px; } }
 
 /* voice (src/tutor/voice.js): a mic and 'Read replies aloud' beside the reply box, a play button on each tutor reply,
    a recording row (level meter, time, the words heard so far) under the box that is being dictated into */
@@ -939,7 +967,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; color: var(--ink-stron
 .tt-rec-time { flex: none; font: 500 0.8125rem var(--mono); }
 .tt-rec-words { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .ix-btn.tt-rec-cancel { flex: none; min-height: 36px; }
-.ix-dictate { display: flex; }
+.ix-dictate { display: flex; flex-wrap: wrap; gap: 8px; }
 .ix-dictate .tt-mic { min-height: 40px; }
 
 /* workout: the conversation sits right above the card's buttons */

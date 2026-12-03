@@ -17,6 +17,8 @@
  * tutor re-grades as the learner explains or fixes the answer, and the newest verdict counts (a 'correct' one
  * solves the problem); help is a guided conversation, one step per tutor reply, the learner answering in the card.
  * The tutor sees the hints already shown. With the tutor's voice set up, the answer boxes take dictation (Speak).
+ * Photos of the work (pasted, dropped on the proof or work box, or added with 'Add a photo'; a phone offers its
+ * camera) go with every grading and help request while they are attached; they are not stored (a reload drops them).
  *
  * Store: `wo:<lecture>/<beat>` { status: 'open'|'solved'|'banked'|'revealed', answer, work, hintsShown, verdict,
  * feedback, verdictFor, seed, rubric: [bool], tries, chat: { kind: 'grade'|'help', thread, since, turns, log },
@@ -41,6 +43,7 @@ import { md } from '../core/md.js';
 import { rng } from '../core/hash.js';
 import { tutorThread } from '../tutor/thread.js';
 import { micButton, insertText } from '../tutor/voice.js';
+import { imageAttach } from '../tutor/attach.js';
 import { makeCard, button, setLabel, hintView, solutionView, answerInput, emptyValue, responseText, answerMd, deferred, ids, revealIn } from './common.js';
 
 const VERDICT = {
@@ -102,25 +105,31 @@ export function renderWorkout(beat, ctx) {
     let input = null;
     let proofArea = null;
     let spokenInput = false; // something was dictated into the answer or the work: the tutor reads it as speech
-    /** A 'Speak' button and its recording row for a text box (private mode with speech input only). */
-    const dictation = (area) => {
-      if (!bridge?.voice) return [];
-      const mic = micButton(bridge.voice, {
-        label: 'Speak',
-        onText: (text) => {
-          insertText(area, text);
-          spokenInput = true;
-        },
-      });
-      cleanups.push(() => mic.destroy());
-      return [el('div', { class: 'ix-dictate' }, mic.node), mic.strip];
+    // photos of the work (private mode): one tray per card, under the proof or the work box
+    const attach = imageAttach(bridge, { label: 'Add a photo' });
+    if (attach) cleanups.push(() => attach.destroy());
+    /** 'Speak' (dictation, with speech input) and 'Add a photo' under a text box, with their rows. */
+    const tools = (area) => {
+      const mic = bridge?.voice
+        ? micButton(bridge.voice, {
+          label: 'Speak',
+          onText: (text) => {
+            insertText(area, text);
+            spokenInput = true;
+          },
+        })
+        : null;
+      if (mic) cleanups.push(() => mic.destroy());
+      attach?.listen(area);
+      if (!mic && !attach) return [];
+      return [el('div', { class: 'ix-dictate' }, mic?.node, attach?.button), mic?.strip, attach?.tray];
     };
     if (proof) {
       const id = nextId('ix-proof');
       proofArea = el('textarea', { class: ['ix-in', 'ix-area', 'ix-proof', noun !== 'proof' && 'is-written'], id, rows: 10, placeholder: noun === 'proof' ? 'Write your proof. Use $…$ for math, e.g. $n = 2k + 1$.' : `Write your ${noun}. Use $…$ for math.`, spellcheck: 'true' });
       proofArea.value = typeof saved.answer === 'string' ? saved.answer : '';
       const preview = livePreview(proofArea, 'Preview');
-      card.body.append(el('label', { class: 'ix-label', for: id, text: `Your ${noun}` }), proofArea, ...dictation(proofArea), preview);
+      card.body.append(el('label', { class: 'ix-label', for: id, text: `Your ${noun}` }), proofArea, ...tools(proofArea), preview);
       proofArea.addEventListener('input', () => draft({ answer: proofArea.value }));
     } else {
       input = answerInput(spec, {
@@ -143,7 +152,7 @@ export function renderWorkout(beat, ctx) {
       workArea = el('textarea', { class: 'ix-in ix-area ix-work', id, rows: 4, placeholder: 'Row operations, steps, reasoning… $…$ for math.' });
       workArea.value = saved.work ?? '';
       const preview = livePreview(workArea, 'Preview');
-      const workBox = el('div', { class: 'ix-workbox', hidden: !saved.work }, el('label', { class: 'ix-label', for: id, text: 'Your work' }), workArea, ...dictation(workArea), preview);
+      const workBox = el('div', { class: 'ix-workbox', hidden: !saved.work }, el('label', { class: 'ix-label', for: id, text: 'Your work' }), workArea, ...tools(workArea), preview);
       const toggle = button(saved.work ? 'Hide your work' : 'Show your work', {
         variant: 'quiet',
         class: 'ix-worktoggle',
@@ -365,18 +374,23 @@ export function renderWorkout(beat, ctx) {
       else if (v.verdict !== 'correct' && saved.status !== 'solved') ctx.store.mark(I.id, false);
     }
 
-    function startChat(kind) {
+    async function startChat(kind) {
       chatGen++;
+      const gen = chatGen;
       put({ chat: null, ...(kind === 'grade' ? { verdict: null, feedback: null, verdictFor: null } : {}) });
       const thread = openChat(kind);
-      thread.start({ spoken: spokenInput });
       requestAnimationFrame(() => reveal_(tutorSlot));
+      // the photos stay attached: a second grading (after a fix) sees them too
+      const images = attach ? await attach.peek() : [];
+      if (gen !== chatGen || chat?.thread !== thread) return; // replaced or closed meanwhile
+      thread.start({ spoken: spokenInput, images });
     }
 
     function grade() {
       const { value, empty } = attempt();
-      if (empty) {
-        card.feedback.show('info', proof ? `Write your ${noun} first.` : 'Enter your answer first.', { animate: false });
+      // a proof may be all in a photo
+      if (empty && !(proof && attach?.count)) {
+        card.feedback.show('info', proof ? `Write your ${noun} first, or add a photo of it.` : 'Enter your answer first.', { animate: false });
         return;
       }
       card.feedback.clear();

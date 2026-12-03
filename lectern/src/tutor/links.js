@@ -1,0 +1,28 @@
+/**
+ * Links in the tutor's replies (md(text, { link: tutorLink })). The tutor links a slide or a lecture as
+ * `[title](lecture:<course>/<lecture>[/<beat>[/<step>]])` (step counted from 1; lectern-tutor/prompts.js asks it to):
+ *
+ *   tutorLink(href, base = location.href) → { href, external } | null
+ *       lecture:…  → `#/l/<lecture>/<beat>/<step>` when the course is the page's own (the router opens it in
+ *                    place), else that course's page (`../<course>/#/l/…`, the courses being sibling folders)
+ *       #/l/…      → as written (this course)
+ *       http(s):…  → as written, external (a new tab)
+ *       anything else → null (the label shows as plain text)
+ */
+const LECTURE = /^lecture:([\w-]+)\/([\w.-]+)(?:\/([\w.-]+)(?:\/(\d+))?)?\/?$/;
+const ROUTE = /^#\/l\/[\w.-]+(?:\/[\w.-]+(?:\/\d+)?)?$/;
+
+export function tutorLink(href, base = location.href) {
+  const raw = String(href ?? '').trim();
+  const lecture = LECTURE.exec(raw);
+  if (lecture) {
+    const [, course, id, beat, step] = lecture;
+    const hash = `#/l/${[id, beat, beat && step].filter(Boolean).map(encodeURIComponent).join('/')}`;
+    const page = new URL(`../${course}/`, base);
+    const here = new URL(base).pathname.replace(/index\.html$/, '');
+    return { href: page.pathname === here ? hash : `${page.origin}${page.pathname}${hash}`, external: false };
+  }
+  if (ROUTE.test(raw)) return { href: raw, external: false };
+  if (/^https?:\/\/[^\s"'<>]+$/i.test(raw)) return { href: raw, external: true };
+  return null;
+}
