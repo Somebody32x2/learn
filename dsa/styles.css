@@ -312,8 +312,8 @@ ol.steps li::before {
 }
 .caption { min-height: 4.9em; font-size: 15px; line-height: 1.6; padding: 12px 2px 6px; color: var(--ink); }
 .controls { display: flex; align-items: center; gap: 6px; padding-top: 8px; }
-.scrub { flex: 1; display: flex; gap: 3px; margin: 0 8px; min-width: 0; }
-.tick { flex: 1; height: 16px; border: 0; padding: 0; background: none; cursor: pointer; position: relative; min-width: 4px; }
+.scrub { flex: 1; display: flex; gap: clamp(1px, 1%, 3px); margin: 0 8px; min-width: 0; }
+.tick { flex: 1; height: 16px; border: 0; padding: 0; background: none; cursor: pointer; position: relative; min-width: 0; }
 .tick::after { content: ''; position: absolute; left: 0; right: 0; top: 7px; height: 3px; border-radius: 2px; background: var(--line); transition: background 0.2s; }
 .tick.done::after { background: var(--faint); }
 .tick.now::after { background: var(--ink-strong); }
