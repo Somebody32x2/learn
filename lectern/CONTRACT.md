@@ -49,12 +49,12 @@ lectern/
   src/player/            player.js (LecturePlayer), narrator.js, controls.js
   src/pages/             home.js, bank.js, kit.js, audit.js
   src/progress/store.js  Store
-  src/tutor/             detect.js (getBridge()), thread.js (inline tutor conversations)
+  src/tutor/             detect.js (getBridge()), thread.js (inline tutor conversations), voice.js (mic, read aloud)
   src/app.js             boot(course): shell and router
   src/scene-player.js    Player for the tutor's show_scene
   tests/*.test.js        node:test (pure modules and structural checks of every lecture)
   tts/                   Kokoro narration generator: gen.mjs, speech.mjs, kokoro_say.py (not deployed)
-lectern-tutor/           PRIVATE (served only by the tutor): bridge.js, prompts.js
+lectern-tutor/           PRIVATE (served only by the tutor): bridge.js, prompts.js, voice.js
 matrix/, foundations/, calc3/   subjects: index.html, course.js, lectures/*.js, audio/, PLAN.md
 dev/serve.mjs            dev server (private repo only): public :5173, tutor emulation :5174
 ```
@@ -227,7 +227,8 @@ localStorage, namespace = course slug. Only the three `.v1` keys are synced by t
     check passes live, `mark(id, false)` when "Show me" is used before solving.
   - `wo:<lecture>/<beat>` `{ status: 'open'|'solved'|'banked'|'revealed', answer, work, hintsShown, verdict,
     feedback, verdictFor, seed, rubric: [bool], tries, chat: { kind: 'grade'|'help', thread, since, turns, log },
-    everSolved, bankedAt, lastCheck: { ok, why, wrongAt } }`. `everSolved` survives 'New numbers'.
+    everSolved, bankedAt, lastCheck: { ok, why, wrongAt } }`. `everSolved` survives 'New numbers'. `verdict` is the
+    newest grade (`verdictFor`: the tutor reply that gave it); `log` entries of a grading carry their `verdict`.
   - `cp:<lecture>/<beat>` `{ status: 'open'|'talking'|'passed', text, thread, since, turns, log: [{ role, text,
     error }], later, compared, checks: [bool] }` (`log`: the inline conversation's finished messages, capped).
 - `<ns>.prefs` `{ rate, captions, sound, autoAdvance }`: device-only.
@@ -277,19 +278,38 @@ lectern-tutor/bridge.js):
 bridge.open() → boolean                 // the tutor panel, for the full chat history
 bridge.reveal() → boolean               // scrolls to the newest figure the tutor drew on the page
 bridge.conversation({ kind: 'explain'|'grade'|'help'|'ask', context, saved, onUpdate, onMark }) → {
-  start(), reply(text), retry(), stop(), close()      // start/reply/retry → Promise<{ ok, error }>
+  start({ spoken }), reply(text, { spoken }), retry(), stop(), close()   // start/reply/retry → Promise<{ ok, error }>
 }
   // onUpdate({ status: 'idle'|'sending'|'waiting'|'writing'|'ready'|'busy'|'error', activity, messages:
-  //   [{ id, role: 'tutor'|'learner', text, done, error, asking, effects }], passed, verdict, feedback, error,
-  //   retry, moved, thread, since, turns }); onMark({ thread, since, turns }) → store it, pass it back as `saved`
+  //   [{ id, role: 'tutor'|'learner', text, done, error, asking, effects, verdict? }], passed, verdict, verdictAt,
+  //   feedback, error, retry, moved, thread, since, turns }); onMark({ thread, since, turns }) → store it, pass it
+  //   back as `saved`. Grading: every tutor reply carries its own `verdict`; the view's `verdict` is the newest
+  //   (`verdictAt`: that reply's id), so a follow-up that re-grades the answer moves it.
+bridge.voice                            // dictation and spoken replies through the tutor
+  .stt, .tts                            // set up on the tutor (false until known)
+  .subscribe(fn) → unsubscribe          // fn() on any change below
+  .auto (get/set)                       // read new replies aloud as they stream (kept per device)
+  .unlock()                             // inside a tap that can lead to speech (iOS)
+  .follow(key, text, done), .say(key, text), .stop(), .reading   // read a streaming / finished reply; the key read
+  .record({ onUpdate }) → { finish(), cancel() }, .recording     // onUpdate({ phase: 'starting'|'listening'|
+                                        //   'transcribing'|'done'|'error'|'cancelled', seconds, levels, quiet, words, text, error })
 ```
+
+Speaking or recording fires `learn:pause-narration` (the player pauses); the player's `narration` event with
+`playing` stops the reading.
 
 `src/tutor/thread.js` `tutorThread({ bridge, kind, context, saved, lead, badge, placeholder, onView, onSave })`
 renders a conversation inside a card (streaming Markdown + math, Stop, errors with Try again, a reply box, a polite
 live region). Explain-back runs its whole conversation in the checkpoint card (stored in `cp:` as `thread`,
-`since`, `turns`, `log`); a workout shows grading (verdict chip, then follow-up questions) or help (a guided
-conversation) above its buttons (stored in `wo:` as `chat`); the player's **Ask** button (private only) opens
-`section.lx-ask-box` under the caption for the slide and step on screen.
+`since`, `turns`, `log`); a workout shows grading (each reply's verdict chip, follow-up questions, the newest verdict
+applied to the card) or help (a guided conversation) above its buttons (stored in `wo:` as `chat`); the player's
+**Ask** button (private only) opens `section.lx-ask-box` under the caption for the slide and step on screen.
+
+Voice (`src/tutor/voice.js`, shown only when the tutor reports it): a mic beside every tutor reply box, the Ask box's
+question and the explain / workout text boxes (**Speak**: hold to talk or tap to talk hands-free; a recording row
+shows the level, the time and the words heard so far; the transcription lands in the box and goes out marked as
+spoken), **Read replies aloud** (reply box and status line: replies arriving while it is on are read as they stream,
+and a dictated reply is then sent at once, a spoken conversation) and a play button on each finished reply.
 
 ## Player and routes
 

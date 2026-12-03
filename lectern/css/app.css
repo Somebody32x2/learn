@@ -906,10 +906,33 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; color: var(--ink-stron
 
 .tt-reply { display: flex; align-items: flex-end; gap: 8px; width: 100%; }
 /* .ix-in (interlude.css, loaded later) sets a mono font and 44px rows: the reply box reads as prose */
-.ix-in.tt-input { flex: 1; min-width: 0; min-height: 44px; max-height: 168px; padding: 10px 12px; font: max(16px, 1rem)/1.45 var(--sans); resize: none; overflow-y: auto; }
+/* width 0 + flex 1: the box fills the row without its intrinsic (cols) width widening the card on phones */
+.ix-in.tt-input { flex: 1; width: 0; min-width: 0; min-height: 44px; max-height: 168px; padding: 10px 12px; font: max(16px, 1rem)/1.45 var(--sans); resize: none; overflow-y: auto; }
 .tt-reply.is-waiting .tt-input { background: var(--sunk); }
 .ix-btn.tt-send { flex: none; width: 44px; padding: 0; }
 .tt-send .ix-icon { width: 18px; height: 18px; stroke-width: 2; }
+
+/* voice (src/tutor/voice.js): a mic and 'Read replies aloud' beside the reply box, a play button on each tutor reply,
+   a recording row (level meter, time, the words heard so far) under the box that is being dictated into */
+:is(.tt-mic, .tt-speak, .tt-say, .tt-rec, .ix-dictate)[hidden], .tt-rec [hidden] { display: none !important; }
+.tt-head { display: flex; align-items: center; gap: 4px; }
+.ix-btn.tt-say { min-height: 28px; height: 28px; margin: -6px 0; padding: 0 6px; }
+.tt-say .ix-icon { width: 13px; height: 13px; }
+.ix-btn.tt-say.is-on { color: var(--accent); }
+.ix-btn.tt-mic, .ix-btn.tt-speak { flex: none; }
+.ix-btn.tt-mic.is-on { background: var(--bad-bg); border-color: transparent; color: var(--bad); }
+.ix-btn.tt-speak.is-on { background: var(--accent-bg); border-color: transparent; color: var(--accent); }
+.tt-status .tt-speak { margin-left: auto; min-width: 40px; min-height: 40px; }
+.tt-status .tt-speak:not([hidden]) + .tt-stop { margin-left: 0; }
+.tt-rec { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 4px 4px 12px; border-radius: var(--radius-sm); background: var(--sunk); color: var(--muted); font-size: 0.9375rem; line-height: 1.4; }
+.tt-rec.is-error { background: var(--warn-bg); color: var(--ink-strong); }
+.tt-meter { flex: none; display: flex; align-items: center; gap: 2px; height: 20px; }
+.tt-meter i { width: 3px; height: 100%; border-radius: 2px; background: var(--ink-strong); transform: scaleY(0.12); transition: transform 80ms linear; }
+.tt-rec-time { flex: none; font: 500 0.8125rem var(--mono); }
+.tt-rec-words { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.ix-btn.tt-rec-cancel { flex: none; min-height: 36px; }
+.ix-dictate { display: flex; }
+.ix-dictate .tt-mic { min-height: 40px; }
 
 /* workout: the conversation sits right above the card's buttons */
 .ix-card > .ix-tutor-slot { margin: 14px 18px 0; padding: 10px 14px 14px; display: grid; gap: 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }

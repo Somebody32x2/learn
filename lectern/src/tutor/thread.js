@@ -4,7 +4,7 @@
  *
  *   const t = tutorThread({ bridge, kind, context, saved, lead, badge, placeholder, onView, onSave });
  *   t.node                      the thread: messages, a status line (Stop), errors (Try again), a reply box
- *   t.start()                   sends the first message (bridge.conversation(…).start())
+ *   t.start({ spoken })         sends the first message (bridge.conversation(…).start()); spoken: it was dictated
  *   t.view                      the latest view from the bridge (null before the first)
  *   t.setReplyOpen(on)          shows / hides the reply box (hidden after a pass, for instance)
  *   t.focus()                   focuses the reply box
@@ -14,16 +14,23 @@
  * saved: { thread, since, turns, log } from onSave: shows `log` at once and resumes watching (no resend); without
  *   a mark nothing is sent until start().
  * lead: Markdown shown as the learner's first message (their explanation, their question), or null.
- * badge(view, message) → { label, tone } | null: a chip on the first tutor reply (the workout's verdict).
+ * badge(view, message, index) → { label, tone } | null: a chip on a tutor reply (index: its place among the tutor's
+ *   replies); the workout shows each reply's verdict.
  * onView(view): every update. onSave({ thread, since, turns, log }): where the conversation is, and its finished
- *   messages (log: [{ role, text, error }], capped), to restore it after a reload.
+ *   messages (log: [{ role, text, error, verdict? }], capped), to restore it after a reload.
  *
  * Streaming replies render through md() at most every 50 ms, with an unfinished $…$ held back so half-typed
  * math never flashes. Finished replies are announced (polite live region); the status line is role=status.
- * Enter sends, Shift+Enter is a new line, Escape in the reply box stops a running reply.
+ * Enter sends, Shift+Enter is a new line, Escape in the reply box stops a running reply and the reading.
+ *
+ * Voice (when the bridge has `voice`, src/tutor/voice.js): a mic beside the reply box (dictated text lands in the
+ * box and goes out marked as spoken; with 'Read replies aloud' on it is sent at once, a spoken conversation), the
+ * 'Read replies aloud' toggle (in the reply box and the status line), and a play button on each finished reply.
+ * With the toggle on, a reply that arrives while the thread is open is read aloud as it streams.
  */
 import { el, svg, reducedMotion, nextId } from '../core/dom.js';
 import { md } from '../core/md.js';
+import { micButton, speakToggle, sayButton, insertText } from './voice.js';
 
 const LOG_MAX = 16;
 const TEXT_MAX = 6000;
@@ -64,8 +71,15 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
   const log = el('ol', { class: 'tt-log', 'aria-label': 'Conversation with the tutor' });
   const announcer = el('div', { class: 'ix-sr', 'aria-live': 'polite' });
   const statusText = el('span', { class: 'tt-status-text' });
-  const stopBtn = btn('Stop', 'quiet', 'stop', () => conv?.stop(), { class: 'tt-stop' });
-  const status = el('div', { class: 'tt-status', role: 'status', hidden: true }, el('span', { class: 'ix-spinner', 'aria-hidden': 'true' }), statusText, stopBtn);
+  const voice = bridge.voice ?? null;
+  const vid = nextId('tt-v'); // this thread's prefix for what it reads aloud
+  const halt = () => voice && voice.reading?.startsWith(`${vid}:`) && voice.stop();
+  const stopBtn = btn('Stop', 'quiet', 'stop', () => {
+    conv?.stop();
+    halt();
+  }, { class: 'tt-stop' });
+  const speakInStatus = voice ? speakToggle(voice) : null;
+  const status = el('div', { class: 'tt-status', role: 'status', hidden: true }, el('span', { class: 'ix-spinner', 'aria-hidden': 'true' }), statusText, speakInStatus?.node, stopBtn);
   const errorText = el('span', { class: 'tt-error-text' });
   const retryBtn = btn('Try again', 'ghost', 'retry', () => {
     // starting over: the old conversation's cached messages give way to the new one
@@ -77,10 +91,12 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
   const inputId = nextId('tt-in');
   const input = el('textarea', { class: 'ix-in tt-input', id: inputId, rows: 1, placeholder, enterkeyhint: 'send', autocomplete: 'off' });
   const sendBtn = btn('', 'primary', 'send', () => submit(), { class: 'tt-send', 'aria-label': 'Send to the tutor', title: 'Send (Enter)' });
-  const form = el('form', { class: 'tt-reply', hidden: true }, el('label', { class: 'ix-sr', for: inputId, text: placeholder.replace(/…$/, '') }), input, sendBtn);
-  const node = el('div', { class: 'tt', hidden: true }, log, status, errorRow, form, announcer);
+  const mic = voice ? micButton(voice, { onText: (text) => dictated(text) }) : null;
+  const speakInForm = voice ? speakToggle(voice) : null;
+  const form = el('form', { class: 'tt-reply', hidden: true }, el('label', { class: 'ix-sr', for: inputId, text: placeholder.replace(/…$/, '') }), input, mic?.node, speakInForm?.node, sendBtn);
+  const node = el('div', { class: 'tt', hidden: true }, log, status, errorRow, form, mic?.strip, announcer);
 
-  const rows = new Map(); // id → { li, body, text, done, badge }
+  const rows = new Map(); // id → { li, head, body, text, done, chip, extra, say, speech }
   let conv = null;
   let view = null;
   let replyOpen = true;
@@ -89,6 +105,10 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
   let destroyed = false;
   let lastStatus = '';
   let cached = Array.isArray(saved?.log) ? saved.log : [];
+  /** The reply box holds dictated text (until it is cleared): it goes out marked as spoken. */
+  let spoken = false;
+  /** Tutor replies that were there when the thread opened: never read aloud by themselves. */
+  let heard = null;
 
   // ---- rendering ----
 
@@ -96,10 +116,16 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
     let r = rows.get(key);
     if (r) return r;
     const body = el('div', { class: 'tt-text ix-md' });
-    const li = el('li', { class: ['tt-msg', `is-${role}`] }, el('span', { class: 'tt-who', text: role === 'tutor' ? 'Tutor' : 'You' }), body);
-    r = { li, body, text: null, done: true, role, chip: null, extra: null };
+    const who = el('span', { class: 'tt-who', text: role === 'tutor' ? 'Tutor' : 'You' });
+    r = { li: null, head: who, body, text: null, done: true, role, chip: null, extra: null, say: null, speech: '' };
+    if (voice && role === 'tutor') {
+      const rr = r;
+      r.say = sayButton(voice, `${vid}:${key}`, () => (rr.done ? rr.speech : ''));
+      r.head = el('div', { class: 'tt-head' }, who, r.say.node);
+    }
+    r.li = el('li', { class: ['tt-msg', `is-${role}`] }, r.head, body);
     rows.set(key, r);
-    if (live && !reducedMotion()) li.classList.add('tt-in');
+    if (live && !reducedMotion()) r.li.classList.add('tt-in');
     return r;
   }
 
@@ -110,15 +136,17 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
     if (r.text !== text || r.done !== msg.done) {
       r.text = text;
       r.done = msg.done;
+      r.speech = msg.text ?? '';
       r.body.innerHTML = md(msg.done ? text : streamSafe(text));
       if (live && msg.done && msg.role === 'tutor' && msg.text) announcer.textContent = `Tutor: ${plain(msg.text).slice(0, 600)}`;
+      r.say?.sync();
     }
     const chipSpec = msg.badge ?? null;
     const chipKey = chipSpec ? `${chipSpec.label}|${chipSpec.tone}` : '';
     if ((r.chip?.dataset.key ?? '') !== chipKey) {
       r.chip?.remove();
       r.chip = chipSpec ? el('span', { class: `ix-verdict is-${chipSpec.tone}`, text: chipSpec.label, dataset: { key: chipKey } }) : null;
-      if (r.chip) r.li.querySelector('.tt-who').after(r.chip);
+      if (r.chip) r.head.after(r.chip);
     }
     const effects = (msg.effects ?? []).includes('figure');
     if (effects && !r.extra) {
@@ -136,8 +164,10 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
       const key = live ? `m${m.id}` : `c${i}`;
       out.push({ ...m, key, done: m.done !== false });
     });
-    const firstTutor = out.find((m) => m.role === 'tutor');
-    if (firstTutor && badge) firstTutor.badge = badge(v, firstTutor);
+    if (badge) {
+      let index = 0;
+      for (const m of out) if (m.role === 'tutor') m.badge = badge(v, m, index++);
+    }
     return out;
   }
 
@@ -149,6 +179,7 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
     for (const [key, r] of rows) {
       if (!keep.has(key)) {
         r.li.remove();
+        r.say?.destroy();
         rows.delete(key);
       }
     }
@@ -166,6 +197,33 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
     paintStatus(live);
     node.hidden = msgs.length === 0 && (!view || view.status === 'idle');
     if (added && live) keepInView(log.lastElementChild);
+    readAloud();
+  }
+
+  /**
+   * With 'Read replies aloud' on, the newest reply is read as it streams. Replies there on opening, or that came
+   * while it was off, are not (like the chat: turning it on reads from the next reply).
+   */
+  function readAloud() {
+    const messages = view?.messages;
+    if (!voice || !messages?.length) return;
+    if (!heard) heard = new Set(messages.filter((m) => m.role === 'tutor' && m.done).map((m) => m.id));
+    const m = messages.at(-1);
+    if (m.role !== 'tutor' || heard.has(m.id)) return;
+    if (!voice.auto) {
+      heard.add(m.id);
+      return;
+    }
+    voice.follow(`${vid}:m${m.id}`, m.text, m.done);
+    if (m.done) heard.add(m.id);
+  }
+
+  /** Dictated text lands in the reply box; in a spoken conversation (replies read aloud) it goes out at once. */
+  function dictated(text) {
+    insertText(input, text);
+    spoken = true;
+    if (voice.auto && !input.disabled) submit();
+    else if (!input.disabled) input.focus({ preventScroll: true });
   }
 
   function schedule() {
@@ -219,7 +277,9 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
     if (!v?.thread) return;
     const done = v.messages.filter((m) => m.done !== false);
     const out = { thread: v.thread, since: v.since, turns: v.turns };
-    if (v.messages.length) out.log = done.slice(-LOG_MAX).map((m) => ({ role: m.role, text: String(m.text ?? '').slice(0, TEXT_MAX), error: m.error || '' }));
+    if (v.messages.length) {
+      out.log = done.slice(-LOG_MAX).map((m) => ({ role: m.role, text: String(m.text ?? '').slice(0, TEXT_MAX), error: m.error || '', ...(m.verdict !== undefined ? { verdict: m.verdict } : {}) }));
+    }
     onSave?.(out);
   }
 
@@ -251,9 +311,14 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
   function submit() {
     const text = input.value.trim();
     if (!text || input.disabled) return;
+    const wasSpoken = spoken;
+    spoken = false;
     input.value = '';
     autosize();
-    conv?.reply(text);
+    // a new message: the reading of the last reply gives way
+    halt();
+    voice?.unlock();
+    conv?.reply(text, { spoken: wasSpoken });
   }
 
   function autosize() {
@@ -265,15 +330,20 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
     e.preventDefault();
     submit();
   });
-  input.addEventListener('input', autosize);
+  input.addEventListener('input', () => {
+    autosize();
+    // cleared: whatever is typed next is the learner's own text, not recognized speech
+    if (!input.value.trim()) spoken = false;
+  });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       submit();
-    } else if (e.key === 'Escape' && (view?.status === 'waiting' || view?.status === 'writing')) {
+    } else if (e.key === 'Escape' && (view?.status === 'waiting' || view?.status === 'writing' || voice?.reading?.startsWith(`${vid}:`))) {
       e.preventDefault();
       e.stopPropagation();
-      conv?.stop();
+      if (view?.status === 'waiting' || view?.status === 'writing') conv?.stop();
+      halt();
     }
   });
 
@@ -286,10 +356,13 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
     get view() {
       return view;
     },
-    start() {
+    start({ spoken: dictatedStart = false } = {}) {
       cached = [];
+      // a new conversation: its replies are read aloud (when on) from the first
+      heard = new Set();
       if (!conv) connect(null);
-      return conv.start();
+      voice?.unlock();
+      return conv.start({ spoken: dictatedStart });
     },
     setLead(text) {
       lead = text;
@@ -307,6 +380,11 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
       destroyed = true;
       clearTimeout(timer);
       conv?.close();
+      halt();
+      mic?.destroy();
+      speakInStatus?.destroy();
+      speakInForm?.destroy();
+      for (const r of rows.values()) r.say?.destroy();
     },
   };
 }

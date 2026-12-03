@@ -37,6 +37,7 @@ import { bankItems } from '../pages/bank.js';
 import { Narrator, captionText } from './narrator.js';
 import { Controls, icon, KIND_LABEL, lockHint, isInterlude } from './controls.js';
 import { tutorThread, tutorIcon } from '../tutor/thread.js';
+import { micButton, insertText } from '../tutor/voice.js';
 
 const FADE_MS = 320;
 
@@ -572,16 +573,30 @@ export class LecturePlayer {
       // the tutor answering: the narration keeps quiet
       onView: (v) => (v.status === 'sending' || v.status === 'writing') && this.pause(),
     });
-    const input = el('textarea', { class: 'ix-in tt-input', rows: 1, placeholder: 'What is unclear on this slide?', enterkeyhint: 'send', 'aria-label': 'Your question about this slide' });
+    const input = el('textarea', { class: 'ix-in tt-input', rows: 1, placeholder: 'What is unclear here?', enterkeyhint: 'send', 'aria-label': 'Your question about this slide' });
+    let spoken = false; // the question was dictated
     const send = (text) => {
       if (first.hidden) return; // the first question went out already; follow-ups use the thread's reply box
       question = text.trim();
       first.hidden = true;
+      mic?.cancel();
       thread.setLead(question || 'Explain this step another way.');
-      thread.start();
+      thread.start({ spoken: spoken && !!question });
       this.pause();
       requestAnimationFrame(() => thread.focus());
     };
+    // dictation: the question lands in the box; with replies read aloud (a spoken conversation) it goes out at once
+    const voice = this.bridge.voice ?? null;
+    const mic = voice
+      ? micButton(voice, {
+        onText: (text) => {
+          insertText(input, text);
+          spoken = true;
+          if (voice.auto) send(input.value);
+          else input.focus({ preventScroll: true });
+        },
+      })
+      : null;
     const sendBtn = el('button', { class: 'ix-btn ix-btn-primary tt-send', type: 'button', 'aria-label': 'Ask the tutor', title: 'Ask (Enter)' }, tutorIcon('send'));
     sendBtn.addEventListener('click', () => (input.value.trim() ? send(input.value) : input.focus()));
     const again = el('button', { class: 'ix-btn ix-btn-ghost lx-ask-again', type: 'button', text: 'Explain this step another way' });
@@ -595,8 +610,9 @@ export class LecturePlayer {
     input.addEventListener('input', () => {
       input.style.height = 'auto';
       input.style.height = `${Math.min(input.scrollHeight + 2, 168)}px`;
+      if (!input.value.trim()) spoken = false;
     });
-    const first = el('div', { class: 'lx-ask-first' }, el('div', { class: 'tt-reply' }, input, sendBtn), again);
+    const first = el('div', { class: 'lx-ask-first' }, el('div', { class: 'tt-reply' }, input, mic?.node, sendBtn), mic?.strip, again);
     const close = el('button', { class: 'ix-btn ix-btn-icon lx-ask-close', type: 'button', 'aria-label': 'Close', title: 'Close (Esc)' }, tutorIcon('close'));
     close.addEventListener('click', () => this.closeAsk());
     const where = steps > 1 ? `Step ${step + 1} of ${steps}` : '';
@@ -613,7 +629,7 @@ export class LecturePlayer {
       }
     });
     this.figure.append(node);
-    this.ask = { node, thread };
+    this.ask = { node, thread, mic };
     this.askBtn.setAttribute('aria-expanded', 'true');
     this.askBtn.setAttribute('aria-controls', id);
     if (!reducedMotion()) replay(node, 'lx-ask-in');
@@ -624,6 +640,7 @@ export class LecturePlayer {
   closeAsk({ focus = true } = {}) {
     if (!this.ask) return;
     this.ask.thread.destroy();
+    this.ask.mic?.destroy();
     this.ask.node.remove();
     this.ask = null;
     this.askBtn?.setAttribute('aria-expanded', 'false');
@@ -843,6 +860,7 @@ export class LecturePlayer {
     this.epoch++;
     removeEventListener('learn:pause-narration', this.onPauseRequest);
     this.ask?.thread.destroy();
+    this.ask?.mic?.destroy();
     removeEventListener('keydown', this.onEarlyKey);
     if (this.figure) this.leave(false);
     this.controls?.destroy();
