@@ -562,7 +562,7 @@ tr:last-child td { border-bottom: 0; }
 .card-prog span { display: block; height: 100%; background: var(--green); }
 @media (max-width: 800px) {
   .chapter-grid { grid-template-columns: 1fr 1fr; }
-  .chapter-card, .chapter-card:nth-child(n) { grid-column: span 1; }
+  .chapter-card, .chapter-card:nth-child(n):nth-last-child(n) { grid-column: span 1; }
 }
 @media (max-width: 520px) {
   .chapter-grid { grid-template-columns: 1fr; }
