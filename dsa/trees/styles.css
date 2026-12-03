@@ -328,7 +328,7 @@ svg.tree { width: 100%; display: block; overflow: visible; user-select: none; }
 .role-path .disc { fill: var(--sunk); stroke: var(--ink-strong); stroke-width: 2; }
 .role-new .disc, .role-found .disc, .role-correct .disc { fill: var(--green-bg); stroke: var(--green); stroke-width: 2; }
 .role-remove .disc { fill: var(--red-bg); stroke: var(--red); stroke-dasharray: 4 3; stroke-width: 2; }
-.role-succ .disc { fill: var(--yellow-bg); stroke: var(--yellow); stroke-width: 2; }
+.role-pred .disc { fill: var(--yellow-bg); stroke: var(--yellow); stroke-width: 2; }
 .role-z .disc { fill: var(--red-bg); stroke: var(--red); stroke-width: 2; }
 .role-y .disc { fill: var(--yellow-bg); stroke: var(--yellow); stroke-width: 2; }
 .role-x .disc { fill: var(--blue-bg); stroke: var(--blue); stroke-width: 2; }

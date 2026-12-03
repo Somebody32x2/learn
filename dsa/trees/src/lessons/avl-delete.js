@@ -69,7 +69,7 @@ export default {
     root.append(p('Deletion uses the same restructure(x). What changes is how you pick x, y and z, and when you stop.'));
     root.append(
       h('ol', { class: 'steps reveal', html: `
-        <li><b>Remove</b> the key as in a plain BST. If its node has two children, copy in its inorder successor and remove the successor\u2019s node instead.</li>
+        <li><b>Remove</b> the key as in a plain BST. If its node has two children, copy in its inorder predecessor and remove the predecessor\u2019s node instead.</li>
         <li><b>Walk up</b> from the parent of the node that was physically removed, updating heights.</li>
         <li>At the first node with balance \u00b12: that is <b>z</b>. <b>y</b> is z\u2019s taller child, which is on the side <em>away</em> from the deletion. <b>x</b> is y\u2019s taller child; <b>if they tie, take the child on the same side as y</b>.</li>
         <li>Call <b>restructure(x)</b>, then <b>keep walking up</b> from b. More restructures may be needed.</li>` }),
