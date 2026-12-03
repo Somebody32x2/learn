@@ -2,7 +2,7 @@
  * Skip lists: model and frame builders (no DOM). Every figure and quiz answer in the skip list chapter
  * comes from here.
  *
- * Follows Goodrich & Tamassia: a skip list is a series of lists S0, S1, ..., Sh. Every list starts with
+ * A skip list is a series of lists S0, S1, ..., Sh. Every list starts with
  * the sentinel -infinity and ends with +infinity; S0 holds every key in order, each list is a subsequence
  * of the one below, and the top list Sh holds only the two sentinels. A key's TOWER is its positions in
  * S0, S1, ..., S(t-1); t is its tower height. SkipSearch(k) starts at -infinity in Sh and repeats
@@ -17,7 +17,7 @@
  * A skip list is { towers: [{ key, height }] sorted by key, h }; h = the largest tower height (0 when
  * empty), so level i holds the keys whose height is > i. Keys are distinct finite numbers.
  *
- *   EXAMPLE                         the lesson's list (keys 12 to 55, h = 5)
+ *   EXAMPLE                         the lesson's list (keys 8 to 57, h = 5)
  *   fromTowers(pairs)               list from [[key, height], ...] (any order)
  *   levels(list)                    [S0, S1, ..., Sh]: the keys of each level, ascending (no sentinels)
  *   skipSearch(list, k)             { at, found, steps }   at: largest key <= k (-Infinity: the sentinel)
@@ -42,9 +42,9 @@
 const NEG = -Infinity;
 const POS = Infinity;
 
-/** The lesson's list, shaped like Goodrich & Tamassia's skip list figure. [key, tower height]. */
+/** The lesson's list. [key, tower height]. */
 export const EXAMPLE = fromTowers([
-  [12, 2], [17, 5], [20, 1], [25, 4], [31, 3], [38, 2], [39, 1], [44, 2], [50, 1], [55, 4],
+  [8, 1], [15, 5], [19, 2], [26, 3], [30, 1], [35, 4], [37, 1], [43, 2], [48, 1], [57, 3],
 ]);
 
 export function fromTowers(pairs) {
@@ -109,7 +109,7 @@ export function insert(list, k, coin) {
     if (grow) h++;
     let walked = [];
     if (i > 0) {
-      // G&T: while above(p) is null, p <- prev(p); then p <- above(p).
+      // While above(p) is null, p <- prev(p); then p <- above(p).
       const up = before(lv[i] ?? [], k);
       walked = (lv[i - 1] ?? []).filter((x) => x > up && x < k && x <= p).reverse();
       p = up;
@@ -210,7 +210,7 @@ function searchCaption(s, k, h) {
   if (s.kind === 'start') return `SkipSearch(${b(k)}): start at the top-left position, ${fmt(NEG)} in ${S(h)}. ${S(h)} holds only the sentinels, so drop down right away.`;
   const where = s.kind === 'drop' ? `Drop down to ${S(s.level)}, still at ${b(fmt(s.at))}.` : `Scan forward in ${S(s.level)} to ${b(fmt(s.at))}.`;
   const then = s.next <= k ? 'scan forward' : s.level === 0 ? `${S(0)} is the bottom, so stop` : 'drop down';
-  return `${where} The next key is ${b(fmt(s.next))}, ${s.next <= k ? '\u2264' : '&gt;'} ${k}: ${then}.`;
+  return `${where} The next key is ${b(fmt(s.next))}, ${s.next <= k ? '\u2264' : '>'} ${k}: ${then}.`;
 }
 
 export function searchFrames(list, k, run = skipSearch(list, k)) {
@@ -309,7 +309,7 @@ export function removeFrames(list, k) {
 
 export function heroFrames() {
   const coin = [true, true, false];
-  const search = searchFrames(EXAMPLE, 50);
+  const search = searchFrames(EXAMPLE, 48);
   const ins = insertFrames(EXAMPLE, 42, flips(coin));
   const rem = removeFrames(insert(EXAMPLE, 42, flips(coin)).list, 42).slice(-2);
   return [...search, ...ins, ...rem];

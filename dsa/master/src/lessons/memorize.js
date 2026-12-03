@@ -21,7 +21,7 @@ const norm = (t) =>
     .replace(/>=|=>|\\ge(q)?/g, '\u2265');
 
 /**
- * Every blank in the statement: show (the textbook's text), accept (normalized answers),
+ * Every blank in the statement: show (the statement's text), accept (normalized answers),
  * hint (why it is that), wrong (targeted hints for typical wrong answers, keyed by normalized text).
  */
 const BLANKS = {
@@ -29,7 +29,7 @@ const BLANKS = {
   'hdr-b1': { where: 'the setup line', show: '1', accept: ['1'], hint: 'b > 1: each subproblem must be a constant factor smaller than n, or the recursion never reaches size 1 in log<sub>b</sub> n levels.' },
   'c1-O': {
     where: 'case 1', show: 'O', accept: ['o', 'bigo'],
-    hint: 'Case 1 is an upper bound: f(n) is at most a polynomially smaller function, so big-O.',
+    hint: 'Case 1 is an upper bound: f(n) is at most a polynomially smaller function, so big-Oh.',
     wrong: { '\u03b8': '\u0398 would force f(n) to be exactly that size. Case 1 only needs f(n) to be at most that big.', '\u03c9': '\u03a9 is case 3 (f(n) large). Case 1 is the small side, so O.', omega: '\u03a9 is case 3 (f(n) large). Case 1 is the small side, so O.', theta: '\u0398 would force f(n) to be exactly that size. Case 1 only needs f(n) to be at most that big.' },
   },
   'c1-sign': { where: 'case 1', show: '\u2212', accept: ['-', 'minus'], hint: 'Minus: in case 1 f(n) sits below the watershed, so the exponent is log<sub>b</sub> a \u2212 \u03b5.', wrong: { '+': 'Plus is case 3. Case 1 is the case where f(n) is smaller.' } },
@@ -46,13 +46,13 @@ const BLANKS = {
   'c2-ans': { where: 'case 2', show: 'k+1', accept: ['k+1', '1+k'], hint: 'Every level costs about f(n) and there are about log n levels: one extra log, so log<sup>k+1</sup> n.', wrong: { k: 'That forgets the extra log. log n levels each costing f(n) give log<sup>k+1</sup> n.' } },
   'c3-W': {
     where: 'case 3', show: '\u03a9', accept: ['\u03c9', 'omega', 'bigomega'],
-    hint: 'Case 3 is a lower bound: f(n) is at least a polynomially larger function, so big-\u03a9.',
+    hint: 'Case 3 is a lower bound: f(n) is at least a polynomially larger function, so big-Omega.',
     wrong: { o: 'O is case 1. Case 3 says f(n) is at least that big: \u03a9.', bigo: 'O is case 1. Case 3 says f(n) is at least that big: \u03a9.', '\u03b8': '\u0398 is case 2. Case 3 only needs a lower bound: \u03a9.', theta: '\u0398 is case 2. Case 3 only needs a lower bound: \u03a9.' },
   },
   'c3-sign': { where: 'case 3', show: '+', accept: ['+', 'plus'], hint: 'Plus: f(n) sits above the watershed by n<sup>\u03b5</sup>.', wrong: { '-': 'Minus is case 1. Case 3 is the case where f(n) is larger.' } },
   'c3-a': { where: 'case 3', show: 'a', accept: ['a'], hint: 'a f(n/b) is the whole level below the root: a children, each costing f(n/b).', wrong: { '': 'Something goes in front: the a children together cost a f(n/b).' } },
   'c3-b': { where: 'case 3', show: 'b', accept: ['b'], hint: 'Each child has size n/b.', wrong: { a: 'The size of a child is n/b; a is the number of children.' } },
-  'c3-rel': { where: 'case 3', show: '\u2264', accept: ['\u2264', 'leq', 'le'], hint: 'The level below costs at most a fraction c of this level: \u2264.', wrong: { '\u2265': 'The other way round: the level below must be cheaper, so a f(n/b) \u2264 c f(n).', '<': 'The book writes \u2264 (at most c times).' } },
+  'c3-rel': { where: 'case 3', show: '\u2264', accept: ['\u2264', 'leq', 'le'], hint: 'The level below costs at most a fraction c of this level: \u2264.', wrong: { '\u2265': 'The other way round: the level below must be cheaper, so a f(n/b) \u2264 c f(n).', '<': 'The statement uses \u2264 (at most c times).' } },
   'c3-c': { where: 'case 3', show: '<', accept: ['<', 'lessthan'], hint: 'c < 1 strictly: the level costs must shrink geometrically. c = 1 would mean every level costs the same (a tie).', wrong: { '\u2264': 'c = 1 is not allowed: with c = 1 the levels need not shrink at all. Strictly c < 1.', '>': 'c > 1 would mean the levels grow toward the leaves. The condition needs c < 1.' } },
   'c3-ans': { where: 'case 3', show: 'f(n)', accept: ['fn', 'f'], hint: 'The root wins, and the root costs f(n).', wrong: { nlogba: 'n<sup>log<sub>b</sub> a</sup> is case 1 (the leaves win). In case 3 the root wins: \u0398(f(n)).' } },
 };
@@ -205,7 +205,7 @@ function clozeDrill() {
     });
     text.replaceChildren(h('div', { class: 'cloze-line' }, h('span', { class: 'cloze-text', html: lineHtml(LINES[0]) })), ...blocks);
     actions.replaceChildren(h('button', { class: 'btn ghost small', text: 'New round', onclick: newRound }), h('span', { class: 'spacer' }), score);
-    msg.textContent = 'Write each case in full, including its conditions and its answer. Then reveal the textbook version and grade yourself honestly.';
+    msg.textContent = 'Write each case in full, including its conditions and its answer. Then reveal the statement and grade yourself honestly.';
   }
 
   const fig = figure(
@@ -235,7 +235,7 @@ function clozeDrill() {
   return fig;
 }
 
-const escape = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const escape = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&#62;', '"': '&quot;' })[c]);
 
 /* ---------- shortcut table ---------- */
 
@@ -326,7 +326,7 @@ const quiz = [
   {
     type: 'mcq',
     id: 'memorize.regularity',
-    prompt: 'Which is the regularity condition of case 3, as the textbook states it?',
+    prompt: 'Which is the regularity condition of case 3, as the theorem states it?',
     choices: [
       'a f(n/b) \u2264 c f(n) for some constant c < 1, large n',
       'f(n/b) \u2264 c f(n) for some constant c < 1, large n',
@@ -371,7 +371,7 @@ export default {
 
     root.append(section('The exact text'));
     root.append(
-      p('Fill in the blanks until you get them right without thinking. <b>Few blanks</b> picks five pieces at random; <b>All blanks</b> blanks every piece; <b>Whole case from memory</b> asks you to write each case in full, then shows the book\u2019s text so you can grade yourself.'),
+      p('Fill in the blanks until you get them right without thinking. <b>Few blanks</b> picks five pieces at random; <b>All blanks</b> blanks every piece; <b>Whole case from memory</b> asks you to write each case in full, then shows the statement so you can grade yourself.'),
       clozeDrill(),
     );
 

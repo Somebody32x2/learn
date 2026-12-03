@@ -5,7 +5,7 @@ import { Q, analyze, answerChoices, generate, rng, walkthrough, logInfo, parseNu
 const strip = (s) => s.replace(/<[^>]+>/g, '');
 const P = (a, b, p, k = 0, extra = {}) => ({ form: 'divide', a, b, f: { c: 1, p, k, exp: null, lower: null, ...extra } });
 
-test('textbook recurrences get the textbook answers', () => {
+test('standard recurrences get the standard answers', () => {
   const cases = [
     [P(2, 2, Q(1)), 2, '\u0398(n log n)'], // merge sort
     [P(1, 2, Q(0)), 2, '\u0398(log n)'], // binary search

@@ -13,7 +13,7 @@
  *   insert(tree, key)           { tree, frames, steps, splayed, depth, rotations }
  *   remove(tree, key)           { tree, frames, steps, found, removed, splayed, depth, rotations }
  *   splayFrame(tree, opts)      one frame: the tree
- *   caseFrames(kind)            one splay step on the textbook picture (x, y, z and subtrees T1..T4),
+ *   caseFrames(kind)            one splay step on the generic picture (x, y, z and subtrees T1..T4),
  *                               shown as its rotations; kind 'zigzig' | 'zigzag' | 'zig'
  *   heroFrames()                looping home figure
  *   itemId(node)                the item id a node is drawn with
@@ -21,7 +21,7 @@
  *   opFrames(preset)            run one of OPS on its starting tree: the operation's result
  *   CASE_TREES, BASE_KEYS, OPS  the lesson's examples (OPS: { label, keys, op, key }; keys build a plain BST)
  *
- * Follows Goodrich & Tamassia. splay(x) repeats, until x is the root: zig-zig when x and its parent y are
+ * splay(x) repeats, until x is the root: zig-zig when x and its parent y are
  * both left children or both right children (y rotates over z, then x over y: x takes z's place, y becomes a
  * child of x and z a child of y); zig-zag when one is a left child and the other a right child (x takes z's
  * place with y and z as its children); zig when y is the root (one rotation). Which node is splayed: search
@@ -301,7 +301,7 @@ export function remove(tree, key, { badge = `remove ${key}` } = {}) {
   return out({ steps, found: true, removed: key, splayed: p.key, depth: d, rotations });
 }
 
-/* ---------- the textbook pictures ---------- */
+/* ---------- the generic case pictures ---------- */
 
 const tri = (n) => ({ tri: n, left: null, right: null });
 const named = (label, key, left, right) => ({ key, label, left, right });

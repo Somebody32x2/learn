@@ -26,7 +26,7 @@ function bruteCost(fs) {
   return best;
 }
 
-test('CLRS table gives the textbook codes and cost 224', () => {
+test('a\u2013f table: expected codes and cost 224', () => {
   const run = huffman(EXAMPLES.clrs.freqs);
   assert.deepEqual(run.codes, { a: '0', b: '101', c: '100', d: '111', e: '1101', f: '1100' });
   assert.equal(run.cost, 224);

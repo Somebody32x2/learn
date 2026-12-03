@@ -22,9 +22,9 @@
  *   buildFrames(keys, opts)     the insert frames of keys one after the other (badge: the key)
  *   twoFourFrames(tree)         the tree, its (2,4) groups circled, then drawn as the (2,4) tree
  *   heroFrames()                looping home figure
- *   GT_KEYS, INSERT_CASES, REMOVE_KEYS, REMOVE_CASES   the lesson's examples ({ label, keys, key })
+ *   BUILD_KEYS, INSERT_CASES, REMOVE_KEYS, REMOVE_CASES   the lesson's examples ({ label, keys, key })
  *
- * Follows Goodrich & Tamassia. Insertion: the new node x is red; a double red at x with parent y and
+ * Insertion: the new node x is red; a double red at x with parent y and
  * grandparent z is fixed by looking at y's sibling u. Case 1, u black (a null leaf counts): restructure(x),
  * the middle key b of x, y, z becomes black and the other two red; done. Case 2, u red: recolor, y and u
  * black and z red (unless z is the root); the double red may move up to z. Deletion: a node with two
@@ -418,15 +418,15 @@ export function buildFrames(keys, { tree = null, nil = false } = {}) {
   return { tree: t, frames };
 }
 
-/** Goodrich & Tamassia's insertion example. */
-export const GT_KEYS = [4, 7, 12, 15, 3, 5, 14, 18, 16, 17];
+/** The lesson's main insertion sequence: its last key recolors, then restructures. */
+export const BUILD_KEYS = [50, 95, 75, 25, 60, 35, 15, 80, 85, 40];
 
 /** Insert one key into a tree built from `keys`: one example per repair. */
 export const INSERT_CASES = {
   line: { label: 'Uncle black', keys: [20, 10, 30, 5], key: 2 },
   bent: { label: 'Uncle black, bent', keys: [20, 10, 30, 5], key: 7 },
   recolor: { label: 'Uncle red', keys: [20, 10, 30, 5, 15, 25, 40], key: 2 },
-  cascade: { label: 'Recolor, then restructure', keys: GT_KEYS.slice(0, -1), key: 17 },
+  cascade: { label: 'Recolor, then restructure', keys: BUILD_KEYS.slice(0, -1), key: BUILD_KEYS.at(-1) },
 };
 
 /** The tree most removal examples start from (built by inserting these keys). */
@@ -516,7 +516,7 @@ export function twoFourFrames(tree) {
 
 /* ---------- hero ---------- */
 
-/** Insert 4, 7, 12 (restructure), 15 (recolor at the root), 3, 5, 14 (restructure). */
+/** The first seven keys: 75 restructures, 25 recolors at the root, 35 recolors again. */
 export function heroFrames() {
-  return buildFrames(GT_KEYS.slice(0, 7)).frames;
+  return buildFrames(BUILD_KEYS.slice(0, 7)).frames;
 }

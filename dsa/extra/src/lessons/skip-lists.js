@@ -10,7 +10,7 @@ const HT = (seq) => seq.map((x) => (x ? 'H' : 'T')).join(' ');
 
 /* ---------- figures ---------- */
 
-const SEARCHES = [50, 42, 17, 5];
+const SEARCHES = [48, 42, 15, 5];
 
 function searchFigure() {
   let player;
@@ -31,7 +31,7 @@ function searchFigure() {
 const UPDATES = {
   ins42: { label: 'Insert 42 (H H H T)', frames: () => insertFrames(EXAMPLE, 42, flips([true, true, true, false])) },
   ins60: { label: 'Insert 60 (H H H H H T)', frames: () => insertFrames(EXAMPLE, 60, flips([true, true, true, true, true, false])) },
-  rem17: { label: 'Remove 17', frames: () => removeFrames(EXAMPLE, 17) },
+  rem15: { label: 'Remove 15', frames: () => removeFrames(EXAMPLE, 15) },
 };
 
 function updateFigure() {
@@ -73,7 +73,7 @@ function coinsFigure() {
 
 const QK = 47;
 const qSearch = skipSearch(EXAMPLE, QK);
-const QD = 39;
+const QD = 37;
 const qDrops = skipSearch(EXAMPLE, QD).steps.filter((s) => s.kind === 'drop');
 const QI = 22;
 const QFLIPS = [true, true, false];
@@ -174,7 +174,7 @@ export default {
     );
     root.append(searchFigure());
     root.append(
-      callout('note', 'Why not stop as soon as k shows up?', 'A search that meets k high up (try 17) can stop there for a lookup, and many implementations do. The textbook version always goes down to S<sub>0</sub>, so the same routine also gives the S<sub>0</sub> position that insert and remove need.'),
+      callout('note', 'Why not stop as soon as k shows up?', 'A search that meets k high up (try 15) can stop there for a lookup, and many implementations do. The version here always goes down to S<sub>0</sub>, so the same routine also gives the S<sub>0</sub> position that insert and remove need.'),
     );
 
     root.append(section('Insert and remove'));
@@ -189,7 +189,7 @@ export default {
     i \u2190 i + 1
     <span class="kw">if</span> i \u2265 h:                    <span class="cm">// the tower is reaching the empty top level</span>
       h \u2190 h + 1;  add a new level S<sub>h</sub> with just \u2212\u221e and +\u221e
-    <span class="kw">if</span> i &gt; 0:
+    <span class="kw">if</span> i > 0:
       <span class="kw">while</span> above(p) = null: p \u2190 prev(p)   <span class="cm">// walk left to a taller tower</span>
       p \u2190 above(p)
     q \u2190 insert k after p, above q     <span class="cm">// link next/prev and below/above</span>

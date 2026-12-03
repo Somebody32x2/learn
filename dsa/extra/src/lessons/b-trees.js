@@ -200,12 +200,12 @@ export default {
 
     root.append(section('B-trees of order d'));
     root.append(
-      callout('key', 'The B-tree of order d', `<b>Size</b>: every node other than the root has between \u2308d/2\u2309 and d children, so between \u2308d/2\u2309 \u2212 1 and d \u2212 1 keys. The root has between 2 and d children (1 to d \u2212 1 keys), or is a single leaf. <b>Depth</b>: all leaves are at the same depth. In Goodrich and Tamassia\u2019s terms this is an (a, b) tree with a = \u2308d/2\u2309 and b = d; the (2,4) tree is the B-tree of order 4.`),
+      callout('key', 'The B-tree of order d', `<b>Size</b>: every node other than the root has between \u2308d/2\u2309 and d children, so between \u2308d/2\u2309 \u2212 1 and d \u2212 1 keys. The root has between 2 and d children (1 to d \u2212 1 keys), or is a single leaf. <b>Depth</b>: all leaves are at the same depth. In (a, b)-tree terms this is an (a, b) tree with a = \u2308d/2\u2309 and b = d; the (2,4) tree is the B-tree of order 4.`),
       p('The two rules together bound the height. A tree with L levels has a root with at least 2 children and below it nodes with at least a = \u2308d/2\u2309 children each, so at least 2a<sup>L\u22122</sup> leaves holding at least 2a<sup>L\u22121</sup> \u2212 1 keys. Turned around:'),
       h('div', { class: 'table-wrap reveal' }, h('table', { html: '<tbody><tr><td class="mono">L \u2264 1 + log<sub>\u2308d/2\u2309</sub>((n + 1)/2)</td><td>levels of an order-d B-tree with n keys, so the height is O(log n / log d) = O(log<sub>d</sub> n). A full tree (every node with d \u2212 1 keys) has at least log<sub>d</sub>(n + 1) levels.</td></tr></tbody>' })),
       p(`For n = ${num(N)} keys:`),
       levelsTable(),
-      callout('note', 'Other books count differently', 'The order here is the maximum number of children, as in Knuth and Goodrich and Tamassia. CLRS describes a B-tree by its <b>minimum degree</b> t: every node but the root has t to 2t children, which is order d = 2t. Some texts count keys instead of children. Check which convention a question uses before computing bounds.'),
+      callout('note', 'Other books count differently', 'The order here is the maximum number of children, as in Knuth. CLRS describes a B-tree by its <b>minimum degree</b> t: every node but the root has t to 2t children, which is order d = 2t. Some texts count keys instead of children. Check which convention a question uses before computing bounds.'),
     );
 
     root.append(section('Insertion: split on overflow'));

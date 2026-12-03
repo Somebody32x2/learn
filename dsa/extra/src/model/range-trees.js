@@ -4,7 +4,7 @@
  *
  * The problem: an array A[1..n] (1-based throughout; a JS array `a` holds A[i] at a[i - 1]) with
  * point updates add(i, delta) (A[i] += delta) and range sums sum(l, r) = A[l] + ... + A[r].
- * Goodrich & Tamassia do not cover these structures; the conventions are the usual ones:
+ * The conventions are the usual ones:
  *
  * Segment tree: node k covers [lo, hi]; the root is k = 1 and covers [1, n]; node k with lo < hi has
  * children 2k over [lo, mid] and 2k + 1 over [mid + 1, hi], mid = floor((lo + hi) / 2). Each node stores
@@ -188,7 +188,7 @@ export function segAddFrames(a, i, delta) {
     const nd = after.nodes[k];
     const leaf = nd.lo === nd.hi;
     const mid = Math.floor((nd.lo + nd.hi) / 2);
-    const next = leaf ? '' : i <= mid ? ` ${i} \u2264 ${mid}: go left, to ${iv({ lo: nd.lo, hi: mid })}.` : ` ${i} &gt; ${mid}: go right, to ${iv({ lo: mid + 1, hi: nd.hi })}.`;
+    const next = leaf ? '' : i <= mid ? ` ${i} \u2264 ${mid}: go left, to ${iv({ lo: nd.lo, hi: mid })}.` : ` ${i} > ${mid}: go right, to ${iv({ lo: mid + 1, hi: nd.hi })}.`;
     frames.push(
       segFrame(cur, {
         roles: { ...roles, [`s${k}`]: leaf ? 'found' : 'new' },
@@ -371,7 +371,7 @@ export function fenAddFrames(a, i, delta) {
         roles: { ...roles, ...Object.fromEntries(path.filter((p) => cur[p] === T[p] && p !== j).map((p) => [`t${p}`, 'path'])), [`t${j}`]: 'visit' },
         current: j,
         badge: `add(${i}, ${delta})`,
-        caption: `${lowText(j, bits)}. T[${j}] covers ${j === i && lowbit(j) === 1 ? `A[${i}] itself` : `${range(j)}, which includes A[${i}]`}: ${T[j]} ${sgn(delta)} = ${b(after[j])}. Add the lowest 1 bit: i = ${j} + ${lowbit(j)} = ${next}${next > n ? ` &gt; ${n}: stop` : ` = ${bin(next, bits)}`}.`,
+        caption: `${lowText(j, bits)}. T[${j}] covers ${j === i && lowbit(j) === 1 ? `A[${i}] itself` : `${range(j)}, which includes A[${i}]`}: ${T[j]} ${sgn(delta)} = ${b(after[j])}. Add the lowest 1 bit: i = ${j} + ${lowbit(j)} = ${next}${next > n ? ` > ${n}: stop` : ` = ${bin(next, bits)}`}.`,
       }),
     );
   });

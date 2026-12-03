@@ -212,9 +212,9 @@ export default {
     );
     root.append(
       h('ol', { class: 'steps reveal', html: `
-        <li><b>r < 1, the root wins.</b> n<sup>p</sup>(1 + r + r<sup>2</sup> + \u2026) is less than n<sup>p</sup>/(1 \u2212 r), a constant times the root\u2019s cost. So T(n) = \u0398(f(n)).</li>
-        <li><b>r = 1, a tie.</b> Every level costs n<sup>p</sup>, and there are log<sub>b</sub> n + 1 levels. So T(n) = \u0398(n<sup>p</sup> log n). Here a = b<sup>p</sup> means p = log<sub>b</sub> a, so this is also \u0398(n<sup>log<sub>b</sub> a</sup> log n).</li>
-        <li><b>r > 1, the leaves win.</b> The last level is the biggest, and the ones above it add up to at most a constant times it. The last level is the n<sup>log<sub>b</sub> a</sup> leaves, so T(n) = \u0398(n<sup>log<sub>b</sub> a</sup>).</li>` }),
+        <li><b>r < 1, the root wins.</b> n<sup>p</sup>(1 + r + r<sup>2</sup> + \u2026) is less than n<sup>p</sup>/(1 \u2212 r), a constant times the root\u2019s cost. So T(n) is \u0398(f(n)).</li>
+        <li><b>r = 1, a tie.</b> Every level costs n<sup>p</sup>, and there are log<sub>b</sub> n + 1 levels. So T(n) is \u0398(n<sup>p</sup> log n). Here a = b<sup>p</sup> means p = log<sub>b</sub> a, so this is also \u0398(n<sup>log<sub>b</sub> a</sup> log n).</li>
+        <li><b>r > 1, the leaves win.</b> The last level is the biggest, and the ones above it add up to at most a constant times it. The last level is the n<sup>log<sub>b</sub> a</sup> leaves, so T(n) is \u0398(n<sup>log<sub>b</sub> a</sup>).</li>` }),
     );
     root.append(
       callout('key', 'Compare a with b^p', `a is how many times more calls each level has; b<sup>p</sup> is how many times cheaper each call gets. <b>a > b<sup>p</sup></b>: ${'<span class="tg tg-case1">leaves</span>'}. <b>a = b<sup>p</sup></b>: ${'<span class="tg tg-case2">tie</span>'}. <b>a < b<sup>p</sup></b>: ${'<span class="tg tg-case3">root</span>'}. Taking log<sub>b</sub> of both sides gives the same test in the form the theorem uses: compare p with log<sub>b</sub> a.`),

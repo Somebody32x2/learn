@@ -90,17 +90,17 @@ test('restructure(x) gives the same tree as the single/double rotations, for all
   }
 });
 
-test('textbook insertion: inserting 54 is a left-right case with z=78, y=50, x=62', () => {
-  const t = AVLTree.from([44, 17, 78, 32, 50, 88, 48, 62]);
-  t.insert(54);
-  assert.deepEqual(t.restructures, [{ z: 78, y: 50, x: 62, kase: 'LR', b: 62 }]);
+test('sample insertion: inserting 49 is a left-right case with z=70, y=45, x=58', () => {
+  const t = AVLTree.from([36, 11, 70, 23, 45, 84, 41, 58]);
+  t.insert(49);
+  assert.deepEqual(t.restructures, [{ z: 70, y: 45, x: 58, kase: 'LR', b: 58 }]);
   check(t);
 });
 
-test('textbook deletion: removing 32 ties at y, so x is on the same side as y (single rotation)', () => {
-  const t = AVLTree.from([44, 17, 62, 32, 50, 78, 48, 54, 88]);
-  t.remove(32);
-  assert.deepEqual(t.restructures, [{ z: 44, y: 62, x: 78, kase: 'RR', b: 62 }]);
+test('sample deletion: removing 23 ties at y, so x is on the same side as y (single rotation)', () => {
+  const t = AVLTree.from([36, 11, 58, 23, 45, 70, 41, 49, 84]);
+  t.remove(23);
+  assert.deepEqual(t.restructures, [{ z: 36, y: 58, x: 70, kase: 'RR', b: 58 }]);
   check(t);
 });
 

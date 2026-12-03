@@ -211,7 +211,7 @@ export default {
   <span class="kw">if</span> size[r] &gt; size[s]: swap r and s   <span class="cm">// r is the root of the smaller tree</span>
   parent[r] \u2190 s                    <span class="cm">// link: one pointer</span>
   size[s] \u2190 size[s] + size[r]` }),
-      p('Linking is O(1); all the cost is in the two finds, which climb as far as the tree is tall. Which root goes under which matters a lot. The <b>naive</b> union always hangs a\u2019s root under b\u2019s and can build a chain; <b>union by size</b> (the rule in the code, Goodrich & Tamassia\u2019s) hangs the root of the tree with fewer elements under the other. Run the same unions both ways:'),
+      p('Linking is O(1); all the cost is in the two finds, which climb as far as the tree is tall. Which root goes under which matters a lot. The <b>naive</b> union always hangs a\u2019s root under b\u2019s and can build a chain; <b>union by size</b> (the rule in the code) hangs the root of the tree with fewer elements under the other. Run the same unions both ways:'),
     );
     root.append(unionFigure());
     root.append(
@@ -244,7 +244,7 @@ export default {
         <tr><td><b>union by size + path compression</b></td><td class="mono">O(log n) worst</td><td class="mono">O(log n) worst</td><td class="mono">O(m log* n), even O(m \u03b1(n))</td></tr>
       </tbody>` })),
       p('Space is O(n): one parent and one size per element. The union column counts its two finds; linking alone is O(1).'),
-      p(`log* n is the <b>iterated logarithm</b>, how many times log<sub>2</sub> takes n down to 1: log* 16 = ${logStar(16)}, log* 65536 = ${logStar(65536)}, and log* n \u2264 5 for every n up to 2<sup>65536</sup>. Goodrich & Tamassia prove the O(m log* n) bound. Tarjan proved the sharper O(m \u03b1(n)), where \u03b1 is the inverse of the Ackermann function and grows even more slowly (\u03b1(n) \u2264 4 for any n you could write down), and showed that this structure cannot do better. Either way, union-find is constant time per operation for every practical purpose, though only <b>amortized</b>: a single find may still climb log<sub>2</sub> n pointers.`),
+      p(`log* n is the <b>iterated logarithm</b>, how many times log<sub>2</sub> takes n down to 1: log* 16 = ${logStar(16)}, log* 65536 = ${logStar(65536)}, and log* n \u2264 5 for every n up to 2<sup>65536</sup>. A counting argument gives the O(m log* n) bound. Tarjan proved the sharper O(m \u03b1(n)), where \u03b1 is the inverse of the Ackermann function and grows even more slowly (\u03b1(n) \u2264 4 for any n you could write down), and showed that this structure cannot do better. Either way, union-find is constant time per operation for every practical purpose, though only <b>amortized</b>: a single find may still climb log<sub>2</sub> n pointers.`),
       callout('note', 'Cheaper compression', '<b>Path halving</b> makes every other node on the path point to its grandparent, in the same single upward loop with no recursion or second pass. It gives the same asymptotic bounds and is what many libraries use.'),
     );
 

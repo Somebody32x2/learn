@@ -2,10 +2,10 @@
  * B-trees: model and frame builders (no DOM). Every figure and quiz answer in the B-trees chapter comes
  * from here.
  *
- * Convention (Goodrich & Tamassia): a B-tree of order d is an (a, b) tree with a = ceil(d/2) and b = d.
+ * Convention: a B-tree of order d is an (a, b) tree with a = ceil(d/2) and b = d.
  * Every node other than the root has between ceil(d/2) and d children, so between ceil(d/2) - 1 and d - 1
  * keys; the root has between 1 and d - 1 keys (2 to d children) unless the tree is empty; all leaves sit at
- * the same depth. A (2,4) tree is the B-tree of order 4. The book's external nodes (null children below the
+ * the same depth. A (2,4) tree is the B-tree of order 4. External nodes (null children below the
  * leaves) are not drawn: a "leaf" here is a node whose children are all external.
  *
  *   createTree(d)              an empty B-tree of order d (d >= 3)
@@ -26,7 +26,7 @@
  *   heroFrames()               looping showcase: a (2,4) tree grows by splits
  *   show(keys), why(keys, k, i)   keys joined by middle dots (captions); why key k takes child i of a node
  *
- * Splits follow G&T: an overflowing node holds d keys k1..kd; the key k_m with m = ceil((d + 1)/2) moves up
+ * Splits: an overflowing node holds d keys k1..kd; the key k_m with m = ceil((d + 1)/2) moves up
  * into the parent (a new root if there is none), k1..k_{m-1} stay in the node, k_{m+1}..kd go to a new
  * right sibling. The left part keeps the node's id, the right part gets a fresh one.
  *
@@ -371,7 +371,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** Why key k goes to child i of a node with these keys. */
 export function why(keys, k, i) {
   if (i === 0) return `${k} &lt; ${keys[0]}: ${ord(0)} child`;
-  if (i === keys.length) return `${k} &gt; ${keys.at(-1)}: ${keys.length === 1 ? 'second' : 'last'} child`;
+  if (i === keys.length) return `${k} > ${keys.at(-1)}: ${keys.length === 1 ? 'second' : 'last'} child`;
   return `${keys[i - 1]} &lt; ${k} &lt; ${keys[i]}: ${ord(i)} child`;
 }
 

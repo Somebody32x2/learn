@@ -150,7 +150,7 @@ const quiz = [
       'It would only cause extra false positives, which are allowed anyway',
     ],
     answer: 1,
-    explain: `Bits are shared: in the lesson\u2019s filter bit ${SHARED} belongs to both ${SA} and ${SB}. Clearing ${SA}\u2019s bits would make ${SB}, still in S, come back \u201cnot in S\u201d: a false negative, which breaks the one guarantee a Bloom filter gives. A <b>counting Bloom filter</b> keeps a small counter instead of each bit (increment on add, decrement on delete, a counter &gt; 0 counts as 1), at several times the space.`,
+    explain: `Bits are shared: in the lesson\u2019s filter bit ${SHARED} belongs to both ${SA} and ${SB}. Clearing ${SA}\u2019s bits would make ${SB}, still in S, come back \u201cnot in S\u201d: a false negative, which breaks the one guarantee a Bloom filter gives. A <b>counting Bloom filter</b> keeps a small counter instead of each bit (increment on add, decrement on delete, a counter > 0 counts as 1), at several times the space.`,
   },
 ];
 

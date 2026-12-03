@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  GT_KEYS, INSERT_CASES, REMOVE_CASES, blackHeight, buildFrames, check, fixes, fromKeys, fromSpec, height, heroFrames,
+  BUILD_KEYS, INSERT_CASES, REMOVE_CASES, blackHeight, buildFrames, check, fixes, fromKeys, fromSpec, height, heroFrames,
   insert, isRedBlack, keysOf, maxKeys, minKeys, remove, size, twoFourFrames,
 } from '../src/model/red-black.js';
 
@@ -32,14 +32,14 @@ function saneFrames(frames, label) {
   }
 }
 
-test('Goodrich & Tamassia example: final tree and repairs', () => {
-  const t = fromKeys(GT_KEYS);
+test('sample sequence: final tree and repairs', () => {
+  const t = fromKeys(BUILD_KEYS);
   assert.ok(isRedBlack(t));
-  assert.deepEqual(keysOf(t), sorted(GT_KEYS));
-  assert.equal(t.key, 14);
-  assert.deepEqual(kinds(insert(fromKeys(GT_KEYS.slice(0, -1)), 17)), ['place', 'double', 'recolor', 'double', 'restructure']);
-  assert.deepEqual(kinds(insert(fromKeys([4, 7]), 12)), ['place', 'double', 'restructure']);
-  assert.deepEqual(kinds(insert(fromKeys([4, 7, 12]), 15)), ['place', 'double', 'recolor']);
+  assert.deepEqual(keysOf(t), sorted(BUILD_KEYS));
+  assert.equal(t.key, 50);
+  assert.deepEqual(kinds(insert(fromKeys(BUILD_KEYS.slice(0, -1)), 40)), ['place', 'double', 'recolor', 'double', 'restructure']);
+  assert.deepEqual(kinds(insert(fromKeys([50, 95]), 75)), ['place', 'double', 'restructure']);
+  assert.deepEqual(kinds(insert(fromKeys([50, 95, 75]), 25)), ['place', 'double', 'recolor']);
 });
 
 test('insert cases show what their labels say', () => {
@@ -144,7 +144,7 @@ test('minKeys / maxKeys match the smallest and largest trees of each black heigh
 test('frames: sane ids, colors from the tree, figures and hero', () => {
   for (const c of Object.keys(INSERT_CASES)) saneFrames(insert(fromKeys(INSERT_CASES[c].keys), INSERT_CASES[c].key, { nil: true }).frames, c);
   for (const c of Object.keys(REMOVE_CASES)) saneFrames(remove(fromKeys(REMOVE_CASES[c].keys), REMOVE_CASES[c].key).frames, c);
-  const { tree, frames } = buildFrames(GT_KEYS);
+  const { tree, frames } = buildFrames(BUILD_KEYS);
   saneFrames(frames, 'build');
   const last = frames.at(-1);
   for (const k of keysOf(tree)) assert.match(last.roles[`k${k}`], /^rb-(red|black)$/);

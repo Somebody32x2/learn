@@ -10,11 +10,11 @@ const q = (s) => `\u201c${s}\u201d`;
 /* ---------- figures ---------- */
 
 const OPS = [
-  { value: 'insert-bet', label: 'Insert bet', op: 'insert', word: 'bet' },
-  { value: 'insert-be', label: 'Insert be', op: 'insert', word: 'be' },
-  { value: 'search-bulk', label: 'Search bulk', op: 'search', word: 'bulk' },
-  { value: 'search-bu', label: 'Search bu', op: 'search', word: 'bu' },
-  { value: 'prefix-st', label: 'Prefix st', op: 'prefix', word: 'st' },
+  { value: 'insert-lad', label: 'Insert lad', op: 'insert', word: 'lad' },
+  { value: 'insert-la', label: 'Insert la', op: 'insert', word: 'la' },
+  { value: 'search-lime', label: 'Search lime', op: 'search', word: 'lime' },
+  { value: 'search-li', label: 'Search li', op: 'search', word: 'li' },
+  { value: 'prefix-pl', label: 'Prefix pl', op: 'prefix', word: 'pl' },
 ];
 
 function opFigure() {
@@ -29,7 +29,7 @@ function opFigure() {
       title: 'Insert, search and prefix queries',
       wide: true,
       tools: [segmented(OPS.map(({ value, label }) => ({ value, label })), OPS[0].value, load, { label: 'Operation' })],
-      note: `Goodrich and Tamassia\u2019s example set: ${WORDS.join(', ')}. Blue: a word ends at this node. Dark: where the walk is now; gray: the nodes it came through (and, in a prefix query, the subtree it collects); green: a new node, or a word found; red: where it fails. The pill shows the prefix spelled so far.`,
+      note: `The example set: ${WORDS.join(', ')}. Blue: a word ends at this node. Dark: where the walk is now; gray: the nodes it came through (and, in a prefix query, the subtree it collects); green: a new node, or a word found; red: where it fails. The pill shows the prefix spelled so far.`,
     },
     host,
   );
@@ -38,7 +38,7 @@ function opFigure() {
 }
 
 const SETS = {
-  gt: { label: 'bear \u2026 stop', words: WORDS },
+  sample: { label: 'lamp \u2026 plum', words: WORDS },
   marked: { label: 'an, ant, antler, \u2026', words: ['an', 'ant', 'antler', 'tea', 'ted', 'ten', 'to', 'toast'] },
 };
 
@@ -49,7 +49,7 @@ function compressFigure() {
     {
       title: 'From a standard trie to a compressed trie',
       wide: true,
-      tools: [segmented(Object.entries(SETS).map(([value, s]) => ({ value, label: s.label })), 'gt', (v) => player.load(compressFrames(SETS[v].words)), { label: 'Word set' })],
+      tools: [segmented(Object.entries(SETS).map(([value, s]) => ({ value, label: s.label })), 'sample', (v) => player.load(compressFrames(SETS[v].words)), { label: 'Word set' })],
       note: 'Green: the node a chain was just collapsed into; it keeps its place and takes the whole chain\u2019s label. A node where a word ends is never merged with its child: in the second set an, ant and to keep their own nodes although each has a single child.',
     },
     host,
@@ -125,7 +125,7 @@ const quiz = [
   {
     type: 'mcq',
     id: 'tries.space',
-    prompt: 'A compressed trie of s strings has O(s) nodes. Its edge labels are substrings, though, which can be long. How do Goodrich and Tamassia keep the whole structure at O(s) space (besides the strings themselves)?',
+    prompt: 'A compressed trie of s strings has O(s) nodes. Its edge labels are substrings, though, which can be long. How can you keep the whole structure at O(s) space (besides the strings themselves)?',
     choices: [
       'Labels longer than one character are truncated to their first character',
       'Each label is stored as a triple (i, j, k): characters j to k of string number i, pointing into the stored strings',
@@ -153,7 +153,7 @@ export default {
     root.append(
       p('The <b>standard trie</b> for a set S of strings over an alphabet of size d is an ordered tree. Every node except the root is labeled with one character; the children of a node carry different labels and are kept in alphabetical order; and the labels on the path from the root to any node spell a prefix of a string in S. A node where a whole string of S ends carries a <b>word-end mark</b>.'),
       callout('key', 'One node per prefix', 'Every distinct prefix of a word in S has exactly one node, and every node is such a prefix. So the structure of the trie does not depend on the order of insertion, shared prefixes are stored once, and with n the total length of the strings in S the trie has at most n + 1 nodes. Its height is the length of the longest string, and every node has at most d children.'),
-      p('Goodrich and Tamassia assume that no string of S is a prefix of another, so that every string ends at a leaf; when that fails they add a special end character such as $ to every string. The word-end mark does the same job without the extra nodes: "be" and "bear" can both be in the set, with "be" ending at an inner node.'),
+      p('A common alternative assumes that no string of S is a prefix of another, so that every string ends at a leaf; when that fails it adds a special end character such as $ to every string. The word-end mark does the same job without the extra nodes: "la" and "lamp" can both be in the set, with "la" ending at an inner node.'),
     );
 
     root.append(section('Insert, search, prefix queries'));
@@ -178,17 +178,17 @@ export default {
 <span class="kw">Algorithm</span> withPrefix(P):
   walk down along P as in search; <span class="kw">if</span> a child is missing: <span class="kw">return</span> nothing
   <span class="kw">return</span> every marked node in the subtree of the node reached` }),
-      p('Pick an operation. Inserting "bet" shares the path b, e with bear and bell and adds one node. Inserting "be" adds no node at all, only a mark. The two searches fail in the two different ways a trie search can fail.'),
+      p('Pick an operation. Inserting "lad" shares the path l, a with lamp, lane and last and adds one node. Inserting "la" adds no node at all, only a mark. The two searches fail in the two different ways a trie search can fail.'),
     );
     root.append(opFigure());
     root.append(
-      callout('warn', 'A path is not a word', 'Reaching the end of the query is not enough: "bu" spells a path in the trie, but only as the start of bull and buy. A search succeeds only if the last node is <b>marked</b>. Forgetting the check makes every prefix of a stored word look like a member of the set.'),
+      callout('warn', 'A path is not a word', 'Reaching the end of the query is not enough: "li" spells a path in the trie, but only as the start of lily and limb. A search succeeds only if the last node is <b>marked</b>. Forgetting the check makes every prefix of a stored word look like a member of the set.'),
       p('A prefix query walks down to the prefix\u2019s node and then visits its whole subtree. Visiting the children in alphabetical order (a preorder walk) produces the words already sorted, so a trie also sorts a set of strings: insert them all, then walk from the root.'),
     );
 
     root.append(section('Compressed tries'));
     root.append(
-      p('A standard trie wastes nodes on long chains: in "stock", once the path reaches "stoc", nothing branches any more, yet every character gets its own node. A <b>compressed trie</b> (also called a <b>radix trie</b> or <b>Patricia trie</b>) collapses every chain of nodes that have a single child and end no word into one node labeled with the whole substring. Search works the same way, matching a whole label at each node instead of one character.'),
+      p('A standard trie wastes nodes on long chains: in "plum", once the path reaches "plu", nothing branches any more, yet every character gets its own node. A <b>compressed trie</b> (also called a <b>radix trie</b> or <b>Patricia trie</b>) collapses every chain of nodes that have a single child and end no word into one node labeled with the whole substring. Search works the same way, matching a whole label at each node instead of one character.'),
     );
     root.append(compressFigure());
     root.append(

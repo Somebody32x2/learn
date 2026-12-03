@@ -3,7 +3,7 @@ import { Player } from '../../../shared/ui/player.js';
 import { figure, segmented, toggle, callout } from '../../../shared/ui/figure.js';
 import { checkpoint } from '../../../shared/ui/quiz.js';
 import {
-  GT_KEYS, INSERT_CASES, REMOVE_CASES, buildFrames, fixes, flip, fromKeys, height, insert,
+  BUILD_KEYS, INSERT_CASES, REMOVE_CASES, buildFrames, fixes, flip, fromKeys, height, insert,
   keysOf, minKeys, maxKeys, rbFrame, remove, size, twoFourFrames, kid,
 } from '../model/red-black.js';
 
@@ -18,11 +18,11 @@ function twoFourFigure() {
     {
       title: 'A red-black tree is a (2,4) tree in disguise',
       wide: true,
-      note: `The tree from inserting ${GT_KEYS.join(', ')}. Dark nodes are black, light ones red, the small squares are the null leaves. Step forward to merge every black node with its red children.`,
+      note: `The tree from inserting ${BUILD_KEYS.join(', ')}. Dark nodes are black, light ones red, the small squares are the null leaves. Step forward to merge every black node with its red children.`,
     },
     host,
   );
-  new Player(host, { frames: twoFourFrames(fromKeys(GT_KEYS)), view: { height: 400 } });
+  new Player(host, { frames: twoFourFrames(fromKeys(BUILD_KEYS)), view: { height: 400 } });
   return fig;
 }
 
@@ -35,7 +35,7 @@ function insertCaseFigure() {
       title: 'Repairing a double red',
       wide: true,
       tools: [segmented(Object.entries(INSERT_CASES).map(([value, c]) => ({ value, label: c.label })), 'line', load, { label: 'Example' })],
-      note: 'The pills name the nodes as in the pseudo-code: x the new red node, y its parent, z its grandparent, u the uncle (y\u2019s sibling). A small square is a null leaf, and it counts as black. The last example is Goodrich & Tamassia\u2019s: inserting 17 recolors once, then restructures.',
+      note: 'The pills name the nodes as in the pseudo-code: x the new red node, y its parent, z its grandparent, u the uncle (y\u2019s sibling). A small square is a null leaf, and it counts as black. In the last example, inserting 40 recolors once, then restructures.',
     },
     host,
   );
@@ -45,7 +45,7 @@ function insertCaseFigure() {
 }
 
 const SEQUENCES = {
-  gt: { label: 'Textbook', keys: GT_KEYS },
+  sample: { label: 'Sample', keys: BUILD_KEYS },
   up: { label: 'Ascending 1\u201312', keys: Array.from({ length: 12 }, (_, i) => i + 1) },
   mixed: { label: 'Mixed', keys: [50, 20, 80, 10, 30, 25, 27, 90, 85, 60, 26, 28] },
 };
@@ -53,7 +53,7 @@ const SEQUENCES = {
 function buildFigure() {
   let nil = false;
   let tree = null;
-  let action = () => buildFrames(SEQUENCES.gt.keys, { nil });
+  let action = () => buildFrames(SEQUENCES.sample.keys, { nil });
   let player;
   const host = h('div');
   const note = h('span', { class: 'muted' });
@@ -78,7 +78,7 @@ function buildFigure() {
       title: 'Build a red-black tree',
       wide: true,
       tools: [
-        segmented(Object.entries(SEQUENCES).map(([value, s]) => ({ value, label: s.label })), 'gt', (v) => run(() => buildFrames(SEQUENCES[v].keys, { nil })), { label: 'Insert sequence' }),
+        segmented(Object.entries(SEQUENCES).map(([value, s]) => ({ value, label: s.label })), 'sample', (v) => run(() => buildFrames(SEQUENCES[v].keys, { nil })), { label: 'Insert sequence' }),
         toggle('Null leaves', nil, (v) => ((nil = v), run(action))),
       ],
       note: 'Step through a whole sequence of insertions, or type a key to insert into (or remove from) the tree the steps end with. Ascending keys would make a plain binary search tree a path of height 12; here the height stays small.',
@@ -230,7 +230,7 @@ export default {
   render(root) {
     root.append(
       p('An AVL tree stays balanced by storing a height in every node and restructuring whenever two sibling subtrees differ by more than one. A <b>red-black tree</b> gets the same O(log n) guarantees with less information, one bit per node, its <b>color</b>, and a looser rule. The payoff is that updates touch the shape of the tree less: an insertion does at most one trinode restructure, a removal at most two.'),
-      p('Red-black trees are the balanced search tree behind Java\u2019s <span class="mono">TreeMap</span>, most C++ <span class="mono">std::map</span> implementations and many parts of the Linux kernel, its process scheduler among them. This chapter uses Goodrich & Tamassia\u2019s presentation: the same x, y, z and restructure(x) as AVL trees.'),
+      p('Red-black trees are the balanced search tree behind Java\u2019s <span class="mono">TreeMap</span>, most C++ <span class="mono">std::map</span> implementations and many parts of the Linux kernel, its process scheduler among them. This chapter uses the same x, y, z and restructure(x) as the AVL trees chapter.'),
     );
 
     root.append(section('Four properties'));

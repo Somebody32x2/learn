@@ -20,13 +20,13 @@ const nodes = (t) => [t, ...t.children.flatMap(nodes)];
 /** Reference: one standard-trie node per distinct nonempty prefix, plus the root. */
 const prefixCount = (set) => new Set([...set].flatMap((w) => Array.from({ length: w.length }, (_, i) => w.slice(0, i + 1)))).size + 1;
 
-test('G&T example: 22 nodes, 14 compressed, the book\u2019s compressed labels', () => {
+test('sample set: node counts and compressed labels', () => {
   const t = buildTrie(WORDS);
-  assert.equal(countNodes(t), 22);
+  assert.equal(countNodes(t), 24);
   const c = compress(t);
-  assert.equal(countNodes(c), 14);
+  assert.equal(countNodes(c), 16);
   const shape = (n) => (n.children.length ? `${n.label}(${n.children.map(shape).join(',')})` : n.label);
-  assert.equal(shape(c), '(b(e(ar,ll),id,u(ll,y)),s(ell,to(ck,p)))');
+  assert.equal(shape(c), '(l(a(mp,ne,st),i(ly,mb)),p(i(nt,t),l(ot,um)))');
   assert.deepEqual(wordsOf(t), [...WORDS].sort());
   assert.deepEqual(wordsOf(c).length, WORDS.length);
 });
@@ -104,7 +104,7 @@ function frameSanity(frames) {
 }
 
 test('frames: every operation of the lesson, plus random ones', () => {
-  for (const [op, w] of [['insert', 'bet'], ['insert', 'be'], ['insert', 'bear'], ['search', 'bulk'], ['search', 'bu'], ['search', 'stop'], ['search', 'x'], ['prefix', 'st'], ['prefix', 'bu'], ['prefix', 'z']]) {
+  for (const [op, w] of [['insert', 'lad'], ['insert', 'la'], ['insert', 'lamp'], ['search', 'lime'], ['search', 'li'], ['search', 'plum'], ['search', 'x'], ['prefix', 'pl'], ['prefix', 'li'], ['prefix', 'z']]) {
     const f = opFrames(WORDS, op, w);
     frameSanity(f);
     assert.ok(f.length >= 2);
@@ -120,9 +120,9 @@ test('frames: every operation of the lesson, plus random ones', () => {
 });
 
 test('insert frames: one per character plus start and mark; search stops at the first missing child', () => {
-  assert.equal(opFrames(WORDS, 'insert', 'bet').length, 'bet'.length + 2);
-  const s = search(buildTrie(WORDS), 'bulk');
+  assert.equal(opFrames(WORDS, 'insert', 'lad').length, 'lad'.length + 2);
+  const s = search(buildTrie(WORDS), 'lime');
   assert.equal(s.steps.at(-1).kind, 'missing');
-  assert.equal(s.steps.at(-1).at, 'bul');
-  assert.equal(search(buildTrie(WORDS), 'bu').steps.at(-1).kind, 'unmarked');
+  assert.equal(s.steps.at(-1).at, 'lim');
+  assert.equal(search(buildTrie(WORDS), 'li').steps.at(-1).kind, 'unmarked');
 });

@@ -103,17 +103,17 @@ Each compartment's `index.html` sets `<html data-site="...">`, which namespaces 
 
 ## Notation
 
-- Trees follow Goodrich & Tamassia: z is the first unbalanced node, y its taller child, x y's taller child;
+- Trees follow the CSE 2407 conventions: z is the first unbalanced node, y its taller child, x y's taller child;
   a, b, c are x, y, z in inorder; T1 to T4 are the subtrees left to right.
-- The master theorem follows Proposition 13.1.22: T(n) = aT(n/b) + f(n), a ≥ 1, b > 1, with cases on
+- The master theorem in the form CSE 2407 uses: T(n) = aT(n/b) + f(n), a ≥ 1, b > 1, with cases on
   n^(log_b a) − ε, n^(log_b a) log^k n (k ≥ 0), and n^(log_b a) + ε with the regularity condition a f(n/b) ≤ c f(n).
-- Heaps follow Goodrich & Tamassia: a min-heap with the root at array index 0 (children 2i + 1 and 2i + 2,
+- Heaps: a min-heap with the root at array index 0 (children 2i + 1 and 2i + 2,
   parent ⌊(i − 1)/2⌋), the last node at index n − 1, up-heap after insert and down-heap after removeMin.
-- Dijkstra follows Goodrich & Tamassia's version: every vertex starts in an adaptable priority queue, removeMin
+- Dijkstra: every vertex starts in an adaptable priority queue, removeMin
   adds a vertex to the cloud, its outgoing edges to vertices still in the queue are relaxed with replaceKey.
-  The book's label D[v] is written dist[v] (the vertices are named A to F). Ties in removeMin go to the
+  The distance label is written dist[v] (the vertices are named A to F). Ties in removeMin go to the
   earlier name.
-- Huffman coding follows Goodrich & Tamassia: removeMin twice (T1, then T2), and the new tree has T1 as its left
+- Huffman coding: removeMin twice (T1, then T2), and the new tree has T1 as its left
   subtree (bit 0) and T2 as its right (bit 1). Ties go to the tree created first: leaves in the order given,
   merged trees in the order they are made.
 - Dominance follows Cooper & Torczon (Engineering a Compiler), with their example CFG B0 to B8: every block
