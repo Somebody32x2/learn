@@ -5,6 +5,14 @@
  */
 export const topics = [
   {
+    href: 'analysis/',
+    title: 'Analysis & recursion',
+    blurb: 'Shifting entries in arrays, the seven functions, big-Oh with real c and n\u2080, counting primitive operations, justification techniques, and recursion traced call by call.',
+    chapters: ['Arrays and shifting', 'The seven functions', 'Big-Oh, Omega, Theta', 'Counting operations', 'Justification techniques', 'Recursion'],
+    storage: 'analysis',
+    art: '<svg viewBox="0 0 120 80"><path d="M14 10v60h96" /><path d="M18 66c30-2 58-18 86-54" /><path d="M18 66h86" stroke-dasharray="3 4" /><circle cx="70" cy="40" r="5" fill="var(--yellow-bg)" /></svg>',
+  },
+  {
     href: 'trees/',
     title: 'Trees & AVL rotations',
     blurb: 'Binary search trees, balance, single and double rotations, restructure(x), AVL insertion and deletion, and their running times.',

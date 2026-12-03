@@ -7,6 +7,7 @@ Part of [the lessons hub](../README.md): this folder is served at `<hub>/dsa/`.
 
 | Compartment | Path | What it covers |
 |---|---|---|
+| Analysis & recursion | [`analysis/`](analysis/) | Sorted arrays and shifting costs, the seven functions and their growth, big-Oh/Omega/Theta with c and n₀ on a figure, counting primitive operations, justification techniques (counterexample, contrapositive, contradiction, induction, loop invariants), recursion traces and designing recursive algorithms |
 | Trees & AVL rotations | [`trees/`](trees/) | BSTs, height and balance, rotations, trinode restructure(x), AVL insertion and deletion, running times (O(1) rotations and restructures, O(log n) search, insert, delete), drills, playground |
 | The master theorem | [`master/`](master/) | Divide-and-conquer recurrences, recursion trees, the three cases, memorization drills, generated practice with guided walkthroughs, a step-by-step solver |
 | Heaps | [`heaps/`](heaps/) | Heap order, complete binary trees stored in arrays (0-based index arithmetic), insert with up-heap, removeMin with down-heap, O(log n) running times, a sandbox |
@@ -35,7 +36,7 @@ their own quieter section below the topics (`extras` in `shared/topics.js`), not
 No build step, no dependencies. ES modules need to be served over HTTP. From the repository root:
 
 ```sh
-npm start        # http://localhost:5173/dsa/ (compartments at /dsa/trees/, /dsa/master/, /dsa/heaps/, /dsa/dijkstra/, /dsa/huffman/, /dsa/dominance/, /dsa/extra/)
+npm start        # http://localhost:5173/dsa/ (compartments at /dsa/analysis/, /dsa/trees/, /dsa/master/, /dsa/heaps/, /dsa/dijkstra/, /dsa/huffman/, /dsa/dominance/, /dsa/extra/)
 npm test         # model tests for every subject (node:test, Node 22+)
 ```
 
