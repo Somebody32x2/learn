@@ -41,7 +41,7 @@ const quiz = [
     type: 'mcq',
     id: 'bst.sorted',
     prompt: 'Which traversal of a binary search tree lists its keys in sorted order?',
-    choices: ['Preorder', 'Inorder', 'Postorder', 'Level order'],
+    choices: ['Preorder', 'Inorder', 'Postorder', 'Breadth-first'],
     answer: 1,
     explain: 'Inorder visits the left subtree (all smaller keys), then the node, then the right subtree (all larger keys).',
   },
