@@ -927,7 +927,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; color: var(--ink-stron
 .tt-attach-tray[hidden], .tt-attach-error[hidden], .tt-attach[hidden] { display: none !important; }
 .tt-thumbs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .tt-thumb { position: relative; width: 64px; height: 64px; display: grid; place-items: center; border-radius: var(--radius-sm); overflow: hidden; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); }
-.tt-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tt-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .tt-thumb.is-loading img, .tt-thumb:not(.is-loading) > .ix-spinner { display: none; }
 .tt-thumb-remove { position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / 0.62); color: #fff; cursor: pointer; }
 .tt-thumb-remove .ix-icon { width: 14px; height: 14px; stroke-width: 2.2; }
@@ -937,8 +937,9 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; color: var(--ink-stron
 .ix-dictate .tt-attach { min-height: 40px; }
 .is-drop { outline: 2px dashed var(--accent); outline-offset: 3px; border-radius: var(--radius-sm); }
 .tt-images { display: flex; flex-wrap: wrap; gap: 6px; }
-.tt-images > * { width: 96px; height: 96px; border-radius: var(--radius-sm); object-fit: cover; background: var(--line); }
-.tt-image-blank { display: grid; place-items: center; font-size: 0.75rem; color: var(--muted); }
+/* a sent image keeps its shape (a wide screenshot of work stays readable), at most 240 px wide */
+.tt-images > * { height: 96px; width: auto; max-width: min(240px, 100%); border-radius: var(--radius-sm); object-fit: contain; background: var(--line); }
+.tt-image-blank { width: 96px; display: grid; place-items: center; font-size: 0.75rem; color: var(--muted); }
 @media (pointer: coarse) {
   .tt-thumb { width: 72px; height: 72px; }
   .tt-thumb-remove { width: 32px; height: 32px; top: 2px; right: 2px; }

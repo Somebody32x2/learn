@@ -334,7 +334,8 @@ card until removed (memory only, not stored). Sent images show as thumbnails und
 
 Links (`src/tutor/links.js`): tutor replies render Markdown links (`md(text, { link: tutorLink })`). The tutor
 links a slide as `lecture:<course>/<lecture>[/<beat>[/<step>]]`, which opens it (a hash change when it is this
-course, else the sibling course's page); `http(s)` links open in a new tab; anything else shows as plain text.
+course, else the sibling course's page; a slide without a step at step 1, drawn); `http(s)` links open in a new
+tab; anything else shows as plain text.
 
 ## Player and routes
 
