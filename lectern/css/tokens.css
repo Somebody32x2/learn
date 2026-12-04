@@ -207,6 +207,12 @@
   background: var(--lx-ink-bg);
 }
 
+/* Code shows the characters as typed: no ligatures (`->` stays two glyphs, `<=` is not ⩽) */
+.lx-code, .lx-icode, .ix-md code {
+  font-variant-ligatures: none;
+  font-feature-settings: "calt" 0, "liga" 0;
+}
+
 /* Override KaTeX \texttt / \mathtt to use the code font too */
 .lx-stage .katex .mathrm, .lx-stage .katex .mathtt,
 .lx-stage .katex .texttt { font-family: var(--code) !important; }

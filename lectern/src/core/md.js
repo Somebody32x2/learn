@@ -11,7 +11,8 @@
  * Everything is HTML-escaped first; the only markup produced is: <p>, <ul>/<ol>/<li>, <h4>, <strong>, <em>,
  * <code>, <br> (two trailing spaces or a backslash at line end), <a> (with `link`), and KaTeX output for $inline$,
  * $$display$$, \( … \) and \[ … \]. `\$` is a literal dollar sign. Code spans are taken before math, so `$x` inside
- * them is shown as typed.
+ * them is shown as typed. Narration's spoken-words suffix is dropped: `` `code`{words} `` and `$tex${words}` show
+ * only the code / the math. A fenced block (```lang … ```) always stands as its own block, never inside a <p>.
  */
 import { katexHtml } from './mobject.js';
 import { escapeHtml } from './dom.js';
@@ -29,19 +30,22 @@ export function md(text, { inline = false, link = null } = {}) {
   const hold = (html) => `${OPEN}${held.push(html) - 1}${CLOSE}`;
   const restore = (html) => html.replace(new RegExp(`${OPEN}(\\d+)${CLOSE}`, 'g'), (_, i) => held[Number(i)]);
 
-  src = src.replace(/\\\$/g, () => hold('$'));
-  // Fenced code blocks: ```lang\n...\n``` → highlighted <pre><code>
-  src = src.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
-    const hl = lang ? highlightLine : null;
-    const lines = code.replace(/\n$/, '').split('\n');
-    const inner = lines.map((l) => `<span class="lx-code-line">${lang ? highlightLine(l, lang) : escapeHtml(l)}</span>`).join('');
-    return hold(`<pre class="lx-code lx-md-fence"><code>${inner}</code></pre>`);
+  // Fenced code blocks: ```lang\n...\n``` → highlighted <pre>, set apart as its own block (a <pre> inside a <p>
+  // makes the browser close the <p> early and leave an empty one behind). No inner <code>: prompt styles
+  // (`.ix-md code`) give inline code a border and padding, which would draw empty boxes above and below the lines.
+  const blockHeld = new Set();
+  src = src.replace(/```([\w+#.-]*)[ \t]*\n([\s\S]*?)\n?[ \t]*```/g, (_, lang, code) => {
+    const inner = code.split('\n').map((l) => `<span class="lx-code-line">${lang ? highlightLine(l, lang) : escapeHtml(l)}</span>`).join('');
+    const token = hold(`<pre class="lx-code lx-md-fence">${inner}</pre>`);
+    blockHeld.add(token);
+    return `\n\n${token}\n\n`;
   });
-  src = src.replace(/`([^`\n]+)`/g, (_, code) => hold(`<code class="lx-icode">${escapeHtml(code)}</code>`));
+  src = src.replace(/`([^`\n]+)`(?:\{[^}\n]*\})?/g, (_, code) => hold(`<code class="lx-icode">${escapeHtml(code)}</code>`));
+  src = src.replace(/\\\$/g, () => hold('$'));
   src = src.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => hold(`<span class="md-display">${katexHtml(tex.trim(), { display: true })}</span>`));
   src = src.replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => hold(`<span class="md-display">${katexHtml(tex.trim(), { display: true })}</span>`));
   src = src.replace(/\\\(([\s\S]+?)\\\)/g, (_, tex) => hold(katexHtml(tex.trim(), { display: false })));
-  src = src.replace(/\$([^$\n]+?)\$/g, (_, tex) => hold(katexHtml(tex.trim(), { display: false })));
+  src = src.replace(/\$([^$\n]+?)\$(?:\{[^}\n]*\})?/g, (_, tex) => hold(katexHtml(tex.trim(), { display: false })));
   if (link) {
     // after math and code, so a label may hold both; the label keeps its bold / italics
     src = src.replace(/\[([^[\]\n]+)\]\(([^()\s]+)\)/g, (_, label, href) => {
@@ -53,7 +57,7 @@ export function md(text, { inline = false, link = null } = {}) {
     });
   }
 
-  return restore(inline ? inlineMd(src.replace(/\s*\n\s*/g, ' ')) : blocks(src));
+  return restore(inline ? inlineMd(src.trim().replace(/\s*\n\s*/g, ' ')) : blocks(src, blockHeld));
 }
 
 function inlineMd(s) {
@@ -80,9 +84,13 @@ function lineBreaks(lines) {
     .replace(/<br> /g, '<br>');
 }
 
-function blocks(src) {
+function blocks(src, blockHeld) {
   const out = [];
   for (const block of src.split(/\n\s*\n/)) {
+    if (blockHeld.has(block.trim())) {
+      out.push(block.trim());
+      continue;
+    }
     const lines = block.split('\n').filter((l) => l.trim() !== '');
     let i = 0;
     while (i < lines.length) {

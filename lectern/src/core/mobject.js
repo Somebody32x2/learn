@@ -337,19 +337,23 @@ export class Tex extends Mob {
   }
 }
 
-/** Text with inline $…$ math. */
+/** Text with inline $…$ math. An explicit `\n` breaks the line (with or without `width`). */
 export class Text extends Mob {
   constructor(stage, str, { size = 34, color, weight, font = 'sans', width, align = 'center', italic = false, ...opts } = {}) {
     const node = el('div', {
       class: ['lx-text', `lx-${font}`],
-      style: { fontSize: `${size}px`, color, fontWeight: weight, width: width ? `${width}px` : undefined, textAlign: align, fontStyle: italic ? 'italic' : undefined, whiteSpace: width ? 'normal' : 'nowrap' },
+      style: { fontSize: `${size}px`, color, fontWeight: weight, width: width ? `${width}px` : undefined, textAlign: align, fontStyle: italic ? 'italic' : undefined },
     });
     super(stage, node, opts);
+    this.wraps = !!width;
     this.setText(str);
   }
 
   setText(str) {
     this.str = str;
+    const breaks = String(str).includes('\n');
+    // no width: one line unless the string asks for breaks; width: wrap, keeping explicit breaks
+    this.node.style.whiteSpace = this.wraps ? (breaks ? 'pre-line' : 'normal') : breaks ? 'pre' : 'nowrap';
     this.node.innerHTML = inlineMath(str);
     return this;
   }

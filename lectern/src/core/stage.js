@@ -43,6 +43,7 @@ export const FILL = {
   teal: 'var(--lx-teal-bg)',
   orange: 'var(--lx-orange-bg)',
   ink: 'var(--lx-ink-bg)',
+  muted: 'var(--lx-ink-bg)',
 };
 
 export class Stage {

@@ -238,3 +238,17 @@ test('md: fenced code block without lang renders plain', () => {
   assert.ok(html.includes('lx-md-fence'), 'should still get the fence class');
   assert.ok(!html.includes('hl-kw'), 'no highlighting without a language');
 });
+
+test('md: a fence inside a paragraph stands alone, with no <p> around it and no inline <code> wrapper', () => {
+  const html = md('How many?\n```c\nfork();\n```\nAnd leaves?');
+  assert.equal(html, '<p>How many?</p><pre class="lx-code lx-md-fence"><span class="lx-code-line">' + highlightLine('fork();', 'c') + '</span></pre><p>And leaves?</p>');
+  assert.equal(md('```\na $x\\$ y\n```'), '<pre class="lx-code lx-md-fence"><span class="lx-code-line">a $x\\$ y</span></pre>');
+});
+
+test('md: narration spoken words after code or math are dropped', () => {
+  assert.equal(md('Use `kill`{kill} now'), '<p>Use <code class="lx-icode">kill</code> now</p>');
+  assert.equal(md('send `SIGKILL`{sig kill}', { inline: true }), 'send <code class="lx-icode">SIGKILL</code>');
+  assert.ok(!md('$D_0${D-zero} wins').includes('D-zero'));
+  assert.equal(md('a set {1, 2}', { inline: true }), 'a set {1, 2}');
+  assert.equal(md('`\\$HOME`', { inline: true }), '<code class="lx-icode">\\$HOME</code>');
+});
