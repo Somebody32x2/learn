@@ -25,7 +25,7 @@ function sandbox() {
   let ops = [];
   const host = h('div');
   const msg = h('div', { class: 'lab-msg', 'aria-live': 'polite' });
-  const log = h('p', { class: 'lab-msg' });
+  const log = h('p', { class: 'muted' });
   const field = (label, placeholder) =>
     h('input', { class: 'key-input', type: 'text', inputmode: 'numeric', placeholder, 'aria-label': label, onkeydown: (e) => e.key === 'Enter' && add('union') });
   const inA = field('First element', 'p, e.g. 4');

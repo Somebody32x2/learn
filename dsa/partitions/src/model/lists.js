@@ -97,6 +97,8 @@ export function listFrame({ lists, leader }, { array = true, roles = {}, tags = 
   if (array) {
     const y = -ARRAY_GAP;
     items.push({ id: 'lhead', x: x0 + (n - 1) * SLOT + 56, y, shape: 'label', text: 'leader', cls: 'index', pick: false });
+    // Keep the badge (top left of the stage) clear of the array at any width: invisible headroom above it.
+    items.push({ id: 'headroom', x: x0, y: y - 48, shape: 'label', text: '', pick: false });
     for (let x = 0; x < n; x++) {
       items.push({ id: `l${x}`, x: x0 + x * SLOT, y, shape: 'rect', w: 40, h: 32, text: String(leader[x]), pick: false });
       items.push({ id: `i${x}`, x: x0 + x * SLOT, y: y + 29, shape: 'label', text: String(x), cls: 'index', pick: false });
