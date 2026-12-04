@@ -5,11 +5,12 @@
  *
  * Public mode: a textarea ('Explain it in your own words', saved as typed), then 'Compare' reveals beat.points
  * as a checklist the learner ticks (self-check). Ticking every point, or 'Done comparing', passes it.
- * Private mode (ctx.bridge): the learner writes the explanation in the same textarea and 'Explain it to the tutor'
- * sends it (bridge.conversation, kind 'explain'). The conversation then runs inside the card (tutor/thread.js):
- * their explanation, the tutor's replies streaming in, a reply box for its follow-up questions, Stop, errors with
- * Try again. The tutor panel is never opened. A reply with the pass marker passes it: the thread closes its reply
- * box and a drawn check confirms it inline. ready resolves only on a pass, or when the learner picks
+ * Private mode (ctx.bridge): the learner writes the explanation in the same textarea, or says it (Speak: dictation
+ * through the tutor, when its voice is set up), and 'Explain it to the tutor' sends it (bridge.conversation, kind
+ * 'explain'). The conversation then runs inside the card (tutor/thread.js): their explanation, the tutor's replies
+ * streaming in (read aloud with 'Read replies aloud' on), a reply box with a mic for its follow-up questions, Stop,
+ * errors with Try again. The tutor panel is never opened. A reply with the pass marker passes it: the thread closes
+ * its reply box and a drawn check confirms it inline. ready resolves only on a pass, or when the learner picks
  * 'I can't talk now — remind me later' (the checkpoint stays open and is listed in the bank).
  *
  * Restoring: with a stored mark the thread shows the stored log at once and resumes watching (never resends);
@@ -22,6 +23,7 @@
 import { el, svg, reducedMotion } from '../core/dom.js';
 import { md } from '../core/md.js';
 import { tutorThread } from '../tutor/thread.js';
+import { micButton, insertText } from '../tutor/voice.js';
 import { makeCard, button, deferred, ids, revealIn, icon } from './common.js';
 
 /** Shortens a reply without cutting through $math$. */
@@ -51,6 +53,7 @@ export function renderExplain(beat, ctx) {
   const ready = deferred();
   let saved = ctx.store.get(cpKey) ?? {};
   let thread = null;
+  let stopMic = null;
   let destroyed = false;
   let passedShown = false;
 
@@ -180,6 +183,17 @@ export function renderExplain(beat, ctx) {
     });
     const label = el('label', { class: 'ix-label', for: id, text: 'Explain it in your own words' });
     const startBtn = button('Explain it to the tutor', { variant: 'primary', icon: 'chat', onclick: () => start() });
+    let spoken = false; // the explanation was (partly) dictated
+    const mic = bridge.voice
+      ? micButton(bridge.voice, {
+        label: 'Speak',
+        onText: (text) => {
+          insertText(area, text);
+          spoken = true;
+        },
+      })
+      : null;
+    const dictate = mic ? el('div', { class: 'ix-dictate' }, mic.node) : null;
     const marked = saved.thread && saved.since !== null && saved.since !== undefined;
     const passed = saved.status === 'passed';
 
@@ -198,7 +212,8 @@ export function renderExplain(beat, ctx) {
       },
       onView,
     });
-    card.body.append(label, area, thread.node, passBox);
+    card.body.append(label, area, dictate, mic?.strip, thread.node, passBox);
+    stopMic = () => mic?.destroy();
     card.actions.append(...[startBtn, laterButton()].filter(Boolean));
 
     /** Writing (no conversation yet) or talking (the explanation became the first message of the thread). */
@@ -206,6 +221,8 @@ export function renderExplain(beat, ctx) {
       label.hidden = !on;
       area.hidden = !on;
       startBtn.hidden = !on;
+      if (dictate) dictate.hidden = !on;
+      if (!on) mic?.cancel();
     };
 
     function onView(v) {
@@ -245,7 +262,7 @@ export function renderExplain(beat, ctx) {
       card.feedback.clear();
       writing(false);
       thread.setLead(area.value);
-      thread.start();
+      thread.start({ spoken });
       card.setStatus('Talking', 'info');
     }
 
@@ -272,6 +289,7 @@ export function renderExplain(beat, ctx) {
     destroy() {
       destroyed = true;
       thread?.destroy();
+      stopMic?.();
       card.destroy();
     },
   };

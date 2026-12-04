@@ -13,8 +13,12 @@
  * bank, ready resolves) · New numbers (when beat.generate exists: a variant from rng(seed), seed stored).
  * With ctx.bridge (private tutor): Have the tutor grade it (the main path for proofs) and Help me through it. Both
  * run inline as a conversation in the card (tutor/thread.js, above the buttons; the tutor panel never opens):
- * grading shows the verdict as a chip on the tutor's feedback and then takes follow-up questions ('Ask about this
- * feedback…'); help is a guided conversation, one step per tutor reply, the learner answering in the card.
+ * grading shows each reply's verdict as a chip and then takes follow-up questions ('Ask about this feedback…'); the
+ * tutor re-grades as the learner explains or fixes the answer, and the newest verdict counts (a 'correct' one
+ * solves the problem); help is a guided conversation, one step per tutor reply, the learner answering in the card.
+ * The tutor sees the hints already shown. With the tutor's voice set up, the answer boxes take dictation (Speak).
+ * Photos of the work (pasted, dropped on the proof or work box, or added with 'Add a photo'; a phone offers its
+ * camera) go with every grading and help request while they are attached; they are not stored (a reload drops them).
  *
  * Store: `wo:<lecture>/<beat>` { status: 'open'|'solved'|'banked'|'revealed', answer, work, hintsShown, verdict,
  * feedback, verdictFor, seed, rubric: [bool], tries, chat: { kind: 'grade'|'help', thread, since, turns, log },
@@ -31,13 +35,15 @@
  *
  * Tutor conversations: one per card at a time (a new grading or help request replaces the shown one). `chat` is
  * stored as soon as the message is in the chat (even after leaving), so a reload resumes the same conversation and
- * never resends; a verdict is applied once per grading request (`verdictFor` = its `since`).
+ * never resends; each verdict is applied once (`verdictFor` = the id of the tutor reply that gave it).
  */
 import { check } from '../core/answer.js';
 import { el, nextId, reducedMotion } from '../core/dom.js';
 import { md } from '../core/md.js';
 import { rng } from '../core/hash.js';
 import { tutorThread } from '../tutor/thread.js';
+import { micButton, insertText } from '../tutor/voice.js';
+import { imageAttach } from '../tutor/attach.js';
 import { makeCard, button, setLabel, hintView, solutionView, answerInput, emptyValue, responseText, answerMd, deferred, ids, revealIn } from './common.js';
 
 const VERDICT = {
@@ -98,12 +104,32 @@ export function renderWorkout(beat, ctx) {
     // ---- answer ----
     let input = null;
     let proofArea = null;
+    let spokenInput = false; // something was dictated into the answer or the work: the tutor reads it as speech
+    // photos of the work (private mode): one tray per card, under the proof or the work box
+    const attach = imageAttach(bridge, { label: 'Add a photo' });
+    if (attach) cleanups.push(() => attach.destroy());
+    /** 'Speak' (dictation, with speech input) and 'Add a photo' under a text box, with their rows. */
+    const tools = (area) => {
+      const mic = bridge?.voice
+        ? micButton(bridge.voice, {
+          label: 'Speak',
+          onText: (text) => {
+            insertText(area, text);
+            spokenInput = true;
+          },
+        })
+        : null;
+      if (mic) cleanups.push(() => mic.destroy());
+      attach?.listen(area);
+      if (!mic && !attach) return [];
+      return [el('div', { class: 'ix-dictate' }, mic?.node, attach?.button), mic?.strip, attach?.tray];
+    };
     if (proof) {
       const id = nextId('ix-proof');
       proofArea = el('textarea', { class: ['ix-in', 'ix-area', 'ix-proof', noun !== 'proof' && 'is-written'], id, rows: 10, placeholder: noun === 'proof' ? 'Write your proof. Use $…$ for math, e.g. $n = 2k + 1$.' : `Write your ${noun}. Use $…$ for math.`, spellcheck: 'true' });
       proofArea.value = typeof saved.answer === 'string' ? saved.answer : '';
       const preview = livePreview(proofArea, 'Preview');
-      card.body.append(el('label', { class: 'ix-label', for: id, text: `Your ${noun}` }), proofArea, preview);
+      card.body.append(el('label', { class: 'ix-label', for: id, text: `Your ${noun}` }), proofArea, ...tools(proofArea), preview);
       proofArea.addEventListener('input', () => draft({ answer: proofArea.value }));
     } else {
       input = answerInput(spec, {
@@ -126,7 +152,7 @@ export function renderWorkout(beat, ctx) {
       workArea = el('textarea', { class: 'ix-in ix-area ix-work', id, rows: 4, placeholder: 'Row operations, steps, reasoning… $…$ for math.' });
       workArea.value = saved.work ?? '';
       const preview = livePreview(workArea, 'Preview');
-      const workBox = el('div', { class: 'ix-workbox', hidden: !saved.work }, el('label', { class: 'ix-label', for: id, text: 'Your work' }), workArea, preview);
+      const workBox = el('div', { class: 'ix-workbox', hidden: !saved.work }, el('label', { class: 'ix-label', for: id, text: 'Your work' }), workArea, ...tools(workArea), preview);
       const toggle = button(saved.work ? 'Hide your work' : 'Show your work', {
         variant: 'quiet',
         class: 'ix-worktoggle',
@@ -285,16 +311,19 @@ export function renderWorkout(beat, ctx) {
       return { value, empty, text: empty ? '' : proof ? value : responseText(spec, value, p.choices ?? []) };
     };
     const about = () => ({ course: I.course, lecture: I.lecture, beat: I.beat, title: p.title ?? '', prompt: p.prompt ?? '', source: I.source });
+    /** The hints the learner has seen: the tutor treats them as part of the problem. */
+    const hintsSeen = () => (p.hints ?? (p.hint ? [p.hint] : [])).slice(0, saved.hintsShown ?? 0);
     const CONTEXT = {
       grade: () => ({
         ...about(),
         answer: attempt().text,
         work: workArea ? workArea.value : '',
+        hints: hintsSeen(),
         reference: { answer: proof ? '' : answerMd(spec, p.choices ?? []), solution: [p.solution].flat().filter(Boolean), rubric: [p.rubric].flat().filter(Boolean) },
       }),
       help: () => {
         const { text } = attempt();
-        return { ...about(), work: [workArea?.value, text && `My answer so far: ${text}`].filter(Boolean).join('\n\n') };
+        return { ...about(), hints: hintsSeen(), work: [workArea?.value, text && `My answer so far: ${text}`].filter(Boolean).join('\n\n') };
       },
     };
     const HEAD = { grade: 'The tutor\u2019s feedback', help: 'Working through it with the tutor' };
@@ -309,7 +338,8 @@ export function renderWorkout(beat, ctx) {
         context: CONTEXT[kind],
         saved: stored,
         lead: kind === 'help' ? 'Help me through this one.' : null,
-        badge: kind === 'grade' ? (v) => VERDICT[v?.verdict ?? saved.verdict] ?? null : null,
+        // every reply's own verdict; a log stored before verdicts were per reply has the saved one on its first
+        badge: kind === 'grade' ? (v, m, i) => VERDICT[m.verdict ?? (i === 0 && m.verdict === undefined ? saved.verdict : null)] ?? null : null,
         placeholder: kind === 'grade' ? 'Ask about this feedback…' : 'Your answer to the tutor…',
         // stored even after leaving the page (a reload resumes it), unless a newer conversation replaced it
         onSave: (patch) => gen === chatGen && put({ chat: { ...(ctx.store.get(woKey)?.chat ?? {}), ...patch, kind } }),
@@ -336,25 +366,31 @@ export function renderWorkout(beat, ctx) {
     function onChatView(kind, v) {
       if (kind !== 'grade') return;
       setGrading(['sending', 'waiting', 'writing', 'busy'].includes(v.status));
-      if (!v.verdict || saved.verdictFor === v.since || !VERDICT[v.verdict]) return;
+      // the newest verdict, once: the first reply's, then each re-grade in a follow-up (verdictFor = its reply id)
+      if (!v.verdict || !VERDICT[v.verdict] || saved.verdictFor === v.verdictAt) return;
       const live = performance.now() - builtAt > 600;
-      put({ verdict: v.verdict, feedback: v.feedback ?? '', verdictFor: v.since });
+      put({ verdict: v.verdict, feedback: v.feedback ?? '', verdictFor: v.verdictAt });
       if (v.verdict === 'correct' && saved.status !== 'solved') solved(live, '**The tutor marked it correct.**');
       else if (v.verdict !== 'correct' && saved.status !== 'solved') ctx.store.mark(I.id, false);
     }
 
-    function startChat(kind) {
+    async function startChat(kind) {
       chatGen++;
+      const gen = chatGen;
       put({ chat: null, ...(kind === 'grade' ? { verdict: null, feedback: null, verdictFor: null } : {}) });
       const thread = openChat(kind);
-      thread.start();
       requestAnimationFrame(() => reveal_(tutorSlot));
+      // the photos stay attached: a second grading (after a fix) sees them too
+      const images = attach ? await attach.peek() : [];
+      if (gen !== chatGen || chat?.thread !== thread) return; // replaced or closed meanwhile
+      thread.start({ spoken: spokenInput, images });
     }
 
     function grade() {
       const { value, empty } = attempt();
-      if (empty) {
-        card.feedback.show('info', proof ? `Write your ${noun} first.` : 'Enter your answer first.', { animate: false });
+      // a proof may be all in a photo
+      if (empty && !(proof && attach?.count)) {
+        card.feedback.show('info', proof ? `Write your ${noun} first, or add a photo of it.` : 'Enter your answer first.', { animate: false });
         return;
       }
       card.feedback.clear();
@@ -376,7 +412,7 @@ export function renderWorkout(beat, ctx) {
     // ---- restore ----
     showHints(saved.hintsShown ?? 0, false);
     if (bridge && saved.chat?.thread) openChat(saved.chat.kind === 'help' ? 'help' : 'grade', saved.chat);
-    else if (bridge && saved.verdict) openChat('grade', { log: [{ role: 'tutor', text: saved.feedback ?? '' }] });
+    else if (bridge && saved.verdict) openChat('grade', { log: [{ role: 'tutor', text: saved.feedback ?? '', verdict: saved.verdict }] });
     if (saved.status === 'solved') {
       lock();
       if (input) input.mark({ ok: true });

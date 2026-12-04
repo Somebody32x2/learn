@@ -23,7 +23,7 @@
  * row entries `r<key>` with caption `rhead`, structure cells `s<...>`.
  * Edge types: tree, back, forward, cross. Tree edges are green; other explored edges are dashed and labeled.
  */
-import { run as ufRun, rootOf } from './union-find.js';
+import { run as ufRun, rootOf } from '../../../partitions/src/model/union-find.js';
 import { graphFrame as keyFrame } from '../../../dijkstra/src/model/dijkstra.js';
 
 const INF = Infinity;
@@ -502,7 +502,7 @@ export const sortedEdges = (graph) => [...graph.edges].sort((x, y) => x[2] - y[2
 
 /**
  * Kruskal: take edges from lightest to heaviest; keep an edge when its ends are in different clusters
- * (find), then merge the clusters (union by size with path compression, the union-find model of extra/).
+ * (find), then merge the clusters (union by size with path compression, the union-find model of partitions/).
  * Stops once n - 1 edges are kept. Steps: init | accept { edge, ra, rb } | reject { edge, root } | done.
  * Every step carries tree (kept edges), rejected, leader { id: id of its cluster's root }, uf { parent, size }.
  */

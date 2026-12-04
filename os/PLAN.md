@@ -1296,3 +1296,63 @@ rendered in JetBrains Mono. Used for strace demos, /proc/self/maps, perf stat ou
 | 22 | interrupts | Interrupts and interrupt handlers | 11 | 15 |
 | 23 | bottom-halves | Bottom-half processing | 11 | 15 |
 | 24 | review-2 | Exam 2 review | 18 | 18 |
+
+---
+
+# Supplementary: Beyond CSE 4202
+
+The following lectures cover classic OS concepts from OSTEP and Silberschatz that the Linux-kernel-focused
+CSE 4202 schedule does not cover in depth. They are marked as supplementary on the course home page.
+
+**Gap analysis.** The existing 24 lectures follow the CSE 4202 syllabus faithfully (Linux kernel internals:
+syscalls, processes, scheduling with EEVDF, virtual memory with AArch64 page tables, VFS, synchronization,
+interrupts). Compared against OSTEP (Arpaci-Dusseau, v1.10) and a typical Silberschatz-based syllabus, the
+following topics were missing or only touched on:
+
+| Topic | OSTEP chapters | Why missing from 4202 |
+|---|---|---|
+| Classic scheduling policies (FIFO, SJF, RR, MLFQ) | 7–9 | 4202 teaches Linux's EEVDF directly |
+| Segmentation, base-and-bounds | 15–16 | 4202 jumps to paging (AArch64 has no segmentation) |
+| Page replacement (FIFO, OPT, LRU, clock) | 22 | 4202 covers Linux's page cache but not policy theory |
+| Swapping and thrashing | 21–23 | 4202 recommends OSTEP 21–22 as supplemental |
+| Classic sync problems (dining philosophers, etc.) | 31 | 4202 covers Linux locks/RCU, not textbook problems |
+| Deadlock theory (Banker's algorithm) | 32 | 4202 mentions lockdep but not formal deadlock theory |
+| HDD/SSD models, disk scheduling | 37, 44 | 4202 recommends OSTEP 38, 44 as supplemental |
+| FS implementation (inodes, FAT, FFS) | 40–41 | 4202 covers VFS layer, not on-disk structures |
+| Crash consistency, journaling, RAID | 38, 42–43 | 4202 recommends OSTEP 38, 42 as supplemental |
+
+**Not included:** distributed systems (NFS, AFS — OSTEP 48–50), security/protection (OSTEP 52–57), and
+virtualization/VMMs (OSTEP appendix) are omitted as they go beyond what most single-semester OS courses cover.
+
+## Unit 7 · Beyond 4202: CPU & memory concepts
+
+## 25. `classic-scheduling` — Classic scheduling policies (OSTEP 7 · 16 min)
+## 26. `mlfq` — MLFQ and lottery scheduling (OSTEP 8–9 · 15 min)
+## 27. `segmentation` — Segmentation and address translation (OSTEP 15–16 · 15 min)
+## 28. `page-replacement` — Page replacement policies (OSTEP 22 · 16 min)
+## 29. `swapping-thrashing` — Swapping and thrashing (OSTEP 21–23 · 14 min)
+
+## Unit 8 · Beyond 4202: concurrency & persistence
+
+## 30. `classic-sync` — Classic synchronization problems (OSTEP 31 · 15 min)
+## 31. `deadlock` — Deadlock (OSTEP 32 · 16 min)
+## 32. `storage-hw` — HDDs, SSDs, and disk scheduling (OSTEP 37, 44 · 15 min)
+## 33. `fs-impl` — File system implementation (OSTEP 40–41 · 16 min)
+## 34. `crash-consistency` — Crash consistency and journaling (OSTEP 38, 42–43 · 15 min)
+
+---
+
+## Sources
+
+- **CSE 4202: Operating Systems Organization** (https://classes.engineering.wustl.edu/cse422/). Spring 2027,
+  instructor James Orr. Materials originally developed by David Ferry (2016), revised and extended by Chris
+  Gill, Brian Kocoloski, James Orr, and Marion Sudvarg. Used: lecture schedule, topic order, per-lecture
+  LKD/LPI reading assignments, kernel version (6.12.1), and the Raspberry Pi / AArch64 platform.
+- **Linux Kernel Development**, Robert Love, 3rd ed., 2010 (Addison-Wesley). Referenced as LKD in Units 1–6.
+- **The Linux Programming Interface**, Michael Kerrisk, 2010 (No Starch Press). Referenced as LPI in Units 1–6.
+- **Operating Systems: Three Easy Pieces** (https://pages.cs.wisc.edu/~remzi/OSTEP/), Remzi H. Arpaci-Dusseau
+  and Andrea C. Arpaci-Dusseau, v1.10, 2023. Primary source for the supplementary units (scheduling policies,
+  deadlock, page replacement, file system internals). CSE 4202 also recommends OSTEP ch. 21–22, 38, 42, and 44.
+
+This is an independent study companion. It is not affiliated with or endorsed by Washington University in
+St. Louis or the CSE 4202 instructors.

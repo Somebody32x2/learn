@@ -1,7 +1,7 @@
 /**
  * The lab: calculators and explorers for every class. One page app on the lectern shell (top bar, page frame).
  *
- *   #/            every tool, grouped by class
+ *   #/            every tool, grouped by class (on the hub's graphite board)
  *   #/c/<course>  the same list scrolled to one class
  *   #/t/<id>      one tool (tools/index.js lists them; each module exports render(page) → cleanup?)
  */
@@ -27,53 +27,86 @@ function parse(hash) {
   return { kind: 'home' };
 }
 
+/** In-page jump to a class's group, keeping the route's hash (#/c/<course>) without a re-render. */
+function jumpTo(e, slug) {
+  const target = document.getElementById(`c-${slug}`);
+  if (!target) return;
+  e.preventDefault();
+  history.replaceState(history.state, '', `#/c/${slug}`);
+  document.querySelector('.lb-jump')?.removeAttribute('open');
+  target.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  const title = target.querySelector('h2');
+  title?.setAttribute('tabindex', '-1');
+  title?.focus({ preventScroll: true });
+}
+
+/** The catalog, on the hub's board: every tool grouped by class, each group in its class's chalk. */
 function renderHome(main, { course }) {
-  const page = el('article', { class: 'page lab-home' });
-  const hero = el(
-    'header',
-    { class: 'lx-hero' },
-    el('p', { class: 'eyebrow', text: 'Learn \u00b7 Lab' }),
-    el('h1', { text: 'Calculators & explorers' }),
-    el('p', {
-      class: 'lede',
-      html: inlineMath(
-        'Type your own function, surface, vector field, matrix or formula, or start from a preset, and see the answer worked out and drawn. Letters a calculator doesn\u2019t expect (like $a$ or $k$ in $a \\sin(kx)$) become sliders.',
-      ),
-    }),
-    el('div', { class: 'lx-badges' }, ...courses.filter((c) => tools.some((t) => t.course === c.slug)).map((c) => el('a', { class: 'lx-pill', href: `#/c/${c.slug}` }, el('span', { text: c.title }), el('span', { class: 'lx-badge-count', text: String(tools.filter((t) => t.course === c.slug).length) })))),
-  );
-  let n = 0;
-  const sections = courses
-    .filter((c) => tools.some((t) => t.course === c.slug))
-    .map((c) =>
+  const shown = courses.filter((c) => tools.some((t) => t.course === c.slug));
+  const toolsOf = (c) => tools.filter((t) => t.course === c.slug);
+  const code = (c) => c.course.split(' \u00b7 ')[0];
+  const indexLink = (c, cls) =>
+    el('li', {}, el('a', { href: `#/c/${c.slug}`, style: { '--class-chalk': c.color }, onclick: (e) => jumpTo(e, c.slug) }, el('span', { text: c.title }), el('span', { class: 'n', text: String(toolsOf(c).length) })));
+  const fold = el('details', { class: 'lb-jump' }, el('summary', { text: 'Jump to a class' }), el('ol', {}, ...shown.map((c) => indexLink(c))));
+  const sections = shown.map((c) =>
+    el(
+      'section',
+      { class: 'lb-unit', id: `c-${c.slug}`, style: { '--class-chalk': c.color }, 'aria-labelledby': `lab-c-${c.slug}` },
       el(
-        'section',
-        { class: 'lx-unit', id: `c-${c.slug}`, 'aria-labelledby': `lab-c-${c.slug}` },
-        el('div', { class: 'lx-unit-head' }, el('p', { class: 'eyebrow', text: c.course }), el('h2', { id: `lab-c-${c.slug}`, text: c.title })),
-        el(
-          'ol',
-          { class: 'lx-rows' },
-          ...tools
-            .filter((t) => t.course === c.slug)
-            .map((t) =>
-              el(
-                'li',
-                {},
-                el(
-                  'a',
-                  { class: 'lx-row', href: `#/t/${t.id}` },
-                  el('span', { class: 'lx-row-num', text: String(++n).padStart(2, '0') }),
-                  el('span', { class: 'lx-row-text' }, el('span', { class: 'lx-row-title', html: inlineMath(t.title) }), el('span', { class: 'lx-row-sub', html: inlineMath(t.blurb) })),
-                  el('span', { class: 'lx-row-meta', text: t.tags?.join(' \u00b7 ') ?? '' }),
-                  el('span', { class: 'lx-go', html: icon.arrow }),
-                ),
-              ),
+        'div',
+        { class: 'lb-unit-head' },
+        el('div', {}, el('p', { class: 'lb-code', text: code(c) }), el('h2', { id: `lab-c-${c.slug}`, text: c.title })),
+        c.href && el('a', { class: 'lb-course', href: c.href, html: `<span>Lectures</span>${icon.arrow}`, 'aria-label': `${c.title}: lectures` }),
+      ),
+      el(
+        'ul',
+        { class: 'lb-cards' },
+        ...toolsOf(c).map((t) =>
+          el(
+            'li',
+            {},
+            el(
+              'a',
+              { class: 'lb-card', href: `#/t/${t.id}` },
+              el('span', { class: 'lb-card-title', html: inlineMath(t.title) }),
+              el('span', { class: 'lb-card-sub', html: inlineMath(t.blurb) }),
+              t.tags?.length && el('span', { class: 'lb-card-tags', text: t.tags.join(' \u00b7 ') }),
             ),
+          ),
         ),
       ),
-    );
-  const foot = el('footer', { class: 'lx-foot' }, el('a', { href: '../', text: 'All subjects' }), ...courses.filter((c) => c.href).map((c) => el('a', { href: c.href, text: c.title })));
-  page.append(hero, ...sections, foot);
+    ),
+  );
+  const page = el(
+    'div',
+    { class: 'lb-page' },
+    el(
+      'header',
+      { class: 'lb-top lb-wrap' },
+      el('nav', { class: 'lb-crumbs', 'aria-label': 'Breadcrumb' }, el('a', { class: 'lb-brand', href: '../', text: 'Learn' }), el('span', { class: 'lb-crumb', 'aria-current': 'page', text: 'Lab' })),
+    ),
+    el(
+      'div',
+      { class: 'lb-wrap' },
+      el(
+        'header',
+        { class: 'lb-head' },
+        el('h1', { text: 'Calculators & explorers' }),
+        el('p', {
+          class: 'lb-blurb',
+          html: inlineMath('Type your own function, surface, field, matrix or formula, or start from a preset, and see the answer worked out and drawn. Letters a calculator doesn\u2019t expect (like $a$ or $k$ in $a \\sin(kx)$) become sliders.'),
+        }),
+        el('ul', { class: 'lb-facts' }, el('li', {}, el('b', { text: String(tools.length) }), ' tools'), el('li', {}, el('b', { text: String(shown.length) }), ' classes')),
+      ),
+      el(
+        'div',
+        { class: 'lb-toc' },
+        el('nav', { class: 'lb-index', 'aria-label': 'Classes' }, el('p', { class: 'lb-index-head', text: 'Classes' }), el('ol', {}, ...shown.map((c) => indexLink(c)))),
+        el('div', { class: 'lb-units' }, fold, ...sections),
+      ),
+      el('footer', { class: 'lb-foot' }, el('a', { href: '../', text: 'All classes' }), ...shown.filter((c) => c.href).map((c) => el('a', { href: c.href, text: c.title }))),
+    ),
+  );
   main.append(page);
   if (course) requestAnimationFrame(() => document.getElementById(`c-${course}`)?.scrollIntoView({ block: 'start' }));
   return { destroy: () => page.remove() };
@@ -108,6 +141,9 @@ export async function boot() {
     current = null;
     main.replaceChildren();
     window.scrollTo(0, 0);
+    // The catalog sits on the hub's board with its own top bar; tool pages keep the lectern shell.
+    document.documentElement.classList.toggle('lab-board', r.kind !== 'tool');
+    top.hidden = r.kind !== 'tool';
     if (r.kind === 'tool') {
       const tool = tools.find((t) => t.id === r.id);
       if (!tool) {

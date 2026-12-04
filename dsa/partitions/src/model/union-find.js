@@ -1,6 +1,6 @@
 /**
  * Union-find (disjoint sets): model and frame builders (no DOM). Every figure and quiz answer in the
- * union-find chapter comes from here.
+ * tree chapters of partitions/ comes from here, and graphs/ runs Kruskal's clusters on it.
  *
  * Elements are 0..n-1. The structure is a forest stored in one array: parent[x] is x's parent, and a root
  * points to itself (parent[r] = r); the root names the set. size[r] is the number of elements in r's tree
@@ -14,6 +14,8 @@
  *   depth(parent, x)              pointer hops from x to its root
  *   heights(parent)               { root: height of its tree }
  *   logStar(n)                    how many times log2 must be applied to n to reach 1 or less
+ *   subtreeSizes(parent)          how many elements each node's subtree holds now
+ *   staleSizes({ parent, size })  non-roots whose stored size no longer matches their subtree (compression)
  *   forestFrame(state, opts)      one frame: the forest (child -> parent arrows), the parent array below
  *   runFrames(n, ops, opts)       one frame per step of run(n, ops, opts)
  *   heroFrames()                  a short looping showcase (union by size with path compression)
@@ -90,6 +92,22 @@ export function logStar(n) {
     k++;
   }
   return k;
+}
+
+export function subtreeSizes(parent) {
+  const count = Array(parent.length).fill(0);
+  parent.forEach((_, x) => {
+    for (let v = x; ; v = parent[v]) {
+      count[v]++;
+      if (parent[v] === v) break;
+    }
+  });
+  return count;
+}
+
+export function staleSizes({ parent, size }) {
+  const now = subtreeSizes(parent);
+  return parent.map((_, x) => x).filter((x) => parent[x] !== x && size[x] !== now[x]);
 }
 
 export function run(n, ops, { bySize = true, compress = false, from } = {}) {
@@ -169,7 +187,8 @@ const ARRAY_GAP = 84; // from the deepest level to the array row
 
 /**
  * One frame. state: { parent, size }. opts:
- *   sizes: draw each root's tree size as a pill above it; array: draw the parent array (default true);
+ *   sizes: true draws each root's tree size as a pill above it, 'all' every node's stored size;
+ *   array: draw the parent array (default true);
  *   arrayY: fixes the array row (runFrames sets it so the row never moves); roles / tags keyed by id.
  */
 export function forestFrame({ parent, size }, { sizes = false, array = true, arrayY, roles = {}, tags = {}, caption, badge } = {}) {
@@ -209,7 +228,7 @@ export function forestFrame({ parent, size }, { sizes = false, array = true, arr
   }
 
   const T = { ...tags };
-  if (sizes) for (const r of roots) T[`v${r}`] = [...(T[`v${r}`] ?? []), String(size[r])];
+  if (sizes) for (let x = 0; x < n; x++) if (sizes === 'all' || parent[x] === x) T[`v${x}`] = [...(T[`v${x}`] ?? []), String(size[x])];
 
   if (array) {
     const y = arrayY ?? deepest * LEVEL + ARRAY_GAP;
@@ -235,14 +254,14 @@ function climbText(x, path) {
 function caption(s, { bySize, compress }, n) {
   switch (s.kind) {
     case 'init':
-      return `makeSet(x) for x = 0 to ${n - 1}: ${n} one-element sets. Each element is the root of its own tree: ${b('parent[x] = x')}.`;
+      return `makeCluster(x) for x = 0 to ${n - 1}: ${n} one-element clusters. Each element is the root of its own tree, its cluster\u2019s leader: ${b('parent[x] = x')}.`;
     case 'find':
-      return `find(${s.x}): follow parent pointers up, ${climbText(s.x, s.path)}. The root ${b(s.root)} names the set.${!compress ? '' : s.path.length <= 2 ? ' Every node on the path already points at the root: nothing to compress.' : ''}`;
+      return `find(${s.x}): follow parent pointers up, ${climbText(s.x, s.path)}. The root ${b(s.root)} is the leader.${!compress ? '' : s.path.length <= 2 ? ' Every node on the path already points at the root: nothing to compress.' : ''}`;
     case 'compress':
       return `${b('Path compression')}: ${s.moved.map((v) => `parent[${v}]`).join(', ')} ${s.moved.length === 1 ? 'is' : 'are'} set to the root${s.root == null ? '' : ` ${s.root}`}. Every node the find passed now points ${b('straight at the root')}, so the next find from any of them takes one hop.`;
     case 'roots': {
       const head = `union(${s.a}, ${s.b}): find both roots. find(${s.a}): ${climbText(s.a, s.pa)}. find(${s.b}): ${climbText(s.b, s.pb)}.`;
-      return s.same ? `${head} Same root ${b(s.pa.at(-1))}: ${s.a} and ${s.b} are ${b('already in one set')}, so union does nothing.` : `${head} Two different roots, ${b(s.pa.at(-1))} and ${b(s.pb.at(-1))}: two sets to merge.`;
+      return s.same ? `${head} Same root ${b(s.pa.at(-1))}: ${s.a} and ${s.b} are ${b('already in one cluster')}, so union does nothing.` : `${head} Two different roots, ${b(s.pa.at(-1))} and ${b(s.pb.at(-1))}: two clusters to merge.`;
     }
     case 'link': {
       const why = !bySize

@@ -2,12 +2,13 @@
  * Every lab tool, grouped by class. A tool module exports render(page, { tool }) → cleanup?; `page` comes from
  * ui.js toolPage (controls, figure, results, notes). Titles and blurbs may use $math$.
  */
+/** color: each class's chalk on the hub's board (the catalog colours its group with it). */
 export const courses = [
-  { slug: 'calc3', title: 'Calculus III', course: 'MATH 2130 \u00b7 WashU', href: '../calc3/' },
-  { slug: 'matrix', title: 'Matrix Algebra', course: 'MATH 3300 \u00b7 WashU', href: '../matrix/' },
-  { slug: 'foundations', title: 'Foundations of Higher Math', course: 'MATH 3010 \u00b7 WashU', href: '../foundations/' },
-  { slug: 'physics2', title: 'Physics II', course: 'PHYS 1742 \u00b7 WashU', href: '../physics2/' },
-  { slug: 'dsa', title: 'Data Structures & Algorithms', course: 'CSE 2407 \u00b7 WashU', href: '../dsa/' },
+  { slug: 'calc3', title: 'Calculus III', course: 'MATH 2130 \u00b7 WashU', href: '../calc3/', color: '#f5b882' },
+  { slug: 'matrix', title: 'Matrix Algebra', course: 'MATH 3300 \u00b7 WashU', href: '../matrix/', color: '#ecd27e' },
+  { slug: 'foundations', title: 'Foundations of Higher Math', course: 'MATH 3010 \u00b7 WashU', href: '../foundations/', color: '#93d7b0' },
+  { slug: 'physics2', title: 'Physics II', course: 'PHYS 1742 \u00b7 WashU', href: '../physics2/', color: '#f29a8a' },
+  { slug: 'dsa', title: 'Data Structures & Algorithms', course: 'CSE 2407 \u00b7 WashU', href: '../dsa/', color: '#93c1ea' },
 ];
 
 export const tools = [

@@ -1,9 +1,10 @@
 /**
- * LecturePlayer: one lecture page (#/l/<lecture>[/<beat>]).
+ * LecturePlayer: one lecture page (#/l/<lecture>[/<beat>[/<step>]]).
  *
  *   const p = new LecturePlayer(main, { course, entry, next, store, bridge, shell });
- *   await p.mount(beatId?)        loads entry.load(), builds the page, opens the beat (paused) or the title card
- *   p.openBeat(beatId?)           the router: same lecture, another beat (or the title card when empty)
+ *   await p.mount(beatId?, step?) loads entry.load(), builds the page, opens the beat (paused) or the title card
+ *   p.openBeat(beatId?, step?)    the router: same lecture, another beat (or the title card when empty); `step`
+ *                                 (from 1, a link to a slide's step) shows that step, else the saved place in the beat
  *   p.play() / p.pause() / p.toggle({ keyboard }) / p.continue()
  *   p.step(±1, { keyboard })      previous / next step (crosses beats)
  *   p.beat(±1, { keyboard })      previous / next beat
@@ -16,7 +17,8 @@
  * Page: `<article class="page">` → `<figure class="lx-figure">` with `h2.fig-title` (beat title, a tutor anchor),
  * `.lx-screen` (the stage, an interlude, or the title / end card) and `.player` (`.caption`, `.count`). Private mode
  * (a tutor bridge) adds an **Ask** button beside the count: `openAsk()` puts `section.lx-ask-box` under the caption
- * (an inline tutor thread about the slide and step on screen; narration pauses), `closeAsk()` removes it.
+ * (an inline tutor thread about the slide and step on screen; narration pauses; images can be pasted, dropped or
+ * attached to the question), `closeAsk()` removes it.
  *
  * Positions: b = beat index (-1 = title card, beats.length = end card); n = steps of beat b already done, which is
  * also the index of the step that runs next (or is running). An interlude counts as one step. Seeking rebuilds a
@@ -37,6 +39,8 @@ import { bankItems } from '../pages/bank.js';
 import { Narrator, captionText } from './narrator.js';
 import { Controls, icon, KIND_LABEL, lockHint, isInterlude } from './controls.js';
 import { tutorThread, tutorIcon } from '../tutor/thread.js';
+import { micButton, insertText } from '../tutor/voice.js';
+import { imageAttach } from '../tutor/attach.js';
 
 const FADE_MS = 320;
 
@@ -65,7 +69,7 @@ export class LecturePlayer {
     this.onPauseRequest = () => this.pause();
   }
 
-  async mount(beatId) {
+  async mount(beatId, step = null) {
     this.article = el('article', { class: 'page lx-lecture' }, el('p', { class: 'lx-loading', text: 'Loading the lecture…' }));
     this.root.append(this.article);
     // keys pressed while the lecture loads (before the controls listen) are not lost: the last one is replayed
@@ -136,7 +140,8 @@ export class LecturePlayer {
     this.store.visit(this.id);
     this.mounted = true;
     // the router may have asked for another beat of this lecture while it was loading
-    await this.openBeat(this.pendingBeat !== undefined ? this.pendingBeat : beatId);
+    const pending = this.pending ?? { beat: beatId, step };
+    await this.openBeat(pending.beat, pending.step);
     if (this.earlyKey && !this.destroyed) this.controls.key(this.earlyKey);
     this.earlyKey = null;
   }
@@ -214,10 +219,10 @@ export class LecturePlayer {
 
   // ---------- routes ----------
 
-  async openBeat(beatId) {
+  async openBeat(beatId, step = null) {
     if (this.destroyed) return;
     if (!this.mounted) {
-      this.pendingBeat = beatId ?? null; // mount() opens it when the lecture has loaded
+      this.pending = { beat: beatId ?? null, step }; // mount() opens it when the lecture has loaded
       return;
     }
     this.pause();
@@ -225,6 +230,8 @@ export class LecturePlayer {
     if (beatId === 'end') return this.goto(this.len, 0);
     const b = this.beats.findIndex((beat) => beat.id === beatId);
     if (b < 0) return this.goto(-1, 0);
+    // a link to a step shows it (paused, n steps done shows step n); otherwise where the learner left the beat
+    if (Number.isInteger(step) && step > 0) return this.goto(b, Math.min(step, this.stepsOf(b)));
     const pos = this.pos();
     const n = pos?.beat === b ? Math.min(Math.max(0, pos.step | 0), this.stepsOf(b)) : 0;
     return this.goto(b, n);
@@ -572,31 +579,52 @@ export class LecturePlayer {
       // the tutor answering: the narration keeps quiet
       onView: (v) => (v.status === 'sending' || v.status === 'writing') && this.pause(),
     });
-    const input = el('textarea', { class: 'ix-in tt-input', rows: 1, placeholder: 'What is unclear on this slide?', enterkeyhint: 'send', 'aria-label': 'Your question about this slide' });
-    const send = (text) => {
+    const input = el('textarea', { class: 'ix-in tt-input', rows: 1, placeholder: 'What is unclear here?', enterkeyhint: 'send', 'aria-label': 'Your question about this slide' });
+    let spoken = false; // the question was dictated
+    // the question's images: pasted, dropped or attached in the first box; they go out with the question
+    const attach = imageAttach(this.bridge);
+    const ready = () => !!input.value.trim() || !!attach?.count;
+    const send = async (text, { withImages = true } = {}) => {
       if (first.hidden) return; // the first question went out already; follow-ups use the thread's reply box
       question = text.trim();
       first.hidden = true;
-      thread.setLead(question || 'Explain this step another way.');
-      thread.start();
+      mic?.cancel();
+      const images = withImages && attach ? await attach.take() : [];
+      if (this.ask?.thread !== thread) return; // closed while the images were being prepared
+      thread.setLead(question || (images.length ? null : 'Explain this step another way.'));
+      thread.start({ spoken: spoken && !!question, images });
       this.pause();
       requestAnimationFrame(() => thread.focus());
     };
+    // dictation: the question lands in the box; with replies read aloud (a spoken conversation) it goes out at once
+    const voice = this.bridge.voice ?? null;
+    const mic = voice
+      ? micButton(voice, {
+        onText: (text) => {
+          insertText(input, text);
+          spoken = true;
+          if (voice.auto) send(input.value);
+          else input.focus({ preventScroll: true });
+        },
+      })
+      : null;
     const sendBtn = el('button', { class: 'ix-btn ix-btn-primary tt-send', type: 'button', 'aria-label': 'Ask the tutor', title: 'Ask (Enter)' }, tutorIcon('send'));
-    sendBtn.addEventListener('click', () => (input.value.trim() ? send(input.value) : input.focus()));
+    sendBtn.addEventListener('click', () => (ready() ? send(input.value) : input.focus()));
     const again = el('button', { class: 'ix-btn ix-btn-ghost lx-ask-again', type: 'button', text: 'Explain this step another way' });
-    again.addEventListener('click', () => send(''));
+    again.addEventListener('click', () => send('', { withImages: false }));
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
-        if (input.value.trim()) send(input.value);
+        if (ready()) send(input.value);
       }
     });
     input.addEventListener('input', () => {
       input.style.height = 'auto';
       input.style.height = `${Math.min(input.scrollHeight + 2, 168)}px`;
+      if (!input.value.trim()) spoken = false;
     });
-    const first = el('div', { class: 'lx-ask-first' }, el('div', { class: 'tt-reply' }, input, sendBtn), again);
+    const first = el('div', { class: 'lx-ask-first' }, el('div', { class: 'tt-reply' }, attach?.tray, input, attach?.button, mic?.node, sendBtn), mic?.strip, again);
+    attach?.listen(first);
     const close = el('button', { class: 'ix-btn ix-btn-icon lx-ask-close', type: 'button', 'aria-label': 'Close', title: 'Close (Esc)' }, tutorIcon('close'));
     close.addEventListener('click', () => this.closeAsk());
     const where = steps > 1 ? `Step ${step + 1} of ${steps}` : '';
@@ -613,7 +641,7 @@ export class LecturePlayer {
       }
     });
     this.figure.append(node);
-    this.ask = { node, thread };
+    this.ask = { node, thread, mic, attach };
     this.askBtn.setAttribute('aria-expanded', 'true');
     this.askBtn.setAttribute('aria-controls', id);
     if (!reducedMotion()) replay(node, 'lx-ask-in');
@@ -624,6 +652,8 @@ export class LecturePlayer {
   closeAsk({ focus = true } = {}) {
     if (!this.ask) return;
     this.ask.thread.destroy();
+    this.ask.mic?.destroy();
+    this.ask.attach?.destroy();
     this.ask.node.remove();
     this.ask = null;
     this.askBtn?.setAttribute('aria-expanded', 'false');
@@ -843,6 +873,8 @@ export class LecturePlayer {
     this.epoch++;
     removeEventListener('learn:pause-narration', this.onPauseRequest);
     this.ask?.thread.destroy();
+    this.ask?.mic?.destroy();
+    this.ask?.attach?.destroy();
     removeEventListener('keydown', this.onEarlyKey);
     if (this.figure) this.leave(false);
     this.controls?.destroy();

@@ -3,12 +3,15 @@
  *
  *   md(text)                    → block HTML (paragraphs, lists, headings)
  *   md(text, { inline: true })  → inline HTML only (no <p>; newlines become spaces)
+ *   md(text, { link })          → also links: `[text](href)` becomes <a class="md-link"> when link(href) returns
+ *                                 { href, external } (external: opens in a new tab), else just the text; without
+ *                                 `link` the brackets stay as typed (authored content has no links)
  *   md(['para 1', 'para 2'])    → arrays are joined as separate paragraphs
  *
  * Everything is HTML-escaped first; the only markup produced is: <p>, <ul>/<ol>/<li>, <h4>, <strong>, <em>,
- * <code>, <br> (two trailing spaces or a backslash at line end), and KaTeX output for $inline$, $$display$$,
- * \( … \) and \[ … \]. `\$` is a literal dollar sign. Code spans are taken before math, so `$x` inside them is
- * shown as typed.
+ * <code>, <br> (two trailing spaces or a backslash at line end), <a> (with `link`), and KaTeX output for $inline$,
+ * $$display$$, \( … \) and \[ … \]. `\$` is a literal dollar sign. Code spans are taken before math, so `$x` inside
+ * them is shown as typed.
  */
 import { katexHtml } from './mobject.js';
 import { escapeHtml } from './dom.js';
@@ -17,13 +20,14 @@ import { highlightLine } from './highlight.js';
 const OPEN = '\u0001';
 const CLOSE = '\u0002';
 
-export function md(text, { inline = false } = {}) {
+export function md(text, { inline = false, link = null } = {}) {
   if (text === null || text === undefined) return '';
   let src = Array.isArray(text) ? text.map(String).join('\n\n') : String(text);
   src = src.replace(/\r\n?/g, '\n').replace(/[\u0001\u0002]/g, '');
 
   const held = [];
   const hold = (html) => `${OPEN}${held.push(html) - 1}${CLOSE}`;
+  const restore = (html) => html.replace(new RegExp(`${OPEN}(\\d+)${CLOSE}`, 'g'), (_, i) => held[Number(i)]);
 
   src = src.replace(/\\\$/g, () => hold('$'));
   // Fenced code blocks: ```lang\n...\n``` → highlighted <pre><code>
@@ -38,9 +42,18 @@ export function md(text, { inline = false } = {}) {
   src = src.replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => hold(`<span class="md-display">${katexHtml(tex.trim(), { display: true })}</span>`));
   src = src.replace(/\\\(([\s\S]+?)\\\)/g, (_, tex) => hold(katexHtml(tex.trim(), { display: false })));
   src = src.replace(/\$([^$\n]+?)\$/g, (_, tex) => hold(katexHtml(tex.trim(), { display: false })));
+  if (link) {
+    // after math and code, so a label may hold both; the label keeps its bold / italics
+    src = src.replace(/\[([^[\]\n]+)\]\(([^()\s]+)\)/g, (_, label, href) => {
+      const target = link(href);
+      const text = restore(inlineMd(label));
+      if (!target?.href) return hold(text);
+      const attrs = target.external ? ' target="_blank" rel="noopener noreferrer"' : '';
+      return hold(`<a class="md-link" href="${escapeHtml(target.href)}"${attrs}>${text}</a>`);
+    });
+  }
 
-  const html = inline ? inlineMd(src.replace(/\s*\n\s*/g, ' ')) : blocks(src);
-  return html.replace(new RegExp(`${OPEN}(\\d+)${CLOSE}`, 'g'), (_, i) => held[Number(i)]);
+  return restore(inline ? inlineMd(src.replace(/\s*\n\s*/g, ' ')) : blocks(src));
 }
 
 function inlineMd(s) {

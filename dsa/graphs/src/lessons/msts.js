@@ -165,7 +165,7 @@ export default {
       add (u, v) to T;  union(u, v)
     ${kw('if')} T has n \u2212 1 edges: ${kw('break')}
   ${kw('return')} T` }),
-      p('Keeping track of the clusters is the job of a <b>union-find</b> structure, the next chapter. The pill above each vertex names its cluster.'),
+      p('Keeping track of the clusters is the job of a <b>partition</b> (union-find) structure: makeCluster, union and find are its three operations, and <a href="../partitions/">Disjoint partitions &amp; union-find</a> builds it two ways and times them. The pill above each vertex names its cluster.'),
     );
     root.append(player('Kruskal, edge by edge', kruskalFrames(WEIGHTED), 'Green: kept. Faint: skipped because both ends were already in one cluster. The row below lists the edges in weight order.'));
     root.append(

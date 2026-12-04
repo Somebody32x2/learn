@@ -47,14 +47,15 @@ lectern/
   src/interlude/         index.js (renderInterlude), try.js, blanks.js, workout.js, explain.js, lab.js, common.js,
                          samples.js
   src/player/            player.js (LecturePlayer), narrator.js, controls.js
-  src/pages/             home.js, bank.js, kit.js, audit.js
+  src/pages/             home.js, bank.js (the course menus), menu.js (their shared pieces), kit.js, audit.js
   src/progress/store.js  Store
-  src/tutor/             detect.js (getBridge()), thread.js (inline tutor conversations)
+  src/tutor/             detect.js (getBridge()), thread.js (inline tutor conversations), voice.js (mic, read aloud),
+                         attach.js (images for the tutor), links.js (slide links in replies)
   src/app.js             boot(course): shell and router
   src/scene-player.js    Player for the tutor's show_scene
   tests/*.test.js        node:test (pure modules and structural checks of every lecture)
   tts/                   Kokoro narration generator: gen.mjs, speech.mjs, kokoro_say.py (not deployed)
-lectern-tutor/           PRIVATE (served only by the tutor): bridge.js, prompts.js
+lectern-tutor/           PRIVATE (served only by the tutor): bridge.js, prompts.js, voice.js, images.js
 matrix/, foundations/, calc3/   subjects: index.html, course.js, lectures/*.js, audio/, PLAN.md
 dev/serve.mjs            dev server (private repo only): public :5173, tutor emulation :5174
 ```
@@ -120,12 +121,29 @@ voice:   "The kernel calls sys write to handle the request."
 export default {
   slug: 'matrix',                 // folder and storage namespace
   title: 'Matrix Algebra',
-  course: 'MATH 3300 · WashU',
+  course: 'MATH 3300 · WashU',     // code first: the menus show the part before ' · '
+  color: '#ecd27e',                // the class's chalk color (see below)
   voice: 'am_michael',            // Kokoro voice of every clip (foundations: 'af_heart')
-  blurb: '…',
-  units: [{ title, lectures: [{ id, title, section, minutes, summary, load: () => import('./lectures/<id>.js') }] }],
+  blurb: '…',                     // the course menu shows its first sentence
+  units: [{ title, supplementary?, note?, lectures: [{ id, title, section, minutes, summary, load: () => import('./lectures/<id>.js') }] }],
+  sources: [...],                 // optional: listed under "Sources" at the bottom of the course home
 };
 ```
+
+`color` is the class's chalk on the hub's graphite board (`#1e1f20`): its mark, links, progress and accents on
+the hub row and on the course menus (`#/`, `#/bank`). The same value as the class's `color` in the hub's
+`subjects.js` (Systems Software: `#c6da7f`, also used by `systems-lectures`). A new class picks a new pigment that
+reads at AA contrast on the board and is not violet. Lecture pages ignore it.
+
+**Units:** optional `supplementary: true` marks material that accompanies the course but is not on its syllabus
+(put those units last). The course home sets them apart under a "Supplementary" divider and numbers them S1, S2, …
+in the contents and the unit index; their lectures keep counting on from the main ones, and the header counts them
+separately ("24 lectures · 8 supplementary"). Optional `note` (markdown) is shown under any unit's heading, e.g. what
+a supplementary unit is for.
+
+**Sources:** optional `course.sources` is listed as "Sources" at the bottom of the course home. Each entry is a
+string (inline math allowed) or `{ title, url?, detail? }` (title linked when `url` is given, opening in a new tab;
+`detail` underneath). Use it for textbooks, the course syllabus and attribution. Courses without it show nothing.
 
 ## A lecture (`<subject>/lectures/<id>.js`, default export)
 
@@ -227,7 +245,8 @@ localStorage, namespace = course slug. Only the three `.v1` keys are synced by t
     check passes live, `mark(id, false)` when "Show me" is used before solving.
   - `wo:<lecture>/<beat>` `{ status: 'open'|'solved'|'banked'|'revealed', answer, work, hintsShown, verdict,
     feedback, verdictFor, seed, rubric: [bool], tries, chat: { kind: 'grade'|'help', thread, since, turns, log },
-    everSolved, bankedAt, lastCheck: { ok, why, wrongAt } }`. `everSolved` survives 'New numbers'.
+    everSolved, bankedAt, lastCheck: { ok, why, wrongAt } }`. `everSolved` survives 'New numbers'. `verdict` is the
+    newest grade (`verdictFor`: the tutor reply that gave it); `log` entries of a grading carry their `verdict`.
   - `cp:<lecture>/<beat>` `{ status: 'open'|'talking'|'passed', text, thread, since, turns, log: [{ role, text,
     error }], later, compared, checks: [bool] }` (`log`: the inline conversation's finished messages, capped).
 - `<ns>.prefs` `{ rate, captions, sound, autoAdvance }`: device-only.
@@ -277,26 +296,59 @@ lectern-tutor/bridge.js):
 bridge.open() → boolean                 // the tutor panel, for the full chat history
 bridge.reveal() → boolean               // scrolls to the newest figure the tutor drew on the page
 bridge.conversation({ kind: 'explain'|'grade'|'help'|'ask', context, saved, onUpdate, onMark }) → {
-  start(), reply(text), retry(), stop(), close()      // start/reply/retry → Promise<{ ok, error }>
+  start({ spoken, images }), reply(text, { spoken, images }), retry(), stop(), close()   // → Promise<{ ok, error }>
 }
   // onUpdate({ status: 'idle'|'sending'|'waiting'|'writing'|'ready'|'busy'|'error', activity, messages:
-  //   [{ id, role: 'tutor'|'learner', text, done, error, asking, effects }], passed, verdict, feedback, error,
-  //   retry, moved, thread, since, turns }); onMark({ thread, since, turns }) → store it, pass it back as `saved`
+  //   [{ id, role: 'tutor'|'learner', text, images?, done, error, asking, effects, verdict? }], images, passed,
+  //   verdict, verdictAt, feedback, error, retry, moved, thread, since, turns }); onMark({ thread, since, turns }) →
+  //   store it, pass it back as `saved`. `images`: thumbnails (data URLs) of the images sent with the first message
+  //   (view) or a follow-up (message). Grading: every tutor reply carries its own `verdict`; the view's `verdict` is
+  //   the newest (`verdictAt`: that reply's id), so a follow-up that re-grades the answer moves it.
+bridge.images                           // optional: { max, prepare(blob) → Promise<{ data, mimeType, thumb }> }
+  //   a picture made ready to send (downscaled, with a thumbnail); rejects with a learner-facing message
+bridge.voice                            // dictation and spoken replies through the tutor
+  .stt, .tts                            // set up on the tutor (false until known)
+  .subscribe(fn) → unsubscribe          // fn() on any change below
+  .auto (get/set)                       // read new replies aloud as they stream (kept per device)
+  .unlock()                             // inside a tap that can lead to speech (iOS)
+  .follow(key, text, done), .say(key, text), .stop(), .reading   // read a streaming / finished reply; the key read
+  .record({ onUpdate }) → { finish(), cancel() }, .recording     // onUpdate({ phase: 'starting'|'listening'|
+                                        //   'transcribing'|'done'|'error'|'cancelled', seconds, levels, quiet, words, text, error })
 ```
+
+Speaking or recording fires `learn:pause-narration` (the player pauses); the player's `narration` event with
+`playing` stops the reading.
 
 `src/tutor/thread.js` `tutorThread({ bridge, kind, context, saved, lead, badge, placeholder, onView, onSave })`
 renders a conversation inside a card (streaming Markdown + math, Stop, errors with Try again, a reply box, a polite
 live region). Explain-back runs its whole conversation in the checkpoint card (stored in `cp:` as `thread`,
-`since`, `turns`, `log`); a workout shows grading (verdict chip, then follow-up questions) or help (a guided
-conversation) above its buttons (stored in `wo:` as `chat`); the player's **Ask** button (private only) opens
-`section.lx-ask-box` under the caption for the slide and step on screen.
+`since`, `turns`, `log`); a workout shows grading (each reply's verdict chip, follow-up questions, the newest verdict
+applied to the card) or help (a guided conversation) above its buttons (stored in `wo:` as `chat`); the player's
+**Ask** button (private only) opens `section.lx-ask-box` under the caption for the slide and step on screen.
+
+Voice (`src/tutor/voice.js`, shown only when the tutor reports it): a mic beside every tutor reply box, the Ask box's
+question and the explain / workout text boxes (**Speak**: hold to talk or tap to talk hands-free; a recording row
+shows the level, the time and the words heard so far; the transcription lands in the box and goes out marked as
+spoken), **Read replies aloud** (reply box and status line: replies arriving while it is on are read as they stream,
+and a dictated reply is then sent at once, a spoken conversation) and a play button on each finished reply.
+
+Images (`src/tutor/attach.js`, shown only when the bridge has `images`): every tutor reply box, the Ask box's
+question and the workout's proof / work box take images, pasted, dropped or picked with an attach button (**Add a
+photo** in the workout; a phone offers its camera). Thumbnails wait with a remove button and go out with the message
+(a reply may then have no text); a workout's photos stay attached and go with every grading and help request of the
+card until removed (memory only, not stored). Sent images show as thumbnails under their message.
+
+Links (`src/tutor/links.js`): tutor replies render Markdown links (`md(text, { link: tutorLink })`). The tutor
+links a slide as `lecture:<course>/<lecture>[/<beat>[/<step>]]`, which opens it (a hash change when it is this
+course, else the sibling course's page; a slide without a step at step 1, drawn); `http(s)` links open in a new
+tab; anything else shows as plain text.
 
 ## Player and routes
 
 `boot(course)` (src/app.js) routes on the hash:
-`#/` home · `#/l/<lecture>` (resumes) · `#/l/<lecture>/<beat>` (also `/end`) · `#/bank` · `#/kit` (every viz demo and
-interlude sample, in-memory store) · `#/audit[/<lecture>]` (dev layout audit, not linked; report in
-`window.__audit`).
+`#/` home (`#/u/<n>`: scrolled to unit n) · `#/l/<lecture>` (resumes) · `#/l/<lecture>/<beat>` (also `/end`) · `#/l/<lecture>/<beat>/<step>`
+(step from 1: that step shown, paused; the tutor's slide links) · `#/bank` · `#/kit` (every viz demo and interlude
+sample, in-memory store) · `#/audit[/<lecture>]` (dev layout audit, not linked; report in `window.__audit`).
 
 - Lecture page: `<article class="page">` → `<figure class="lx-figure">` with `h2.fig-title`, `.lx-screen` (stage,
   interlude, title or end card) and `.player` (`.caption`, `.count`); the tutor overlay reads these.

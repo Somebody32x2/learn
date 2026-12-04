@@ -8,6 +8,7 @@ export default {
   slug: 'matrix',
   title: 'Matrix Algebra',
   course: 'MATH 3300 · WashU',
+  color: '#ecd27e', // chalk color on the hub and the course menus (CONTRACT.md)
   voice: 'am_michael',
   blurb:
     'Linear algebra the way it looks: every row operation, linear map and eigenvector drawn and animated while a professor talks you through it, following Lay chapter by chapter. Each lecture builds the picture first, states the definitions and theorems exactly, works a full example step by step, and stops for you to try it yourself.',

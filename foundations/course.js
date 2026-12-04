@@ -12,6 +12,7 @@ export default {
   slug: 'foundations',
   title: 'Foundations of Higher Math',
   course: 'MATH 3010 · WashU',
+  color: '#93d7b0', // chalk color on the hub and the course menus (CONTRACT.md)
   voice: 'af_heart',
   blurb:
     'Learn to read and write rigorous mathematics: logic, quantifiers, proof techniques, sets, functions, relations, induction and the integers. ' +

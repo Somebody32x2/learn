@@ -5,7 +5,7 @@ import {
   adjacency, degrees, maxEdges, components, dfs, bfs, levels, topoSort, dfsTopo, isTopological, prim, kruskal, bruteMST, cut,
   degreeFrames, lookupFrames, dfsFrames, bfsFrames, topoFrames, kruskalFrames, primFrames, cutFrames, linkId,
 } from '../src/model/graph.js';
-import { rootOf, maxHeight, run as ufRun, components as ufComponents } from '../src/model/union-find.js';
+import { rootOf, maxHeight, run as ufRun, components as ufComponents } from '../../partitions/src/model/union-find.js';
 
 /** Deterministic PRNG so failures reproduce. */
 function rng(seed) {
