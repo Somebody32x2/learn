@@ -16,8 +16,8 @@ Part of [the lessons hub](../README.md): this folder is served at `<hub>/dsa/`.
 
 ### Extras (not on the syllabus)
 
-One compartment, [`extra/`](extra/), one self-contained chapter per structure. The homepage lists them in
-their own quieter section below the topics (`extras` in `shared/topics.js`), not as topic cards.
+One compartment, [`extra/`](extra/), one self-contained chapter per structure. The DSA home lists them after
+the topics (`extras` in `shared/topics.js`).
 
 | Chapter | What it covers |
 |---|---|
@@ -46,7 +46,7 @@ manifest and service worker then 404, and registration fails quietly).
 
 The hub's `Dockerfile` serves this folder as is. Every `index.html` adds the trailing slash itself
 (relative URLs need it), and the hub's `nginx.conf` serves folder indexes without nginx's own slash
-redirect, which would lose a proxy's stripped prefix. The hub link ("All subjects") goes one level up.
+redirect, which would lose a proxy's stripped prefix. The hub link ("Learn") goes one level up.
 
 Each `index.html` links the hub's `manifest.webmanifest` and registers its `sw.js` (scope: the hub's
 folder), which caches lessons as you open them so they work offline.
@@ -54,12 +54,16 @@ folder), which caches lessons as you open them so they work offline.
 ## Layout
 
 ```
-index.html          umbrella homepage (shared/hub.js renders the topic cards)
+index.html          DSA home (shared/hub.js renders it)
 styles.css          shared design system (tokens, shell, figures, quizzes, scene SVG)
+chrome.css          the hub's graphite board: menu pages, sidebar and phone top bar (same file as physics2/chrome.css)
 shared/
-  topics.js         compartment registry: title, blurb, chapter list, path; the hub reads it
-  shell.js          mountSite({ site, chapters, hero, legend }): sidebar with "All DSA topics", router, home, pager
-  hub.js            homepage renderer
+  topics.js         the subject (code, chalk colour, mark) and every compartment: title, blurb, mark, storage, and
+                    its chapters (id, title, blurb) mirrored from its lessons; tests/topics.test.js checks the mirror
+  shell.js          mountSite({ chapters, hero, legend }): contents page, sidebar, router, chapter pages, pager
+  hub.js            DSA home: every topic's chapters with checkpoint progress, and where to continue
+  menu.js           menu page pieces (top bar, header, contents rows, progress rings, next chapter), shared by
+                    hub.js, shell.js and trees/; same module as physics2/src/ui/menu.js
   core/scene.js     keyed SVG renderer: items glide between frames by id
   ui/               dom helpers, Player (stepper), checkpoint quizzes, figures, progress store
 trees/              Trees compartment (its own engine, TreeView and copy of the UI; predates shared/)
@@ -91,14 +95,17 @@ extra/              Extras compartment (not on the syllabus): one chapter per st
   tests/            model tests (each checked against a reference set, brute force or formula on random input)
 ```
 
-Each compartment's `index.html` sets `<html data-site="...">`, which namespaces its saved quiz progress.
+Each compartment's `index.html` sets `<html data-site="...">`, which namespaces its saved quiz progress. Opening a
+compartment also saves which questions belong to which chapter (`<storage>.chapters.v1`), so the DSA home can show
+each chapter's progress without loading the lessons.
 
 ## Adding a compartment
 
 1. Create `<topic>/index.html` (copy `master/index.html`; change `data-site`, title, description).
-2. `<topic>/src/main.js`: `mountSite({ site, chapters, hero, legend })` from `../../shared/shell.js`.
+2. `<topic>/src/main.js`: `mountSite({ chapters, hero, legend })` from `../../shared/shell.js`.
 3. Put the topic's model in `<topic>/src/model/` (no DOM) with tests in `<topic>/tests/`, and chapters in `<topic>/src/lessons/`.
-4. Add an entry to `shared/topics.js`; the homepage lists it. A structure that is not on the syllabus goes in
+4. Add an entry to `shared/topics.js` (title, short, blurb, storage = `data-site`, a 60 × 36 chalk mark, and the
+   chapters as the lessons have them; `npm test` says when they differ); the DSA home lists it. A structure that is not on the syllabus goes in
    `extra/` as a chapter instead, with an entry in `extras` in the same file.
 
 ## Notation

@@ -8,7 +8,7 @@
  * (live endpoints when the site is served by the private tutor, some of them long polls) go straight to the network.
  * Bump VERSION when the shell list changes; old caches are dropped on activate.
  */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = `learn-${VERSION}`;
 const FONTS = 'learn-fonts';
 // Caches this worker may delete: its own old versions. Other apps on the same origin keep theirs.
@@ -20,6 +20,18 @@ const SHELL = [
   'subjects.js',
   'resume.js',
   'manifest.webmanifest',
+  'hub/board.js',
+  'hub/kit.js',
+  'hub/classes.js',
+  'hub/list.js',
+  'hub/scenes/dsa.js',
+  'hub/scenes/physics2.js',
+  'hub/scenes/matrix.js',
+  'hub/scenes/foundations.js',
+  'hub/scenes/calc3.js',
+  'hub/scenes/os.js',
+  'lectern/vendor/katex/katex.min.css',
+  'lectern/vendor/katex/katex.min.js',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -100,8 +112,8 @@ async function staleWhileRevalidate(request, name) {
 
 function offlinePage() {
   const home = new URL('./', self.registration.scope).href;
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>Offline</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.6 system-ui,sans-serif;background:#fbfbfa;color:#2f3437}@media (prefers-color-scheme:dark){body{background:#0c0c0b;color:#d9d8d4}}main{max-width:28rem;padding:2rem}a{color:inherit}</style></head>
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>Offline</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.6 system-ui,sans-serif;background:#1e1f20;color:#ecebe5}main{max-width:28rem;padding:2rem}a{color:inherit}</style></head>
 <body><main><h1>You're offline</h1><p>This page hasn't been saved on this device yet. Lessons you've opened before still work offline.</p><p><a href="${home}">Back to Learn</a></p></main></body></html>`;
   return new Response(html, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }

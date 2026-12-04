@@ -14,6 +14,7 @@
  */
 import { el, reducedMotion } from '../core/dom.js';
 import { md } from '../core/md.js';
+import { inlineMath } from '../core/mobject.js';
 import { renderInterlude } from '../interlude/index.js';
 import { icon, button, KINDS } from '../interlude/common.js';
 
@@ -57,8 +58,9 @@ export function bankItems(store, course = null) {
 
 export function renderBank(root, { course, store, bridge = null }) {
   const lectures = new Map();
+  let number = 0;
   (course.units ?? []).forEach((unit, ui) =>
-    (unit.lectures ?? []).forEach((meta, li) => lectures.set(meta.id, { meta, unit: unit.title, order: ui * 1000 + li })),
+    (unit.lectures ?? []).forEach((meta, li) => lectures.set(meta.id, { meta, unit: unit.title, number: ++number, order: ui * 1000 + li })),
   );
   const modules = new Map();
   const loadLecture = (id) => {
@@ -94,8 +96,9 @@ export function renderBank(root, { course, store, bridge = null }) {
         'div',
         { class: 'ix-bank-empty' },
         icon('check', 'ix-bank-empty-icon'),
-        el('p', { class: 'ix-md', html: md('**Nothing waiting.** When a worked problem is too much right now, choose *Skip for now* and it waits here. Open checkpoints show up here too.') }),
-        el('a', { class: 'ix-btn ix-btn-ghost', href: '#/' }, el('span', { text: 'Back to the course' })),
+        el('div', { class: 'ix-bank-empty-text' },
+          el('p', { class: 'ix-md', html: md('**Nothing waiting.** When a worked problem is too much right now, choose *Skip for now* and it waits here. Open checkpoints show up here too.') }),
+          el('a', { class: 'ix-btn ix-btn-ghost', href: '#/' }, el('span', { text: 'Back to the contents' }))),
       ),
     );
   }
@@ -105,8 +108,11 @@ export function renderBank(root, { course, store, bridge = null }) {
     rendered.clear();
     countNode = el('span', { class: 'ix-bank-count' });
     page.replaceChildren(
-      el('header', { class: 'ix-bank-head' }, el('h1', { id: 'ix-bank-title', class: 'ix-bank-title', text: 'Problem bank' }), countNode),
-      el('p', { class: 'ix-bank-lead', text: 'Problems you set aside and checkpoints you postponed. Solve one and it leaves the bank.' }),
+      el('header', { class: 'ix-bank-head' },
+        el('p', { class: 'lx-code', text: String(course.course ?? '').split(' \u00b7 ')[0] }),
+        el('h1', { id: 'ix-bank-title', class: 'ix-bank-title', text: 'Problem bank' }),
+        countNode),
+      el('p', { class: 'ix-bank-lead', text: 'Problems you set aside and checkpoints you postponed, by lecture. Solve one and it leaves the bank.' }),
     );
     const items = collect();
     if (!items.length) return showEmpty();
@@ -118,7 +124,7 @@ export function renderBank(root, { course, store, bridge = null }) {
     }
     const ordered = [...groups.entries()].sort((a, b) => lectures.get(a[0]).order - lectures.get(b[0]).order);
     for (const [lectureId, list] of ordered) {
-      const { meta, unit } = lectures.get(lectureId);
+      const { meta, unit, number: n } = lectures.get(lectureId);
       // bankedAt (set once when banked) keeps order and "set aside" time stable while the learner types inside
       const since = (it) => it.entry.bankedAt ?? it.entry.at ?? 0;
       list.sort((a, b) => since(a) - since(b));
@@ -126,7 +132,10 @@ export function renderBank(root, { course, store, bridge = null }) {
       const group = el(
         'section',
         { class: 'ix-bank-group' },
-        el('h2', { class: 'ix-bank-lecture' }, el('span', { text: meta.title }), unit ? el('span', { class: 'ix-bank-unit', text: [unit, meta.section].filter(Boolean).join(' · ') }) : null),
+        el('h2', { class: 'ix-bank-lecture' },
+          el('span', { class: 'ix-bank-num', text: String(n).padStart(2, '0') }),
+          el('a', { href: `#/l/${encodeURIComponent(lectureId)}`, html: inlineMath(meta.title) }),
+          unit ? el('span', { class: 'ix-bank-unit', html: inlineMath([unit, meta.section].filter(Boolean).join(' · ')) }) : null),
         ul,
       );
       page.append(group);

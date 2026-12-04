@@ -11,6 +11,7 @@ export default {
   slug: 'os',
   title: 'Operating Systems',
   course: 'CSE 4202 · WashU',
+  color: '#f0a6c4', // chalk color on the hub and the course menus (CONTRACT.md)
   voice: 'am_adam',
   blurb:
     'The Linux kernel from the inside, following the WashU CSE 4202 schedule: system calls, processes, scheduling, virtual memory, file systems, synchronization and interrupts, animated step by step. ' +

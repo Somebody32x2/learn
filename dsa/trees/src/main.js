@@ -4,54 +4,52 @@ import { figure } from './ui/figure.js';
 import { progress } from './ui/progress.js';
 import { chapters } from './lessons/index.js';
 import { caseFrames, tag } from './lessons/kit.js';
+import { subject, topicOf } from '../../shared/topics.js';
+import { setChalk, setMenu, crumbs, topBar, head, unit, row, toc, foot, chapterState, nextUp, lastVisited, saveChapterMap, plural } from '../../shared/menu.js';
 
+// This compartment predates shared/shell.js and keeps its own shell; its title, blurb and mark are its
+// shared/topics.js entry, like every other topic's.
+const topic = topicOf('tree-rotations');
 const app = document.getElementById('app');
 const nav = h('nav', { class: 'nav', 'aria-label': 'Chapters' });
 const main = h('main', { class: 'main', id: 'main' });
-const menuBtn = h('button', {
-  class: 'icon-btn menu-btn',
-  'aria-label': 'Chapters',
-  html: icon.menu,
-  onclick: () => document.body.classList.toggle('nav-open'),
-});
-const upLink = () => h('a', { class: 'up-link', href: '../', html: `${icon.arrow}<span>All DSA topics</span>` });
-const sidebar = h(
-  'aside',
-  { class: 'sidebar' },
-  upLink(),
-  h('a', { class: 'brand', href: '#/' }, h('span', { class: 'brand-mark', html: logo() }), h('span', { text: 'Tree Rotations' })),
-  nav,
-  h(
-    'div',
-    { class: 'side-foot' },
-    h('button', {
-      class: 'link',
-      text: 'Reset quiz progress',
-      onclick: () => {
-        if (confirm('Clear all saved quiz answers?')) progress.reset();
-      },
-    }),
-  ),
-);
-app.append(h('header', { class: 'topbar' }, menuBtn, h('a', { class: 'brand', href: '#/' }, 'Tree Rotations'), upLink()), sidebar, main);
-
-function logo() {
-  return '<svg viewBox="0 0 24 24"><path d="M12 5 6.5 12M12 5l5.5 7M6.5 12 4 19M6.5 12 9 19" /><circle cx="12" cy="5" r="2.6" /><circle cx="6.5" cy="12" r="2.6" /><circle cx="17.5" cy="12" r="2.6" class="accent" /></svg>';
+const brand = () => h('a', { class: 'brand', href: '#/' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true', html: topic.mark }), h('span', { text: topic.short }));
+function reset() {
+  if (!confirm('Clear all saved quiz answers?')) return;
+  progress.reset();
+  if (currentId() === 'home') route();
 }
+setChalk(subject.color);
+saveChapterMap(topic.storage, chapters);
+app.append(
+  h('header', { class: 'topbar' },
+    h('button', { class: 'icon-btn menu-btn', 'aria-label': 'Chapters', html: icon.menu, onclick: () => document.body.classList.toggle('nav-open') }),
+    brand(),
+    h('span', { class: 'm-crumb' }, h('a', { href: '../', text: subject.short })),
+  ),
+  h('aside', { class: 'sidebar' },
+    crumbs({ hub: '../../', path: [{ label: subject.short, href: '../' }] }, 'm-crumbs side-crumbs'),
+    brand(),
+    nav,
+    h('div', { class: 'side-foot' }, h('button', { class: 'link', text: 'Reset quiz progress', onclick: reset })),
+  ),
+  main,
+);
 
 function quizIds(ch) {
   return ch.quiz.map((q) => q.id);
 }
+const num = (ch) => String(chapters.indexOf(ch) + 1).padStart(2, '0');
+const groups = [];
+for (const ch of chapters) {
+  let g = groups.find((x) => x.name === ch.group);
+  if (!g) groups.push((g = { name: ch.group, items: [] }));
+  g.items.push(ch);
+}
 
 function renderNav(current) {
-  const groups = [];
-  for (const ch of chapters) {
-    let g = groups.find((x) => x.name === ch.group);
-    if (!g) groups.push((g = { name: ch.group, items: [] }));
-    g.items.push(ch);
-  }
   nav.replaceChildren(
-    h('a', { class: `nav-item${current === 'home' ? ' on' : ''}`, href: '#/' }, h('span', { class: 'nav-num', text: '' }), h('span', { text: 'Overview' })),
+    h('a', { class: `nav-item${current === 'home' ? ' on' : ''}`, href: '#/' }, h('span', { class: 'nav-num', text: '' }), h('span', { text: 'Contents' })),
     ...groups.map((g) =>
       h(
         'div',
@@ -60,11 +58,10 @@ function renderNav(current) {
         g.items.map((ch) => {
           const ids = quizIds(ch);
           const got = progress.correct(ids);
-          const n = chapters.indexOf(ch) + 1;
           return h(
             'a',
-            { class: `nav-item${current === ch.id ? ' on' : ''}`, href: `#/${ch.id}` },
-            h('span', { class: 'nav-num', text: String(n).padStart(2, '0') }),
+            { class: `nav-item${current === ch.id ? ' on' : ''}`, href: `#/${ch.id}`, 'aria-current': current === ch.id ? 'page' : null },
+            h('span', { class: 'nav-num', text: num(ch) }),
             h('span', { class: 'nav-title', text: ch.title }),
             ids.length
               ? h('span', {
@@ -80,47 +77,63 @@ function renderNav(current) {
   );
 }
 
+/** The topic's contents on the board: header, the looping restructure, chapters with progress, the legend. */
 function renderHome() {
-  document.title = 'Tree Rotations: AVL trees, visually';
-  const hero = h(
-    'section',
-    { class: 'hero' },
-    h('div', { class: 'eyebrow', text: 'Binary trees \u00b7 AVL trees \u00b7 trinode restructuring' }),
-    h('h1', { html: 'Rotations, <em>seen</em>.' }),
-    h('p', {
-      class: 'lede',
-      html: `An interactive course on balanced binary search trees. You will learn what <b>restructure(x)</b> does, why there are four cases (left-left, left-right, right-right, right-left), and why they all end in the same picture, with checkpoints along the way.`,
-    }),
-    h('div', { class: 'hero-actions' }, h('a', { class: 'btn', href: `#/${chapters[0].id}`, html: `Start with chapter 1 ${icon.arrow}` }), h('a', { class: 'btn ghost', href: '#/restructure', text: 'Jump to restructure(x)' })),
-  );
+  document.title = `${topic.title} \u00b7 ${subject.short} \u00b7 Learn`;
+  const items = chapters.map((ch) => ({ ch, href: `#/${ch.id}`, st: chapterState(quizIds(ch), progress.data) }));
+  const next = nextUp(items, lastVisited('dsa/trees/'));
+  const total = items.reduce((n, x) => n + x.st.total, 0);
+  const solved = items.reduce((n, x) => n + x.st.got, 0);
   const demo = h('div');
-  const fig = figure({ title: 'A left-right restructure, as two rotations', wide: true }, demo);
-  const legend = h('div', { class: 'legend reveal' },
+  const fig = h('div', { class: 'm-figwrap' }, h('div', { class: 'm-fig' }, figure({ title: 'A left-right restructure, as two rotations' }, demo)));
+  const legend = h('div', { class: 'legend' },
     legendItem(`${tag('z')} ${tag('y')} ${tag('x')}`, 'z is the unbalanced node, y its taller child, x y\u2019s taller child'),
     legendItem(`${tag('a')} ${tag('b')} ${tag('c')}`, 'the same three nodes, renamed by key order (inorder)'),
     legendItem(`${tag('T1')} ${tag('T2')} ${tag('T3')} ${tag('T4')}`, 'the four subtrees hanging below them, left to right'),
     legendItem('<span class="legend-line"></span>', 'a link that just changed: one rotation changes exactly three'),
   );
-
-  const grid = h(
-    'div',
-    { class: 'chapter-grid' },
-    chapters.map((ch, i) => {
-      const ids = quizIds(ch);
-      const got = progress.correct(ids);
-      return h(
-        'a',
-        { class: 'chapter-card reveal', href: `#/${ch.id}`, style: `--i:${i}` },
-        h('div', { class: 'card-top' }, h('span', { class: 'card-num', text: String(i + 1).padStart(2, '0') }), h('span', { class: 'tg-group', text: ch.group })),
-        h('h3', { text: ch.title }),
-        h('p', { text: ch.blurb }),
-        ids.length ? h('div', { class: 'card-prog' }, h('span', { style: `width:${(100 * got) / ids.length}%` })) : null,
-      );
-    }),
-  );
-
   main.replaceChildren(
-    h('article', { class: 'page home' }, hero, fig, legend, h('h2', { class: 'reveal', text: 'Chapters' }), grid),
+    h('div', { class: 'm-page' },
+      topBar({ hub: '../../', path: [{ label: subject.short, href: '../' }, { label: topic.short }] }),
+      h('div', { class: 'm-wrap m-layout has-fig' },
+        head({
+          mark: topic.mark,
+          code: subject.code,
+          title: topic.title,
+          blurb: topic.blurb,
+          action: { label: next.label, title: next.item.ch.title, href: next.item.href },
+          ghost: { label: 'Jump to restructure(x)', href: '#/restructure' },
+          facts: [[chapters.length, 'chapters'], [total, 'checkpoint questions'], solved > 0 && [solved, 'solved']].filter(Boolean),
+        }),
+        fig,
+        toc({
+          units: groups.map((g, gi) =>
+            unit({
+              id: `g-${gi + 1}`,
+              title: g.name,
+              meta: plural(g.items.length, 'chapter'),
+              rows: g.items.map((ch) => {
+                const x = items[chapters.indexOf(ch)];
+                return row({ num: num(ch), title: ch.title, line: ch.blurb, href: x.href, st: x.st, next: x === next.item && next.label !== 'Review' });
+              }),
+            }),
+          ),
+          index: groups.map((g, gi) => ({ id: `g-${gi + 1}`, label: g.name, n: g.items.length, done: g.items.every((ch) => items[chapters.indexOf(ch)].st.done) })),
+          indexTitle: 'Parts',
+        }),
+        h('section', { class: 'm-more', 'aria-labelledby': 'legend-title' },
+          h('h2', { class: 'm-section-title', id: 'legend-title', text: 'Reading the figures' }),
+          h('div', { class: 'm-legend' }, legend),
+        ),
+      ),
+      h('div', { class: 'm-wrap' },
+        foot(
+          h('a', { href: '../', text: `All ${subject.short} topics` }),
+          h('a', { href: '../../', text: 'All classes' }),
+          h('button', { type: 'button', text: 'Reset quiz progress', onclick: reset }),
+        ),
+      ),
+    ),
   );
   new Player(demo, { frames: caseFrames('LR', 'rotations'), view: { height: 400 }, loop: true, autoplay: true, interval: 3200 });
 }
@@ -131,7 +144,7 @@ function legendItem(sym, text) {
 
 function renderChapter(ch) {
   const i = chapters.indexOf(ch);
-  document.title = `${ch.title} \u00b7 Tree Rotations`;
+  document.title = `${ch.title} \u00b7 ${topic.short}`;
   const article = h('article', { class: 'page' });
   article.append(
     h('header', { class: 'page-head' },
@@ -147,7 +160,9 @@ function renderChapter(ch) {
   article.append(
     h('nav', { class: 'pager' },
       prev ? h('a', { class: 'pager-link', href: `#/${prev.id}` }, h('span', { class: 'eyebrow', text: 'Previous' }), h('span', { text: prev.title })) : h('span'),
-      next ? h('a', { class: 'pager-link next', href: `#/${next.id}` }, h('span', { class: 'eyebrow', text: 'Next' }), h('span', { text: next.title })) : h('span'),
+      next
+        ? h('a', { class: 'pager-link next', href: `#/${next.id}` }, h('span', { class: 'eyebrow', text: 'Next' }), h('span', { text: next.title }))
+        : h('a', { class: 'pager-link next', href: '../' }, h('span', { class: 'eyebrow', text: 'Done' }), h('span', { text: `All ${subject.short} topics` })),
     ),
   );
 }
@@ -164,10 +179,13 @@ const observer = new IntersectionObserver(
   { rootMargin: '0px 0px -8% 0px' },
 );
 
+const currentId = () => chapters.find((c) => location.hash === `#/${c.id}`)?.id ?? 'home';
+
 function route() {
   const id = location.hash.replace(/^#\/?/, '');
   const ch = chapters.find((c) => c.id === id);
   document.body.classList.remove('nav-open');
+  setMenu(!ch);
   if (ch) renderChapter(ch);
   else renderHome();
   renderNav(ch ? ch.id : 'home');
@@ -176,5 +194,5 @@ function route() {
 }
 
 addEventListener('hashchange', route);
-addEventListener('progress', () => renderNav(chapters.find((c) => location.hash === `#/${c.id}`)?.id ?? 'home'));
+addEventListener('progress', () => renderNav(currentId()));
 route();

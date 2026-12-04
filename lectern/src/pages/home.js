@@ -1,20 +1,26 @@
 /**
- * Course home (#/): hero (course code, title, blurb, badges), a Continue card, and the units with their
- * lecture rows (number, title, section, minutes, progress ring, status). Re-renders when the store changes in
+ * Course home (#/, #/u/<n>): the course's menu on the hub's graphite board. A header (the class's chalk mark,
+ * code, title, the blurb's first sentence, a Start / Continue button from real progress, facts: lectures, hours,
+ * lectures done, problems in the bank, lab tools), then the table of contents: every unit as a section (its
+ * `note` under the heading), each lecture a row (number, title, summary, minutes, section, progress), then the
+ * course's `sources`. Supplementary units (`supplementary: true`) come after a divider, numbered S1, S2, … in the
+ * contents and the index; their lectures keep counting on. Courses with more than one unit get a unit index: a
+ * sticky side column on wide screens, a sticky jump menu on narrow ones. Re-renders when the store changes in
  * another tab or through the tutor's sync.
  *
- *   renderHome(root, { course, store, bridge, shell }) → { destroy() }
+ *   renderHome(root, { course, store, bridge, shell }) → { showUnit(n, { instant }?), destroy() }
+ *     showUnit: scrolls to unit n (from 1, in course order) and focuses its heading (#/u/<n>, the index links)
  *   allLectures(course) → [{ ...entry, unit, unitIndex, number }]   every lecture in course order
  *
- * Progress per lecture comes from `pos:<lecture>` ({ beat, step, furthest, done, total, seen }, written by the
- * player; `seen` = beats actually played or answered, older entries without it fall back to `furthest`) and the
- * practice entries (`q:<lecture>/…` ok, `lab:<lecture>/…` ok, `wo:<lecture>/…` solved now or ever). The bank badge counts
- * `bankItems(store)` from pages/bank.js, the same list the bank page shows.
+ * Progress per lecture: progressOf() in pages/menu.js (`pos:<lecture>` from the player and the practice entries).
+ * Bank counts come from `bankItems(store, course)` in pages/bank.js, the same list the bank page shows.
  */
-import { el } from '../core/dom.js';
+import { el, reducedMotion } from '../core/dom.js';
 import { inlineMath } from '../core/mobject.js';
+import { md } from '../core/md.js';
 import { icon } from '../player/controls.js';
 import { bankItems } from './bank.js';
+import { progressOf, ring, hours, firstSentence, classMark, labTools } from './menu.js';
 
 export function allLectures(course) {
   let number = 0;
@@ -22,143 +28,254 @@ export function allLectures(course) {
     (unit.lectures ?? []).map((entry) => ({ ...entry, unit, unitIndex, number: ++number })));
 }
 
-/** { status: 'new'|'progress'|'done', frac, pos, solved } for one lecture. */
-function progressOf(store, entry) {
-  const pos = store.get(`pos:${entry.id}`);
-  const solved =
-    store.entries(`q:${entry.id}/`).filter(([, v]) => v?.ok).length +
-    store.entries(`lab:${entry.id}/`).filter(([, v]) => v?.ok).length +
-    store.entries(`wo:${entry.id}/`).filter(([, v]) => v?.status === 'solved' || v?.everSolved).length;
-  if (!pos) return { status: 'new', frac: 0, pos: null, solved };
-  if (pos.done) return { status: 'done', frac: 1, pos, solved };
-  const total = Math.max(1, pos.total ?? 1);
-  const reached = Array.isArray(pos.seen) ? pos.seen.length : Math.max(pos.furthest ?? 0, pos.beat ?? 0);
-  return { status: 'progress', frac: Math.min(0.96, Math.max(0.04, reached / total)), pos, solved };
+/** Unit labels as the contents shows them: main units 1, 2, …; supplementary units S1, S2, …. */
+function unitLabels(units) {
+  let main = 0;
+  let supp = 0;
+  return units.map((u) => (u.supplementary ? `S${++supp}` : String(++main)));
 }
 
-const STATUS = { new: 'New', progress: 'In progress', done: 'Done' };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const code = (course) => String(course.course ?? '').split(' \u00b7 ')[0];
 
-function ring(frac, status) {
-  const r = 10;
-  const c = 2 * Math.PI * r;
-  const dash = `${(frac * c).toFixed(2)} ${c.toFixed(2)}`;
-  return `<svg class="lx-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="lx-ring-track" cx="12" cy="12" r="${r}"/>${
-    frac > 0 ? `<circle class="lx-ring-fill" cx="12" cy="12" r="${r}" stroke-dasharray="${dash}" transform="rotate(-90 12 12)"/>` : ''
-  }${status === 'done' ? '<path class="lx-ring-check" d="M8 12.3l2.6 2.6L16.2 9.3"/>' : ''}</svg>`;
+/** The lecture a learner should open next: the latest one touched and not finished, else the first not done. */
+function nextUp(lectures, progress) {
+  const latest = lectures
+    .map((l) => ({ l, p: progress.get(l.id) }))
+    .filter(({ p }) => p.pos && p.status !== 'done')
+    .sort((a, b) => (b.p.pos.at ?? 0) - (a.p.pos.at ?? 0))[0];
+  if (latest) return { lecture: latest.l, resume: true };
+  const first = lectures.find((l) => progress.get(l.id).status !== 'done');
+  return first ? { lecture: first, resume: false } : null;
 }
 
 export function renderHome(root, { course, store, bridge, shell }) {
   const page = el('article', { class: 'page lx-home' });
   root.append(page);
 
+  const lectures = allLectures(course);
+  const units = course.units ?? [];
+  const labels = unitLabels(units);
+  const indexed = units.length > 1 && lectures.length >= 6;
+  // made once, kept across repaints: the mark draws itself only on the first load
+  const mark = classMark(course);
+  const labSlot = el('li', { class: 'lx-fact', hidden: true });
+  labTools(course).then((lab) => {
+    if (!lab) return;
+    labSlot.hidden = false;
+    labSlot.replaceChildren(el('a', { href: lab.href }, el('b', { text: String(lab.count) }), ` lab ${lab.count === 1 ? 'tool' : 'tools'}`));
+  });
+
+  // the current unit (index and jump menu): the last one whose top has passed 30% of the screen
+  let frame = 0;
+  const track = () => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const line = innerHeight * 0.3;
+      let u = 0;
+      for (const s of page.querySelectorAll('.lx-toc-unit')) if (s.getBoundingClientRect().top <= line) u = Number(s.dataset.unit);
+      setActive(u);
+    });
+  };
+  if (indexed) addEventListener('scroll', track, { passive: true });
+  let active = 0;
+  const setActive = (u) => {
+    active = u;
+    page.querySelectorAll('[data-unit-link]').forEach((a) => a.classList.toggle('is-active', Number(a.dataset.unitLink) === u));
+    const label = page.querySelector('.lx-jump-current');
+    if (label) label.innerHTML = `<span class="lx-jump-n">${labels[u] ?? ''}</span>${inlineMath(units[u]?.title ?? '')}`;
+  };
+
+  const unitLinks = (done) =>
+    el('ol', { class: 'lx-index-list' },
+      units.flatMap((unit, u) => {
+        const list = lectures.filter((l) => l.unitIndex === u);
+        const n = list.filter((l) => done.has(l.id)).length;
+        const a = el('a', { href: `#/u/${u + 1}`, 'data-unit-link': String(u), class: unit.supplementary && 'is-supp' },
+          el('span', { class: 'lx-index-n', text: labels[u] }),
+          el('span', { class: 'lx-index-title', html: inlineMath(unit.title) }),
+          el('span', { class: 'lx-index-count', text: `${n}/${list.length}`, 'aria-label': `${n} of ${list.length} done` }));
+        // the same link twice does not change the hash: scroll anyway
+        a.addEventListener('click', (e) => {
+          if (location.hash !== a.getAttribute('href')) return;
+          e.preventDefault();
+          showUnit(u + 1);
+        });
+        const firstSupp = unit.supplementary && !units[u - 1]?.supplementary;
+        return [firstSupp && el('li', { class: 'lx-index-sep', 'aria-hidden': 'true', text: 'Supplementary' }), el('li', {}, a)].filter(Boolean);
+      }));
+
   const paint = () => {
-    const lectures = allLectures(course);
-    const banked = bankItems(store, course).length;
+    const banked = bankItems(store, course);
+    const bankedBy = new Map();
+    for (const it of banked) bankedBy.set(it.lecture, (bankedBy.get(it.lecture) ?? 0) + 1);
     const progress = new Map(lectures.map((l) => [l.id, progressOf(store, l)]));
-    const done = lectures.filter((l) => progress.get(l.id).status === 'done').length;
+    const done = new Set(lectures.filter((l) => progress.get(l.id).status === 'done').map((l) => l.id));
+    const started = lectures.filter((l) => progress.get(l.id).status !== 'new').length;
+    const next = nextUp(lectures, progress);
 
     shell?.setTop({
+      trail: [{ label: course.title }],
       actions: [
-        el('a', { class: ['lx-pill', banked && 'has'], href: '#/bank', 'aria-label': `Problem bank, ${banked} waiting` },
-          el('span', { text: 'Bank' }), el('span', { class: 'lx-badge-count', text: String(banked) })),
+        el('a', { class: ['lx-pill', banked.length && 'has'], href: '#/bank', 'aria-label': `Problem bank, ${banked.length} waiting` },
+          el('span', { text: 'Bank' }), el('span', { class: 'lx-badge-count', text: String(banked.length) })),
       ],
     });
 
-    // Continue: the most recently touched lecture that is not finished.
-    const latest = lectures
-      .map((l) => ({ l, p: progress.get(l.id) }))
-      .filter(({ p }) => p.pos && p.status !== 'done')
-      .sort((a, b) => (b.p.pos.at ?? 0) - (a.p.pos.at ?? 0))[0];
-    const nextNew = !latest && lectures.find((l) => progress.get(l.id).status !== 'done');
-
-    let cont = null;
-    const pick = latest?.l ?? nextNew;
-    if (pick) {
-      const p = progress.get(pick.id);
-      const meta = latest
-        ? [p.pos.title && `At ${p.pos.title}`, `${Math.round(p.frac * 100)}%`].filter(Boolean).join(' · ')
-        : [pick.section, pick.minutes && `${pick.minutes} min`].filter(Boolean).join(' · ');
-      cont = el('a', { class: 'lx-continue', href: `#/l/${encodeURIComponent(pick.id)}` },
-        el('span', { class: 'lx-continue-text' },
-          el('span', { class: 'eyebrow', text: latest ? 'Continue' : done ? 'Up next' : 'Start here' }),
-          el('span', { class: 'lx-continue-title', html: inlineMath(pick.title) }),
-          el('span', { class: 'lx-continue-meta', html: inlineMath(meta) })),
-        el('span', { class: 'lx-ring-wrap', html: ring(p.frac, p.status) }),
-        el('span', { class: 'lx-go', html: icon.arrow }));
-    } else if (lectures.length && done === lectures.length) {
-      // every lecture done: where to go from here
-      cont = el('a', { class: 'lx-continue lx-complete', href: '#/bank' },
-        el('span', { class: 'lx-continue-text' },
-          el('span', { class: 'eyebrow', text: 'Course complete' }),
-          el('span', { class: 'lx-continue-title', text: `All ${lectures.length} lectures done` }),
-          el('span', { class: 'lx-continue-meta', text: banked ? `${banked} ${banked === 1 ? 'problem waits' : 'problems wait'} in your bank` : 'Open the bank to practise again' })),
-        el('span', { class: 'lx-ring-wrap', html: ring(1, 'done') }),
-        el('span', { class: 'lx-go', html: icon.arrow }));
+    // ---------- header ----------
+    let start;
+    if (next) {
+      const { lecture: l, resume } = next;
+      const p = progress.get(l.id);
+      const verb = resume ? 'Continue' : done.size ? 'Up next' : 'Start';
+      const meta = resume
+        ? [p.pos.title && `At \u201c${p.pos.title}\u201d`, `${Math.round(p.frac * 100)}% through`].filter(Boolean).join(' \u00b7 ')
+        : [`Lecture ${l.number}`, l.section, l.minutes && `${l.minutes} min`].filter(Boolean).join(' \u00b7 ');
+      start = el('div', { class: 'lx-start' },
+        el('a', { class: 'lx-primary', href: `#/l/${encodeURIComponent(l.id)}` },
+          el('span', { html: `${verb}: ${inlineMath(l.title)}` }),
+          el('span', { class: 'lx-primary-go', html: icon.arrow })),
+        el('p', { class: 'lx-start-meta', html: inlineMath(meta) }));
+    } else if (lectures.length) {
+      start = el('div', { class: 'lx-start' },
+        el('a', { class: 'lx-primary', href: '#/bank' },
+          el('span', { text: banked.length ? 'Open the problem bank' : 'Practise in the problem bank' }),
+          el('span', { class: 'lx-primary-go', html: icon.arrow })),
+        el('p', { class: 'lx-start-meta', text: `All ${lectures.length} lectures done.${banked.length ? ` ${plural(banked.length, 'problem waits', 'problems wait')} in your bank.` : ''}` }));
     }
 
-    // a returning learner sees Continue right under the title; a new one reads the blurb first
-    const hero = el('header', { class: 'lx-hero' },
-      el('p', { class: 'eyebrow', text: course.course ?? '' }),
-      el('h1', { html: inlineMath(course.title) }),
-      latest && cont,
-      course.blurb && el('p', { class: 'lede', html: inlineMath(course.blurb) }),
-      el('div', { class: 'lx-badges' },
-        el('span', { class: 'lx-badge', text: `${done} of ${lectures.length} lectures done` }),
-        el('a', { class: ['lx-badge', 'lx-badge-link', banked && 'has'], href: '#/bank' },
-          el('span', { class: 'lx-badge-count', text: String(banked) }),
-          el('span', { text: banked === 1 ? 'problem in the bank' : 'problems in the bank' })),
-        bridge && el('span', { class: 'lx-badge lx-badge-tutor' }, el('span', { class: 'lx-dot', 'aria-hidden': 'true' }), 'Tutor connected')));
-    if (latest) cont = null; // already placed in the hero
+    const [length, unit] = hours(lectures).split(' ');
+    const extras = lectures.filter((l) => l.unit.supplementary).length;
+    const main = lectures.length - extras;
+    const facts = el('ul', { class: 'lx-facts' },
+      el('li', { class: 'lx-fact' }, el('b', { text: String(main) }), main === 1 ? ' lecture' : ' lectures'),
+      extras > 0 && el('li', { class: 'lx-fact' }, el('b', { text: String(extras) }), ' supplementary'),
+      length && el('li', { class: 'lx-fact' }, el('b', { text: length }), unit === 'h' ? (length === '1' ? ' hour' : ' hours') : ` ${unit}`),
+      el('li', { class: 'lx-fact' }, el('b', { text: String(done.size) }), ' done'),
+      el('li', { class: 'lx-fact' },
+        el('a', { href: '#/bank' }, el('b', { text: String(banked.length) }), ` in your bank`)),
+      labSlot,
+      bridge && el('li', { class: 'lx-fact lx-fact-tutor' }, el('span', { class: 'lx-dot', 'aria-hidden': 'true' }), 'Tutor connected'));
 
-    const units = (course.units ?? []).map((unit, u) => {
-      const isSupp = unit.supplementary;
-      return el('section', { class: ['lx-unit', isSupp && 'lx-unit-supp'], 'aria-labelledby': `lx-unit-${u}` },
-        el('div', { class: 'lx-unit-head' },
-          el('p', { class: 'eyebrow', text: isSupp ? 'Supplementary' : `Unit ${u + 1}` }),
-          el('h2', { id: `lx-unit-${u}`, html: inlineMath(unit.title) }),
-          isSupp && unit.note && el('p', { class: 'lx-unit-note', html: inlineMath(unit.note) })),
-        el('ol', { class: 'lx-rows' },
-          lectures.filter((l) => l.unitIndex === u).map((l) => {
-            const p = progress.get(l.id);
-            return el('li', {},
-              el('a', { class: ['lx-row', `is-${p.status}`], href: `#/l/${encodeURIComponent(l.id)}` },
-                el('span', { class: 'lx-row-num', text: String(l.number).padStart(2, '0') }),
-                el('span', { class: 'lx-row-text' },
-                  el('span', { class: 'lx-row-title', html: inlineMath(l.title) }),
-                  l.summary && el('span', { class: 'lx-row-sub', html: inlineMath(l.summary) })),
-                el('span', { class: 'lx-row-meta' },
-                  [l.section, l.minutes && `${l.minutes} min`].filter(Boolean).join(' · '),
-                  p.solved > 0 && el('span', { class: 'lx-row-solved', text: ` · ${p.solved} solved` })),
-                el('span', { class: 'lx-row-status' },
-                  el('span', { class: 'lx-ring-wrap', html: ring(p.frac, p.status) }),
-                  el('span', { class: 'lx-status-text', text: STATUS[p.status] }))));
-          })));
+    // one segment per lecture: where you are in the course at a glance
+    const strip = started > 0 && el('div', { class: 'lx-strip', 'aria-hidden': 'true' },
+      lectures.map((l) => el('span', { class: `is-${progress.get(l.id).status}` })));
+
+    const header = el('header', { class: 'lx-course' },
+      el('div', { class: 'lx-course-text' },
+        el('p', { class: 'lx-code', text: code(course) }),
+        el('h1', { html: inlineMath(course.title) }),
+        course.blurb && el('p', { class: 'lx-blurb', html: inlineMath(firstSentence(course.blurb)) }),
+        start,
+        facts,
+        strip),
+      mark);
+
+    // ---------- table of contents ----------
+    const current = next?.resume ? next.lecture.id : null;
+    const sections = units.map((unit, u) => {
+      const list = lectures.filter((l) => l.unitIndex === u);
+      const n = list.filter((l) => done.has(l.id)).length;
+      const unitLength = hours(list);
+      const firstSupp = unit.supplementary && u > 0 && !units[u - 1].supplementary;
+      return el('section', { class: ['lx-toc-unit', unit.supplementary && 'is-supp', firstSupp && 'is-first-supp'], id: `lx-u-${u + 1}`, 'data-unit': String(u), 'aria-labelledby': `lx-u-${u + 1}-title` },
+        firstSupp && el('p', { class: 'lx-supp-label', text: 'Supplementary' }),
+        el('header', { class: 'lx-toc-head' },
+          el('h2', { id: `lx-u-${u + 1}-title`, tabindex: '-1' },
+            el('span', { class: 'lx-toc-n', text: labels[u] }),
+            el('span', { html: inlineMath(unit.title) })),
+          el('p', { class: 'lx-toc-meta', text: [plural(list.length, 'lecture', 'lectures'), unitLength, n && `${n} done`].filter(Boolean).join(' \u00b7 ') })),
+        unit.note && el('div', { class: 'lx-toc-note', html: md(unit.note) }),
+        el('ol', { class: 'lx-lecs' }, list.map((l) => {
+          const p = progress.get(l.id);
+          const inBank = bankedBy.get(l.id) ?? 0;
+          const extra = [p.solved && `${p.solved} solved`, inBank && `${inBank} in your bank`].filter(Boolean).join(' \u00b7 ');
+          const state = p.status === 'done'
+            ? el('span', { class: 'lx-lec-state-text', text: 'Done' })
+            : p.status === 'progress'
+              ? el('span', { class: 'lx-lec-state-text' }, el('span', { class: 'lx-sr', text: 'In progress, ' }), `${Math.round(p.frac * 100)}%`)
+              : el('span', { class: 'lx-sr', text: 'Not started' });
+          return el('li', {},
+            el('a', { class: ['lx-lec', `is-${p.status}`, l.id === current && 'is-current'], href: `#/l/${encodeURIComponent(l.id)}` },
+              el('span', { class: 'lx-lec-num', text: String(l.number).padStart(2, '0') }),
+              el('span', { class: 'lx-lec-text' },
+                el('span', { class: 'lx-lec-title', html: inlineMath(l.title) }),
+                l.summary && el('span', { class: 'lx-lec-sum', html: inlineMath(l.summary) })),
+              el('span', { class: 'lx-lec-meta' },
+                l.minutes && el('span', { class: 'lx-lec-min', text: `${l.minutes} min` }),
+                l.section && el('span', { class: 'lx-lec-sec', html: inlineMath(l.section) })),
+              extra && el('span', { class: 'lx-lec-extra', text: extra }),
+              el('span', { class: 'lx-lec-state' }, el('span', { class: 'lx-ring-wrap', html: ring(p.frac, p.status) }), state)));
+        })));
     });
 
-    // Sources section (optional, from course.sources)
-    let sourcesEl = null;
-    if (Array.isArray(course.sources) && course.sources.length) {
-      sourcesEl = el('section', { class: 'lx-sources' },
-        el('h2', { text: 'Sources' }),
-        ...course.sources.map((s) =>
-          typeof s === 'string'
-            ? el('p', { html: inlineMath(s) })
-            : el('p', {},
-                s.url ? el('a', { href: s.url, text: s.title ?? s.url, target: '_blank', rel: 'noopener' }) : el('strong', { text: s.title ?? '' }),
-                s.detail ? el('span', { html: ' — ' + inlineMath(s.detail) }) : null)));
+    let index = null;
+    let jump = null;
+    if (indexed) {
+      index = el('nav', { class: 'lx-index', 'aria-label': 'Units' },
+        el('h2', { class: 'lx-index-h', text: 'Contents' }),
+        unitLinks(done));
+      jump = el('details', { class: 'lx-jump' },
+        el('summary', {},
+          el('span', { class: 'lx-jump-label', text: 'Unit' }),
+          el('span', { class: 'lx-jump-current' }),
+          el('span', { class: 'lx-jump-chev', 'aria-hidden': 'true' })),
+        el('nav', { 'aria-label': 'Units' }, unitLinks(done)));
+      jump.addEventListener('click', (e) => {
+        if (e.target.closest('a')) jump.open = false;
+      });
     }
 
-    const foot = el('footer', { class: 'lx-foot' },
-      el('a', { href: '../', text: 'All subjects' }));
+    const toc = el('div', { class: ['lx-toc', indexed && 'has-index'] },
+      index,
+      el('div', { class: 'lx-toc-main' }, jump, sections));
 
-    page.replaceChildren(...[hero, cont, ...units, sourcesEl, foot].filter(Boolean));
+    // the course's sources (CONTRACT.md: strings, or { title, url?, detail? })
+    const sources = Array.isArray(course.sources) && course.sources.length > 0 && el('section', { class: 'lx-sources', 'aria-labelledby': 'lx-sources-title' },
+      el('h2', { id: 'lx-sources-title', text: 'Sources' }),
+      el('ul', {}, course.sources.map((s) => typeof s === 'string'
+        ? el('li', { html: inlineMath(s) })
+        : el('li', {},
+          s.url
+            ? el('a', { class: 'lx-source-title', href: s.url, target: '_blank', rel: 'noopener', html: inlineMath(s.title ?? s.url) })
+            : el('span', { class: 'lx-source-title', html: inlineMath(s.title ?? '') }),
+          s.detail && el('span', { class: 'lx-source-detail', html: inlineMath(s.detail) })))));
+
+    const foot = el('footer', { class: 'lx-menu-foot' },
+      el('a', { href: '../', text: 'All classes on Learn' }));
+
+    // a repaint (progress synced from another tab or the tutor) keeps keyboard focus and an open jump menu
+    const id = (n) => `${n.tagName}|${n.getAttribute('href') ?? ''}|${n.closest('.lx-index, .lx-jump, .lx-facts')?.className ?? ''}`;
+    const focused = page.contains(document.activeElement) ? id(document.activeElement) : null;
+    if (jump && page.querySelector('.lx-jump')?.open) jump.open = true;
+    page.replaceChildren(...[header, toc, sources, foot].filter(Boolean));
+    if (focused) [...page.querySelectorAll('a, summary')].find((n) => id(n) === focused)?.focus({ preventScroll: true });
+
+    if (indexed) {
+      setActive(active);
+      track();
+    }
   };
+
+  function showUnit(n, { instant = false } = {}) {
+    const section = page.querySelector(`#lx-u-${n}`);
+    if (!section) return;
+    const jump = page.querySelector('.lx-jump');
+    if (jump) jump.open = false;
+    section.scrollIntoView({ block: 'start', behavior: instant || reducedMotion() ? 'auto' : 'smooth' });
+    section.querySelector('h2')?.focus({ preventScroll: true });
+    setActive(n - 1);
+  }
 
   paint();
   const off = store.onChange(() => paint());
   return {
+    showUnit,
     destroy() {
       off?.();
+      removeEventListener('scroll', track);
+      cancelAnimationFrame(frame);
       page.remove();
     },
   };

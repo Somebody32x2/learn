@@ -1,6 +1,7 @@
 /**
  * Everything the hub lists. Each subject is a folder of this repo, served at <hub>/<slug>/
- * (see README.md, "Adding a subject").
+ * (see README.md, "Adding a subject"). `color` is the class's chalk on the hub's board; `art` is its line-art
+ * mark, drawn on the board until the class has scenes of its own (hub/scenes/<slug>.js, see hub/scenes/README.md).
  */
 export const subjects = [
   {
@@ -8,15 +9,16 @@ export const subjects = [
     title: 'Data Structures & Algorithms',
     course: 'CSE 2407 \u00b7 WashU',
     short: 'DSA', // button label
+    color: '#93c1ea', // chalk on the hub's board: its marks, scenes, links and progress (pale blue)
     blurb:
       'Lessons built around figures you can step through: balanced trees and rotations, divide-and-conquer recurrences, heaps, shortest paths, Huffman codes, dominators. Every idea ends in a checkpoint, and practice problems walk you through the step you got wrong.',
     line: 'Trees, recurrences, heaps, shortest paths, Huffman codes and dominators, stepped through figure by figure.', // overview tile
-    size: '6 topics \u00b7 23 chapters',
+    size: '6 topics \u00b7 24 chapters',
     topics: [
       {
         title: 'Trees & AVL rotations',
         href: 'dsa/trees/',
-        meta: '9 chapters',
+        meta: '10 chapters',
         blurb: 'BSTs, balance factors, single and double rotations, restructure(x), AVL insertion and deletion.',
         storage: 'tree-rotations', // localStorage namespace of the topic's checkpoint progress
       },
@@ -72,6 +74,7 @@ export const subjects = [
     title: 'Physics II',
     course: 'PHYS 1742 \u00b7 WashU',
     short: 'Physics II',
+    color: '#f29a8a', // coral
     blurb:
       'A visual head start on the whole semester: every chapter animates the physics, says in plain words what each equation relates, and ends with a checkpoint. Fields you can drag, circuits that light up, rays you can trace.',
     line: 'Fields, circuits, magnetism, optics and quantum, animated chapter by chapter.',
@@ -100,6 +103,7 @@ export const subjects = [
     title: 'Matrix Algebra',
     course: 'MATH 3300 \u00b7 WashU',
     short: 'Matrix Algebra',
+    color: '#ecd27e', // butter
     blurb:
       'Narrated lectures you watch like a private class: row reduction you can see, linear maps that bend the plane, determinants as area, eigenvectors that stay on their line, projections and least squares. Every few slides the lecture stops for you to try a problem; skipped ones wait in a bank.',
     line: 'Row reduction to eigenvectors and least squares, as narrated lectures.',
@@ -116,6 +120,7 @@ export const subjects = [
     title: 'Foundations of Higher Math',
     course: 'MATH 3010 \u00b7 WashU',
     short: 'Foundations',
+    color: '#93d7b0', // mint
     blurb:
       'How mathematicians think and write: logic and quantifiers, proofs written live line by line, sets, functions, relations, induction, number theory, counting, and the infinite sizes of sets. Narrated like a 1-on-1, with proof exercises you write yourself.',
     line: 'Logic, proofs, sets, functions, counting and infinity, proof by proof.',
@@ -132,6 +137,7 @@ export const subjects = [
     title: 'Calculus III',
     course: 'MATH 2130 \u00b7 WashU',
     short: 'Calc III',
+    color: '#f5b882', // peach
     blurb:
       'Multivariable calculus you can turn in your hands: surfaces sliced into contour maps, tangent planes, gradients, solids swept by slabs, vector fields and flux, built in 3D while a professor talks you through them. Every few slides you work an exam-style problem; skipped ones wait in a bank.',
     line: 'Surfaces, gradients, multiple integrals and the big theorems, built in 3D.',
@@ -149,6 +155,7 @@ export const subjects = [
     title: 'Operating Systems',
     course: 'CSE 4202 \u00b7 WashU',
     short: 'OS',
+    color: '#f0a6c4', // rose
     blurb:
       'The Linux kernel from the inside: system calls, processes, scheduling, virtual memory, file systems, synchronization and interrupts, animated step by step while a professor talks you through the mechanisms, with real C, shell and assembly on screen. Every few slides you try it yourself; skipped problems wait in a bank.',
     line: 'System calls to interrupts: the Linux kernel, mechanism by mechanism.',

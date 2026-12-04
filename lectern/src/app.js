@@ -6,18 +6,21 @@
  * Waits for KaTeX (deferred script) and the web fonts, opens the course Store, asks for the tutor bridge
  * (null on the public site), builds the shell (top bar with the hub link `../` and the course, `<main>`), then
  * routes on the hash:
- *   #/                    course home (pages/home.js)
+ *   #/  #/u/<n>           course home (pages/home.js); `u/<n>` scrolls to unit n (an unchanged home is reused)
  *   #/l/<lecture>[/<beat>[/<step>]]  lecture player (player/player.js); a beat change inside the same lecture
  *                         reuses it; `step` (from 1) shows that step of the beat (links from the tutor)
  *   #/bank                problem bank (pages/bank.js)
  *   #/kit                 authoring kit (pages/kit.js, loaded on demand, not linked)
  *   #/audit[/<lecture>]   layout audit for authors (pages/audit.js, on demand, not linked; report in window.__audit)
  * Each page renders into <main> and returns something with an optional destroy(); document.title follows.
+ * The root element carries `data-page` (home, bank, lecture, kit, audit): app.css puts the menu pages (home and
+ * bank) on the hub's graphite board, in the course's chalk color `course.color` (root variable --course-c).
  *
- * Shell API handed to pages as `shell`: setTop({ back: { href, label }?, title?, actions?: Node[] }).
+ * Shell API handed to pages as `shell`: setTop({ back: { href, label }?, title?, trail?: [{ href?, label }],
+ * actions?: Node[] }). `trail` (menu pages) replaces the title with a path, linked where it has an href.
  */
 import './viz/index.js';
-import { el, sleep } from './core/dom.js';
+import { el, sleep, reducedMotion } from './core/dom.js';
 import { inlineMath } from './core/mobject.js';
 import { Store } from './progress/store.js';
 import { getBridge } from './tutor/detect.js';
@@ -43,6 +46,7 @@ function parse(hash) {
     }
   });
   if (parts[0] === 'l' && parts[1]) return { kind: 'lecture', id: parts[1], beat: parts[2] ?? null, step: /^\d+$/.test(parts[3] ?? '') ? Number(parts[3]) : null };
+  if (parts[0] === 'u' && /^\d+$/.test(parts[1] ?? '')) return { kind: 'home', unit: Number(parts[1]) };
   if (parts[0] === 'bank') return { kind: 'bank' };
   if (parts[0] === 'kit') return { kind: 'kit' };
   if (parts[0] === 'audit') return { kind: 'audit', id: parts[1] ?? null };
@@ -61,6 +65,9 @@ export async function boot(course) {
     console.error(err);
   }
   document.documentElement.classList.toggle('lx-private', Boolean(bridge));
+  if (course.color) document.documentElement.style.setProperty('--course-c', course.color);
+  // the browser's chrome follows the graphite board on the menu pages
+  const boardTheme = el('meta', { name: 'theme-color', content: '#1e1f20' });
 
   // ---------- shell ----------
   const back = el('a', { class: 'lx-back', href: '../' });
@@ -71,12 +78,17 @@ export async function boot(course) {
   app.replaceChildren(top, main);
 
   const shell = {
-    setTop({ back: to = null, title: text = '', actions: nodes = [] } = {}) {
+    setTop({ back: to = null, title: text = '', trail = null, actions: nodes = [] } = {}) {
       const target = to ?? { href: '../', label: 'Learn' };
       back.href = target.href;
       back.innerHTML = `${icon.back}<span>${inlineMath(target.label)}</span>`;
       back.setAttribute('aria-label', `Back to ${target.label.replace(/\$/g, '')}`);
-      title.innerHTML = text ? inlineMath(text) : '';
+      if (trail) {
+        title.replaceChildren(...trail.flatMap((c, i) => [
+          i ? el('span', { class: 'lx-trail-sep', 'aria-hidden': 'true', text: '/' }) : null,
+          c.href ? el('a', { href: c.href, html: inlineMath(c.label) }) : el('span', { 'aria-current': 'page', html: inlineMath(c.label) }),
+        ].filter(Boolean)));
+      } else title.innerHTML = text ? inlineMath(text) : '';
       actions.replaceChildren(...nodes);
     },
   };
@@ -92,6 +104,11 @@ export async function boot(course) {
       current.page.openBeat(r.beat, r.step);
       return;
     }
+    if (r.kind === 'home' && current?.kind === 'home' && current.page) {
+      if (r.unit) current.page.showUnit(r.unit);
+      else window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+      return;
+    }
     const my = ++token;
     try {
       current?.page?.destroy?.();
@@ -102,6 +119,9 @@ export async function boot(course) {
     main.replaceChildren();
     shell.setTop({});
     window.scrollTo(0, 0);
+    document.documentElement.dataset.page = r.kind;
+    if (r.kind === 'home' || r.kind === 'bank') document.head.prepend(boardTheme);
+    else boardTheme.remove();
 
     let page = null;
     if (r.kind === 'lecture') {
@@ -120,7 +140,7 @@ export async function boot(course) {
     }
     if (r.kind === 'bank') {
       document.title = `Problem bank · ${course.title}`;
-      shell.setTop({ back: { href: '#/', label: course.title }, title: 'Problem bank' });
+      shell.setTop({ trail: [{ href: '#/', label: course.title }, { label: 'Problem bank' }] });
       const root = el('article', { class: 'page lx-bank-page' });
       main.append(root);
       page = { destroy: () => root.remove() };
@@ -150,6 +170,7 @@ export async function boot(course) {
     }
     document.title = `${course.title} · Learn`;
     current = { kind: 'home', page: renderHome(main, { course, store, bridge, shell }) };
+    if (r.unit) current.page.showUnit(r.unit, { instant: true });
   }
 
   addEventListener('hashchange', () => route().catch((err) => console.error(err)));

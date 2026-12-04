@@ -253,6 +253,7 @@ for (const slug of SUBJECTS) {
     const { default: course } = await import(pathToFileURL(file).href);
     assert.equal(course.slug, slug, 'course.slug must equal the folder name');
     for (const k of ['title', 'course', 'voice']) assert.ok(nonEmpty(course[k]), `course.${k} missing`);
+    assert.match(course.color ?? '', /^#[0-9a-f]{6}$/i, 'course.color must be a #rrggbb chalk color');
     assert.ok(Array.isArray(course.units) && course.units.length > 0, 'course.units missing');
     const entries = course.units.flatMap((u) => {
       assert.ok(nonEmpty(u.title), 'unit without title');
