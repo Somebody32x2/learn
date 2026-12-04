@@ -9,11 +9,22 @@ import { C, FILL } from '../../lectern/src/core/stage.js';
 
 /** Left-anchored text defaults. */
 const L = { anchor: [0, 0.5] };
-/** Shorthand for a process box (rect + label group). */
-function procBox(s, x, y, w, h, label, color, opts = {}) {
-  const r = s.rect(x, y, w, h, { color, radius: 10, fill: opts.fill ?? `color-mix(in srgb, ${color} 14%, transparent)`, visible: false });
-  const t = s.text(label, { x: x + w / 2, y: y + 16, size: 28, color, weight: 'bold', visible: false });
-  return { r, t, async fadeIn(o) { await s.all(r.fadeIn(o), t.fadeIn(o)); }, async fadeOut(o) { await s.all(r.fadeOut(o), t.fadeOut(o)); }, show() { r.show(); t.show(); }, hide() { r.hide(); t.hide(); } };
+/** Right-anchored text defaults. */
+const R = { anchor: [1, 0.5] };
+
+/** A state node for the process-state diagram: circle, letter, and a sub-label above or below. */
+function stateNode(s, { id, label, x, y, color, subAbove = false }) {
+  const c = s.circle(x, y, 56, { color, fill: `color-mix(in srgb, ${color} 18%, transparent)`, visible: false });
+  const lbl = s.text(id, { font: 'mono', x, y, size: 36, color, visible: false });
+  const sub = s.text(label, { x, y: subAbove ? y - 80 : y + 80, size: 24, color: C.muted, visible: false });
+  return { c, lbl, sub, x, y, show: () => s.all(c.draw(), lbl.fadeIn(), sub.fadeIn()) };
+}
+
+/** A transition arrow between two state circles (radius 56), shifted sideways by `off` px. */
+function stateArrow(s, a, b, off = 0) {
+  const dx = b.x - a.x; const dy = b.y - a.y; const len = Math.hypot(dx, dy);
+  const ux = dx / len; const uy = dy / len; const nx = -uy * off; const ny = ux * off;
+  return s.arrow(a.x + ux * 62 + nx, a.y + uy * 62 + ny, b.x - ux * 62 + nx, b.y - uy * 62 + ny, { color: C.muted, width: 3, visible: false });
 }
 
 // ---------------------------------------------------------------- the lecture
@@ -33,9 +44,9 @@ export default {
       id: 'what-is-process',
       title: 'What is a process?',
       scene(s) {
-        const bx = 330; const by = 40; const bw = 300; const bh = 480;
+        const bx = 330; const by = 40; const bw = 340; const bh = 480;
         const box = s.rect(bx, by, bw, bh, { color: C.blue, radius: 14, fill: FILL.blue, visible: false });
-        const title = s.text('Process', { font: 'mono',  x: bx + bw / 2, y: by + 30, size: 40, color: C.blue, visible: false });
+        const title = s.text('Process', { font: 'mono', x: bx + bw / 2, y: by + 34, size: 40, color: C.blue, visible: false });
 
         const fields = [
           ['PID: 4217', C.ink],
@@ -47,11 +58,11 @@ export default {
         const items = fields.map(([text, color], i) => {
           const iy = by + 90 + i * 78;
           const r = s.rect(bx + 20, iy, bw - 40, 60, { color, radius: 8, fill: `color-mix(in srgb, ${color} 12%, transparent)`, visible: false });
-          const t = s.text(text, { x: bx + bw / 2, y: iy + 30, size: 26, color, visible: false });
+          const t = s.text(text, { x: bx + bw / 2, y: iy + 30, size: 28, color, visible: false });
           return { r, t };
         });
 
-        const aside = s.text('A process is a running program:\ncode + data + kernel bookkeeping.', { x: 50, y: 300, size: 28, width: 260, color: C.muted, ...L, visible: false });
+        const aside = s.text('A process is a running program: code + data + kernel bookkeeping.', { x: 50, y: 280, size: 28, width: 270, color: C.muted, ...L, visible: false });
         return { box, title, items, aside };
       },
       steps: [
@@ -85,28 +96,28 @@ export default {
       id: 'task-struct',
       title: 'The task_struct',
       scene(s) {
-        const hdr = s.text('struct task_struct', { font: 'mono',  x: 480, y: 40, size: 40, color: C.red, visible: false });
+        const hdr = s.text('struct task_struct', { font: 'mono', x: 480, y: 60, size: 40, color: C.red, visible: false });
         const fieldData = [
-          ['pid',       'pid_t pid',          'Process ID'],
-          ['state',     'unsigned int __state', 'Current state flags'],
-          ['mm',        'struct mm_struct *mm',   'Address space (page tables)'],
-          ['parent',    'struct task_struct *parent', 'Parent process'],
-          ['children',  'struct list_head children',  'Child process list'],
-          ['files',     'struct files_struct *files',  'Open file descriptors'],
+          ['pid_t pid', 'Process ID'],
+          ['unsigned int __state', 'Run state: R, S, D, T…'],
+          ['struct mm_struct *mm', 'Address space: VMAs, page tables'],
+          ['struct task_struct *parent', 'Parent process'],
+          ['struct list_head children', 'Child process list'],
+          ['struct files_struct *files', 'Open file descriptors'],
         ];
-        const rows = fieldData.map(([, field, desc], i) => {
-          const iy = 100 + i * 78;
-          const r = s.rect(130, iy, 700, 62, { color: C.red, radius: 8, fill: FILL.red, visible: false });
-          const f = s.text(field, { font: 'mono',  x: 160, y: iy + 31, size: 28, color: C.red, anchor: [0, 0.5], visible: false });
-          const d = s.text(desc, { x: 850, y: iy + 31, size: 24, color: C.muted, anchor: [1, 0.5], visible: false });
+        const rows = fieldData.map(([field, desc], i) => {
+          const iy = 100 + i * 68;
+          const r = s.rect(50, iy, 860, 54, { color: C.red, radius: 8, fill: FILL.red, visible: false });
+          const f = s.text(field, { font: 'mono', x: 74, y: iy + 27, size: 28, color: C.red, ...L, visible: false });
+          const d = s.text(desc, { x: 886, y: iy + 27, size: 26, color: C.muted, ...R, visible: false });
           return { r, f, d };
         });
-        const note = s.text('This is the kernel\'s view of your process.\nEvery field lives in kernel memory.', { x: 480, y: 560, size: 26, color: C.muted, visible: false });
+        const note = s.text('All of it lives in kernel memory; user code can\'t touch it.', { x: 480, y: 540, size: 26, color: C.muted, visible: false });
         return { hdr, rows, note };
       },
       steps: [
         {
-          say: 'Inside the kernel, every process is a `task_struct`{task struct}. It is a big C structure — over 700 bytes — but here are the fields that matter most.',
+          say: 'Inside the kernel, every process is a `task_struct`{task struct}: one big C structure, several kilobytes in size. Here are the fields that matter most, starting with the PID and the state.',
           do: async (s, o) => {
             await o.hdr.write();
             await s.all(o.rows[0].r.draw(), o.rows[0].f.write(), o.rows[0].d.fadeIn());
@@ -114,7 +125,7 @@ export default {
           },
         },
         {
-          say: 'The `mm`{mm} pointer leads to the address space — page tables and all. And every process knows its parent and keeps a list of its children.',
+          say: 'The `mm`{mm} pointer leads to the address space — its memory areas and page tables. And every process knows its parent and keeps a list of its children.',
           do: async (s, o) => {
             for (let i = 2; i <= 4; i++) {
               await s.all(o.rows[i].r.draw(), o.rows[i].f.write(), o.rows[i].d.fadeIn());
@@ -136,71 +147,57 @@ export default {
       id: 'process-states',
       title: 'Process state diagram',
       scene(s) {
-        // State circles
-        const states = [
-          { id: 'R', label: 'RUNNING',         x: 480, y: 120, color: C.green  },
-          { id: 'S', label: 'INTERRUPTIBLE',    x: 180, y: 300, color: C.blue   },
-          { id: 'D', label: 'UNINTERRUPTIBLE',  x: 480, y: 300, color: C.purple },
-          { id: 'T', label: 'STOPPED',          x: 780, y: 300, color: C.yellow },
-          { id: 'Z', label: 'ZOMBIE',           x: 480, y: 490, color: C.red    },
-        ];
-        const circles = states.map((st) => {
-          const c = s.circle(st.x, st.y, 56, { color: st.color, fill: `color-mix(in srgb, ${st.color} 18%, transparent)`, visible: false });
-          const lbl = s.text(st.id, { font: 'mono',  x: st.x, y: st.y, size: 36, color: st.color, visible: false });
-          const sub = s.text(st.label, { x: st.x, y: st.y + 68, size: 20, color: C.muted, visible: false });
-          return { c, lbl, sub, ...st };
-        });
+        const st = {
+          R: stateNode(s, { id: 'R', label: 'running / runnable', x: 480, y: 240, color: C.green, subAbove: true }),
+          S: stateNode(s, { id: 'S', label: 'interruptible sleep', x: 150, y: 240, color: C.blue }),
+          D: stateNode(s, { id: 'D', label: 'uninterruptible sleep', x: 480, y: 460, color: C.purple }),
+          T: stateNode(s, { id: 'T', label: 'stopped', x: 790, y: 240, color: C.yellow }),
+          Z: stateNode(s, { id: 'Z', label: 'zombie', x: 790, y: 460, color: C.red }),
+        };
+        const lab = (str, x, y, a = {}) => s.text(str, { font: 'mono', x, y, size: 24, color: C.muted, ...a, visible: false });
 
-        // Transitions: [fromIdx, toIdx, label, curveOpts]
-        const transitions = [
-          [0, 1, 'sleep',          {}],
-          [1, 0, 'wake_up / signal', {}],
-          [0, 2, 'I/O wait',       {}],
-          [2, 0, 'I/O done',       {}],
-          [0, 3, 'SIGSTOP',        {}],
-          [3, 0, 'SIGCONT',        {}],
-          [0, 4, 'exit()',         {}],
-        ];
-        const arrows = transitions.map(([fi, ti, label]) => {
-          const from = states[fi]; const to = states[ti];
-          // Offset endpoints to avoid overlap on the circle edge
-          const dx = to.x - from.x; const dy = to.y - from.y;
-          const len = Math.sqrt(dx * dx + dy * dy);
-          const ox = (dx / len) * 62; const oy = (dy / len) * 62;
-          const a = s.arrow(from.x + ox, from.y + oy, to.x - ox, to.y - oy, { color: C.muted, width: 3, visible: false });
-          // Label at midpoint, offset perpendicular
-          const mx = (from.x + to.x) / 2;
-          const my = (from.y + to.y) / 2;
-          const nx = -dy / len * 18; const ny = dx / len * 18;
-          const t = s.text(label, { font: 'mono',  x: mx + nx, y: my + ny, size: 20, color: C.muted, visible: false });
-          return { a, t };
-        });
+        // Paired arrows run side by side (offset ±9 px); each label sits on its arrow's outer side.
+        const sleep = { a: stateArrow(s, st.R, st.S, 9), t: lab('sleep', 315, 206) };
+        const wake = { a: stateArrow(s, st.S, st.R, 9), t: lab('wake / signal', 315, 274) };
+        const ioWait = { a: stateArrow(s, st.R, st.D, 10), t: lab('I/O wait', 458, 350, R) };
+        const ioDone = { a: stateArrow(s, st.D, st.R, 10), t: lab('I/O done', 502, 350, L) };
+        const stop = { a: stateArrow(s, st.R, st.T, -9), t: lab('SIGSTOP', 635, 206) };
+        const cont = { a: stateArrow(s, st.T, st.R, -9), t: lab('SIGCONT', 635, 274) };
+        const exit = { a: stateArrow(s, st.R, st.Z), t: lab('exit()', 664, 309) };
 
-        return { circles, arrows };
+        return { st, sleep, wake, ioWait, ioDone, stop, cont, exit };
       },
       steps: [
         {
-          say: 'Every process is in exactly one state. Green is running — it is on the CPU or ready to be scheduled.',
+          say: 'Every process is in exactly one state. R, in green, means running: on a CPU right now, or ready and waiting for one.',
+          do: (s, o) => o.st.R.show(),
+        },
+        {
+          say: 'A process waiting for an event, like a keypress or a timer, goes to S: interruptible sleep. The event wakes it, and so does a signal.',
           do: async (s, o) => {
-            await s.all(o.circles[0].c.draw(), o.circles[0].lbl.fadeIn(), o.circles[0].sub.fadeIn());
+            await o.st.S.show();
+            await s.all(o.sleep.a.draw(), o.sleep.t.fadeIn(), o.wake.a.draw(), o.wake.t.fadeIn());
           },
         },
         {
-          say: 'When a process sleeps waiting for something — a keypress, a timer — it enters interruptible sleep. A signal can wake it. But if it is waiting on disk I/O, it goes to uninterruptible sleep — not even a signal stops it.',
+          say: 'Some waits can\'t be cut short, like a read waiting for the disk. That is D: uninterruptible sleep. Ordinary signals stay pending until the I/O is done.',
           do: async (s, o) => {
-            await s.all(o.circles[1].c.draw(), o.circles[1].lbl.fadeIn(), o.circles[1].sub.fadeIn());
-            await s.all(o.arrows[0].a.draw(), o.arrows[0].t.fadeIn(), o.arrows[1].a.draw(), o.arrows[1].t.fadeIn());
-            await s.all(o.circles[2].c.draw(), o.circles[2].lbl.fadeIn(), o.circles[2].sub.fadeIn());
-            await s.all(o.arrows[2].a.draw(), o.arrows[2].t.fadeIn(), o.arrows[3].a.draw(), o.arrows[3].t.fadeIn());
+            await o.st.D.show();
+            await s.all(o.ioWait.a.draw(), o.ioWait.t.fadeIn(), o.ioDone.a.draw(), o.ioDone.t.fadeIn());
           },
         },
         {
-          say: 'A `SIGSTOP`{SIGSTOP} freezes the process — stopped — and `SIGCONT`{SIGCONT} resumes it. When a process calls `exit()`{exit}, it becomes a zombie: dead but not yet reaped by its parent.',
+          say: '`SIGSTOP`{SIGSTOP} freezes a process: T, stopped. `SIGCONT`{SIGCONT} lets it run again.',
           do: async (s, o) => {
-            await s.all(o.circles[3].c.draw(), o.circles[3].lbl.fadeIn(), o.circles[3].sub.fadeIn());
-            await s.all(o.arrows[4].a.draw(), o.arrows[4].t.fadeIn(), o.arrows[5].a.draw(), o.arrows[5].t.fadeIn());
-            await s.all(o.circles[4].c.draw(), o.circles[4].lbl.fadeIn(), o.circles[4].sub.fadeIn());
-            await s.all(o.arrows[6].a.draw(), o.arrows[6].t.fadeIn());
+            await o.st.T.show();
+            await s.all(o.stop.a.draw(), o.stop.t.fadeIn(), o.cont.a.draw(), o.cont.t.fadeIn());
+          },
+        },
+        {
+          say: 'And when a process calls `exit()`{exit}, it becomes Z, a zombie: dead, but not yet reaped by its parent.',
+          do: async (s, o) => {
+            await o.st.Z.show();
+            await s.all(o.exit.a.draw(), o.exit.t.fadeIn());
           },
         },
       ],
@@ -211,19 +208,19 @@ export default {
       id: 'try-states',
       kind: 'try',
       title: 'Which state?',
-    say: 'Your turn.',
-      prompt: 'A process called `read()` on a slow disk. What state is it in?',
+      say: 'Your turn.',
+      prompt: 'A process called `read()` on a file that isn\'t cached, so the kernel has to wait for a slow disk. What state is the process in while it waits?',
       answer: { type: 'choice', value: 'D' },
       choices: [
-        { id: 'R', label: 'TASK_RUNNING',         why: 'It cannot run while it waits for the disk controller to finish.' },
-        { id: 'S', label: 'TASK_INTERRUPTIBLE',    why: 'Interruptible sleep is for waits that a signal should break — like waiting for a keypress. Disk I/O must not be interrupted mid-transfer.' },
-        { id: 'D', label: 'TASK_UNINTERRUPTIBLE',  why: 'Correct. Disk I/O puts the process in uninterruptible sleep so the transfer completes atomically.' },
-        { id: 'T', label: 'TASK_STOPPED',           why: 'Stopped is caused by SIGSTOP or a debugger, not by I/O.' },
+        { id: 'R', label: 'TASK_RUNNING', why: 'Running means on a CPU or ready for one. This process can\'t do anything until the disk delivers the data.' },
+        { id: 'S', label: 'TASK_INTERRUPTIBLE', why: 'Interruptible sleep is for waits a signal may break, like a keypress or a pipe. The kernel\'s disk-read path isn\'t written to back out halfway, so it doesn\'t sleep this way.' },
+        { id: 'D', label: 'TASK_UNINTERRUPTIBLE', why: 'Correct. A read waiting on the disk sleeps uninterruptibly (D in ps): ordinary signals stay pending until the I/O completes.' },
+        { id: 'T', label: 'TASK_STOPPED', why: 'Stopped is caused by SIGSTOP or a debugger, not by I/O.' },
       ],
-      hint: 'Disk I/O must finish before the process can continue. Can a signal safely interrupt a DMA transfer?',
+      hint: 'Should a signal be able to pull the process out of the middle of a disk read?',
       solution: [
-        '`read()` on a block device puts the process in **TASK_UNINTERRUPTIBLE** (D state).',
-        'The kernel cannot let a signal break into a half-finished disk transfer — the data would be corrupt. So the process sleeps in an uninterruptible state until the I/O completes.',
+        'While a `read()` waits for the disk, the process sleeps in **TASK_UNINTERRUPTIBLE**, shown as **D** in `ps`.',
+        'The kernel\'s I/O path isn\'t written to abandon a half-finished read, so ordinary signals stay pending until the data arrives. (Many of these waits are TASK_KILLABLE, a D-state variant that still lets SIGKILL through.)',
       ],
     },
 
@@ -233,31 +230,31 @@ export default {
       title: 'fork(): one becomes two',
       scene(s) {
         // Parent box
-        const px = 160; const py = 60; const pw = 240; const ph = 220;
+        const px = 120; const py = 70; const pw = 280; const ph = 230;
         const parentBox = s.rect(px, py, pw, ph, { color: C.blue, radius: 12, fill: FILL.blue, visible: false });
-        const parentLbl = s.text('parent', { font: 'mono',  x: px + pw / 2, y: py + 24, size: 32, color: C.blue, visible: false });
-        const parentPid = s.text('PID 100', { x: px + pw / 2, y: py + 60, size: 24, color: C.blue, visible: false });
-        const parentMem = s.text('memory map', { x: px + pw / 2, y: py + 95, size: 22, color: C.muted, visible: false });
-        const parentFd = s.text('fd table', { x: px + pw / 2, y: py + 125, size: 22, color: C.muted, visible: false });
-        const parentCode = s.text('pid_t p = fork();', { font: 'mono',  x: px + pw / 2, y: py + 170, size: 22, color: C.blue, visible: false });
+        const parentLbl = s.text('parent', { font: 'mono', x: px + pw / 2, y: py + 30, size: 32, color: C.blue, visible: false });
+        const parentPid = s.text('PID 100', { x: px + pw / 2, y: py + 68, size: 26, color: C.blue, visible: false });
+        const parentMem = s.text('memory map', { x: px + pw / 2, y: py + 106, size: 24, color: C.muted, visible: false });
+        const parentFd = s.text('fd table', { x: px + pw / 2, y: py + 140, size: 24, color: C.muted, visible: false });
+        const parentCode = s.text('pid_t p = fork();', { font: 'mono', x: px + pw / 2, y: py + 190, size: 24, color: C.blue, visible: false });
 
         // Child box (starts hidden, appears as copy)
-        const cx = 560; const cy = 60; const cw = 240; const ch = 220;
+        const cx = 560; const cy = 70; const cw = 280; const ch = 230;
         const childBox = s.rect(cx, cy, cw, ch, { color: C.red, radius: 12, fill: FILL.red, visible: false });
-        const childLbl = s.text('child', { font: 'mono',  x: cx + cw / 2, y: cy + 24, size: 32, color: C.red, visible: false });
-        const childPid = s.text('PID 101', { x: cx + cw / 2, y: cy + 60, size: 24, color: C.red, visible: false });
-        const childMem = s.text('memory (COW copy)', { x: cx + cw / 2, y: cy + 95, size: 22, color: C.muted, visible: false });
-        const childFd = s.text('fd table (shared)', { x: cx + cw / 2, y: cy + 125, size: 22, color: C.muted, visible: false });
-        const childCode = s.text('pid_t p = fork();', { font: 'mono',  x: cx + cw / 2, y: cy + 170, size: 22, color: C.red, visible: false });
+        const childLbl = s.text('child', { font: 'mono', x: cx + cw / 2, y: cy + 30, size: 32, color: C.red, visible: false });
+        const childPid = s.text('PID 101', { x: cx + cw / 2, y: cy + 68, size: 26, color: C.red, visible: false });
+        const childMem = s.text('memory (COW copy)', { x: cx + cw / 2, y: cy + 106, size: 24, color: C.muted, visible: false });
+        const childFd = s.text('fd table (copy)', { x: cx + cw / 2, y: cy + 140, size: 24, color: C.muted, visible: false });
+        const childCode = s.text('pid_t p = fork();', { font: 'mono', x: cx + cw / 2, y: cy + 190, size: 24, color: C.red, visible: false });
 
         const forkArrow = s.arrow(px + pw + 10, py + ph / 2, cx - 10, cy + ch / 2, { color: C.yellow, width: 5, visible: false });
-        const forkLabel = s.text('fork()', { font: 'mono',  x: 480, y: py + ph / 2 - 30, size: 34, color: C.yellow, visible: false });
+        const forkLabel = s.text('fork()', { font: 'mono', x: 480, y: py + ph / 2 - 30, size: 30, color: C.yellow, visible: false });
 
         // Return values
-        const retParent = s.tex('\\text{returns } \\col{red}{101} \\text{ to parent}', { x: px + pw / 2, y: py + ph + 40, size: 28, color: C.blue, visible: false });
-        const retChild = s.tex('\\text{returns } \\col{green}{0} \\text{ to child}', { x: cx + cw / 2, y: cy + ch + 40, size: 28, color: C.red, visible: false });
+        const retParent = s.tex('\\text{returns } \\col{red}{101} \\text{ to parent}', { x: px + pw / 2, y: py + ph + 46, size: 28, color: C.blue, visible: false });
+        const retChild = s.tex('\\text{returns } \\col{green}{0} \\text{ to child}', { x: cx + cw / 2, y: cy + ch + 46, size: 28, color: C.red, visible: false });
 
-        const note = s.text('Child gets a new PID but copies of\nparent\'s memory and file descriptors.', { x: 480, y: 430, size: 26, color: C.muted, visible: false });
+        const note = s.text('The child has its own PID; its memory and fd table start as copies.', { x: 480, y: 450, size: 26, color: C.muted, visible: false });
 
         return { parentBox, parentLbl, parentPid, parentMem, parentFd, parentCode,
           childBox, childLbl, childPid, childMem, childFd, childCode,
@@ -273,7 +270,7 @@ export default {
           },
         },
         {
-          say: '`fork()`{fork} duplicates the entire process. The child gets a brand-new PID — 101 — but its memory is a copy-on-write clone of the parent, and it shares the same open files.',
+          say: '`fork()`{fork} duplicates the process. The child gets a brand-new PID — 101 — but its memory is a copy-on-write clone of the parent, and its file descriptors point at the same open files.',
           do: async (s, o) => {
             await s.all(o.forkArrow.draw(), o.forkLabel.write());
             await s.all(o.childBox.draw(), o.childLbl.write());
@@ -296,46 +293,39 @@ export default {
       id: 'exec-animation',
       title: 'exec(): a new program',
       scene(s) {
-        const bx = 360; const by = 40; const bw = 240; const bh = 280;
+        const bx = 450; const by = 60; const bw = 300; const bh = 270;
+        const cxm = bx + bw / 2;
         const box = s.rect(bx, by, bw, bh, { color: C.red, radius: 12, fill: FILL.red, visible: false });
-        const lbl = s.text('child', { font: 'mono',  x: bx + bw / 2, y: by + 24, size: 32, color: C.red, visible: false });
-        const pid = s.text('PID 101', { x: bx + bw / 2, y: by + 60, size: 24, color: C.red, visible: false });
+        const lbl = s.text('child', { font: 'mono', x: cxm, y: by + 30, size: 32, color: C.red, visible: false });
+        const pid = s.text('PID 101', { x: cxm, y: by + 68, size: 26, color: C.red, visible: false });
 
-        // Old program contents
-        const oldText = s.text('old text (parent\'s code)', { x: bx + bw / 2, y: by + 105, size: 22, color: C.muted, visible: false });
-        const oldData = s.text('old data', { x: bx + bw / 2, y: by + 135, size: 22, color: C.muted, visible: false });
-        const oldHeap = s.text('old heap', { x: bx + bw / 2, y: by + 165, size: 22, color: C.muted, visible: false });
-        const oldStack = s.text('old stack', { x: bx + bw / 2, y: by + 195, size: 22, color: C.muted, visible: false });
+        const rowsY = [112, 148, 184, 220].map((d) => by + d);
+        const oldRows = ['old text (parent\'s code)', 'old data', 'old heap', 'old stack']
+          .map((t, i) => s.text(t, { x: cxm, y: rowsY[i], size: 24, color: C.muted, visible: false }));
+        const newRows = ['new .text (ls)', 'new .data', 'new heap', 'new stack']
+          .map((t, i) => s.text(t, { x: cxm, y: rowsY[i], size: 24, color: C.green, visible: false }));
 
-        // New program contents
-        const newText = s.text('new .text (ls)', { x: bx + bw / 2, y: by + 105, size: 22, color: C.green, visible: false });
-        const newData = s.text('new .data', { x: bx + bw / 2, y: by + 135, size: 22, color: C.green, visible: false });
-        const newHeap = s.text('new heap', { x: bx + bw / 2, y: by + 165, size: 22, color: C.green, visible: false });
-        const newStack = s.text('new stack', { x: bx + bw / 2, y: by + 195, size: 22, color: C.green, visible: false });
+        const execLbl = s.text('execve("/bin/ls", …)', { font: 'mono', x: cxm, y: by + bh + 40, size: 26, color: C.yellow, visible: false });
+        const pidNote = s.tex('\\text{PID stays the same!}', { x: cxm, y: by + bh + 105, size: 30, color: C.yellow, visible: false });
 
-        const execLbl = s.text('execve("/bin/ls", ...)', { font: 'mono',  x: bx + bw / 2, y: by + 245, size: 22, color: C.yellow, visible: false });
+        const aside = s.text('exec replaces the address space but keeps the PID, the parent, and open file descriptors (except close-on-exec ones).', { x: 50, y: 195, size: 26, width: 340, color: C.muted, ...L, visible: false });
 
-        const pidNote = s.tex('\\text{PID stays the same!}', { x: bx + bw / 2, y: by + bh + 50, size: 30, color: C.yellow, visible: false });
-
-        const aside = s.text('exec replaces the address space\nbut keeps the PID, the parent\npointer, and most file descriptors.', { x: 50, y: 300, size: 26, width: 280, color: C.muted, ...L, visible: false });
-
-        return { box, lbl, pid, oldText, oldData, oldHeap, oldStack,
-          newText, newData, newHeap, newStack, execLbl, pidNote, aside };
+        return { box, lbl, pid, oldRows, newRows, execLbl, pidNote, aside };
       },
       steps: [
         {
           say: 'Right after fork, the child is a clone of the parent. It is still running the parent\'s code. But the child usually calls `exec()`{exec} right away.',
           do: async (s, o) => {
             await s.all(o.box.draw(), o.lbl.write(), o.pid.fadeIn());
-            await s.all(o.oldText.fadeIn(), o.oldData.fadeIn(), o.oldHeap.fadeIn(), o.oldStack.fadeIn());
+            await s.all(o.oldRows.map((r) => r.fadeIn()));
           },
         },
         {
           say: '`exec()`{exec} throws away the entire address space — text, data, heap, stack — and loads a new program. Here the child becomes `/bin/ls`{slash bin slash ls}.',
           do: async (s, o) => {
             await o.execLbl.write();
-            await s.all(o.oldText.fadeOut(), o.oldData.fadeOut(), o.oldHeap.fadeOut(), o.oldStack.fadeOut());
-            await s.all(o.newText.fadeIn(), o.newData.fadeIn(), o.newHeap.fadeIn(), o.newStack.fadeIn());
+            await s.all(o.oldRows.map((r) => r.fadeOut()));
+            await s.all(o.newRows.map((r) => r.fadeIn()));
           },
         },
         {
@@ -354,17 +344,17 @@ export default {
       id: 'blanks-fork',
       kind: 'blanks',
       title: 'fork() return values',
-    say: 'Fill in the blanks.',
+      say: 'Fill in the blanks.',
       prompt: 'Fill in the return values of `fork()`.',
       lines: [
         [{ tex: '\\text{fork()} \\text{ returns } \\blank{child_ret} \\text{ to the child,}', blanks: { child_ret: { answer: { type: 'number', value: '0' }, width: 2, hint: 'The child needs a way to know it is the child.' } } }],
-        [{ tex: '\\blank{parent_ret} \\text{ to the parent.}', blanks: { parent_ret: { answer: { type: 'text', accept: ["child's PID", 'child PID', "child's pid", 'child pid', 'PID of child', 'pid of child'] }, width: 4, hint: 'The parent needs to know which process is its new child.' } } }],
+        [{ tex: '\\blank{parent_ret} \\text{ to the parent.}', blanks: { parent_ret: { answer: { type: 'text', accept: ["child's PID", 'child PID', 'the child\'s PID', 'the child PID', 'PID of child', 'PID of the child', "child's process ID", 'child process ID'] }, width: 4, hint: 'The parent needs to know which process is its new child.' } } }],
         [{ tex: '\\text{If } \\text{fork()} \\text{ fails, it returns } \\blank{fail_ret}.', blanks: { fail_ret: { answer: { type: 'number', value: '-1' }, width: 2, hint: 'The standard Unix error return.' } } }],
       ],
       solution: [
         '`fork()` returns **0** to the child process.',
         'It returns the **child\'s PID** (a positive integer) to the parent.',
-        'On failure, it returns **-1** to the (only) calling process — no child is created.',
+        'On failure, it returns **-1** to the (only) calling process and sets `errno` — no child is created.',
       ],
     },
 
@@ -373,43 +363,43 @@ export default {
       id: 'process-tree',
       title: 'The process tree',
       scene(s) {
-        // Nodes: [label, x, y, color]
+        // Nodes: [label, center x, top y, width, color]
         const nodes = [
-          ['init (PID 1)',   480, 50,  C.green],
-          ['systemd-logind', 200, 170, C.red],
-          ['sshd',           480, 170, C.red],
-          ['cron',           760, 170, C.red],
-          ['bash',           380, 290, C.blue],
-          ['sshd (session)', 580, 290, C.red],
-          ['ls',             300, 410, C.blue],
-          ['grep',           460, 410, C.blue],
+          ['systemd (PID 1)', 480, 40, 230, C.green],
+          ['systemd-logind', 190, 140, 220, C.red],
+          ['sshd', 480, 140, 160, C.red],
+          ['cron', 770, 140, 160, C.red],
+          ['sshd-session', 480, 240, 200, C.red],
+          ['bash', 480, 340, 160, C.blue],
+          ['ls', 390, 440, 140, C.blue],
+          ['grep', 570, 440, 140, C.blue],
         ];
-        const boxes = nodes.map(([label, x, y, color]) => {
-          const w = 160; const h = 44;
+        const h = 48;
+        const boxes = nodes.map(([label, x, y, w, color]) => {
           const r = s.rect(x - w / 2, y, w, h, { color, radius: 8, fill: `color-mix(in srgb, ${color} 15%, transparent)`, visible: false });
-          const t = s.text(label, { x, y: y + 22, size: 22, color, visible: false });
-          return { r, t, x, y: y + h / 2, bx: x - w / 2, by: y, bw: w, bh: h };
+          const t = s.text(label, { x, y: y + h / 2, size: 26, color, visible: false });
+          return { r, t, x, top: y, bottom: y + h };
         });
 
         // Edges: parent index → child index
-        const edges = [[0, 1], [0, 2], [0, 3], [2, 4], [2, 5], [4, 6], [4, 7]];
+        const edges = [[0, 1], [0, 2], [0, 3], [2, 4], [4, 5], [5, 6], [5, 7]];
         const arrows = edges.map(([pi, ci]) => {
           const p = boxes[pi]; const c = boxes[ci];
-          return s.arrow(p.x, p.by + p.bh, c.x, c.by, { color: C.muted, width: 2.5, visible: false });
+          return s.arrow(p.x, p.bottom, c.x, c.top, { color: C.muted, width: 2.5, visible: false });
         });
 
-        const note = s.text('Every process has a parent.\nOnly init (PID 1) is its own ancestor.', { x: 50, y: 480, size: 24, width: 260, color: C.muted, ...L, visible: false });
+        const note = s.text('Every process has a parent. PID 1 is started by the kernel itself: ps shows its parent as PID\u00a00.', { x: 50, y: 330, size: 26, width: 290, color: C.muted, ...L, visible: false });
         return { boxes, arrows, note };
       },
       steps: [
         {
-          say: 'Every process has a parent, and they form a tree. At the root is init — PID 1 — the first user-space process. On modern Linux that is usually systemd.',
+          say: 'Every process has a parent, and together they form a tree. At the root is init, PID 1, the first user-space process, which the kernel starts at boot. On Raspberry Pi OS, as on most Linux systems, init is systemd.',
           do: async (s, o) => {
             await s.all(o.boxes[0].r.draw(), o.boxes[0].t.fadeIn());
           },
         },
         {
-          say: 'Init spawns services: a login manager, an SSH daemon, cron. Each is a child of init.',
+          say: 'Init starts the services: a login manager, the SSH daemon, cron. Each is a child of init.',
           do: async (s, o) => {
             for (let i = 1; i <= 3; i++) {
               await s.all(o.arrows[i - 1].draw(), o.boxes[i].r.draw(), o.boxes[i].t.fadeIn());
@@ -417,7 +407,7 @@ export default {
           },
         },
         {
-          say: 'When you SSH in, sshd forks a session, which forks a shell. The shell forks to run commands like `ls`{ls} and `grep`{grep}. Every arrow is a fork.',
+          say: 'When you log in over SSH, sshd forks a session process for your connection, and that forks your shell. The shell forks once per command, like `ls`{ls} and `grep`{grep}. Every arrow is a fork.',
           do: async (s, o) => {
             for (let i = 3; i < o.arrows.length; i++) {
               await s.all(o.arrows[i].draw(), o.boxes[i + 1].r.draw(), o.boxes[i + 1].t.fadeIn());
@@ -433,57 +423,60 @@ export default {
       id: 'wait-exit',
       title: 'exit() and wait(): the reaping dance',
       scene(s) {
-        // Timeline: parent on left, child on right
-        const parentX = 260; const childX = 700;
-        const topY = 50;
+        // Time runs downward: parent timeline on the left, child on the right.
+        const parentX = 200; const childX = 540;
+        const reapY = 300;
 
-        const parentHdr = s.text('parent', { font: 'mono',  x: parentX, y: topY, size: 32, color: C.blue, visible: false });
-        const childHdr = s.text('child', { font: 'mono',  x: childX, y: topY, size: 32, color: C.red, visible: false });
+        const parentHdr = s.text('parent', { font: 'mono', x: parentX, y: 60, size: 32, color: C.blue, visible: false });
+        const childHdr = s.text('child', { font: 'mono', x: childX, y: 60, size: 32, color: C.red, visible: false });
+        const parentLine = s.line(parentX, 92, parentX, 380, { color: C.blue, dash: true, visible: false });
+        const childLine = s.line(childX, 92, childX, reapY, { color: C.red, dash: true, visible: false });
 
-        // Vertical timelines
-        const parentLine = s.line(parentX, topY + 40, parentX, 540, { color: C.blue, dash: true, visible: false });
-        const childLine = s.line(childX, topY + 40, childX, 540, { color: C.red, dash: true, visible: false });
+        // Child side
+        const exitDot = s.dot(childX, 140, { color: C.red, visible: false });
+        const childExit = s.text('exit(0)', { font: 'mono', x: childX + 22, y: 140, size: 26, color: C.red, ...L, visible: false });
+        const zombieDot = s.dot(childX, 190, { color: C.muted, visible: false });
+        const zombieLbl = s.tex('\\col{red}{Z}\\text{ (zombie)}', { x: childX + 22, y: 190, size: 28, color: C.red, anchor: [0, 0.5], visible: false });
+        const zombieNote = s.text('dead, but its task_struct stays to hold the exit status', { x: childX + 22, y: 244, size: 24, width: 340, color: C.muted, align: 'left', ...L, visible: false });
 
-        // Events along the timeline
-        const childExit = s.text('exit(0)', { font: 'mono',  x: childX, y: 200, size: 26, color: C.red, visible: false });
-        const zombieLbl = s.tex('\\col{red}{Z}\\text{ (zombie)}', { x: childX, y: 270, size: 28, color: C.red, visible: false });
-        const zombieNote = s.text('Child is dead but its\ntask_struct remains.', { x: childX + 10, y: 320, size: 22, color: C.muted, ...L, visible: false });
+        // The reap: the parent's wait() collects the zombie
+        const waitDot = s.dot(parentX, reapY, { color: C.blue, visible: false });
+        const reapArrow = s.arrow(parentX + 12, reapY, childX - 12, reapY, { color: C.yellow, width: 3, visible: false });
+        const parentWait = s.text('wait(&status)', { font: 'mono', x: (parentX + childX) / 2, y: reapY - 28, size: 26, color: C.blue, visible: false });
+        const reapLbl = s.text('reads the exit status, frees the task_struct', { x: (parentX + childX) / 2, y: reapY + 50, size: 24, width: 290, color: C.yellow, visible: false });
+        const reaped = s.tex('\\col{green}{\\text{child fully gone}}', { x: childX + 22, y: reapY, size: 28, anchor: [0, 0.5], visible: false });
 
-        const parentWait = s.text('wait(&status)', { font: 'mono',  x: parentX, y: 380, size: 26, color: C.blue, visible: false });
-        const reapArrow = s.arrow(childX - 30, 275, parentX + 30, 385, { color: C.yellow, width: 3, visible: false });
-        const reapLbl = s.text('reap: read exit status,\nfree task_struct', { x: 480, y: 310, size: 22, color: C.yellow, visible: false });
-
-        const reaped = s.tex('\\col{green}{\\text{child fully gone}}', { x: childX, y: 440, size: 26, visible: false });
-
-        // Orphan scenario
-        const orphanNote = s.text('If parent dies first → child is\nreparented to init (PID 1).\nIf parent never waits → zombies\naccumulate in the process table.', { x: 50, y: 420, size: 22, width: 260, color: C.muted, ...L, visible: false });
+        // Edge cases
+        const orphanNote = s.text('Parent exits first → init adopts the child and reaps it.', { x: 480, y: 460, size: 26, color: C.muted, visible: false });
+        const neverNote = s.text('Parent never calls wait() → zombies pile up, each holding a PID.', { x: 480, y: 510, size: 26, color: C.muted, visible: false });
 
         return { parentHdr, childHdr, parentLine, childLine,
-          childExit, zombieLbl, zombieNote,
-          parentWait, reapArrow, reapLbl, reaped, orphanNote };
+          exitDot, childExit, zombieDot, zombieLbl, zombieNote,
+          waitDot, reapArrow, parentWait, reapLbl, reaped, orphanNote, neverNote };
       },
       steps: [
         {
-          say: 'When a child finishes, it calls `exit()`{exit}. The kernel frees most of its resources but keeps the `task_struct`{task struct} — it is now a zombie.',
+          say: 'When a child finishes, it calls `exit()`{exit}. The kernel frees most of its resources but keeps the `task_struct`{task struct}, which holds the exit status — the child is now a zombie.',
           do: async (s, o) => {
             await s.all(o.parentHdr.write(), o.childHdr.write());
             await s.all(o.parentLine.draw(), o.childLine.draw());
-            await o.childExit.write();
-            await s.all(o.zombieLbl.write(), o.zombieNote.fadeIn());
+            await s.all(o.exitDot.draw(), o.childExit.write());
+            await s.all(o.zombieDot.draw(), o.zombieLbl.write(), o.zombieNote.fadeIn());
           },
         },
         {
-          say: 'The parent calls `wait()`{wait} to read the exit status. That reaps the zombie: the kernel frees the last `task_struct`{task struct} and the child is truly gone.',
+          say: 'The parent calls `wait()`{wait} to read the exit status. That reaps the zombie: the kernel frees the last of its `task_struct`{task struct} and the child is truly gone.',
           do: async (s, o) => {
-            await o.parentWait.write();
+            await s.all(o.waitDot.draw(), o.parentWait.write());
             await s.all(o.reapArrow.draw(), o.reapLbl.fadeIn());
             await o.reaped.fadeIn();
           },
         },
         {
-          say: 'Two edge cases. If the parent dies first, the child is reparented to init. And if the parent never calls wait, zombies pile up — they waste slots in the process table.',
+          say: 'Two edge cases. If the parent exits first, init adopts the orphan and reaps it when it dies. And if a living parent never calls wait, zombies pile up, each one holding a PID.',
           do: async (s, o) => {
             await o.orphanNote.fadeIn();
+            await o.neverNote.fadeIn();
           },
         },
       ],
@@ -494,14 +487,14 @@ export default {
       id: 'try-zombie',
       kind: 'try',
       title: 'What creates a zombie?',
-    say: 'Your turn.',
+      say: 'Your turn.',
       prompt: 'What creates a zombie process?',
       answer: { type: 'choice', value: 'no-wait' },
       choices: [
-        { id: 'no-wait',    label: 'Child exits but parent hasn\'t called wait()', why: 'Correct. A zombie exists between exit() and wait(): the child is dead, but the parent hasn\'t read its status yet.' },
-        { id: 'kill-9',     label: 'Sending SIGKILL to a process',                 why: 'SIGKILL terminates the process, but it only becomes a zombie until its parent waits — the kill itself doesn\'t create a permanent zombie.' },
-        { id: 'parent-dies', label: 'The parent process dies first',               why: 'When the parent dies, the child is reparented to init, which always calls wait(). So orphans do not become permanent zombies.' },
-        { id: 'fork-fail',  label: 'fork() fails',                                  why: 'If fork() fails, no child is created at all — there is nothing to become a zombie.' },
+        { id: 'no-wait', label: 'Child exits but parent hasn\'t called wait()', why: 'Correct. A zombie exists between exit() and wait(): the child is dead, but the parent hasn\'t read its status yet.' },
+        { id: 'kill-9', label: 'Sending SIGKILL to a process', why: 'SIGKILL is just another way to die. The killed child is a zombie only until its parent waits, exactly as after exit(); the missing wait() is what keeps it around.' },
+        { id: 'parent-dies', label: 'The parent process dies first', why: 'When the parent dies, init adopts the child and reaps it when it exits. So orphans do not stay zombies.' },
+        { id: 'fork-fail', label: 'fork() fails', why: 'If fork() fails, no child is created at all — there is nothing to become a zombie.' },
       ],
       hint: 'Think about which two system calls form a pair: one ends the child, the other cleans it up.',
       solution: [
@@ -515,42 +508,43 @@ export default {
       id: 'fork-exec-wait',
       title: 'The full pattern: fork → exec → wait',
       scene(s) {
-        const py = 60; const cy = 340;
-        const startX = 80; const endX = 880;
+        const py = 170; const cy = 380;
+        const forkX = 240; const execX = 380; const exitX = 580;
+        const waitX = 300; const resumeX = 650;
 
-        // Parent timeline
-        const parentLbl = s.text('parent', { font: 'mono',  x: startX, y: py - 10, size: 28, color: C.blue, anchor: [0, 0.5], visible: false });
-        const parentLine = s.line(startX + 100, py, endX, py, { color: C.blue, width: 4, visible: false });
+        // Timelines
+        const parentLbl = s.text('parent', { font: 'mono', x: 60, y: py, size: 28, color: C.blue, ...L, visible: false });
+        const parentLine = s.line(180, py, 880, py, { color: C.blue, width: 4, visible: false });
+        const childLbl = s.text('child', { font: 'mono', x: 60, y: cy, size: 28, color: C.red, ...L, visible: false });
+        const childLine = s.line(forkX, cy, exitX, cy, { color: C.red, width: 4, visible: false });
 
-        // Child timeline
-        const childLbl = s.text('child', { font: 'mono',  x: startX, y: cy - 10, size: 28, color: C.red, anchor: [0, 0.5], visible: false });
-        const childLine = s.line(260, cy, 680, cy, { color: C.red, width: 4, visible: false });
+        // fork
+        const forkDotP = s.dot(forkX, py, { color: C.yellow, visible: false });
+        const forkDotC = s.dot(forkX, cy, { color: C.yellow, visible: false });
+        const forkArrow = s.arrow(forkX, py + 15, forkX, cy - 15, { color: C.yellow, width: 3, visible: false });
+        const forkLbl = s.text('fork()', { font: 'mono', x: forkX + 14, y: (py + cy) / 2, size: 24, color: C.yellow, ...L, visible: false });
 
-        // Events
-        const forkDotP = s.dot(260, py, { color: C.yellow, visible: false });
-        const forkDotC = s.dot(260, cy, { color: C.yellow, visible: false });
-        const forkArrow = s.arrow(260, py + 15, 260, cy - 15, { color: C.yellow, width: 3, visible: false });
-        const forkLbl = s.text('fork()', { font: 'mono',  x: 260, y: (py + cy) / 2, size: 24, color: C.yellow, visible: false });
+        // exec and exit on the child
+        const execDot = s.dot(execX, cy, { color: C.green, visible: false });
+        const execLbl = s.text('exec()', { font: 'mono', x: execX, y: cy + 34, size: 24, color: C.green, visible: false });
+        const exitDot = s.dot(exitX, cy, { color: C.red, visible: false });
+        const exitLbl = s.text('exit()', { font: 'mono', x: exitX, y: cy + 34, size: 24, color: C.red, visible: false });
 
-        const execDot = s.dot(400, cy, { color: C.green, visible: false });
-        const execLbl = s.text('exec()', { font: 'mono',  x: 400, y: cy + 30, size: 24, color: C.green, visible: false });
+        // wait on the parent
+        const waitDotStart = s.dot(waitX, py, { color: C.muted, visible: false });
+        const waitLbl = s.text('wait()', { font: 'mono', x: waitX, y: py + 32, size: 24, color: C.muted, visible: false });
+        const waitBrace = s.brace(waitX, py - 16, resumeX, py - 16, { label: '\\text{blocked}', side: 'above', size: 30, color: C.muted, visible: false });
+        const waitDotEnd = s.dot(resumeX, py, { color: C.green, visible: false });
+        const resumeLbl = s.text('wait() returns', { font: 'mono', x: resumeX + 14, y: py + 32, size: 24, color: C.green, ...L, visible: false });
 
-        const exitDot = s.dot(600, cy, { color: C.red, visible: false });
-        const exitLbl = s.text('exit()', { font: 'mono',  x: 600, y: cy + 30, size: 24, color: C.red, visible: false });
+        const reapArrow = s.arrow(exitX, cy - 15, resumeX, py + 15, { color: C.yellow, width: 3, visible: false });
 
-        const waitDotStart = s.dot(300, py, { color: C.muted, visible: false });
-        const waitDotEnd = s.dot(680, py, { color: C.green, visible: false });
-        const waitLbl = s.text('wait()', { font: 'mono',  x: 490, y: py - 35, size: 24, color: C.muted, visible: false });
-        const waitBrace = s.brace(300, py - 10, 680, py - 10, { label: '\\text{blocked}', side: 'above', color: C.muted, visible: false });
-
-        const reapArrow = s.arrow(600, cy - 15, 680, py + 15, { color: C.yellow, width: 3, visible: false });
-
-        const pattern = s.text('fork() → child exec()s → parent wait()s → child exit()s → parent resumes', { x: 480, y: 530, size: 24, color: C.muted, visible: false });
+        const pattern = s.text('fork → child exec()s → parent wait()s → child exits → wait returns', { x: 480, y: 520, size: 26, color: C.muted, visible: false });
 
         return { parentLbl, parentLine, childLbl, childLine,
           forkDotP, forkDotC, forkArrow, forkLbl,
           execDot, execLbl, exitDot, exitLbl,
-          waitDotStart, waitDotEnd, waitLbl, waitBrace,
+          waitDotStart, waitLbl, waitBrace, waitDotEnd, resumeLbl,
           reapArrow, pattern };
       },
       steps: [
@@ -573,7 +567,7 @@ export default {
           say: 'The child runs, then exits. The exit wakes the parent — wait returns, the parent reads the status, and continues. That is the whole lifecycle.',
           do: async (s, o) => {
             await s.all(o.exitDot.draw(), o.exitLbl.fadeIn());
-            await s.all(o.reapArrow.draw(), o.waitDotEnd.draw());
+            await s.all(o.reapArrow.draw(), o.waitDotEnd.draw(), o.resumeLbl.fadeIn());
             await o.pattern.fadeIn();
           },
         },
@@ -585,24 +579,25 @@ export default {
       id: 'workout-tree',
       kind: 'workout',
       title: 'Work it out: process tree',
-    say: 'Work it out.',
-      prompt: 'A process P (PID 10) runs this code:\n```\nfork();          // first fork\nif (fork() == 0) exit(0);  // second fork: child exits immediately\nfork();          // third fork\nwait(NULL);      // reap one child\n```\nAfter the wait returns, how many processes are still alive (including P)? Which, if any, are zombies?',
-      answer: { type: 'text', accept: ['6 alive, 1 zombie', '6, 1 zombie', '6 alive 1 zombie', '6 processes alive, 1 zombie'] },
+      say: 'Work it out.',
+      prompt: 'A process P runs this code:\n```\nfork();                    // fork A\nif (fork() == 0) exit(0);  // fork B: its child exits at once\nfork();                    // fork C\nwait(NULL);                // wait for one child to exit\npause();                   // then sleep forever\n```\nOnce every process that is still alive is blocked in `pause()`, how many processes exist (including P), and how many of them are zombies?',
+      answer: { type: 'text', accept: ['4 processes, 0 zombies', '4 processes, no zombies', '4 alive, 0 zombies', '4 alive, no zombies', '4, 0', '4 and 0', '4 processes 0 zombies', '4 alive 0 zombies', '4 processes and 0 zombies', '4 alive and 0 zombies', '4, 0 zombies', '4, no zombies'] },
       hints: [
-        'Trace each fork in order. The first fork creates one child. That child also executes the second and third forks.',
-        'The second fork\'s child calls exit(0) immediately — but does anyone wait for it?',
-        'Draw the tree. P forks three times; P\'s first child also forks twice more. Count carefully.',
+        'A child runs every line after the fork that created it. Fork A gives P and C1, and both of them reach fork B.',
+        'Fork B\'s children exit at once. Who is each one\'s parent, and does that parent reach `wait(NULL)` too?',
+        '`wait(NULL)` blocks until some child exits and reaps it. A process with no children gets -1 back right away.',
       ],
       solution: [
-        'After the first `fork()`, there are 2 processes: P and C1.',
-        'Both P and C1 execute the second `fork()`. P creates C2 (exits immediately → zombie). C1 creates C3 (also exits → zombie of C1).',
-        'Both P and C1 execute the third `fork()`. P creates C4. C1 creates C5. Total: 6 alive (P, C1, C4, C5, and the two zombies C2 and C3).',
-        'P\'s `wait(NULL)` reaps one zombie (C2 or C4, whichever finished). After wait returns: **6 processes alive, 1 zombie** remains (C3 is a zombie of C1, which never called wait).',
+        'Fork A: P creates C1. From here on, P and C1 both run the rest of the code.',
+        'Fork B: P creates C2 and C1 creates C3. Both call `exit(0)` at once and become zombies.',
+        'Fork C: P creates C4 and C1 creates C5. That makes 6 processes in all: P and C1–C5.',
+        '`wait(NULL)`: P\'s only child that ever exits is C2, so P reaps C2. C1 likewise reaps C3. C4 and C5 have no children, so their `wait` returns -1 (`ECHILD`) immediately.',
+        'Everyone then sleeps in `pause()`: **4 processes (P, C1, C4, C5), 0 zombies**. The trap is forgetting that C1 runs the `wait(NULL)` too.',
       ],
       rubric: [
-        { points: 2, test: 'Correctly identifies 6 living processes' },
-        { points: 2, test: 'Identifies that 1 zombie remains after the wait' },
-        { points: 1, test: 'Explains which process is the zombie\'s parent' },
+        { points: 2, test: 'Counts 4 living processes: P, C1, C4, C5' },
+        { points: 2, test: 'Concludes that no zombie remains' },
+        { points: 1, test: 'Explains that P reaps C2 and C1 reaps C3' },
       ],
     },
 
@@ -611,56 +606,48 @@ export default {
       id: 'copy-on-write',
       title: 'Copy-on-write in detail',
       scene(s) {
-        // Page tables: parent and child point to same physical pages
-        const parentX = 100; const childX = 600; const physX = 350;
-        const topY = 60;
+        // Page tables: parent and child entries point to the same physical pages
+        const parentX = 80; const physX = 390; const childX = 700; const w = 180; const h = 56;
+        const rowY = (i) => 100 + i * 80;
 
-        const parentHdr = s.text('parent PTE', { font: 'mono',  x: parentX + 70, y: topY, size: 28, color: C.blue, visible: false });
-        const childHdr = s.text('child PTE', { font: 'mono',  x: childX + 70, y: topY, size: 28, color: C.red, visible: false });
-        const physHdr = s.tex('\\text{physical pages}', { x: physX + 70, y: topY, size: 28, color: C.green, visible: false });
+        const parentHdr = s.text('parent PTEs', { font: 'mono', x: parentX + w / 2, y: 56, size: 28, color: C.blue, visible: false });
+        const physHdr = s.tex('\\text{physical pages}', { x: physX + w / 2, y: 56, size: 28, color: C.green, visible: false });
+        const childHdr = s.text('child PTEs', { font: 'mono', x: childX + w / 2, y: 56, size: 28, color: C.red, visible: false });
 
-        // Physical pages
-        const pages = [0, 1, 2].map((i) => {
-          const py = 110 + i * 90;
-          const r = s.rect(physX, py, 140, 60, { color: C.green, radius: 8, fill: FILL.green, visible: false });
-          const t = s.text(`page ${i}`, { x: physX + 70, y: py + 30, size: 22, color: C.green, visible: false });
-          return { r, t, cy: py + 30 };
-        });
+        const pages = [0, 1, 2].map((i) => ({
+          r: s.rect(physX, rowY(i), w, h, { color: C.green, radius: 8, fill: FILL.green, visible: false }),
+          t: s.text(`page ${i}`, { x: physX + w / 2, y: rowY(i) + h / 2, size: 26, color: C.green, visible: false }),
+        }));
+        const parentPtes = [0, 1, 2].map((i) => ({
+          r: s.rect(parentX, rowY(i), w, h, { color: C.blue, radius: 8, fill: FILL.blue, visible: false }),
+          t: s.text('R/O', { x: parentX + w / 2, y: rowY(i) + h / 2, size: 26, color: C.blue, visible: false }),
+          a: s.arrow(parentX + w, rowY(i) + h / 2, physX, rowY(i) + h / 2, { color: C.muted, width: 2, visible: false }),
+        }));
+        const childPtes = [0, 1, 2].map((i) => ({
+          r: s.rect(childX, rowY(i), w, h, { color: C.red, radius: 8, fill: FILL.red, visible: false }),
+          t: s.text('R/O', { x: childX + w / 2, y: rowY(i) + h / 2, size: 26, color: C.red, visible: false }),
+          a: s.arrow(childX, rowY(i) + h / 2, physX + w, rowY(i) + h / 2, { color: C.muted, width: 2, visible: false }),
+        }));
 
-        // Parent PTEs
-        const parentPtes = [0, 1, 2].map((i) => {
-          const py = 110 + i * 90;
-          const r = s.rect(parentX, py, 140, 60, { color: C.blue, radius: 8, fill: FILL.blue, visible: false });
-          const t = s.text('R/O', { x: parentX + 70, y: py + 30, size: 22, color: C.blue, visible: false });
-          const a = s.arrow(parentX + 140, py + 30, physX, py + 30, { color: C.muted, width: 2, visible: false });
-          return { r, t, a, cy: py + 30 };
-        });
+        // The write and the fault
+        const writeLbl = s.text('child writes page 2', { font: 'mono', x: 480, y: 440, size: 26, color: C.yellow, visible: false });
+        const trapLbl = s.tex('\\text{R/O entry} \\rightarrow \\text{page fault}', { x: 480, y: 486, size: 28, color: C.yellow, visible: false });
 
-        // Child PTEs
-        const childPtes = [0, 1, 2].map((i) => {
-          const py = 110 + i * 90;
-          const r = s.rect(childX, py, 140, 60, { color: C.red, radius: 8, fill: FILL.red, visible: false });
-          const t = s.text('R/O', { x: childX + 70, y: py + 30, size: 22, color: C.red, visible: false });
-          const a = s.arrow(childX, py + 30, physX + 140, py + 30, { color: C.muted, width: 2, visible: false });
-          return { r, t, a, cy: py + 30 };
-        });
+        // The kernel's fix: a private copy of page 2, mapped read-write for the child
+        const copyY = rowY(3);
+        const newPage = s.rect(physX, copyY, w, h, { color: C.yellow, radius: 8, fill: FILL.yellow, visible: false });
+        const newPageLbl = s.text('page 2 copy', { x: physX + w / 2, y: copyY + h / 2, size: 26, color: C.yellow, visible: false });
+        const newArrow = s.arrow(childX, rowY(2) + h / 2, physX + w, copyY + h / 2, { color: C.yellow, width: 2.5, visible: false });
+        const rw = s.text('R/W', { x: childX + w / 2, y: rowY(2) + h / 2, size: 26, color: C.yellow, visible: false });
 
-        // The write-trap scenario
-        const writeLbl = s.text('child writes page 1', { font: 'mono',  x: 480, y: 410, size: 26, color: C.yellow, visible: false });
-        const trapLbl = s.tex('\\text{page fault} \\rightarrow \\text{kernel copies page}', { x: 480, y: 455, size: 24, color: C.yellow, visible: false });
-
-        // New physical page (copy of page 1)
-        const newPage = s.rect(childX, 200, 140, 60, { color: C.yellow, radius: 8, fill: FILL.yellow, visible: false });
-        const newPageLbl = s.text('page 1 (copy)', { x: childX + 70, y: 230, size: 22, color: C.yellow, visible: false });
-
-        const note = s.text('No actual memory is copied at fork() time.\nPages are shared until someone writes.', { x: 480, y: 540, size: 24, color: C.muted, visible: false });
+        const note = s.text('fork() copies the page tables; pages are copied on first write.', { x: 480, y: 540, size: 26, color: C.muted, visible: false });
 
         return { parentHdr, childHdr, physHdr, pages, parentPtes, childPtes,
-          writeLbl, trapLbl, newPage, newPageLbl, note };
+          writeLbl, trapLbl, newPage, newPageLbl, newArrow, rw, note };
       },
       steps: [
         {
-          say: 'Right after fork, both page tables point to the same physical pages. But every page is marked read-only.',
+          say: 'Here is the parent\'s page table: each entry points at a physical page. At fork, the kernel marks the writable private pages read-only.',
           do: async (s, o) => {
             await s.all(o.parentHdr.write(), o.physHdr.write());
             for (let i = 0; i < 3; i++) {
@@ -670,7 +657,7 @@ export default {
           },
         },
         {
-          say: 'The child\'s page table is a copy — same arrows, same read-only flags. No memory was actually duplicated. This is copy-on-write.',
+          say: 'The child gets its own page table, but its entries point at the very same pages, also read-only. No page was copied. This is copy-on-write.',
           do: async (s, o) => {
             await o.childHdr.write();
             for (let i = 0; i < 3; i++) {
@@ -679,13 +666,18 @@ export default {
           },
         },
         {
-          say: 'Now the child writes to page one. That triggers a page fault. The kernel copies just that one page, updates the child\'s PTE to point to the copy, and marks it read-write. Everyone else keeps sharing the original.',
+          say: 'Now the child writes to page two. Its entry says read-only, so the CPU raises a page fault and the kernel takes over.',
           do: async (s, o) => {
-            await o.writeLbl.write();
+            await s.all(o.writeLbl.write(), o.childPtes[2].r.flash());
             await o.trapLbl.write();
-            // Show the copy: child PTE 1 now points to a new page
+          },
+        },
+        {
+          say: 'The kernel copies just that one page, points the child\'s entry at the copy, and makes it writable. The parent keeps the original, and every other page stays shared.',
+          do: async (s, o) => {
             await s.all(o.newPage.draw(), o.newPageLbl.fadeIn());
-            await o.childPtes[1].a.fadeOut();
+            await s.all(o.childPtes[2].a.fadeOut(), o.newArrow.draw());
+            await s.all(o.childPtes[2].t.fadeOut(), o.rw.fadeIn());
             await o.note.fadeIn();
           },
         },
@@ -697,13 +689,13 @@ export default {
       id: 'explain-fork',
       kind: 'explain',
       title: 'Explain: why fork + exec?',
-    say: 'Explain it back.',
+      say: 'Explain it back.',
       prompt: 'Why does Unix use a two-step fork + exec to create processes, instead of a single "create process with this program" call? What advantage does copy-on-write give?',
       points: [
         'fork() duplicates the calling process; exec() replaces the address space with a new program. The two-step design lets the child set up file descriptors, signals, and environment between fork and exec.',
         'For example, a shell redirects stdout by opening a file in the child between fork and exec — the new program inherits the redirect without knowing about it.',
-        'Without COW, fork would copy every page of the parent\'s memory, only for exec to throw it all away immediately. COW makes fork nearly free: pages are shared until actually modified.',
-        'An alternative (like Windows CreateProcess) bundles creation and program loading into one call, requiring a large parameter struct to specify every inherited attribute up front.',
+        'Without COW, fork would copy every page of the parent\'s memory, only for exec to throw it all away immediately. COW makes fork nearly free: only the page tables are copied, and pages are shared until someone writes to them.',
+        'An alternative (like Windows CreateProcess) bundles creation and program loading into one call, so every inherited attribute must be specified up front through a long list of parameters and structures.',
       ],
     },
   ],

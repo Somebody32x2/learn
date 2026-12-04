@@ -1,53 +1,16 @@
 import { C, FILL } from '../../lectern/src/core/stage.js';
 
-export default {
-  id: 'modules',
-  title: 'Kernel modules and /proc',
-  goals: [
-    'Understand loadable kernel modules and why they exist',
-    'Write a minimal module with init, exit, and MODULE_LICENSE',
-    'Navigate /proc and sysfs to inspect kernel state',
-    'Use lsmod, insmod, and rmmod to manage modules at runtime',
-  ],
-  beats: [
-    /* ── 1. why-modules ── */
-    { id: 'why-modules', title: 'Why loadable modules?',
-      scene(s) {
-        const kernel = s.rect(230, 180, 500, 280, { fill: FILL.red, radius: 12 });
-        const kLabel = s.text('Monolithic Kernel', { x: 480, y: 210, size: 28, color: C.red });
-        const drivers = [
-          s.text('USB', { x: 280, y: 280, size: 20, color: C.muted, visible: false }),
-          s.text('NVMe', { x: 380, y: 280, size: 20, color: C.muted, visible: false }),
-          s.text('GPU', { x: 460, y: 280, size: 20, color: C.muted, visible: false }),
-          s.text('Bluetooth', { x: 550, y: 280, size: 20, color: C.muted, visible: false }),
-          s.text('WiFi', { x: 660, y: 280, size: 20, color: C.muted, visible: false }),
-          s.text('Audio', { x: 280, y: 340, size: 20, color: C.muted, visible: false }),
-          s.text('FS: ext4', { x: 380, y: 340, size: 20, color: C.muted, visible: false }),
-          s.text('FS: btrfs', { x: 490, y: 340, size: 20, color: C.muted, visible: false }),
-          s.text('Crypto', { x: 600, y: 340, size: 20, color: C.muted, visible: false }),
-          s.text('Firewall', { x: 350, y: 400, size: 20, color: C.muted, visible: false }),
-          s.text('Virtio', { x: 480, y: 400, size: 20, color: C.muted, visible: false }),
-          s.text('I²C', { x: 590, y: 400, size: 20, color: C.muted, visible: false }),
-        ];
-        const problem = s.text('Every driver compiled in → huge binary, slow boot', {
-          x: 480, y: 530, size: 22, color: C.yellow, visible: false,
-        });
-        return { kernel, kLabel, drivers, problem };
-      },
-      steps: [
-        { say: 'Linux is a monolithic kernel — all subsystems share one address space.',
-          do: (s, o) => s.all(o.kernel.fadeIn(), o.kLabel.fadeIn()) },
-        { say: 'It needs drivers for every piece of hardware and every filesystem.',
-          do: (s, o) => s.all(...o.drivers.map(d => d.fadeIn())) },
-        { say: 'Compiling everything in produces a huge binary and a slow boot. We need a better approach.',
-          do: (s, o) => o.problem.fadeIn() },
-      ],
-    },
+/** Vertical center of line n (1-based) of a code block placed with anchor [0, 0] at y = top.
+ *  `.lx-code` lines are 1.55 × size tall; empty lines collapse to their 1em min-height. */
+const lineMid = (src, size, top, n) => {
+  const h = (line) => (line ? 1.55 * size : size);
+  const lines = src.split('\n');
+  let y = top;
+  for (let i = 0; i < n - 1; i++) y += h(lines[i]);
+  return y + h(lines[n - 1]) / 2;
+};
 
-    /* ── 2. module-skeleton ── */
-    { id: 'module-skeleton', title: 'Minimal kernel module',
-      scene(s) {
-        const code = s.code(
+const SKELETON =
 `#include <linux/module.h>
 #include <linux/init.h>
 
@@ -62,24 +25,83 @@ static void __exit hello_exit(void) {
 
 module_init(hello_init);
 module_exit(hello_exit);
-MODULE_LICENSE("GPL");`,
-          { lang: 'c', x: 480, y: 300, size: 18, anchor: [0.5, 0.5], visible: false });
-        const initHL = s.text('← entry point on insmod', {
-          x: 760, y: 195, size: 18, color: C.green, visible: false });
-        const exitHL = s.text('← cleanup on rmmod', {
-          x: 760, y: 315, size: 18, color: C.yellow, visible: false });
-        const licHL = s.text('← required or kernel taints', {
-          x: 760, y: 420, size: 18, color: C.purple, visible: false });
+MODULE_LICENSE("GPL");`;
+
+const PROC_SRC =
+`static int my_show(struct seq_file *m, void *v) {
+    seq_printf(m, "Hello from /proc\\n");
+    return 0;
+}
+static int my_open(struct inode *i, struct file *f) {
+    return single_open(f, my_show, NULL);
+}
+static const struct proc_ops my_ops = {
+    .proc_open    = my_open,
+    .proc_read    = seq_read,
+    .proc_lseek   = seq_lseek,
+    .proc_release = single_release,
+};
+proc_create("myfile", 0444, NULL, &my_ops);`;
+
+export default {
+  id: 'modules',
+  title: 'Kernel modules and /proc',
+  goals: [
+    'Understand loadable kernel modules and why they exist',
+    'Write a minimal module with init, exit, and MODULE_LICENSE',
+    'Navigate /proc and sysfs to inspect kernel state',
+    'Use lsmod, insmod, and rmmod to manage modules at runtime',
+  ],
+  beats: [
+    /* ── 1. why-modules ── */
+    { id: 'why-modules', title: 'Why loadable modules?',
+      scene(s) {
+        const kernel = s.rect(120, 100, 720, 340, { fill: FILL.red, color: C.red, radius: 12, visible: false });
+        const kLabel = s.text('Monolithic kernel', { x: 480, y: 145, size: 32, color: C.red, visible: false });
+        const names = [
+          'USB', 'NVMe', 'GPU', 'Bluetooth',
+          'Wi-Fi', 'Audio', 'ext4', 'btrfs',
+          'Crypto', 'Firewall', 'Virtio', 'I²C',
+        ];
+        const drivers = names.map((t, i) => s.text(t, {
+          x: 240 + (i % 4) * 160, y: 225 + Math.floor(i / 4) * 70, size: 28, color: C.ink, visible: false }));
+        const problem = s.text('Everything built in → huge kernel image, slow boot', {
+          x: 480, y: 505, size: 28, color: C.yellow, visible: false,
+        });
+        return { kernel, kLabel, drivers, problem };
+      },
+      steps: [
+        { say: 'Linux is a monolithic kernel: every subsystem runs in one privileged address space.',
+          do: (s, o) => s.all(o.kernel.fadeIn(), o.kLabel.fadeIn()) },
+        { say: 'That kernel needs a driver for every piece of hardware it might meet, and code for every filesystem.',
+          do: (s, o) => s.stagger(o.drivers.map((d) => () => d.fadeIn()), 90) },
+        { say: 'Build all of it in, and every machine carries code for hardware it doesn\'t have: a huge kernel image, wasted memory, a slower boot.',
+          do: (s, o) => o.problem.fadeIn() },
+      ],
+    },
+
+    /* ── 2. module-skeleton ── */
+    { id: 'module-skeleton', title: 'Minimal kernel module',
+      scene(s) {
+        const size = 22, top = 62;
+        const code = s.code(SKELETON, { lang: 'c', x: 60, y: top, size, anchor: [0, 0], visible: false });
+        const y = (n) => lineMid(SKELETON, size, top, n);
+        const initHL = s.text('← runs at insmod', {
+          x: 580, y: y(4), size: 26, color: C.green, anchor: [0, 0.5], visible: false });
+        const exitHL = s.text('← runs at rmmod', {
+          x: 580, y: y(9), size: 26, color: C.yellow, anchor: [0, 0.5], visible: false });
+        const licHL = s.text('← required; non-GPL taints', {
+          x: 580, y: y(15), size: 26, color: C.purple, anchor: [0, 0.5], visible: false });
         return { code, initHL, exitHL, licHL };
       },
       steps: [
-        { say: 'Here is the simplest possible kernel module.',
+        { say: 'Here is the simplest possible kernel module: two functions and three macros.',
           do: (s, o) => o.code.write() },
-        { say: '`module_init`{module init} registers the function the kernel calls when the module is loaded.',
+        { say: '`module_init`{module init} names the function the kernel calls when the module is loaded.',
           do: (s, o) => { o.code.highlightLines([4, 5, 6, 13]); return o.initHL.fadeIn(); } },
-        { say: '`module_exit`{module exit} registers the cleanup function called on removal.',
-          do: (s, o) => { o.code.highlightLines([9, 10, 14]); return o.exitHL.fadeIn(); } },
-        { say: '`MODULE_LICENSE`{module license} is mandatory. Without it, the kernel marks itself tainted and some symbols become unavailable.',
+        { say: '`module_exit`{module exit} names the cleanup function the kernel calls just before the module is removed.',
+          do: (s, o) => { o.code.highlightLines([9, 10, 11, 14]); return o.exitHL.fadeIn(); } },
+        { say: '`MODULE_LICENSE`{module license} is required: the build fails without it. A license that isn\'t GPL-compatible still loads, but it taints the kernel and loses access to GPL-only symbols.',
           do: (s, o) => { o.code.highlightLines([15]); return o.licHL.fadeIn(); } },
       ],
     },
@@ -87,106 +109,125 @@ MODULE_LICENSE("GPL");`,
     /* ── 3. load-unload ── */
     { id: 'load-unload', title: 'Loading and unloading',
       scene(s) {
-        const kernel = s.rect(230, 220, 500, 200, { fill: FILL.red, radius: 12 });
-        const kLabel = s.text('Kernel', { x: 480, y: 250, size: 28, color: C.red });
-        const mod = s.rect(60, 310, 140, 50, { fill: FILL.blue, radius: 8, visible: false });
-        const modLabel = s.text('hello.ko', { x: 130, y: 335, size: 18, color: C.blue, visible: false });
-        const insCmd = s.text('insmod hello.ko', { x: 480, y: 170, size: 22, color: C.green, font: 'mono', visible: false });
-        const rmCmd = s.text('rmmod hello', { x: 480, y: 170, size: 22, color: C.yellow, font: 'mono', visible: false });
-        const lsCmd = s.text('lsmod — list loaded modules', { x: 480, y: 500, size: 20, color: C.muted, visible: false });
-        return { kernel, kLabel, mod, modLabel, insCmd, rmCmd, lsCmd };
+        const kernel = s.rect(230, 200, 500, 220, { fill: FILL.red, color: C.red, radius: 12, visible: false });
+        const kLabel = s.text('Kernel', { x: 480, y: 240, size: 30, color: C.red, visible: false });
+        const mod = s.rect(50, 290, 150, 60, { fill: FILL.blue, color: C.blue, radius: 8, visible: false });
+        const modLabel = s.text('hello.ko', { x: 125, y: 320, size: 24, color: C.blue, font: 'mono', visible: false });
+        const insCmd = s.text('insmod hello.ko', { x: 480, y: 145, size: 28, color: C.green, font: 'mono', visible: false });
+        const rmCmd = s.text('rmmod hello', { x: 480, y: 145, size: 28, color: C.yellow, font: 'mono', visible: false });
+        const lsCmd = s.text('lsmod', { x: 480, y: 480, size: 28, color: C.ink, font: 'mono', visible: false });
+        const lsNote = s.text('lists loaded modules, read from /proc/modules', { x: 480, y: 525, size: 26, color: C.muted, visible: false });
+        return { kernel, kLabel, mod, modLabel, insCmd, rmCmd, lsCmd, lsNote };
       },
       steps: [
-        { say: 'The kernel is running.',
-          do: (s, o) => s.all(o.kernel.fadeIn(), o.kLabel.fadeIn()) },
-        { say: '`insmod`{insmod} loads a compiled module file into kernel memory.',
-          do: async (s, o) => { await s.all(o.mod.fadeIn(), o.modLabel.fadeIn(), o.insCmd.fadeIn()); await s.all(o.mod.moveTo(350, 310), o.modLabel.moveTo(420, 335)); } },
-        { say: '`rmmod`{rmmod} calls the exit function and removes the module.',
-          do: async (s, o) => { await s.all(o.insCmd.fadeOut(), o.rmCmd.fadeIn()); await s.all(o.mod.moveTo(60, 310), o.modLabel.moveTo(130, 335)); await s.all(o.mod.fadeOut(), o.modLabel.fadeOut()); } },
-        { say: '`lsmod`{lsmod} lists every module currently loaded, with its size and dependents.',
-          do: (s, o) => s.all(o.rmCmd.fadeOut(), o.lsCmd.fadeIn()) },
+        { say: 'Here is the running kernel. The compiled module, `hello.ko`{hello dot k o}, is still just a file on disk.',
+          do: (s, o) => s.all(o.kernel.fadeIn(), o.kLabel.fadeIn(), o.mod.fadeIn(), o.modLabel.fadeIn()) },
+        { say: '`insmod`{insmod} copies the module into kernel memory, links it against the kernel, and runs its init function.',
+          do: async (s, o) => {
+            await o.insCmd.fadeIn();
+            await s.all(o.mod.shift(355, 0, { duration: 900 }), o.modLabel.shift(355, 0, { duration: 900 }));
+          } },
+        { say: '`rmmod`{rmmod} runs the exit function and frees the module, as long as nothing is still using it.',
+          do: async (s, o) => {
+            await s.all(o.insCmd.fadeOut(), o.rmCmd.fadeIn());
+            await s.all(o.mod.shift(-355, 0, { duration: 900 }), o.modLabel.shift(-355, 0, { duration: 900 }));
+            await s.all(o.mod.fadeOut(), o.modLabel.fadeOut());
+          } },
+        { say: '`lsmod`{lsmod} lists every module currently loaded, with its size and which modules use it. It reads `/proc/modules`{proc modules}.',
+          do: (s, o) => s.all(o.rmCmd.fadeOut(), o.lsCmd.fadeIn(), o.lsNote.fadeIn()) },
       ],
     },
 
     /* ── 4. try-module ── */
     { id: 'try-module', kind: 'try', title: 'Missing module_exit',
     say: 'Your turn.',
-      prompt: 'You compile a module that has `module_init`{module init} but no `module_exit`{module exit}. What happens?',
+      prompt: 'You build a module that has `module_init` but no `module_exit`. What happens?',
       answer: { type: 'choice', value: 'cant-remove' },
       choices: [
-        { id: 'cant-remove', label: 'The module loads but cannot be removed with rmmod', why: 'Correct — the kernel has no exit function to call, so it refuses removal.' },
-        { id: 'wont-load', label: 'The module fails to load', why: 'No — module_exit is optional for loading; the module loads fine.' },
-        { id: 'crash', label: 'The kernel panics', why: 'No — the kernel simply marks the module as permanent; no crash occurs.' },
+        { id: 'cant-remove', label: 'The module loads, but `rmmod` refuses to remove it', why: 'Right: with an init function and no exit function, the kernel has no safe way to undo the init, so it treats the module as permanent.' },
+        { id: 'wont-load', label: 'The module fails to load', why: 'No: loading only needs the init function. `module_exit` matters only at removal time.' },
+        { id: 'crash', label: 'The kernel panics when you run `rmmod`', why: 'No: the kernel checks for an exit function before unloading and refuses with an error; nothing crashes.' },
       ],
-      hint: 'Think about what rmmod needs to call.',
-      solution: ['Without `module_exit`{module exit}, the kernel marks the module **permanent**. `rmmod`{rmmod} refuses to unload it because there is no cleanup path.'],
-      rubric: ['Check your answer against the solution.'],
+      hint: 'Think about what `rmmod` asks the kernel to run.',
+      solution: [
+        'Loading only calls the init function, so `insmod` succeeds.',
+        'Removal has to call the exit function to undo what init set up. With none, the kernel marks the module **permanent**: `lsmod` shows `[permanent]`, and `rmmod` fails with "Device or resource busy" (`EBUSY`). Only a kernel built with `CONFIG_MODULE_FORCE_UNLOAD` lets `rmmod -f` force it out. Otherwise it stays until reboot.',
+      ],
     },
 
     /* ── 5. exported-symbols ── */
     { id: 'exported-symbols', title: 'Exported symbols',
       scene(s) {
-        const kernel = s.rect(280, 60, 400, 180, { fill: FILL.red, radius: 12 });
-        const kLabel = s.text('Kernel core', { x: 480, y: 90, size: 24, color: C.red });
-        const sym1 = s.text('printk', { x: 360, y: 150, size: 18, color: C.purple, font: 'mono', visible: false });
-        const sym2 = s.text('kmalloc', { x: 480, y: 150, size: 18, color: C.purple, font: 'mono', visible: false });
-        const sym3 = s.text('register_chrdev', { x: 620, y: 150, size: 18, color: C.purple, font: 'mono', visible: false });
-        const modA = s.rect(140, 350, 200, 80, { fill: FILL.blue, radius: 8, visible: false });
-        const modAL = s.text('Module A', { x: 240, y: 375, size: 20, color: C.blue, visible: false });
-        const modB = s.rect(620, 350, 200, 80, { fill: FILL.teal, radius: 8, visible: false });
-        const modBL = s.text('Module B', { x: 720, y: 375, size: 20, color: C.teal, visible: false });
-        const arr1 = s.arrow(240, 350, 400, 240, { color: C.blue, visible: false });
-        const arr2 = s.arrow(720, 350, 560, 240, { color: C.teal, visible: false });
-        const expNote = s.text('EXPORT_SYMBOL(fn) makes fn available to modules', {
-          x: 480, y: 510, size: 20, color: C.muted, visible: false });
-        return { kernel, kLabel, sym1, sym2, sym3, modA, modAL, modB, modBL, arr1, arr2, expNote };
+        const kernel = s.rect(180, 50, 600, 180, { fill: FILL.red, color: C.red, radius: 12, visible: false });
+        const kLabel = s.text('Kernel core', { x: 480, y: 95, size: 30, color: C.red, visible: false });
+        const syms = [
+          s.text('kfree', { x: 290, y: 170, size: 26, color: C.purple, font: 'mono', visible: false }),
+          s.text('msleep', { x: 440, y: 170, size: 26, color: C.purple, font: 'mono', visible: false }),
+          s.text('proc_create', { x: 630, y: 170, size: 26, color: C.purple, font: 'mono', visible: false }),
+        ];
+        const modA = s.rect(130, 310, 220, 70, { fill: FILL.blue, color: C.blue, radius: 8, visible: false });
+        const modAL = s.text('Module A', { x: 240, y: 345, size: 28, color: C.blue, visible: false });
+        const modB = s.rect(610, 310, 220, 70, { fill: FILL.teal, color: C.teal, radius: 8, visible: false });
+        const modBL = s.text('Module B', { x: 720, y: 345, size: 28, color: C.teal, visible: false });
+        const arr1 = s.arrow(260, 308, 380, 236, { color: C.blue, visible: false });
+        const arr2 = s.arrow(700, 308, 580, 236, { color: C.teal, visible: false });
+        const exp1 = s.code('EXPORT_SYMBOL(kfree);                /* any module */',
+          { lang: 'c', x: 105, y: 450, size: 24, anchor: [0, 0.5], visible: false });
+        const exp2 = s.code('EXPORT_SYMBOL_GPL(register_kprobe);  /* GPL only */',
+          { lang: 'c', x: 105, y: 505, size: 24, anchor: [0, 0.5], visible: false });
+        return { kernel, kLabel, syms, modA, modAL, modB, modBL, arr1, arr2, exp1, exp2 };
       },
       steps: [
-        { say: 'The kernel core exports symbols that modules can call.',
-          do: (s, o) => s.all(o.kernel.fadeIn(), o.kLabel.fadeIn(), o.sym1.fadeIn(), o.sym2.fadeIn(), o.sym3.fadeIn()) },
-        { say: 'Loaded modules link against these exported symbols at load time.',
-          do: (s, o) => s.all(o.modA.fadeIn(), o.modAL.fadeIn(), o.modB.fadeIn(), o.modBL.fadeIn(), o.arr1.fadeIn(), o.arr2.fadeIn()) },
-        { say: '`EXPORT_SYMBOL`{export symbol} in kernel code is what makes a function visible to modules.',
-          do: (s, o) => o.expNote.fadeIn() },
+        { say: 'Inside the kernel core sit functions a module may call, like `kfree`{k free}, `msleep`{m sleep} and `proc_create`{proc create}.',
+          do: async (s, o) => {
+            await s.all(o.kernel.fadeIn(), o.kLabel.fadeIn());
+            await s.stagger(o.syms.map((m) => () => m.fadeIn()), 250);
+          } },
+        { say: 'When a module loads, the kernel resolves every function it calls against this table of exported symbols. One missing symbol, and the load fails.',
+          do: (s, o) => s.all(o.modA.fadeIn(), o.modAL.fadeIn(), o.modB.fadeIn(), o.modBL.fadeIn(), o.arr1.draw(), o.arr2.draw()) },
+        { say: '`EXPORT_SYMBOL`{export symbol} in the kernel source is what puts a function in that table, for any module to use.',
+          do: (s, o) => o.exp1.write() },
+        { say: '`EXPORT_SYMBOL_GPL`{export symbol GPL} exports to GPL-compatible modules only. A proprietary module can\'t link against `register_kprobe`{register k probe}.',
+          do: (s, o) => o.exp2.write() },
       ],
     },
 
     /* ── 6. proc-interface ── */
     { id: 'proc-interface', title: 'The /proc filesystem',
       scene(s) {
-        const root = s.text('/proc', { x: 480, y: 60, size: 28, color: C.green, font: 'mono' });
+        const root = s.text('/proc', { x: 480, y: 70, size: 34, color: C.green, font: 'mono', visible: false });
         const entries = [
-          { label: 'cpuinfo', x: 160, y: 160 },
-          { label: 'meminfo', x: 320, y: 160 },
-          { label: 'self/', x: 480, y: 160 },
-          { label: 'modules', x: 640, y: 160 },
-          { label: '1/', x: 800, y: 160 },
+          { label: 'cpuinfo', x: 160 },
+          { label: 'meminfo', x: 320 },
+          { label: 'self/', x: 480 },
+          { label: 'modules', x: 640 },
+          { label: '1/', x: 800 },
         ];
-        const nodes = entries.map(e =>
-          s.text(e.label, { x: e.x, y: e.y, size: 20, color: C.blue, font: 'mono', visible: false }));
-        const arrows = entries.map(e =>
-          s.arrow(480, 85, e.x, e.y - 15, { color: C.muted, visible: false }));
+        const nodes = entries.map((e) =>
+          s.text(e.label, { x: e.x, y: 180, size: 26, color: C.blue, font: 'mono', visible: false }));
+        const arrows = entries.map((e) =>
+          s.arrow(480, 94, e.x, 160, { color: C.muted, visible: false }));
         const selfKids = [
-          { label: 'maps', x: 380, y: 270 },
-          { label: 'status', x: 480, y: 270 },
-          { label: 'fd/', x: 580, y: 270 },
+          { label: 'maps', x: 370 },
+          { label: 'status', x: 480 },
+          { label: 'fd/', x: 590 },
         ];
-        const selfNodes = selfKids.map(e =>
-          s.text(e.label, { x: e.x, y: e.y, size: 18, color: C.teal, font: 'mono', visible: false }));
-        const selfArrows = selfKids.map(e =>
-          s.arrow(480, 185, e.x, e.y - 15, { color: C.muted, visible: false }));
-        const note = s.text('Virtual filesystem — files backed by kernel callbacks, not disk',
-          { x: 480, y: 380, size: 20, color: C.yellow, visible: false });
+        const selfNodes = selfKids.map((e) =>
+          s.text(e.label, { x: e.x, y: 305, size: 26, color: C.teal, font: 'mono', visible: false }));
+        const selfArrows = selfKids.map((e) =>
+          s.arrow(480, 200, e.x, 284, { color: C.muted, visible: false }));
+        const note = s.text('No disk behind these files: each read runs kernel code',
+          { x: 480, y: 430, size: 28, color: C.yellow, visible: false });
         return { root, nodes, arrows, selfNodes, selfArrows, note };
       },
       steps: [
-        { say: '`/proc`{proc} is a virtual filesystem that exposes kernel and process data.',
+        { say: '`/proc`{proc} is a virtual filesystem that exposes kernel and process data as files.',
           do: (s, o) => o.root.fadeIn() },
-        { say: 'Top-level entries include `cpuinfo`{cpu info}, `meminfo`{mem info}, `modules`, and per-process directories.',
-          do: (s, o) => s.all(...o.nodes.map(n => n.fadeIn()), ...o.arrows.map(a => a.fadeIn())) },
-        { say: '`/proc/self`{proc self} is a symlink to the calling process. Inside you find `maps`, `status`, open file descriptors, and more.',
-          do: (s, o) => s.all(...o.selfNodes.map(n => n.fadeIn()), ...o.selfArrows.map(a => a.fadeIn())) },
-        { say: 'None of these files live on disk — each read triggers a kernel callback that generates the content on the fly.',
+        { say: 'At the top sit `cpuinfo`{cpu info}, `meminfo`{mem info}, `modules`, and one numbered directory per process, like `1`{one} for init.',
+          do: (s, o) => s.all(...o.nodes.map((n) => n.fadeIn()), ...o.arrows.map((a) => a.draw())) },
+        { say: '`/proc/self`{proc self} is a symlink to the directory of whichever process opens it. Inside are its memory `maps`, its `status`, its open file descriptors, and more.',
+          do: (s, o) => s.all(...o.selfNodes.map((n) => n.fadeIn()), ...o.selfArrows.map((a) => a.draw())) },
+        { say: 'None of these files live on disk. Each read calls a kernel function that generates the content on the fly.',
           do: (s, o) => o.note.fadeIn() },
       ],
     },
@@ -196,47 +237,46 @@ MODULE_LICENSE("GPL");`,
     say: 'Fill in the blanks.',
       prompt: 'Fill in the blanks for kernel module management.',
       lines: [
-      ["To load a module from a .ko file, run ", { id: "b1", answer: { type: "text", value: "insmod", accept: ["insmod"] }, width: 4 }, "."],
-      ["To list all loaded modules, run ", { id: "b2", answer: { type: "text", value: "lsmod", accept: ["lsmod"] }, width: 4 }, "."],
-      ["The macro ", { id: "b3", answer: { type: "text", value: "module_init", accept: ["module_init"] }, width: 6 }, " registers the init function."],
-    ],
-      solution: [
-        '`insmod`{insmod} loads a compiled `.ko` file into the running kernel.',
-        '`lsmod`{lsmod} reads `/proc/modules` and prints a formatted table.',
-        '`module_init`{module init} tells the kernel which function to call at load time.',
+        ['\\text{To load a module from a .ko file, run }', { id: 'b1', answer: { type: 'text', accept: ['insmod'] }, width: 5, hint: 'It inserts a module.' }, '.'],
+        ['\\text{To list all loaded modules, run }', { id: 'b2', answer: { type: 'text', accept: ['lsmod'] }, width: 5, hint: 'Like ls, for modules.' }, '.'],
+        ['\\text{The macro }', { id: 'b3', answer: { type: 'text', accept: ['module\\_init', 'module_init'] }, width: 7, hint: 'Its partner at removal time is module_exit.' }, '\\text{ registers the init function.}'],
       ],
-      rubric: ['Check your answer against the solution.'],
+      solution: [
+        '`insmod` loads a compiled `.ko` file into the running kernel and runs its init function.',
+        '`lsmod` reads `/proc/modules` and prints it as a table.',
+        '`module_init` tells the kernel which function to call at load time.',
+      ],
     },
 
     /* ── 8. sysfs-kobjects ── */
     { id: 'sysfs-kobjects', title: '/sys and kobjects',
       scene(s) {
-        const root = s.text('/sys', { x: 480, y: 60, size: 28, color: C.purple, font: 'mono' });
+        const root = s.text('/sys', { x: 480, y: 70, size: 34, color: C.purple, font: 'mono', visible: false });
         const dirs = [
-          { label: 'bus/', x: 180, y: 160 },
-          { label: 'class/', x: 340, y: 160 },
-          { label: 'devices/', x: 500, y: 160 },
-          { label: 'module/', x: 660, y: 160 },
-          { label: 'kernel/', x: 810, y: 160 },
+          { label: 'bus/', x: 170 },
+          { label: 'class/', x: 330 },
+          { label: 'devices/', x: 490 },
+          { label: 'module/', x: 650 },
+          { label: 'kernel/', x: 805 },
         ];
-        const nodes = dirs.map(d =>
-          s.text(d.label, { x: d.x, y: d.y, size: 20, color: C.orange, font: 'mono', visible: false }));
-        const arrows = dirs.map(d =>
-          s.arrow(480, 85, d.x, d.y - 15, { color: C.muted, visible: false }));
-        const note1 = s.text('Each directory = a kobject in the kernel', {
-          x: 480, y: 280, size: 20, color: C.muted, visible: false });
-        const note2 = s.text('Each file = one attribute (read or write a single value)', {
-          x: 480, y: 330, size: 20, color: C.muted, visible: false });
-        const example = s.code('cat /sys/module/hello/refcnt\n0', {
-          lang: 'sh', x: 480, y: 450, size: 20, anchor: [0.5, 0.5], visible: false });
+        const nodes = dirs.map((d) =>
+          s.text(d.label, { x: d.x, y: 180, size: 26, color: C.orange, font: 'mono', visible: false }));
+        const arrows = dirs.map((d) =>
+          s.arrow(480, 94, d.x, 160, { color: C.muted, visible: false }));
+        const note1 = s.text('Each directory = one kobject in the kernel', {
+          x: 480, y: 275, size: 28, color: C.ink, visible: false });
+        const note2 = s.text('Each file = one attribute, one value', {
+          x: 480, y: 330, size: 28, color: C.ink, visible: false });
+        const example = s.code('$ cat /sys/module/hello/refcnt\n0', {
+          lang: 'sh', x: 480, y: 450, size: 26, anchor: [0.5, 0.5], visible: false });
         return { root, nodes, arrows, note1, note2, example };
       },
       steps: [
-        { say: '`/sys`{sys} is a second virtual filesystem — sysfs — that mirrors the kernel object model.',
-          do: (s, o) => s.all(o.root.fadeIn(), ...o.nodes.map(n => n.fadeIn()), ...o.arrows.map(a => a.fadeIn())) },
-        { say: 'Every directory corresponds to a kobject inside the kernel. Every file exposes exactly one attribute.',
-          do: (s, o) => s.all(o.note1.fadeIn(), o.note2.fadeIn()) },
-        { say: 'For example, you can read a loaded module\'s reference count straight from sysfs.',
+        { say: '`/sys`{sys} is a second virtual filesystem, sysfs. It mirrors the kernel\'s object model: buses, device classes, devices, modules.',
+          do: (s, o) => s.all(o.root.fadeIn(), ...o.nodes.map((n) => n.fadeIn()), ...o.arrows.map((a) => a.draw())) },
+        { say: 'Every directory is a kobject inside the kernel. And unlike the free-form text files in `/proc`{proc}, every sysfs file holds exactly one value.',
+          do: (s, o) => s.all(o.note1.fadeIn(), o.note2.fadeIn({ delay: 400 })) },
+        { say: 'So a loaded module\'s reference count is one small file. Zero means nothing is using `hello`{hello}, and `rmmod`{rmmod} may remove it.',
           do: (s, o) => o.example.write() },
       ],
     },
@@ -244,59 +284,45 @@ MODULE_LICENSE("GPL");`,
     /* ── 9. proc-module ── */
     { id: 'proc-module', title: 'Creating a /proc entry',
       scene(s) {
-        const code = s.code(
-`#include <linux/proc_fs.h>
-#include <linux/seq_file.h>
-
-static int my_show(struct seq_file *m, void *v) {
-    seq_printf(m, "Hello from /proc\\n");
-    return 0;
-}
-
-static int my_open(struct inode *i, struct file *f) {
-    return single_open(f, my_show, NULL);
-}
-
-static const struct proc_ops my_ops = {
-    .proc_open  = my_open,
-    .proc_read  = seq_read,
-    .proc_lseek = seq_lseek,
-    .proc_release = single_release,
-};
-
-proc_create("myfile", 0444, NULL, &my_ops);`,
-          { lang: 'c', x: 480, y: 300, size: 16, anchor: [0.5, 0.5], visible: false });
-        const noteCreate = s.text('Called in module_init', {
-          x: 140, y: 530, size: 18, color: C.green, visible: false });
-        const noteCallback = s.text('Kernel calls my_show on each read', {
-          x: 480, y: 60, size: 20, color: C.yellow, visible: false });
+        const size = 22, top = 61;
+        const code = s.code(PROC_SRC, { lang: 'c', x: 60, y: top, size, anchor: [0, 0], visible: false });
+        const y = (n) => lineMid(PROC_SRC, size, top, n);
+        const noteCreate = s.text('← in init', {
+          x: 772, y: y(14), size: 26, color: C.green, anchor: [0, 0.5], visible: false });
+        const noteCallback = s.text('← each read runs my_show', {
+          x: 470, y: y(10), size: 26, color: C.yellow, anchor: [0, 0.5], visible: false });
         return { code, noteCreate, noteCallback };
       },
       steps: [
-        { say: 'To add your own file under `/proc`{proc}, you use `proc_create`{proc create}.',
+        { say: 'Here is how a module adds its own file under `/proc`{proc}: a show function, an open function, a table of file operations, and one call to `proc_create`{proc create}.',
           do: (s, o) => o.code.write() },
-        { say: '`proc_create`{proc create} registers the file. You call it inside `module_init`{module init}.',
-          do: (s, o) => { o.code.highlightLines([20]); return o.noteCreate.fadeIn(); } },
-        { say: 'When userspace reads the file, the kernel invokes your `proc_ops`{proc ops} callbacks — here, `my_show`{my show} produces the content via `seq_printf`{seq printf}.',
-          do: (s, o) => { o.code.highlightLines([4, 5, 13, 14]); return o.noteCallback.fadeIn(); } },
+        { say: '`proc_create`{proc create} makes `/proc/myfile`{proc my file}, read-only, wired to `my_ops`{my ops}. Call it from your init function, and remove the file with `proc_remove`{proc remove} in exit.',
+          do: (s, o) => { o.code.highlightLines([14]); return o.noteCreate.fadeIn(); } },
+        { say: 'When a program reads the file, the kernel follows `my_ops`{my ops}: `seq_read`{seq read} calls your `my_show`{my show}, and `seq_printf`{seq printf} writes the text the reader gets.',
+          do: (s, o) => { o.code.highlightLines([1, 2]); return o.noteCallback.fadeIn(); } },
       ],
     },
 
     /* ── 10. workout-proc ── */
     { id: 'workout-proc', kind: 'workout', title: 'Read /proc/self/maps',
     say: 'Work it out.',
-      prompt: 'Run `cat /proc/self/maps` in a terminal. Find the line for the **stack** segment. What address range does it occupy, and how can you tell it is the stack?',
-      answer: { type: 'proof' },
+      prompt: 'Run `cat /proc/self/maps` in a terminal. Find the line for the **stack**. What address range does it occupy, and how can you tell it is the stack?',
+      answer: { type: 'proof', noun: 'answer' },
       hints: [
-        'Look for the line ending with `[stack]`.',
-        'The address range is the two hex values separated by a dash at the start of that line.',
+        'Look for the line that ends with `[stack]`.',
+        'The address range is the two hex numbers joined by a dash at the start of that line.',
       ],
       solution: [
-        'One line ends with `[stack]`. Its format is:',
-        '```\n7ffc1234000-7ffc1255000 rw-p ... [stack]\n```',
-        'The `rw-p` permissions mean readable, writable, not executable, private. The `[stack]` label is added by the kernel for the main thread\'s stack.',
+        '`/proc/self` is the process doing the reading, so you are looking at `cat`\'s own memory map. One line ends with `[stack]`, for example:',
+        '```\n7fffd2a8c000-7fffd2ab0000 rw-p 00000000 00:00 0    [stack]\n```',
+        'The range is start–end (end exclusive); your numbers differ on every run because ASLR moves the stack. It sits near the top of the user address space, above the heap and the shared libraries.',
+        'Two things identify it: the kernel labels the main thread\'s stack `[stack]`, and its permissions `rw-p` say readable, writable, not executable, private. It has no file behind it (inode `0`): it is anonymous memory.',
       ],
-      rubric: ['Check your answer against the solution.'],
+      rubric: [
+        'Gives the range as the two hex addresses at the start of the `[stack]` line.',
+        'Identifies it by the `[stack]` label.',
+        'Reads `rw-p`: readable, writable, not executable, private.',
+      ],
     },
 
     /* ── 11. explain-modules ── */
@@ -304,10 +330,10 @@ proc_create("myfile", 0444, NULL, &my_ops);`,
     say: 'Explain it back.',
       prompt: 'Why does Linux use loadable modules instead of compiling everything into the kernel, or using a microkernel?',
       points: [
-        'Loadable modules keep the base kernel small — only code for booted hardware runs, saving memory and boot time.',
-        'Modules can be loaded and unloaded at runtime, so drivers and features can be added without rebooting.',
-        'Unlike a microkernel, modules still run in kernel space — no message-passing overhead for driver calls.',
-        'The tradeoff: a buggy module can crash the whole kernel, since there is no hardware isolation between modules and core code.',
+        'Modules keep the base kernel image small: only the drivers for hardware that is actually present get loaded, saving memory and boot time.',
+        'Modules load and unload at runtime, so drivers and features can be added without rebuilding the kernel or rebooting.',
+        'Unlike microkernel servers, modules run in kernel space and call kernel functions directly, with no message-passing overhead.',
+        'The tradeoff: there is no isolation between a module and the core kernel, so a buggy module can crash or corrupt the whole system.',
       ],
     },
   ],

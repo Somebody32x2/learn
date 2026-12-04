@@ -3,13 +3,11 @@
  * The user–kernel boundary, the AArch64 syscall ABI, the system call table,
  * tracing with strace, and the cost of crossing.
  */
-import { C } from '../../lectern/src/core/stage.js';
+import { C, FILL } from '../../lectern/src/core/stage.js';
 
 // ---------------------------------------------------------------- constants
 
-const STAGE_W = 960;
-const STAGE_H = 600;
-
+// A few entries of the AArch64 (asm-generic) syscall table: number → handler.
 const SYSCALL_TABLE = [
   { nr: 56, name: 'openat' },
   { nr: 57, name: 'close' },
@@ -18,11 +16,23 @@ const SYSCALL_TABLE = [
   { nr: 93, name: 'exit' },
   { nr: 220, name: 'clone' },
 ];
+const WRITE_ROW = SYSCALL_TABLE.findIndex((e) => e.name === 'write');
+
+// JetBrains Mono advances every glyph by 0.6 em, so character columns map to stage x.
+const MONO_ADVANCE = 0.6;
+
+// The two strace lines of the hello program, padded the way strace aligns its return column.
+const STRACE_COL = 24;
+const STRACE_CALLS = [
+  { name: 'write', args: '(1, "hello\\n", 6)', ret: '6' },
+  { name: 'exit_group', args: '(0)', ret: '?' },
+];
+const straceLine = ({ name, args, ret }) => `${(name + args).padEnd(STRACE_COL)}= ${ret}`;
 
 // ---------------------------------------------------------------- helpers
 
 const recapItem = (s, str, y, color = C.ink) =>
-  s.text(str, { x: 80, y, size: 30, anchor: [0, 0.5], width: 820, align: 'left', color, visible: false });
+  s.text(str, { x: 80, y, size: 28, anchor: [0, 0], width: 800, align: 'left', color, visible: false });
 
 // ---------------------------------------------------------------- lecture
 
@@ -41,25 +51,26 @@ export default {
       id: 'user-kernel-split',
       title: 'User space and kernel space',
       scene(s) {
-        const userRect = s.rect(80, 40, 800, 220, { fill: C.blue, opacity: 0.15, radius: 12, visible: false });
-        const kernRect = s.rect(80, 320, 800, 220, { fill: C.red, opacity: 0.15, radius: 12, visible: false });
-        const boundary = s.line(80, 290, 880, 290, { stroke: C.muted, dash: [10, 6], strokeWidth: 3, visible: false });
-        const userLabel = s.text('User space', { x: 480, y: 60, size: 32, color: C.blue, visible: false });
-        const kernLabel = s.text('Kernel space', { x: 480, y: 340, size: 32, color: C.red, visible: false });
+        const colX = (i) => 70 + i * 210;
+        const userRect = s.rect(50, 40, 860, 220, { color: C.blue, fill: FILL.blue, radius: 12, visible: false });
+        const kernRect = s.rect(50, 330, 860, 220, { color: C.red, fill: FILL.red, radius: 12, visible: false });
+        const boundary = s.line(50, 295, 910, 295, { color: C.muted, dash: [10, 6], width: 3, visible: false });
+        const userLabel = s.text('User space', { x: 480, y: 76, size: 32, color: C.blue, visible: false });
+        const kernLabel = s.text('Kernel space', { x: 480, y: 506, size: 32, color: C.red, visible: false });
         const apps = ['shell', 'gcc', 'firefox', 'your program'].map((name, i) =>
-          s.rect(130 + i * 190, 100, 150, 60, { fill: C.blue, opacity: 0.25, radius: 8, visible: false }),
+          s.rect(colX(i), 115, 190, 60, { color: C.blue, fill: FILL.blue, radius: 8, visible: false }),
         );
         const appLabels = ['shell', 'gcc', 'firefox', 'your program'].map((name, i) =>
-          s.text(name, { x: 205 + i * 190, y: 130, size: 22, color: C.blue, visible: false }),
+          s.text(name, { x: colX(i) + 95, y: 145, size: 26, color: C.blue, visible: false }),
         );
         const services = ['scheduler', 'VFS', 'net stack', 'drivers'].map((name, i) =>
-          s.rect(130 + i * 190, 390, 150, 60, { fill: C.red, opacity: 0.25, radius: 8, visible: false }),
+          s.rect(colX(i), 375, 190, 60, { color: C.red, fill: FILL.red, radius: 8, visible: false }),
         );
         const serviceLabels = ['scheduler', 'VFS', 'net stack', 'drivers'].map((name, i) =>
-          s.text(name, { x: 205 + i * 190, y: 420, size: 22, color: C.red, visible: false }),
+          s.text(name, { x: colX(i) + 95, y: 405, size: 26, color: C.red, visible: false }),
         );
-        const arrows = [0, 1, 2, 3].map(i =>
-          s.arrow(205 + i * 190, 170, 205 + i * 190, 380, { stroke: C.yellow, visible: false }),
+        const arrows = [0, 1, 2, 3].map((i) =>
+          s.arrow(colX(i) + 95, 180, colX(i) + 95, 370, { color: C.yellow, visible: false }),
         );
         return { userRect, kernRect, boundary, userLabel, kernLabel, apps, appLabels, services, serviceLabels, arrows };
       },
@@ -67,24 +78,22 @@ export default {
         {
           say: 'Every Linux system is split into two halves. The top half is user space — that is where your programs live.',
           do: async (s, o) => {
-            await o.userRect.fadeIn();
-            await o.userLabel.fadeIn();
-            await s.all(...o.apps.map(a => a.fadeIn()), ...o.appLabels.map(a => a.fadeIn()));
+            await s.all(o.userRect.fadeIn(), o.userLabel.fadeIn());
+            await s.all(...o.apps.map((a) => a.fadeIn()), ...o.appLabels.map((a) => a.fadeIn()));
           },
         },
         {
           say: 'The bottom half is kernel space. The scheduler, file systems, networking, and device drivers all live here, running with full hardware access.',
           do: async (s, o) => {
-            await o.kernRect.fadeIn();
-            await o.kernLabel.fadeIn();
-            await s.all(...o.services.map(a => a.fadeIn()), ...o.serviceLabels.map(a => a.fadeIn()));
+            await s.all(o.kernRect.fadeIn(), o.kernLabel.fadeIn());
+            await s.all(...o.services.map((a) => a.fadeIn()), ...o.serviceLabels.map((a) => a.fadeIn()));
           },
         },
         {
-          say: 'A dashed line separates the two. Programs above the line cannot touch anything below it — except through system calls, the arrows that cross the boundary.',
+          say: 'A dashed line separates the two. Programs above the line cannot touch anything below it — except through system calls, the yellow arrows that cross the boundary.',
           do: async (s, o) => {
             await o.boundary.draw();
-            await s.all(...o.arrows.map(a => a.fadeIn()));
+            await s.all(...o.arrows.map((a) => a.draw()));
           },
         },
       ],
@@ -95,31 +104,29 @@ export default {
       id: 'privilege-rings',
       title: 'Privilege rings and exception levels',
       scene(s) {
-        const outerRing = s.circle(360, 300, 180, { fill: C.blue, opacity: 0.12, stroke: C.blue, strokeWidth: 2, visible: false });
-        const innerRing = s.circle(360, 300, 90, { fill: C.red, opacity: 0.18, stroke: C.red, strokeWidth: 2, visible: false });
-        const ring3Label = s.text('Ring 3 — user', { x: 360, y: 165, size: 26, color: C.blue, visible: false });
-        const ring0Label = s.text('Ring 0 — kernel', { x: 360, y: 300, size: 26, color: C.red, visible: false });
-        const armTitle = s.text('ARM exception levels', { x: 740, y: 160, size: 28, color: C.purple, visible: false });
-        const el0 = s.text('EL0  →  user applications', { x: 740, y: 220, size: 24, color: C.blue, visible: false });
-        const el1 = s.text('EL1  →  OS kernel', { x: 740, y: 270, size: 24, color: C.red, visible: false });
-        const el2 = s.text('EL2  →  hypervisor', { x: 740, y: 320, size: 24, color: C.muted, visible: false });
-        const el3 = s.text('EL3  →  secure monitor', { x: 740, y: 370, size: 24, color: C.muted, visible: false });
-        const note = s.text('syscalls cross EL0 → EL1', { x: 740, y: 440, size: 26, color: C.yellow, visible: false });
+        const outerRing = s.circle(360, 300, 215, { color: C.blue, fill: FILL.blue, width: 3, visible: false });
+        const innerRing = s.circle(360, 300, 125, { color: C.red, fill: FILL.red, width: 3, visible: false });
+        const ring3Label = s.text('Ring 3 — user', { x: 360, y: 130, size: 28, color: C.blue, visible: false });
+        const ring0Label = s.text('Ring 0 — kernel', { x: 360, y: 300, size: 28, color: C.red, visible: false });
+        const armTitle = s.text('ARM exception levels', { x: 750, y: 150, size: 30, color: C.purple, visible: false });
+        const el0 = s.text('EL0  →  user applications', { x: 750, y: 215, size: 26, color: C.blue, visible: false });
+        const el1 = s.text('EL1  →  OS kernel', { x: 750, y: 265, size: 26, color: C.red, visible: false });
+        const el2 = s.text('EL2  →  hypervisor', { x: 750, y: 315, size: 26, color: C.muted, visible: false });
+        const el3 = s.text('EL3  →  secure monitor', { x: 750, y: 365, size: 26, color: C.muted, visible: false });
+        const note = s.text('syscalls cross EL0 → EL1', { x: 750, y: 445, size: 28, color: C.yellow, visible: false });
         return { outerRing, innerRing, ring3Label, ring0Label, armTitle, el0, el1, el2, el3, note };
       },
       steps: [
         {
           say: 'The CPU enforces privilege levels. On x86, they are called rings: ring three for user mode, ring zero for the kernel.',
           do: async (s, o) => {
-            await o.outerRing.fadeIn();
-            await o.ring3Label.fadeIn();
-            await s.wait(400);
-            await o.innerRing.fadeIn();
-            await o.ring0Label.fadeIn();
+            await s.all(o.outerRing.fadeIn(), o.ring3Label.fadeIn());
+            await s.wait(300);
+            await s.all(o.innerRing.fadeIn(), o.ring0Label.fadeIn());
           },
         },
         {
-          say: 'On ARM, they are called exception levels. EL0 is user space. EL1 is the kernel. Higher levels are for hypervisors and secure firmware — we won\'t touch those.',
+          say: 'On ARM, they are called exception levels. EL0 is user space and EL1 is the kernel. EL2 is for hypervisors and EL3 for secure firmware — a Pi 5 actually runs Linux at EL2, but the user-kernel boundary works the same, so we\'ll call the kernel\'s level EL1.',
           do: async (s, o) => {
             await o.armTitle.fadeIn();
             await s.all(o.el0.fadeIn(), o.el1.fadeIn());
@@ -128,7 +135,7 @@ export default {
           },
         },
         {
-          say: 'A system call is the controlled crossing from EL0 to EL1 and back. That is the only legal way for your code to reach the kernel.',
+          say: 'A system call is the controlled crossing from EL0 to EL1 and back. It is the only way your code can ask the kernel to do something for it.',
           do: (s, o) => o.note.fadeIn({ shift: [0, 10] }),
         },
       ],
@@ -139,47 +146,46 @@ export default {
       id: 'write-example',
       title: 'The write() system call',
       scene(s) {
-        const title = s.text('write(1, "hello\\n", 6)', { x: 480, y: 50, size: 34, color: C.green, visible: false });
         const cCode = s.code('#include <unistd.h>\nint main() {\n  write(1, "hello\\n", 6);\n  return 0;\n}', {
           lang: 'c',
-          x: 120, y: 120, size: 26,
-          anchor: [0, 0.5],
+          x: 60, y: 110, size: 26,
+          anchor: [0, 0],
           visible: false,
         });
-        const libcBox = s.rect(500, 100, 380, 100, { fill: C.blue, opacity: 0.1, radius: 8, visible: false });
-        const libcTitle = s.text('libc wrapper', { x: 690, y: 120, size: 24, color: C.blue, visible: false });
-        const libcDetail = s.text('write() → set registers → svc #0', { x: 690, y: 170, size: 24, visible: false });
-        const kernBox = s.rect(500, 240, 380, 100, { fill: C.red, opacity: 0.1, radius: 8, visible: false });
-        const kernTitle = s.text('kernel: sys_write', { x: 690, y: 260, size: 24, color: C.red, visible: false });
-        const kernDetail = s.text('validate fd → find file → copy bytes → return count', { x: 690, y: 310, size: 20, color: C.muted, visible: false });
-        const arrowDown = s.arrow(690, 200, 690, 240, { stroke: C.yellow, visible: false });
-        const arrowUp = s.arrow(690, 340, 690, 380, { stroke: C.green, visible: false });
-        const retLabel = s.text('returns 6 (bytes written)', { x: 690, y: 400, size: 24, color: C.green, visible: false });
-        return { title, cCode, libcBox, libcTitle, libcDetail, kernBox, kernTitle, kernDetail, arrowDown, arrowUp, retLabel };
+        const libcBox = s.rect(485, 110, 410, 110, { color: C.blue, fill: FILL.blue, radius: 8, visible: false });
+        const libcTitle = s.text('libc wrapper', { x: 690, y: 143, size: 26, color: C.blue, visible: false });
+        const libcDetail = s.text('set w8, x0–x2 → svc #0', { x: 690, y: 188, size: 26, visible: false });
+        const kernBox = s.rect(485, 270, 410, 110, { color: C.red, fill: FILL.red, radius: 8, visible: false });
+        const kernTitle = s.text('kernel: sys_write', { x: 690, y: 303, size: 26, color: C.red, visible: false });
+        const kernDetail = s.text('look up fd → copy the bytes', { x: 690, y: 348, size: 26, visible: false });
+        const arrowDown = s.arrow(690, 222, 690, 268, { color: C.yellow, visible: false });
+        const arrowUp = s.arrow(690, 382, 690, 428, { color: C.green, visible: false });
+        const retLabel = s.text('returns 6 = bytes written', { x: 690, y: 458, size: 26, color: C.green, visible: false });
+        return { cCode, libcBox, libcTitle, libcDetail, kernBox, kernTitle, kernDetail, arrowDown, arrowUp, retLabel };
       },
       steps: [
         {
           say: 'Let\'s trace a concrete call. Here\'s a tiny C program. It calls `write`{write} with file descriptor one — that\'s standard output — the string hello newline, and the length six.',
           do: async (s, o) => {
-            await o.title.fadeIn();
             await o.cCode.write();
+            o.cCode.highlightLines([3]);
           },
         },
         {
-          say: 'You never call the kernel directly. The C library wraps it: libc\'s `write`{write} function loads the syscall number and arguments into registers, then executes the trap instruction.',
+          say: 'You never call the kernel directly. The C library wraps it: libc\'s `write`{write} loads the syscall number into `w8`{w eight} and the arguments into `x0`{x zero} to `x2`{x two}, then executes the trap instruction, `svc #0`{svc zero}.',
           do: async (s, o) => {
             await s.all(o.libcBox.fadeIn(), o.libcTitle.fadeIn());
             await o.libcDetail.fadeIn();
           },
         },
         {
-          say: 'The CPU switches to EL1, the kernel runs `sys_write`{sys write}, validates the file descriptor, copies the bytes out, and returns the count — six — back to your program.',
+          say: 'The CPU switches to EL1, the kernel runs `sys_write`{sys write}, looks up the file descriptor, copies the bytes out, and returns the count — six — back to your program.',
           do: async (s, o) => {
-            await o.arrowDown.fadeIn();
+            await o.arrowDown.draw();
             await s.all(o.kernBox.fadeIn(), o.kernTitle.fadeIn());
             await o.kernDetail.fadeIn();
             await s.wait(300);
-            await o.arrowUp.fadeIn();
+            await o.arrowUp.draw();
             await o.retLabel.fadeIn();
           },
         },
@@ -212,8 +218,6 @@ export default {
       id: 'syscall-path',
       title: 'Anatomy of a syscall (AArch64)',
       scene(s) {
-        const stepBoxes = [];
-        const stepLabels = [];
         const stepDescs = [
           { label: '① app calls write()', desc: 'your C code', color: C.blue },
           { label: '② libc: w8 ← 64', desc: 'syscall number', color: C.blue },
@@ -223,60 +227,61 @@ export default {
           { label: '⑥ sys_write runs', desc: 'kernel work', color: C.red },
           { label: '⑦ return to EL0', desc: 'result in x0', color: C.green },
         ];
-        const baseY = 55;
-        const gap = 72;
-        for (let i = 0; i < stepDescs.length; i++) {
-          const y = baseY + i * gap;
-          stepBoxes.push(s.rect(100, y, 500, 56, { fill: stepDescs[i].color, opacity: 0.12, radius: 8, visible: false }));
-          stepLabels.push(s.text(stepDescs[i].label, { x: 120, y: y + 16, size: 24, anchor: [0, 0.5], color: stepDescs[i].color, visible: false }));
-        }
-        const descLabels = stepDescs.map((d, i) =>
-          s.text(d.desc, { x: 650, y: baseY + i * gap + 16, size: 22, anchor: [0, 0.5], color: C.muted, visible: false }),
+        const baseY = 40;
+        const gap = 74;
+        const h = 52;
+        const fills = { [C.blue]: FILL.blue, [C.yellow]: FILL.yellow, [C.red]: FILL.red, [C.green]: FILL.green };
+        const rowY = (i) => baseY + i * gap;
+        const stepBoxes = stepDescs.map((d, i) =>
+          s.rect(160, rowY(i), 440, h, { color: d.color, fill: fills[d.color], radius: 8, visible: false }),
         );
-        const arrows = [];
-        for (let i = 0; i < stepDescs.length - 1; i++) {
-          const y1 = baseY + i * gap + 50;
-          const y2 = baseY + (i + 1) * gap + 6;
-          arrows.push(s.arrow(350, y1, 350, y2, { stroke: C.muted, visible: false }));
-        }
-        const boundaryLine = s.line(80, baseY + 3 * gap - 8, 620, baseY + 3 * gap - 8, { stroke: C.yellow, dash: [8, 4], strokeWidth: 2, visible: false });
-        const elLabel = s.text('EL0 → EL1', { x: 660, y: baseY + 3 * gap - 8, size: 22, color: C.yellow, visible: false });
-        return { stepBoxes, stepLabels, descLabels, arrows, boundaryLine, elLabel };
+        const stepLabels = stepDescs.map((d, i) =>
+          s.text(d.label, { x: 180, y: rowY(i) + h / 2, size: 26, anchor: [0, 0.5], color: d.color, visible: false }),
+        );
+        const descLabels = stepDescs.map((d, i) =>
+          s.text(d.desc, { x: 640, y: rowY(i) + h / 2, size: 26, anchor: [0, 0.5], color: C.muted, visible: false }),
+        );
+        const arrows = stepDescs.slice(1).map((d, i) =>
+          s.arrow(380, rowY(i) + h + 1, 380, rowY(i + 1) - 1, { color: C.muted, width: 3, visible: false }),
+        );
+        const lineY = rowY(3) - (gap - h) / 2;
+        const boundaryLine = s.line(40, lineY, 900, lineY, { color: C.yellow, dash: [8, 4], width: 2, visible: false });
+        const el0Label = s.text('EL0', { x: 100, y: rowY(1) + h / 2, size: 30, color: C.blue, visible: false });
+        const el1Label = s.text('EL1', { x: 100, y: rowY(4) + h / 2, size: 30, color: C.red, visible: false });
+        return { stepBoxes, stepLabels, descLabels, arrows, boundaryLine, el0Label, el1Label };
       },
       steps: [
         {
-          say: 'Here is the full path, step by step. Your app calls `write`{write}. The libc wrapper loads sixty-four — that\'s the syscall number for write on AArch64 — into register `w8`{w8}.',
+          say: 'Here is the full path, step by step. Your app calls `write`{write}. The libc wrapper loads sixty-four — that\'s the syscall number for write on AArch64 — into register `w8`{w eight}.',
           do: async (s, o) => {
-            for (let i = 0; i < 2; i++) {
-              await s.all(o.stepBoxes[i].fadeIn(), o.stepLabels[i].fadeIn(), o.descLabels[i].fadeIn());
-              if (i < 1) await o.arrows[i].fadeIn();
-            }
-            await o.arrows[1].fadeIn();
+            await s.all(o.stepBoxes[0].fadeIn(), o.stepLabels[0].fadeIn(), o.descLabels[0].fadeIn(), o.el0Label.fadeIn());
+            await o.arrows[0].draw();
+            await s.all(o.stepBoxes[1].fadeIn(), o.stepLabels[1].fadeIn(), o.descLabels[1].fadeIn());
           },
         },
         {
-          say: 'Arguments go in `x0`{x0} through `x5`{x5}. For write: `x0`{x0} is the file descriptor, `x1`{x1} is the buffer pointer, `x2`{x2} is the count. Then `svc #0`{svc zero} fires. That\'s a supervisor call — the ARM trap instruction.',
+          say: 'Arguments go in `x0`{x zero} through `x5`{x five}. For write: `x0`{x zero} is the file descriptor, `x1`{x one} is the buffer pointer, `x2`{x two} is the count. Then `svc #0`{svc zero} fires. That\'s a supervisor call — the ARM trap instruction that crosses the yellow line.',
           do: async (s, o) => {
+            await o.arrows[1].draw();
             await s.all(o.stepBoxes[2].fadeIn(), o.stepLabels[2].fadeIn(), o.descLabels[2].fadeIn());
-            await o.arrows[2].fadeIn();
+            await s.all(o.boundaryLine.draw(), o.el1Label.fadeIn());
+            await o.arrows[2].draw();
             await s.all(o.stepBoxes[3].fadeIn(), o.stepLabels[3].fadeIn(), o.descLabels[3].fadeIn());
-            await o.boundaryLine.draw();
-            await o.elLabel.fadeIn();
           },
         },
         {
-          say: 'The CPU jumps to EL1. The kernel indexes into `sys_call_table`{the sys call table} with the number in `w8`{w8}, finds `sys_write`{sys write}, and runs it.',
+          say: 'The CPU is now in EL1. The kernel indexes into `sys_call_table`{the sys call table} with the number from `w8`{w eight}, finds `sys_write`{sys write}, and runs it.',
           do: async (s, o) => {
-            await o.arrows[3].fadeIn();
+            await o.arrows[3].draw();
             await s.all(o.stepBoxes[4].fadeIn(), o.stepLabels[4].fadeIn(), o.descLabels[4].fadeIn());
-            await o.arrows[4].fadeIn();
+            await o.arrows[4].draw();
             await s.all(o.stepBoxes[5].fadeIn(), o.stepLabels[5].fadeIn(), o.descLabels[5].fadeIn());
           },
         },
         {
-          say: 'When it\'s done, the kernel puts the return value — bytes written or a negative error — in `x0`{x0} and returns to EL0. Your program resumes, none the wiser.',
+          say: 'When it\'s done, the kernel puts the return value — bytes written or a negative error — in `x0`{x zero} and returns to EL0. Your program resumes, none the wiser.',
           do: async (s, o) => {
-            await o.arrows[5].fadeIn();
+            await o.arrows[5].draw();
             await s.all(o.stepBoxes[6].fadeIn(), o.stepLabels[6].fadeIn(), o.descLabels[6].fadeIn());
           },
         },
@@ -288,18 +293,20 @@ export default {
       id: 'call-table',
       title: 'The system call table',
       scene(s) {
-        const title = s.text('sys_call_table[]', { x: 480, y: 40, size: 32, color: C.red, visible: false });
+        const rowY = (i) => 100 + i * 68;
+        const title = s.code('sys_call_table[]', { lang: 'plain', x: 480, y: 62, size: 30, color: C.red, visible: false });
         const rows = SYSCALL_TABLE.map((entry, i) => {
-          const y = 100 + i * 68;
-          const box = s.rect(220, y, 520, 52, { fill: C.muted, opacity: 0.08, radius: 6, visible: false });
-          const nr = s.text(String(entry.nr), { x: 260, y: y + 16, size: 28, anchor: [0, 0.5], color: C.purple, visible: false });
-          const name = s.text(`sys_${entry.name}`, { x: 380, y: y + 16, size: 28, anchor: [0, 0.5], visible: false });
-          return { box, nr, name, y };
+          const y = rowY(i);
+          const box = s.rect(220, y, 520, 52, { color: C.muted, fill: FILL.ink, radius: 6, visible: false });
+          const nr = s.text(String(entry.nr), { x: 260, y: y + 26, size: 28, anchor: [0, 0.5], color: C.purple, visible: false });
+          const name = s.code(`sys_${entry.name}`, { lang: 'plain', x: 380, y: y + 26, size: 28, anchor: [0, 0.5], visible: false });
+          return { box, nr, name };
         });
-        const highlight = s.rect(220, 100 + 3 * 68, 520, 52, { fill: C.yellow, opacity: 0.2, radius: 6, visible: false });
-        const lookupArrow = s.arrow(180, 100 + 3 * 68 + 26, 220, 100 + 3 * 68 + 26, { stroke: C.yellow, visible: false });
-        const lookupLabel = s.text('w8 = 64', { x: 130, y: 100 + 3 * 68 + 26, size: 24, color: C.yellow, visible: false });
-        const note = s.text('Each architecture defines its own table and numbering', { x: 480, y: 530, size: 24, color: C.muted, visible: false });
+        const hy = rowY(WRITE_ROW);
+        const highlight = s.rect(220, hy, 520, 52, { color: C.yellow, fill: FILL.yellow, radius: 6, visible: false });
+        const lookupArrow = s.arrow(176, hy + 26, 216, hy + 26, { color: C.yellow, visible: false });
+        const lookupLabel = s.text(`w8 = ${SYSCALL_TABLE[WRITE_ROW].nr}`, { x: 120, y: hy + 26, size: 26, color: C.yellow, visible: false });
+        const note = s.text('On x86-64 the same write is number 1, not 64', { x: 480, y: 535, size: 26, color: C.muted, visible: false });
         return { title, rows, highlight, lookupArrow, lookupLabel, note };
       },
       steps: [
@@ -313,15 +320,15 @@ export default {
           },
         },
         {
-          say: 'When the trap arrives, the kernel reads `w8`{w8}. For `write`{write}, that\'s sixty-four. It indexes into the table and jumps to `sys_write`{sys write}.',
+          say: 'When the trap arrives, the kernel reads `w8`{w eight}. For `write`{write}, that\'s sixty-four. It indexes into the table and jumps to `sys_write`{sys write}.',
           do: async (s, o) => {
-            await s.all(o.lookupLabel.fadeIn(), o.lookupArrow.fadeIn());
+            await s.all(o.lookupLabel.fadeIn(), o.lookupArrow.draw());
             await o.highlight.fadeIn();
-            await o.rows[3].name.indicate({ color: C.yellow });
+            await o.rows[WRITE_ROW].name.indicate({ color: C.yellow });
           },
         },
         {
-          say: 'Each architecture has its own table with its own numbering. That is why you cannot take a syscall number from x86 and use it on ARM — they are different tables.',
+          say: 'Each architecture has its own table with its own numbering. On x86-64, `write`{write} is number one, not sixty-four — so a syscall number from one architecture means nothing on another.',
           do: (s, o) => o.note.fadeIn({ shift: [0, 10] }),
         },
       ],
@@ -335,9 +342,9 @@ export default {
       say: 'Fill in the blanks for the AArch64 calling convention. These three facts are the whole ABI for making a syscall.',
       prompt: 'Complete the AArch64 syscall ABI.',
       lines: [
-        ['\\text{The syscall number goes in register }', { id: 'nr', chips: ['`w8`', '`x0`', '`x7`'], answer: '`w8`', hint: 'It is a 32-bit register in the w-series.' }, '.'],
-        ['\\text{The first argument goes in }', { id: 'arg', chips: ['`x0`', '`x1`', '`w8`'], answer: '`x0`', hint: 'Arguments start from register zero.' }, '.'],
-        ['\\text{The trap instruction is }', { id: 'trap', chips: ['`svc #0`', '`int 0x80`', '`syscall`'], answer: '`svc #0`', hint: 'SVC stands for supervisor call — the ARM way.' }, '.'],
+        ['\\text{The syscall number goes in register }', { id: 'nr', chips: ['\\texttt{w8}', '\\texttt{x0}', '\\texttt{x7}'], answer: '\\texttt{w8}', hint: 'It is a 32-bit register in the w-series.' }, '.'],
+        ['\\text{The first argument goes in }', { id: 'arg', chips: ['\\texttt{x0}', '\\texttt{x1}', '\\texttt{w8}'], answer: '\\texttt{x0}', hint: 'Arguments start from register zero.' }, '.'],
+        ['\\text{The trap instruction is }', { id: 'trap', chips: ['\\texttt{svc \\#0}', '\\texttt{int 0x80}', '\\texttt{syscall}'], answer: '\\texttt{svc \\#0}', hint: 'SVC stands for supervisor call — the ARM way.' }, '.'],
       ],
       solution: [
         'On AArch64, the syscall number is placed in `w8` (the lower 32 bits of `x8`).',
@@ -351,29 +358,38 @@ export default {
       id: 'strace-demo',
       title: 'Reading strace output',
       scene(s) {
-        const header = s.text('$ strace ./hello', { x: 480, y: 40, size: 28, color: C.muted, visible: false });
-        const lines = [
-          'write(1, "hello\\n", 6)             = 6',
-          'exit_group(0)                       = ?',
-        ];
-        const straceLines = lines.map((line, i) =>
-          s.text(line, { x: 480, y: 120 + i * 50, size: 26, color: C.ink, visible: false }),
+        const size = 28;
+        const cw = size * MONO_ADVANCE;
+        const lineX = 480 - (straceLine(STRACE_CALLS[0]).length * cw) / 2;
+        const lineY = [185, 235];
+        const header = s.code('$ strace ./hello', { lang: 'sh', x: 480, y: 60, size: 26, color: C.muted, visible: false });
+        const straceLines = STRACE_CALLS.map((call, i) =>
+          s.code(straceLine(call), { lang: 'plain', x: lineX, y: lineY[i], size, anchor: [0, 0.5], visible: false }),
         );
-        // Annotation highlights
-        const nameHL = s.rect(255, 100, 85, 40, { fill: C.green, opacity: 0.2, radius: 4, visible: false });
-        const nameLabel = s.text('syscall name', { x: 297, y: 160, size: 20, color: C.green, visible: false });
-        const argsHL = s.rect(342, 100, 215, 40, { fill: C.blue, opacity: 0.2, radius: 4, visible: false });
-        const argsLabel = s.text('arguments', { x: 450, y: 160, size: 20, color: C.blue, visible: false });
-        const retHL = s.rect(640, 100, 55, 40, { fill: C.yellow, opacity: 0.2, radius: 4, visible: false });
-        const retLabel = s.text('return value', { x: 667, y: 160, size: 20, color: C.yellow, visible: false });
-        const detail = s.text('fd=1 (stdout)   buffer="hello\\n"   count=6   → wrote 6 bytes', { x: 480, y: 250, size: 24, color: C.muted, visible: false });
-        const tip = s.text('strace -e trace=write ./hello   — filter to just write calls', { x: 480, y: 340, size: 24, color: C.teal, visible: false });
-        const flagTip = s.text('strace -c ./hello   — summarize syscall counts and times', { x: 480, y: 390, size: 24, color: C.teal, visible: false });
-        return { header, straceLines, nameHL, nameLabel, argsHL, argsLabel, retHL, retLabel, detail, tip, flagTip };
+        // Annotation boxes over character columns of the first line.
+        const w = STRACE_CALLS[0];
+        const span = (from, to, color, fill, padL = 4, padR = 4) =>
+          s.rect(lineX + from * cw - padL, lineY[0] - 22, (to - from) * cw + padL + padR, 44, { color, fill, width: 2, radius: 4, visible: false });
+        const nameEnd = w.name.length;
+        const argsEnd = nameEnd + w.args.length;
+        const retAt = STRACE_COL + 2;
+        const nameHL = span(0, nameEnd, C.green, FILL.green, 4, -2);
+        const argsHL = span(nameEnd, argsEnd, C.blue, FILL.blue, -2, 4);
+        const retHL = span(retAt, retAt + w.ret.length, C.yellow, FILL.yellow);
+        const labelAt = (from, to) => lineX + ((from + to) / 2) * cw;
+        const nameLabel = s.text('syscall name', { x: labelAt(0, nameEnd), y: 128, size: 24, color: C.green, visible: false });
+        const argsLabel = s.text('arguments', { x: labelAt(nameEnd, argsEnd), y: 128, size: 24, color: C.blue, visible: false });
+        const retLabel = s.text('return value', { x: labelAt(retAt, retAt + w.ret.length), y: 128, size: 24, color: C.yellow, visible: false });
+        const detail = s.text('fd 1 = stdout · count 6 · returned 6 = all bytes written', { x: 480, y: 320, size: 26, color: C.ink, visible: false });
+        const tip = s.code('strace -e trace=write ./hello', { lang: 'sh', x: 120, y: 410, size: 24, anchor: [0, 0.5], visible: false });
+        const tipNote = s.text('only write calls', { x: 840, y: 410, size: 26, anchor: [1, 0.5], color: C.teal, visible: false });
+        const flagTip = s.code('strace -c ./hello', { lang: 'sh', x: 120, y: 470, size: 24, anchor: [0, 0.5], visible: false });
+        const flagNote = s.text('count and time per syscall', { x: 840, y: 470, size: 26, anchor: [1, 0.5], color: C.teal, visible: false });
+        return { header, straceLines, nameHL, nameLabel, argsHL, argsLabel, retHL, retLabel, detail, tip, tipNote, flagTip, flagNote };
       },
       steps: [
         {
-          say: 'The tool `strace`{strace} intercepts every system call your program makes and prints it. Here is what it shows for our hello program.',
+          say: 'The tool `strace`{strace} intercepts every system call your program makes and prints it. Here are the last two system calls it shows for our hello program.',
           do: async (s, o) => {
             await o.header.fadeIn();
             for (const line of o.straceLines) await line.fadeIn({ shift: [-10, 0] });
@@ -392,8 +408,8 @@ export default {
           do: async (s, o) => {
             await o.detail.fadeIn({ shift: [0, 10] });
             await s.wait(400);
-            await o.tip.fadeIn({ shift: [0, 10] });
-            await o.flagTip.fadeIn({ shift: [0, 10] });
+            await s.all(o.tip.fadeIn({ shift: [0, 10] }), o.tipNote.fadeIn({ shift: [0, 10] }));
+            await s.all(o.flagTip.fadeIn({ shift: [0, 10] }), o.flagNote.fadeIn({ shift: [0, 10] }));
           },
         },
       ],
@@ -404,45 +420,48 @@ export default {
       id: 'error-path',
       title: 'When a syscall fails',
       scene(s) {
-        const straceLine = s.text('open("/no/such/file", O_RDONLY)  = -1 ENOENT (No such file or directory)', { x: 480, y: 60, size: 22, color: C.ink, visible: false });
-        const negBox = s.rect(140, 120, 260, 80, { fill: C.red, opacity: 0.1, radius: 8, visible: false });
-        const negLabel = s.text('kernel returns\nnegative value', { x: 270, y: 150, size: 22, color: C.red, visible: false });
-        const errnoBox = s.rect(440, 120, 260, 80, { fill: C.yellow, opacity: 0.1, radius: 8, visible: false });
-        const errnoLabel = s.text('libc sets errno\n(e.g. ENOENT = 2)', { x: 570, y: 150, size: 22, color: C.yellow, visible: false });
-        const perrorBox = s.rect(290, 240, 260, 80, { fill: C.green, opacity: 0.1, radius: 8, visible: false });
-        const perrorLabel = s.text('perror() prints\nhuman message', { x: 420, y: 270, size: 22, color: C.green, visible: false });
-        const arrow1 = s.arrow(400, 160, 440, 160, { stroke: C.muted, visible: false });
-        const arrow2 = s.arrow(570, 200, 420, 240, { stroke: C.muted, visible: false });
+        const failLine = s.code('openat(AT_FDCWD, "/no/such/file", O_RDONLY) = -1 ENOENT', { lang: 'plain', x: 480, y: 70, size: 24, visible: false });
+        const box = (x, color, fill) => s.rect(x, 120, 250, 96, { color, fill, radius: 8, visible: false });
+        const label = (x, str, color) => s.text(str, { x: x + 125, y: 168, size: 24, width: 222, color, visible: false });
+        const negBox = box(60, C.red, FILL.red);
+        const negLabel = label(60, 'kernel returns −ENOENT (−2)', C.red);
+        const errnoBox = box(355, C.yellow, FILL.yellow);
+        const errnoLabel = label(355, 'libc sets errno = 2, returns −1', C.yellow);
+        const perrorBox = box(650, C.green, FILL.green);
+        const perrorLabel = label(650, 'perror() prints the message', C.green);
+        const arrow1 = s.arrow(312, 168, 353, 168, { color: C.muted, width: 3, visible: false });
+        const arrow2 = s.arrow(607, 168, 648, 168, { color: C.muted, width: 3, visible: false });
         const code = s.code('int fd = open("/no/such/file", O_RDONLY);\nif (fd < 0) {\n    perror("open failed");\n    // prints: open failed: No such file or directory\n}', {
           lang: 'c',
-          x: 140, y: 370, size: 26,
-          anchor: [0, 0.5],
+          x: 100, y: 260, size: 24,
+          anchor: [0, 0],
           visible: false,
         });
-        return { straceLine, negBox, negLabel, errnoBox, errnoLabel, perrorBox, perrorLabel, arrow1, arrow2, code };
+        return { failLine, negBox, negLabel, errnoBox, errnoLabel, perrorBox, perrorLabel, arrow1, arrow2, code };
       },
       steps: [
         {
-          say: 'What if a syscall fails? Here, `open`{open} can\'t find the file. The strace line shows negative one and the error name `ENOENT`{E-NO-ENT} — no such entry.',
+          say: 'What if a syscall fails? Your program opened a file that isn\'t there. On AArch64, libc issues `open`{open} as `openat`{open at}, and strace shows the result: minus one and the error name `ENOENT`{E-NO-ENT} — no such file or directory.',
           do: async (s, o) => {
-            await o.straceLine.fadeIn();
+            await o.failLine.fadeIn();
           },
         },
         {
-          say: 'Inside the kernel, the return value is a negative error code. Libc catches that, stores the positive code in a global variable called `errno`{errno}, and returns negative one to your code.',
+          say: 'Inside the kernel, the handler returns a negative error code: minus two. Libc\'s wrapper stores the positive code in `errno`{errno} and returns minus one to your code.',
           do: async (s, o) => {
             await s.all(o.negBox.fadeIn(), o.negLabel.fadeIn());
-            await o.arrow1.fadeIn();
+            await o.arrow1.draw();
             await s.all(o.errnoBox.fadeIn(), o.errnoLabel.fadeIn());
           },
         },
         {
           say: 'You check the return value, then call `perror`{perror} to print a human-readable message. Always check return values — silent failures are the worst kind of bug.',
           do: async (s, o) => {
-            await o.arrow2.fadeIn();
+            await o.arrow2.draw();
             await s.all(o.perrorBox.fadeIn(), o.perrorLabel.fadeIn());
             await s.wait(300);
             await o.code.write();
+            o.code.highlightLines([2, 3]);
           },
         },
       ],
@@ -454,18 +473,18 @@ export default {
       kind: 'try',
       title: 'Read the strace line',
       say: 'Read this strace line carefully. What operation did the program perform?',
-      prompt: 'Given this strace output:\n\n`read(3, "ELF\\x01\\x01\\x01\\x00...", 512) = 512`\n\nWhat happened?',
+      prompt: 'Given this strace output:\n\n`read(3, "\\177ELF\\2\\1\\1\\3\\0\\0\\0\\0\\0\\0\\0\\0\\3\\0\\267\\0"..., 832) = 832`\n\nWhat happened?',
       answer: { type: 'choice', value: 'c' },
       choices: [
-        { id: 'a', label: 'Wrote 512 bytes to file descriptor 3', why: 'The syscall is read, not write. The name is the first thing on the line.' },
-        { id: 'b', label: 'Read from stdin until 512 bytes arrived', why: 'File descriptor 3 is not stdin (which is 0). It read from fd 3.' },
-        { id: 'c', label: 'Read 512 bytes from file descriptor 3', why: 'Correct. read(3, buf, 512) asked for 512 bytes from fd 3, and the kernel delivered all 512.' },
-        { id: 'd', label: 'Failed to read because ELF is not text', why: 'The return value is 512, not -1. The read succeeded — the content just happens to be a binary ELF header.' },
+        { id: 'a', label: 'Wrote 832 bytes to file descriptor 3', why: 'The syscall is read, not write. The name is the first thing on the line.' },
+        { id: 'b', label: 'Read from stdin until 832 bytes arrived', why: 'File descriptor 3 is not stdin (which is 0). It read from fd 3.' },
+        { id: 'c', label: 'Read 832 bytes from file descriptor 3', why: 'Correct. read(3, buf, 832) asked for 832 bytes from fd 3, and the kernel delivered all 832.' },
+        { id: 'd', label: 'Failed to read because ELF is not text', why: 'The return value is 832, not -1. The read succeeded — the content just happens to be a binary ELF header.' },
       ],
       hint: 'The format is: name(args) = return_value. The return value here is positive.',
       solution: [
-        'The syscall is `read`. Its first argument, 3, is the file descriptor. The second is the buffer (strace shows the first few bytes: an ELF magic number). The third is the count: 512.',
-        'The return value is 512, meaning all 512 bytes were successfully read. The process is probably loading a shared library.',
+        'The syscall is `read`. Its first argument, 3, is the file descriptor. The second is the buffer: strace prints its first bytes, `\\177ELF`, the magic number that starts every ELF file. The third is the count: 832.',
+        'The return value is 832, meaning all 832 bytes were read. This is the dynamic loader reading the ELF header of a shared library (such as libc) that it just opened as fd 3.',
       ],
     },
 
@@ -474,40 +493,41 @@ export default {
       id: 'cost-of-syscall',
       title: 'The cost of a system call',
       scene(s) {
-        const title = s.text('What a syscall costs', { x: 480, y: 40, size: 30, color: C.yellow, visible: false });
-        // Timeline
-        const timelineY = 150;
-        const tLine = s.line(100, timelineY, 860, timelineY, { stroke: C.muted, strokeWidth: 2, visible: false });
+        // Timeline of one crossing, in the order the CPU does it.
+        const timelineY = 110;
+        const tLine = s.arrow(60, timelineY + 44, 900, timelineY + 44, { color: C.muted, width: 2, visible: false });
         const phases = [
-          { label: 'save regs', x: 150, w: 130, color: C.blue },
-          { label: 'switch to EL1', x: 290, w: 100, color: C.yellow },
-          { label: 'kernel work', x: 400, w: 200, color: C.red },
-          { label: 'switch to EL0', x: 610, w: 100, color: C.yellow },
-          { label: 'restore regs', x: 720, w: 130, color: C.blue },
+          { label: 'svc → EL1', w: 140, color: C.yellow, fill: FILL.yellow },
+          { label: 'save regs', w: 140, color: C.blue, fill: FILL.blue },
+          { label: 'kernel work', w: 170, color: C.red, fill: FILL.red },
+          { label: 'restore regs', w: 175, color: C.blue, fill: FILL.blue },
+          { label: 'eret → EL0', w: 150, color: C.yellow, fill: FILL.yellow },
         ];
-        const phaseBoxes = phases.map(p =>
-          s.rect(p.x, timelineY - 25, p.w, 50, { fill: p.color, opacity: 0.2, radius: 4, visible: false }),
-        );
-        const phaseLabels = phases.map(p =>
-          s.text(p.label, { x: p.x + p.w / 2, y: timelineY, size: 18, color: p.color, visible: false }),
-        );
+        const gap = 10;
+        let x = 480 - (phases.reduce((a, p) => a + p.w, 0) + gap * (phases.length - 1)) / 2;
+        const phaseBoxes = [];
+        const phaseLabels = [];
+        for (const p of phases) {
+          phaseBoxes.push(s.rect(x, timelineY - 28, p.w, 56, { color: p.color, fill: p.fill, radius: 4, visible: false }));
+          phaseLabels.push(s.text(p.label, { x: x + p.w / 2, y: timelineY, size: 24, color: p.color, visible: false }));
+          x += p.w + gap;
+        }
         const costItems = [
-          '• Register save/restore: ~tens of nanoseconds',
-          '• TLB flush (partial): cached translations lost',
-          '• Cache pollution: kernel code evicts your data',
-          '• Spectre mitigations: extra barriers on modern CPUs',
+          '• Entry and exit: save and restore 31 general registers',
+          '• Mode switch: svc and eret drain the pipeline',
+          '• Cache and TLB pollution: kernel code evicts your entries',
+          '• Spectre mitigations: extra work on every kernel entry',
         ];
         const costs = costItems.map((item, i) =>
-          s.text(item, { x: 120, y: 260 + i * 50, size: 24, anchor: [0, 0.5], color: C.ink, visible: false }),
+          s.text(item, { x: 100, y: 220 + i * 58, size: 26, anchor: [0, 0.5], color: C.ink, visible: false }),
         );
-        const punchline = s.text('~100–1000 ns per syscall — avoid unnecessary crossings', { x: 480, y: 500, size: 26, color: C.green, visible: false });
-        return { title, tLine, phaseBoxes, phaseLabels, costs, punchline };
+        const punchline = s.text('≈ 100–1000 ns per crossing — avoid unnecessary ones', { x: 480, y: 490, size: 28, color: C.green, visible: false });
+        return { tLine, phaseBoxes, phaseLabels, costs, punchline };
       },
       steps: [
         {
-          say: 'System calls are not free. Every crossing has overhead. Here is a timeline: first the CPU saves registers, then switches to EL1, does the kernel work, switches back, and restores registers.',
+          say: 'System calls are not free. Here is one crossing as a timeline: `svc`{svc} traps into EL1, the kernel saves your registers, does the work, restores them, and `eret`{e-ret} drops back to EL0.',
           do: async (s, o) => {
-            await o.title.fadeIn();
             await o.tLine.draw();
             for (let i = 0; i < o.phaseBoxes.length; i++) {
               await s.all(o.phaseBoxes[i].fadeIn(), o.phaseLabels[i].fadeIn());
@@ -515,13 +535,13 @@ export default {
           },
         },
         {
-          say: 'The register save and restore alone take tens of nanoseconds. But the real costs are indirect: the TLB loses some translations, kernel code pollutes your cache, and modern CPUs add Spectre mitigations — extra barriers on every crossing.',
+          say: 'Saving and restoring registers is the direct cost, and the mode switch stalls the pipeline. The indirect costs are bigger: kernel code and data push your entries out of the caches and TLB, and Spectre mitigations add extra work on every entry.',
           do: async (s, o) => {
             for (const cost of o.costs) await cost.fadeIn({ shift: [-10, 0] });
           },
         },
         {
-          say: 'All told, a syscall costs roughly one hundred to one thousand nanoseconds. That is why high-performance code batches work — one `writev`{writev} instead of ten `write`{write} calls.',
+          say: 'All told, each crossing adds roughly one hundred to one thousand nanoseconds of overhead. That is why high-performance code batches work — one `writev`{writev} instead of ten `write`{write} calls.',
           do: (s, o) => o.punchline.fadeIn({ shift: [0, 10] }),
         },
       ],
@@ -534,7 +554,7 @@ export default {
       title: 'Work it out',
       say: 'Here is a real strace line. Pull out the three key numbers.',
       prompt: 'Given this strace output:\n\n`write(4, "HTTP/1.1 200 OK\\r\\n...", 238) = 238`\n\nIdentify: (1) the file descriptor, (2) how many bytes were requested, and (3) how many bytes the kernel actually wrote.',
-      answer: { type: 'proof' },
+      answer: { type: 'proof', noun: 'answer' },
       hints: [
         'The first argument to write is the file descriptor.',
         'The second argument is the buffer (the string), the third is the byte count requested.',
@@ -546,7 +566,6 @@ export default {
         '(3) The kernel returned **238**, meaning all 238 bytes were written successfully.',
         'If the return value were less than 238, it would be a *short write* and the program would need to retry the remaining bytes.',
       ],
-      rubric: ['Check your answer against the solution.'],
       rubric: [
         'Correctly identifies fd = 4.',
         'Correctly identifies 238 as the requested count.',
@@ -576,11 +595,11 @@ export default {
       title: 'Recap',
       scene(s) {
         const items = [
-          recapItem(s, '• User space and kernel space are separated by hardware privilege levels (EL0 / EL1 on ARM).', 100),
-          recapItem(s, '• A syscall is the controlled crossing: libc sets w8 (number) and x0–x5 (args), svc #0 traps, kernel runs the handler, returns in x0.', 200),
-          recapItem(s, '• strace shows every syscall: name(args) = return. Negative return → errno → perror().', 300),
-          recapItem(s, '• Syscalls cost ~100–1000 ns: register save, TLB, cache, Spectre. Batch when you can.', 400),
-          recapItem(s, 'Next: kernel modules and /proc.', 500, C.blue),
+          recapItem(s, '• User and kernel space are split by hardware privilege levels: EL0 and EL1 on ARM.', 50),
+          recapItem(s, '• A syscall: number in `w8`, args in `x0`–`x5`, `svc #0` traps to EL1, the result comes back in `x0`.', 150),
+          recapItem(s, '• `strace` prints name(args) = return. A failure returns −1 and sets `errno`: check it, `perror()` it.', 250),
+          recapItem(s, '• Each crossing costs ≈ 100–1000 ns of overhead: batch work into fewer calls.', 350),
+          recapItem(s, 'Next: kernel modules and /proc.', 470, C.blue),
         ];
         return { items };
       },
@@ -590,15 +609,15 @@ export default {
           do: (s, o) => o.items[0].fadeIn({ shift: [-16, 0] }),
         },
         {
-          say: 'A system call is the controlled crossing. Libc loads the number into `w8`{w8}, the arguments into `x0`{x0} through `x5`{x5}, executes `svc #0`{svc zero}, and the kernel returns the result in `x0`{x0}.',
+          say: 'A system call is the controlled crossing. Libc loads the number into `w8`{w eight}, the arguments into `x0`{x zero} through `x5`{x five}, executes `svc #0`{svc zero}, and the kernel returns the result in `x0`{x zero}.',
           do: (s, o) => o.items[1].fadeIn({ shift: [-16, 0] }),
         },
         {
-          say: '`strace`{strace} shows every syscall your program makes: name, arguments, return value. Negative returns mean failure — check `errno`{errno} and use `perror`{perror}.',
+          say: '`strace`{strace} shows every syscall your program makes: name, arguments, return value. A failing call returns minus one and sets `errno`{errno} — check it, and use `perror`{perror} to report it.',
           do: (s, o) => o.items[2].fadeIn({ shift: [-16, 0] }),
         },
         {
-          say: 'Each crossing costs one hundred to a thousand nanoseconds. Register saves, TLB flushes, cache pollution, Spectre mitigations — it adds up. Batch when you can. Next time: kernel modules and `/proc`{slash proc}.',
+          say: 'Each crossing costs one hundred to a thousand nanoseconds: register saves, the mode switch, cache and TLB pollution, Spectre mitigations. Batch when you can. Next time: kernel modules and `/proc`{slash proc}.',
           do: async (s, o) => {
             await o.items[3].fadeIn({ shift: [-16, 0] });
             await o.items[4].fadeIn({ shift: [-16, 0] });

@@ -6,35 +6,163 @@
  */
 import { C, FILL } from '../../lectern/src/core/stage.js';
 
+const fillOf = (color) => FILL[Object.keys(C).find((k) => C[k] === color)];
+
 // ---------------------------------------------------------------- data
 
-const RT_CLASSES = [
-  { name: 'SCHED_FIFO', prio: '1–99', rule: 'Runs until it yields or a higher prio wakes', color: C.red },
-  { name: 'SCHED_RR', prio: '1–99', rule: 'Like FIFO but with a time quantum (default 100 ms)', color: C.blue },
-  { name: 'SCHED_DEADLINE', prio: '-1 (EDF)', rule: 'Earliest deadline first; above FIFO/RR', color: C.green },
-];
+/** SCHED_DEADLINE example parameters (ms), shown in the period picture and the sched_setattr listing. */
+const DL = { runtime: 5, deadline: 10, period: 20 };
 
-const TASKS = [
-  { name: 'H', prio: 90, color: C.red },
-  { name: 'M', prio: 50, color: C.orange },
-  { name: 'L', prio: 10, color: C.blue },
+/** Two EDF tasks with deadline = period (ms). */
+const EDF_TASKS = [
+  { name: 'A', runtime: 2, period: 5, color: C.blue },
+  { name: 'B', runtime: 3, period: 8, color: C.red },
 ];
+const EDF_END = 16;
+
+/**
+ * Preemptive EDF on one CPU in 1 ms ticks. Returns merged run slices { task, t0, t1, preempts }
+ * (preempts: this slice took the CPU from a job that still had work) and every job's deadline.
+ */
+function edfSchedule(tasks, end) {
+  const jobs = tasks.map(() => null);
+  const slices = [];
+  const deadlines = [];
+  let prev = -1;
+  for (let t = 0; t < end; t++) {
+    tasks.forEach((tk, i) => {
+      if (t % tk.period === 0) {
+        jobs[i] = { left: tk.runtime, deadline: t + tk.period };
+        deadlines.push({ task: i, release: t, at: t + tk.period });
+      }
+    });
+    let pick = -1;
+    jobs.forEach((j, i) => {
+      if (j && j.left > 0 && (pick < 0 || j.deadline < jobs[pick].deadline)) pick = i;
+    });
+    if (pick < 0) { prev = -1; continue; }
+    const last = slices.at(-1);
+    if (last && last.task === pick && last.t1 === t) last.t1 = t + 1;
+    else slices.push({ task: pick, t0: t, t1: t + 1, preempts: prev >= 0 && prev !== pick && jobs[prev].left > 0 });
+    jobs[pick].left -= 1;
+    prev = pick;
+  }
+  return { slices, deadlines: deadlines.filter((d) => d.at <= end) };
+}
+
+const EDF = edfSchedule(EDF_TASKS, EDF_END);
+const EDF_UTIL = EDF_TASKS.reduce((u, t) => u + t.runtime / t.period, 0);
+const EDF_UTIL_TEX = `U = ${EDF_TASKS.map((t) => `\\frac{${t.runtime}}{${t.period}}`).join(' + ')} = ${+EDF_UTIL.toFixed(3)} \\le 1`;
+/** Narration windows (ms) for the EDF steps: each step adds the slices and deadlines that start in its window. */
+const EDF_WINDOWS = [0, 2, 8, 13, EDF_END];
+const EDF_PREEMPT = EDF.slices.find((sl) => sl.preempts);
+
+/** Priority inversion scenario: one CPU, one mutex, fixed priorities (time in units). */
+const LOCK_TASKS = [
+  { name: 'H', prio: 90, arrive: 2, prog: [['run', 1], ['lock'], ['run', 2], ['unlock']], color: C.red },
+  { name: 'M', prio: 50, arrive: 2, prog: [['run', 4]], color: C.orange },
+  { name: 'L', prio: 10, arrive: 0, prog: [['lock'], ['run', 4], ['unlock']], color: C.blue },
+];
+const LOCK_END = 12;
+
+/**
+ * Fixed-priority preemptive scheduling with one mutex, in unit ticks; `inherit` turns on priority inheritance
+ * (the lock owner runs at the highest priority of its waiters). Returns merged slices
+ * { task, t0, t1, prio, boosted, lock } and each task's finish time (end of its last slice).
+ */
+function lockSchedule(tasks, { inherit, end }) {
+  const st = tasks.map(() => ({ pc: 0, left: null, blocked: false, done: false }));
+  let owner = -1;
+  const waiters = [];
+  const eff = (k) => (inherit && owner === k && waiters.length
+    ? Math.max(tasks[k].prio, ...waiters.map((w) => tasks[w].prio)) : tasks[k].prio);
+  const slices = [];
+  for (let t = 0; t < end; t++) {
+    for (;;) {
+      const ready = tasks.map((_, k) => k).filter((k) => tasks[k].arrive <= t && !st[k].done && !st[k].blocked);
+      if (!ready.length) break;
+      const k = ready.reduce((a, b) => (eff(b) > eff(a) ? b : a));
+      const op = tasks[k].prog[st[k].pc];
+      if (op[0] === 'lock') {
+        if (owner < 0) { owner = k; st[k].pc++; } else { st[k].blocked = true; waiters.push(k); }
+        continue;
+      }
+      if (op[0] === 'unlock') {
+        owner = -1;
+        st[k].pc++;
+        if (st[k].pc === tasks[k].prog.length) st[k].done = true;
+        if (waiters.length) {
+          waiters.sort((a, b) => tasks[b].prio - tasks[a].prio);
+          const w = waiters.shift();
+          st[w].blocked = false;
+          owner = w;
+          st[w].pc++;
+        }
+        continue;
+      }
+      const prio = eff(k);
+      const seg = { task: k, t0: t, t1: t + 1, prio, boosted: prio > tasks[k].prio, lock: owner === k };
+      const last = slices.at(-1);
+      if (last && last.task === k && last.t1 === t && last.boosted === seg.boosted) last.t1 = t + 1;
+      else slices.push(seg);
+      st[k].left = (st[k].left ?? op[1]) - 1;
+      if (st[k].left === 0) {
+        st[k].left = null;
+        st[k].pc++;
+        if (st[k].pc === tasks[k].prog.length) st[k].done = true;
+      }
+      break;
+    }
+  }
+  const finish = tasks.map((_, k) => slices.filter((sl) => sl.task === k).at(-1)?.t1 ?? null);
+  return { slices, finish };
+}
+
+const NO_PI = lockSchedule(LOCK_TASKS, { inherit: false, end: LOCK_END });
+const WITH_PI = lockSchedule(LOCK_TASKS, { inherit: true, end: LOCK_END });
+const H = LOCK_TASKS.findIndex((t) => t.name === 'H');
+const H_RUNS = NO_PI.slices.filter((sl) => sl.task === H);
+const H_BLOCKED = { t0: H_RUNS[0].t1, t1: H_RUNS[1].t0 };
+const H_DONE = { noPi: NO_PI.finish[H], withPi: WITH_PI.finish[H] };
+/** The boosted run of the lock owner under PI: who, at what priority, until when. */
+const BOOST = WITH_PI.slices.find((sl) => sl.boosted);
+/** Narration windows for the inversion steps (L locks / H blocks / M runs / L unlocks, H runs). */
+const INV_WINDOWS = [0, 2, 3, 7, LOCK_END];
+
+/** RT throttling defaults (/proc/sys/kernel). */
+const RT_PERIOD_US = 1000000;
+const RT_RUNTIME_US = 950000;
 
 // ---------------------------------------------------------------- helpers
 
-/** Draw a horizontal timeline bar segment. */
+/** A horizontal timeline bar segment with its label centered inside. */
 function tlSeg(s, x, y, w, h, color, label, opts = {}) {
-  const r = s.rect(x, y - h / 2, w, h, { color, fill: color, opacity: 0.6, radius: 4, ...opts });
-  const lbl = s.text(label, { x: x + w / 2, y, size: 16, color: FILL, weight: 700, ...opts });
+  const r = s.rect(x, y - h / 2, w, h, { color, fill: fillOf(color), radius: 4, ...opts });
+  const lbl = s.text(label, { x: x + w / 2, y, size: 24, color: C.ink, weight: 700, ...opts });
   return s.group(r, lbl);
 }
 
-/** Process box with label. */
-function procBox(s, name, color, x, y, w, h, opts = {}) {
-  const r = s.rect(x - w / 2, y - h / 2, w, h, { color, fill: color, opacity: 0.18, radius: 8, ...opts });
-  const lbl = s.text(name, { x, y: y - 4, size: 22, color, weight: 700, ...opts });
-  return s.group(r, lbl);
+/** Time axis: a line from t = 0 to `end` and a number under every `every` units. */
+function timeAxis(s, { x0, unit, y, end, every = 1 }) {
+  const line = s.line(x0, y, x0 + end * unit, y, { color: C.muted, width: 1, visible: false });
+  const ticks = [];
+  for (let t = 0; t <= end; t += every) {
+    ticks.push(s.text(String(t), { x: x0 + t * unit, y: y + 22, size: 24, color: C.muted, visible: false }));
+  }
+  return { line, ticks, all: [line, ...ticks] };
 }
+
+/** Bars for lock-scenario slices on one row (y) or one row per task (rowY[task]). */
+function lockBars(s, slices, { x0, unit, y, rowY, h = 44 }) {
+  return slices.map((sl) => {
+    const t = LOCK_TASKS[sl.task];
+    const label = sl.boosted ? `${t.name}↑${sl.prio}` : sl.lock ? `${t.name} 🔒` : t.name;
+    return tlSeg(s, x0 + sl.t0 * unit, rowY ? rowY[sl.task] : y, (sl.t1 - sl.t0) * unit, h,
+      sl.boosted ? C.purple : t.color, label, { visible: false });
+  });
+}
+
+const inWindow = (t, windows, k) => t >= windows[k] && t < windows[k + 1];
 
 // ---------------------------------------------------------------- lecture
 
@@ -43,7 +171,7 @@ export default {
   title: 'Real-time scheduling',
   goals: [
     'Know the three Linux RT policies: SCHED_FIFO, SCHED_RR, SCHED_DEADLINE',
-    'Understand static priorities and how RT tasks preempt CFS',
+    'Understand static priorities and how RT tasks preempt the fair (EEVDF) class',
     'Understand earliest-deadline-first scheduling',
     'Recognise priority inversion and how priority inheritance solves it',
   ],
@@ -53,38 +181,42 @@ export default {
       id: 'rt-need',
       title: 'Why real-time scheduling?',
       scene(s) {
-        const heading = s.text('Why real-time?', { x: 480, y: 40, size: 30, color: C.purple, weight: 700, visible: false });
         const examples = [
-          { text: 'Audio playback — buffer underrun in 10 ms = audible glitch', color: C.blue },
-          { text: 'Industrial control — valve must close within a hard deadline', color: C.red },
-          { text: 'Flight controller — sensor loop every 1 ms, no exceptions', color: C.green },
+          { text: 'Audio: refill the sound buffer every few ms, or you hear a click', color: C.blue },
+          { text: 'Industrial control: close the valve before its deadline', color: C.red },
+          { text: 'Flight control: run the sensor loop every 1 ms, without fail', color: C.teal },
         ];
-        const items = examples.map((e, i) => {
-          const y = 130 + i * 70;
-          return s.text(`• ${e.text}`, { x: 120, y, size: 24, color: e.color, anchor: [0, 0.5], width: 720, visible: false });
+        const items = examples.map((e, i) => s.text(`• ${e.text}`, {
+          x: 80, y: 80 + i * 70, size: 26, color: e.color, anchor: [0, 0.5], width: 800, align: 'left', visible: false,
+        }));
+        const point = s.text('The fair class (EEVDF in Linux 6.12) shares the CPU fairly. It makes no latency promise.', {
+          y: 330, size: 26, color: C.yellow, weight: 600, width: 840, visible: false,
         });
-        const point = s.text('CFS optimises throughput and fairness — not latency guarantees.', {
-          y: 380, size: 26, color: C.yellow, weight: 600, visible: false,
+        const solution = s.text('Linux adds three real-time policies: `SCHED_FIFO`, `SCHED_RR`, `SCHED_DEADLINE`.', {
+          y: 420, size: 26, color: C.ink, width: 840, visible: false,
         });
-        const solution = s.text('Linux provides three real-time scheduling policies.', {
-          y: 440, size: 26, color: C.muted, visible: false,
+        const soft = s.text('Even with `PREEMPT_RT` (mainline since 6.12): low latency in practice, not a proven hard deadline.', {
+          y: 505, size: 24, color: C.muted, width: 840, visible: false,
         });
-        return { heading, items, point, solution };
+        return { items, point, solution, soft };
       },
       steps: [
         {
-          say: 'Some workloads have deadlines measured in microseconds. Audio playback, industrial control, flight computers — if the scheduler is even a little late, something breaks.',
+          say: 'Some work has deadlines. An audio buffer must be refilled every few milliseconds, a valve must close on time, a flight loop must run every millisecond. If the scheduler is late, something breaks.',
           do: async (s, o) => {
-            await o.heading.write({ duration: 500 });
-            await s.all(o.items.map((it, i) => it.fadeIn({ delay: i * 150 })));
+            await s.all(o.items.map((it, i) => it.fadeIn({ delay: i * 400 })));
           },
         },
         {
-          say: 'CFS and EEVDF are designed for fairness and throughput. They make no latency promises. For deadline-critical work, Linux offers three real-time scheduling policies.',
+          say: 'The fair class, EEVDF in Linux 6.12, shares the CPU fairly but promises nothing about latency. For deadline work, Linux offers three real-time policies: `SCHED_FIFO`{sched fifo}, `SCHED_RR`{sched R R} and `SCHED_DEADLINE`{sched deadline}.',
           do: async (s, o) => {
             await o.point.fadeIn();
             await o.solution.fadeIn();
           },
+        },
+        {
+          say: 'One caution: real-time here names a scheduling policy, not a guarantee. Even with `PREEMPT_RT`{preempt R T}, merged in 6.12, Linux gives very low latency in practice, not mathematically proven hard deadlines.',
+          do: (s, o) => o.soft.fadeIn(),
         },
       ],
     },
@@ -94,39 +226,38 @@ export default {
       id: 'sched-classes',
       title: 'The scheduling class hierarchy',
       scene(s) {
-        const heading = s.text('Scheduling class priority (highest → lowest)', { x: 480, y: 36, size: 26, color: C.muted, weight: 600, visible: false });
         const classes = [
-          { name: 'stop_sched_class', desc: 'CPU hotplug / migration', color: C.purple },
-          { name: 'dl_sched_class', desc: 'SCHED_DEADLINE (EDF)', color: C.green },
-          { name: 'rt_sched_class', desc: 'SCHED_FIFO / SCHED_RR', color: C.red },
-          { name: 'fair_sched_class', desc: 'SCHED_NORMAL (CFS/EEVDF)', color: C.blue },
-          { name: 'idle_sched_class', desc: 'SCHED_IDLE', color: C.muted },
+          { name: 'stop_sched_class', desc: 'stopper thread: migration, stop_machine', color: C.purple },
+          { name: 'dl_sched_class', desc: 'SCHED_DEADLINE', color: C.green },
+          { name: 'rt_sched_class', desc: 'SCHED_FIFO, SCHED_RR', color: C.red },
+          { name: 'fair_sched_class', desc: 'SCHED_NORMAL / BATCH / IDLE', color: C.blue },
+          { name: 'ext_sched_class', desc: 'sched_ext: BPF schedulers (optional)', color: C.teal },
+          { name: 'idle_sched_class', desc: 'the per-CPU idle task', color: C.muted },
         ];
         const rows = classes.map((c, i) => {
-          const y = 100 + i * 80;
-          const bar = s.rect(120, y - 20, 720, 48, { color: c.color, fill: c.color, opacity: 0.12, radius: 8, visible: false });
-          const nm = s.text(c.name, { x: 200, y, size: 22, color: c.color, weight: 700, anchor: [0, 0.5], visible: false });
-          const desc = s.text(c.desc, { x: 580, y, size: 20, color: C.muted, anchor: [0, 0.5], visible: false });
-          return { bar, nm, desc };
+          const y = 72 + i * 70;
+          const bar = s.rect(84, y - 26, 796, 52, { color: c.color, fill: fillOf(c.color), radius: 8, visible: false });
+          const nm = s.text(c.name, { x: 104, y, size: 26, color: c.color, weight: 700, anchor: [0, 0.5], visible: false });
+          const desc = s.text(c.desc, { x: 860, y, size: 24, color: C.muted, anchor: [1, 0.5], visible: false });
+          return s.group(bar, nm, desc);
         });
-        const note = s.text('Each class has its own pick_next_task(). The kernel walks top-down: a runnable DL task always beats RT, RT always beats CFS.', {
-          y: 540, size: 22, color: C.muted, width: 720, visible: false,
+        const walk = s.arrow(58, 50, 58, 440, { color: C.yellow, width: 3, visible: false });
+        const note = s.text('`pick_next_task()` asks each class in this order. The first class with a runnable task wins.', {
+          y: 515, size: 24, color: C.ink, width: 840, visible: false,
         });
-        return { heading, rows, note };
+        return { rows, walk, note };
       },
       steps: [
         {
-          say: 'The kernel organises schedulers into a strict class hierarchy. At the top, the stop class handles CPU hotplug. Below it, the deadline class. Then real-time. Then the fair class we studied — CFS. At the bottom, idle.',
+          say: 'The kernel stacks its schedulers as classes in a strict order. On top, the stop class runs the stopper thread used for task migration. Then deadline, then real-time, then the fair class. In 6.12, an optional class for BPF schedulers sits below fair, and the idle task comes last.',
           do: async (s, o) => {
-            await o.heading.write({ duration: 500 });
-            for (const row of o.rows) {
-              await s.all(row.bar.fadeIn(), row.nm.fadeIn(), row.desc.fadeIn());
-            }
+            await s.stagger(o.rows.map((row) => () => row.fadeIn({ shift: [0, 8] })), 450);
           },
         },
         {
-          say: 'The kernel walks the chain from top to bottom. If the deadline class has a runnable task, it wins. Otherwise, check real-time. Only if nothing is runnable in either does CFS get to pick.',
+          say: 'When the CPU needs a task, `pick_next_task`{pick next task} walks down this list. The first class with a runnable task wins: any runnable deadline task beats every real-time task, and any real-time task beats every fair one.',
           do: async (s, o) => {
+            await o.walk.draw({ duration: 1200 });
             await o.note.fadeIn();
           },
         },
@@ -138,62 +269,52 @@ export default {
       id: 'fifo-rr',
       title: 'SCHED_FIFO and SCHED_RR',
       scene(s) {
-        const heading = s.text('SCHED_FIFO vs SCHED_RR', { x: 480, y: 30, size: 28, color: C.red, weight: 700, visible: false });
-
-        // Timeline: FIFO — H runs until done, then M, then L
-        const fifoLbl = s.text('FIFO', { x: 60, y: 120, size: 22, color: C.muted, weight: 600, visible: false });
-        const fifoAxis = s.line(100, 140, 900, 140, { color: C.muted, width: 1, visible: false });
-        const fifoH = tlSeg(s, 100, 120, 320, 30, C.red, 'H (prio 90)', { visible: false });
-        const fifoM = tlSeg(s, 420, 120, 240, 30, C.orange, 'M (prio 50)', { visible: false });
-        const fifoL = tlSeg(s, 660, 120, 180, 30, C.blue, 'L (prio 10)', { visible: false });
-
-        // Timeline: RR — two prio-50 tasks round-robin
-        const rrLbl = s.text('RR', { x: 60, y: 240, size: 22, color: C.muted, weight: 600, visible: false });
-        const rrAxis = s.line(100, 260, 900, 260, { color: C.muted, width: 1, visible: false });
-        const rrSegs = [];
-        const rrNames = ['A', 'B', 'A', 'B', 'A', 'B'];
-        const rrColors = [C.blue, C.teal, C.blue, C.teal, C.blue, C.teal];
-        const segW = 120;
-        for (let i = 0; i < 6; i++) {
-          rrSegs.push(tlSeg(s, 100 + i * segW + i * 8, 240, segW, 30, rrColors[i], rrNames[i], { visible: false }));
-        }
-
-        const fifoNote = s.text('FIFO: highest priority runs until it blocks, yields, or is preempted by an even higher priority.', {
-          x: 480, y: 340, size: 22, color: C.red, width: 720, visible: false,
+        const x0 = 220;
+        const fifoLbl = s.text('FIFO', { x: 60, y: 80, size: 26, color: C.muted, weight: 600, anchor: [0, 0.5], visible: false });
+        const fifoSegs = [
+          tlSeg(s, x0, 80, 280, 44, C.red, 'H · prio 90', { visible: false }),
+          tlSeg(s, x0 + 280, 80, 220, 44, C.orange, 'M · prio 50', { visible: false }),
+          tlSeg(s, x0 + 500, 80, 160, 44, C.blue, 'L · prio 10', { visible: false }),
+        ];
+        const fifoNote = s.text('FIFO: the highest priority runs until it blocks, yields or exits, or a higher priority wakes.', {
+          y: 160, size: 24, color: C.red, width: 840, visible: false,
         });
-        const rrNote = s.text('RR: same as FIFO, but equal-priority tasks share a time quantum (default 100 ms).', {
-          x: 480, y: 400, size: 22, color: C.blue, width: 720, visible: false,
+
+        const rrY = 280;
+        const rrLbl = s.text('RR', { x: 60, y: rrY, size: 26, color: C.muted, weight: 600, anchor: [0, 0.5], visible: false });
+        const gap = 8;
+        const segW = (660 - 5 * gap) / 6;
+        const rrSegs = ['A', 'B', 'A', 'B', 'A', 'B'].map((n, i) => tlSeg(s, x0 + i * (segW + gap), rrY, segW, 44,
+          n === 'A' ? C.blue : C.teal, n, { visible: false }));
+        const quantum = s.text('100 ms', { x: x0 + segW / 2, y: rrY - 42, size: 24, color: C.muted, visible: false });
+        const rrNote = s.text('RR: like FIFO, but tasks of equal priority (A and B, both 50) take turns, one quantum each.', {
+          y: 360, size: 24, color: C.blue, width: 840, visible: false,
         });
         const code = s.code('struct sched_param sp = { .sched_priority = 90 };\nsched_setscheduler(pid, SCHED_FIFO, &sp);', {
-          lang: 'c', x: 480, y: 500, size: 18, visible: false,
+          lang: 'c', x: 480, y: 480, size: 22, visible: false,
         });
-        return { heading, fifoLbl, fifoAxis, fifoH, fifoM, fifoL, rrLbl, rrAxis, rrSegs, fifoNote, rrNote, code };
+        return { fifoLbl, fifoSegs, fifoNote, rrLbl, rrSegs, quantum, rrNote, code };
       },
       steps: [
         {
-          say: '`SCHED_FIFO`{sched fifo}. The highest static priority wins. Here, H at priority 90 runs until it finishes. Only then does M at 50 run. Then L at 10. No time-slicing — if H never yields, nothing lower ever runs.',
+          say: '`SCHED_FIFO`{sched fifo}: the highest static priority runs. H at 90 keeps the CPU until it blocks or exits; only then does M at 50 run, then L at 10. There is no time slice, so if H never blocks, nothing below it runs.',
           do: async (s, o) => {
-            await o.heading.write({ duration: 500 });
-            await s.all(o.fifoLbl.fadeIn(), o.fifoAxis.fadeIn());
-            await o.fifoH.fadeIn({ shift: [-20, 0] });
-            await o.fifoM.fadeIn({ shift: [-20, 0] });
-            await o.fifoL.fadeIn({ shift: [-20, 0] });
+            await o.fifoLbl.fadeIn();
+            for (const seg of o.fifoSegs) await seg.fadeIn({ shift: [-20, 0] });
             await o.fifoNote.fadeIn();
           },
         },
         {
-          say: '`SCHED_RR`{sched round-robin} adds a time quantum, defaulting to 100 milliseconds. Tasks at the same priority take turns. But a higher priority still preempts instantly.',
+          say: '`SCHED_RR`{sched R R} is FIFO plus a time quantum, 100 milliseconds by default. A and B share priority 50, so they take turns, one quantum each. A higher priority still preempts them at once.',
           do: async (s, o) => {
-            await s.all(o.rrLbl.fadeIn(), o.rrAxis.fadeIn());
-            await s.all(o.rrSegs.map((seg, i) => seg.fadeIn({ shift: [-10, 0], delay: i * 100 })));
+            await o.rrLbl.fadeIn();
+            await s.all(o.rrSegs.map((seg, i) => seg.fadeIn({ shift: [-10, 0], delay: i * 150 })), o.quantum.fadeIn({ delay: 200 }));
             await o.rrNote.fadeIn();
           },
         },
         {
-          say: 'You set the policy with `sched_setscheduler`{sched set scheduler}. The priority range is 1 to 99 — higher number means higher priority. Only privileged processes can use these policies.',
-          do: async (s, o) => {
-            await o.code.fadeIn();
-          },
+          say: 'You choose the policy with `sched_setscheduler`{sched set scheduler}. Real-time priorities run from 1 to 99, and the bigger number wins, the opposite of nice. You need `CAP_SYS_NICE`{cap sys nice}, or a nonzero real-time priority limit, to use them.',
+          do: (s, o) => o.code.fadeIn(),
         },
       ],
     },
@@ -203,19 +324,19 @@ export default {
       id: 'try-preempt',
       kind: 'try',
       title: 'Which task runs?',
-      say: 'Your turn.',
-      prompt: 'Three RT tasks: A (SCHED_FIFO, prio 80), B (SCHED_RR, prio 80), C (SCHED_FIFO, prio 50). All runnable. Which runs first?',
+      say: 'Your turn. Three real-time tasks are runnable. Which one gets the CPU?',
+      prompt: 'Three RT tasks on one CPU, all runnable: A (`SCHED_FIFO`, priority 80), B (`SCHED_RR`, priority 80), C (`SCHED_FIFO`, priority 50). Which runs first?',
       answer: { type: 'choice', value: 'ab' },
       choices: [
-        { id: 'a-fifo', label: 'A, because FIFO beats RR', why: 'FIFO and RR at the same priority share the same queue — FIFO does not outrank RR.' },
-        { id: 'ab', label: 'A or B — same priority, FIFO and RR share the top', why: 'Correct. Both have priority 80; which runs first depends on queue order. C must wait.' },
-        { id: 'c-first', label: 'C, because it was queued first', why: 'Priority always wins. C at 50 cannot run while 80-priority tasks are runnable.' },
+        { id: 'a-fifo', label: 'A, because FIFO outranks RR', why: 'The policy does not rank tasks: FIFO and RR tasks at priority 80 sit in the same priority-80 queue.' },
+        { id: 'ab', label: 'A or B: same priority, so the queue order decides', why: 'Right. Both have priority 80, the highest; whichever was queued first in the priority-80 list runs. C waits.' },
+        { id: 'c-first', label: 'C, because it was queued first', why: 'Priority comes first. C at 50 cannot run while any priority-80 task is runnable, however long it has waited.' },
       ],
-      hint: 'Priority is the first tie-breaker. SCHED_FIFO and SCHED_RR at the same priority share the same run queue.',
+      hint: 'Compare priorities first. FIFO and RR tasks of the same priority share one queue.',
       solution: [
-        'Both A and B have priority 80, the highest. SCHED_FIFO and SCHED_RR coexist in the same priority queue.',
-        'Which of A or B runs first depends on queue order. C at priority 50 must wait.',
-        'Once A (FIFO) runs, it keeps the CPU until it blocks or yields. When B gets the CPU, its 100 ms quantum applies.',
+        'The real-time class keeps one queue per priority. A and B are both in the priority-80 queue, the highest non-empty one, so one of them runs: whichever is at the head of that queue.',
+        'C at priority 50 waits until no priority-80 task is runnable.',
+        'The policies differ only in what happens next: A (FIFO) keeps the CPU until it blocks or yields; B (RR) goes to the back of the priority-80 queue after its 100 ms quantum.',
       ],
     },
 
@@ -224,55 +345,64 @@ export default {
       id: 'deadline-sched',
       title: 'SCHED_DEADLINE',
       scene(s) {
-        const heading = s.text('SCHED_DEADLINE: CBS + EDF', { x: 480, y: 36, size: 28, color: C.green, weight: 700, visible: false });
-
         const params = [
-          { label: 'runtime', desc: 'max CPU time per period', color: C.green },
-          { label: 'deadline', desc: 'must finish by this offset from period start', color: C.red },
-          { label: 'period', desc: 'recurrence interval', color: C.blue },
+          { label: 'runtime', desc: 'CPU time the task needs each period', color: C.green },
+          { label: 'deadline', desc: 'finish by this time after the period starts', color: C.red },
+          { label: 'period', desc: 'how often the task repeats', color: C.blue },
         ];
         const pItems = params.map((p, i) => {
-          const y = 110 + i * 60;
-          const lbl = s.text(p.label, { x: 160, y, size: 24, color: p.color, weight: 700, anchor: [0, 0.5], visible: false });
-          const desc = s.text(p.desc, { x: 320, y, size: 22, color: C.muted, anchor: [0, 0.5], visible: false });
+          const y = 70 + i * 56;
+          const lbl = s.text(p.label, { x: 100, y, size: 26, color: p.color, weight: 700, anchor: [0, 0.5], visible: false });
+          const desc = s.text(p.desc, { x: 260, y, size: 24, color: C.muted, anchor: [0, 0.5], visible: false });
           return s.group(lbl, desc);
         });
 
-        // Visual: period bar with runtime shaded and deadline marker
-        const periodBar = s.rect(140, 310, 680, 40, { color: C.blue, fill: C.blue, opacity: 0.1, radius: 6, visible: false });
-        const runtimeBar = s.rect(140, 310, 200, 40, { color: C.green, fill: C.green, opacity: 0.5, radius: 6, visible: false });
-        const dlMark = s.line(500, 300, 500, 360, { color: C.red, width: 3, visible: false });
-        const dlLbl = s.text('deadline', { x: 500, y: 375, size: 18, color: C.red, visible: false });
-        const perLbl = s.text('period', { x: 480, y: 290, size: 18, color: C.blue, visible: false });
-        const rtLbl = s.text('runtime', { x: 240, y: 325, size: 18, color: FILL, weight: 600, visible: false });
+        // one period, to scale: x0 = 100, 760 px for the whole period
+        const x0 = 100;
+        const ms = 760 / DL.period;
+        const y = 300;
+        const periodBar = s.rect(x0, y - 25, DL.period * ms, 50, { color: C.blue, fill: FILL.blue, radius: 6, visible: false });
+        const perLbl = s.text(`period ${DL.period} ms`, { x: x0 + DL.period * ms, y: y - 50, size: 24, color: C.blue, anchor: [1, 0.5], visible: false });
+        const runtimeBar = tlSeg(s, x0, y, DL.runtime * ms, 50, C.green, `runtime ${DL.runtime} ms`, { visible: false });
+        const dlX = x0 + DL.deadline * ms;
+        const dlMark = s.line(dlX, y - 40, dlX, y + 40, { color: C.red, width: 3, visible: false });
+        const dlLbl = s.text(`deadline ${DL.deadline} ms`, { x: dlX, y: y + 60, size: 24, color: C.red, visible: false });
+        const diagram = s.group(periodBar, perLbl, runtimeBar, dlMark, dlLbl);
 
-        const code = s.code('struct sched_attr attr = {\n  .sched_policy   = SCHED_DEADLINE,\n  .sched_runtime  =  5000000,  // 5 ms\n  .sched_deadline = 10000000,  // 10 ms\n  .sched_period   = 20000000,  // 20 ms\n};\nsched_setattr(0, &attr, 0);', {
-          lang: 'c', x: 480, y: 490, size: 16, visible: false,
+        const code = s.code([
+          'struct sched_attr attr = {',
+          '  .size           = sizeof(attr),',
+          '  .sched_policy   = SCHED_DEADLINE,',
+          `  .sched_runtime  = ${String(DL.runtime * 1e6).padStart(8)},  /* ${DL.runtime} ms, in ns */`,
+          `  .sched_deadline = ${String(DL.deadline * 1e6).padStart(8)},  /* ${DL.deadline} ms */`,
+          `  .sched_period   = ${String(DL.period * 1e6).padStart(8)},  /* ${DL.period} ms */`,
+          '};',
+          'sched_setattr(0, &attr, 0);',
+        ].join('\n'), { lang: 'c', x: 480, y: 355, size: 22, visible: false });
+        const note = s.text('No priority number: the earliest deadline wins, ahead of every FIFO and RR task.', {
+          y: 530, size: 24, color: C.ink, width: 840, visible: false,
         });
-        const note = s.text('SCHED_DEADLINE beats everything except stop. No priority number — the earliest deadline wins.', {
-          y: 560, size: 20, color: C.muted, width: 720, visible: false,
-        });
-        return { heading, pItems, periodBar, runtimeBar, dlMark, dlLbl, perLbl, rtLbl, code, note };
+        return { pItems, periodBar, perLbl, runtimeBar, dlMark, dlLbl, diagram, code, note };
       },
       steps: [
         {
-          say: '`SCHED_DEADLINE`{sched deadline} uses a completely different model. Instead of a static priority, each task declares three parameters: runtime, deadline, and period.',
+          say: '`SCHED_DEADLINE`{sched deadline} works differently. Instead of a priority, each task declares three numbers: its runtime, its deadline and its period.',
           do: async (s, o) => {
-            await o.heading.write({ duration: 500 });
-            await s.all(o.pItems.map((p, i) => p.fadeIn({ delay: i * 150 })));
+            await s.all(o.pItems.map((p, i) => p.fadeIn({ delay: i * 400 })));
           },
         },
         {
-          say: 'Here is one period. The green bar is the runtime — how much CPU the task needs. The red line is the deadline — when it must finish. The blue box is the full period before the cycle repeats.',
+          say: 'Here is one 20 millisecond period. The green bar is the runtime, 5 milliseconds of CPU. The red line is the deadline: those 5 milliseconds must be done by 10. Then the period repeats.',
           do: async (s, o) => {
             await s.all(o.periodBar.fadeIn(), o.perLbl.fadeIn());
-            await s.all(o.runtimeBar.fadeIn(), o.rtLbl.fadeIn());
+            await o.runtimeBar.fadeIn();
             await s.all(o.dlMark.draw(), o.dlLbl.fadeIn());
           },
         },
         {
-          say: 'You set it with `sched_setattr`{sched set attr}. The kernel uses Constant Bandwidth Server plus Earliest Deadline First. No priority numbers — the task whose deadline is soonest runs first. And it beats every FIFO and RR task.',
+          say: 'You set it with `sched_setattr`{sched set attr}. The kernel admits the task only if the CPU has room, runs the earliest deadline first, and its constant bandwidth server stops a task from using more than its runtime. A deadline task outranks every FIFO and RR task.',
           do: async (s, o) => {
+            await o.diagram.fadeOut();
             await o.code.fadeIn();
             await o.note.fadeIn();
           },
@@ -285,83 +415,71 @@ export default {
       id: 'edf-example',
       title: 'Earliest deadline first in action',
       scene(s) {
-        const heading = s.text('EDF: two deadline tasks', { x: 480, y: 30, size: 28, color: C.green, weight: 700, visible: false });
-
-        // Task A: runtime 2, deadline 5, period 5
-        // Task B: runtime 3, deadline 8, period 8
-        const aLbl = s.text('A: rt=2 dl=5 per=5', { x: 160, y: 70, size: 20, color: C.blue, anchor: [0, 0.5], visible: false });
-        const bLbl = s.text('B: rt=3 dl=8 per=8', { x: 160, y: 95, size: 20, color: C.red, anchor: [0, 0.5], visible: false });
-
-        const axis = s.line(80, 200, 900, 200, { color: C.muted, width: 1, visible: false });
-        // Time ticks
-        const ticks = [];
-        for (let t = 0; t <= 16; t++) {
-          const x = 80 + t * 50;
-          ticks.push(s.text(String(t), { x, y: 215, size: 14, color: C.muted, visible: false }));
-        }
-
-        // Schedule: 0-2 A, 2-5 B, 5-7 A, 7-8 B(remaining), ...
-        // Period 1: A deadline=5, B deadline=8 → A first
-        // A runs 0-2 (done), B runs 2-5 (3ms done)
-        // Period 2: A deadline=10, B still has dl=8 for first period... 
-        // Simplified: A@0-2, B@2-5, A@5-7, B@7-8
-        const segs = [
-          { x: 80, w: 100, y: 170, color: C.blue, label: 'A' },   // 0-2
-          { x: 180, w: 150, y: 170, color: C.red, label: 'B' },   // 2-5
-          { x: 330, w: 100, y: 170, color: C.blue, label: 'A' },  // 5-7
-          { x: 430, w: 50, y: 170, color: C.red, label: 'B' },    // 7-8
-          { x: 530, w: 100, y: 170, color: C.blue, label: 'A' },  // 10-12
-          { x: 630, w: 100, y: 170, color: C.red, label: 'B' },   // 12-14 (partial)
-        ];
-        const bars = segs.map((sg) =>
-          tlSeg(s, sg.x, sg.y, sg.w, 30, sg.color, sg.label, { visible: false }),
-        );
-
-        // Deadline markers
-        const dlMarkers = [
-          { x: 80 + 5 * 50, label: 'A dl', color: C.blue },   // t=5
-          { x: 80 + 8 * 50, label: 'B dl', color: C.red },    // t=8
-          { x: 80 + 10 * 50, label: 'A dl', color: C.blue },  // t=10
-        ];
-        const dls = dlMarkers.map((m) => {
-          const mark = s.line(m.x, 150, m.x, 210, { color: m.color, width: 2, dash: [4, 4], visible: false });
-          const lbl = s.text(m.label, { x: m.x, y: 230, size: 14, color: m.color, visible: false });
-          return s.group(mark, lbl);
+        const x0 = 100;
+        const unit = 50;
+        const rowY = [160, 245];
+        const params = EDF_TASKS.map((t, i) => s.text(`${t.name}: runtime ${t.runtime} ms, period ${t.period} ms`, {
+          x: i === 0 ? 260 : 700, y: 62, size: 26, color: t.color, visible: false,
+        }));
+        const rowLbls = EDF_TASKS.map((t, i) => s.text(t.name, { x: 66, y: rowY[i], size: 26, color: t.color, weight: 700, visible: false }));
+        const axis = timeAxis(s, { x0, unit, y: 292, end: EDF_END });
+        const bars = EDF.slices.map((sl) => tlSeg(s, x0 + sl.t0 * unit, rowY[sl.task], (sl.t1 - sl.t0) * unit, 44,
+          EDF_TASKS[sl.task].color, EDF_TASKS[sl.task].name, { visible: false }));
+        const marks = EDF.deadlines.map((d) => s.line(x0 + d.at * unit, rowY[d.task] - 34, x0 + d.at * unit, rowY[d.task] + 34, {
+          color: EDF_TASKS[d.task].color, width: 3, dash: true, visible: false,
+        }));
+        const legend = s.text('Dashed line: that job\'s deadline (deadline = period).', { y: 368, size: 24, color: C.muted, visible: false });
+        const pre = EDF_PREEMPT;
+        const preBox = s.rect(x0 + pre.t0 * unit - 6, rowY[pre.task] - 28, (pre.t1 - pre.t0) * unit + 12, 56, {
+          color: C.yellow, width: 3, radius: 6, visible: false,
         });
-
-        const note = s.text('At every scheduling point, the task with the earliest absolute deadline runs next.', {
-          y: 300, size: 22, color: C.muted, width: 720, visible: false,
+        const jobDl = (task, t) => EDF.deadlines.filter((d) => d.task === task && d.release <= t).at(-1).at;
+        const other = 1 - pre.task;
+        const [pName, oName] = [EDF_TASKS[pre.task].name, EDF_TASKS[other].name];
+        const preNote = s.text(`t = ${pre.t0}: ${pName}'s deadline ${jobDl(pre.task, pre.t0)} is before ${oName}'s ${jobDl(other, pre.t0)}, so ${pName} preempts ${oName}.`, {
+          y: 425, size: 26, color: C.yellow, visible: false,
         });
-        const util = s.text('$U = 2/5 + 3/8 = 0.775 \\leq 1${utilization is 0.775, under 1}  — schedulable!', {
-          y: 360, size: 24, color: C.green, visible: false,
+        const util = s.tex(EDF_UTIL_TEX, { x: 480, y: 505, size: 36, color: C.green, visible: false });
+        // which slices / deadline marks each step adds
+        const byStep = (k) => ({
+          bars: bars.filter((_, i) => inWindow(EDF.slices[i].t0, EDF_WINDOWS, k)),
+          marks: marks.filter((_, i) => inWindow(EDF.deadlines[i].release, EDF_WINDOWS, k)),
         });
-        return { heading, aLbl, bLbl, axis, ticks, bars, dls, note, util };
+        return { params, rowLbls, axis, legend, preBox, preNote, util, byStep };
       },
       steps: [
         {
-          say: 'Two deadline tasks. A needs 2 milliseconds every 5. B needs 3 every 8. At time zero, A\'s deadline is 5, B\'s is 8. A is earlier, so A runs first.',
+          say: 'Two deadline tasks, each with its deadline equal to its period. A needs 2 milliseconds every 5, B needs 3 every 8. At time 0, A\'s deadline is 5 and B\'s is 8. A\'s is earlier, so A runs first.',
           do: async (s, o) => {
-            await o.heading.write({ duration: 500 });
-            await s.all(o.aLbl.fadeIn(), o.bLbl.fadeIn());
-            await s.all(o.axis.fadeIn(), ...o.ticks.map((t, i) => t.fadeIn({ delay: i * 30 })));
-            await o.bars[0].fadeIn({ shift: [-10, 0] });
+            const st = o.byStep(0);
+            await s.all(o.params.map((p, i) => p.fadeIn({ delay: i * 300 })));
+            await s.all(...o.rowLbls.map((l) => l.fadeIn()), ...o.axis.all.map((m) => m.fadeIn()));
+            await s.all(st.marks.map((m) => m.fadeIn()), o.legend.fadeIn());
+            await s.all(st.bars.map((b) => b.fadeIn({ shift: [-10, 0] })));
           },
         },
         {
-          say: 'A finishes at time 2. Now B runs and uses its 3 milliseconds. At time 5, A\'s next period starts with deadline 10. B\'s first deadline is still 8 — so B keeps priority.',
+          say: 'A is done at 2, so B runs and finishes at 5. At 5, A\'s second job arrives with deadline 10 and runs to 7. From 7 to 8 nothing is ready, so the CPU idles.',
           do: async (s, o) => {
-            await o.bars[1].fadeIn({ shift: [-10, 0] });
-            await s.all(o.dls[0].fadeIn(), o.dls[1].fadeIn());
-            await o.bars[2].fadeIn({ shift: [-10, 0] });
-            await o.bars[3].fadeIn({ shift: [-10, 0] });
+            const st = o.byStep(1);
+            await s.all(st.marks.map((m) => m.fadeIn()));
+            await s.stagger(st.bars.map((b) => () => b.fadeIn({ shift: [-10, 0] })), 700);
           },
         },
         {
-          say: 'The pattern repeats. As long as the total utilization — runtime over period summed across tasks — stays at or below one, EDF guarantees every deadline is met.',
+          say: 'At 8, B\'s next job starts, deadline 16. At 10, A\'s new job arrives with deadline 15. That is earlier, so A preempts B. In EDF the priority comes from the deadline, not from the task.',
           do: async (s, o) => {
-            await s.all(o.bars.slice(4).map((b, i) => b.fadeIn({ shift: [-10, 0], delay: i * 100 })));
-            await s.all(o.dls[2].fadeIn());
-            await o.note.fadeIn();
+            const st = o.byStep(2);
+            await s.all(st.marks.map((m) => m.fadeIn()));
+            await s.stagger(st.bars.map((b) => () => b.fadeIn({ shift: [-10, 0] })), 700);
+            await s.all(o.preBox.fadeIn(), o.preNote.fadeIn());
+          },
+        },
+        {
+          say: 'Does it always work? Add up runtime over period: two fifths plus three eighths is 0.775. With deadlines equal to periods, EDF on one CPU meets every deadline exactly when that sum is at most 1.',
+          do: async (s, o) => {
+            const st = o.byStep(3);
+            await s.all(st.bars.map((b) => b.fadeIn({ shift: [-10, 0] })));
             await o.util.fadeIn();
           },
         },
@@ -373,18 +491,17 @@ export default {
       id: 'blanks-rt',
       kind: 'blanks',
       title: 'Fill in the RT blanks',
-    say: 'Fill in the blanks.',
+      say: 'Fill in the blanks.',
       prompt: 'Complete these sentences about Linux real-time scheduling.',
       lines: [
-      ["SCHED_FIFO has ", { id: "b1", answer: { type: "text", value: "static", accept: ["static"] }, width: 4 }, " priorities (1–99)."],
-      ["SCHED_DEADLINE uses the ", { id: "b2", answer: { type: "text", value: "EDF", accept: ["EDF","earliest deadline first"] }, width: 3 }, " algorithm."],
-      ["If total utilization exceeds ", { id: "b3", answer: { type: "text", value: "1", accept: ["1","100%"] }, width: 2 }, ", admission is denied."],
-    ],
+        ['\\text{SCHED\\_FIFO and SCHED\\_RR use }', { id: 'b1', answer: { type: 'text', value: 'static', accept: ['static', 'fixed'] }, width: 4, hint: 'Does the kernel ever change an RT task\'s priority on its own?' }, '\\text{ priorities, 1 to 99.}'],
+        ['\\text{SCHED\\_DEADLINE picks tasks with the }', { id: 'b2', answer: { type: 'text', value: 'EDF', accept: ['EDF', 'earliest deadline first'] }, width: 3, hint: 'The task whose deadline comes first runs: the name of that rule.' }, '\\text{ algorithm.}'],
+        ['\\text{With deadline = period, EDF meets every deadline exactly when } U \\le {}', { id: 'b3', answer: { type: 'number', value: '1' }, width: 2, hint: 'U is the sum of runtime/period: the share of one CPU the tasks need.' }],
+      ],
       solution: [
-        '1 to 99',
-        'time quantum',
-        'earliest deadline',
-        'FIFO (or RR)',
+        '**static**: an RT task keeps the priority you set (1 to 99); the scheduler never raises or lowers it by how the task behaves. Only priority inheritance lends a temporary boost while the task holds a contended lock.',
+        '**EDF**, earliest deadline first: the job whose absolute deadline is nearest runs, with a constant bandwidth server holding each task to its runtime.',
+        '**1**: on one CPU, with deadline equal to period, EDF meets every deadline exactly when $U = \\sum_i \\text{runtime}_i / \\text{period}_i \\le 1$. Linux admits deadline tasks more cautiously: by default their total bandwidth may use at most 95% of the CPUs\' capacity (the same `sched_rt_runtime_us` / `sched_rt_period_us` ratio as RT throttling).',
       ],
     },
 
@@ -393,74 +510,61 @@ export default {
       id: 'priority-inversion',
       title: 'Priority inversion',
       scene(s) {
-        const heading = s.text('Priority Inversion', { x: 480, y: 30, size: 28, color: C.yellow, weight: 700, visible: false });
-
-        // Three tasks: H (high), M (medium), L (low)
-        const tLbls = TASKS.map((t, i) => {
-          const y = 90 + i * 36;
-          return s.text(`${t.name}  (prio ${t.prio})`, { x: 100, y, size: 20, color: t.color, anchor: [0, 0.5], visible: false });
+        const x0 = 220;
+        const unit = 55;
+        const rowY = [100, 172, 244];
+        const tLbls = LOCK_TASKS.map((t, i) => s.text(`${t.name} · prio ${t.prio}`, {
+          x: 50, y: rowY[i], size: 24, color: t.color, weight: 600, anchor: [0, 0.5], visible: false,
+        }));
+        const axis = timeAxis(s, { x0, unit, y: 284, end: LOCK_END, every: 2 });
+        const bars = lockBars(s, NO_PI.slices, { x0, unit, rowY });
+        const blockedBox = s.rect(x0 + H_BLOCKED.t0 * unit, rowY[H] - 22, (H_BLOCKED.t1 - H_BLOCKED.t0) * unit, 44, {
+          color: C.yellow, width: 2, dash: true, radius: 4, visible: false,
         });
-
-        const axis = s.line(80, 250, 900, 250, { color: C.muted, width: 1, visible: false });
-
-        // Timeline showing the inversion:
-        // L grabs lock, runs 0-2
-        // H wakes at t=2, needs lock, blocks
-        // M runs 2-7 (preempts L since M>L and M doesn't need lock)
-        // L resumes 7-9, releases lock
-        // H finally runs 9-...
-        const segs = [
-          { x: 80, w: 100, color: C.blue, label: 'L 🔒' },     // 0-2 L holds lock
-          { x: 180, w: 250, color: C.orange, label: 'M' },       // 2-7 M preempts L
-          { x: 430, w: 100, color: C.blue, label: 'L 🔓' },     // 7-9 L finishes, releases
-          { x: 530, w: 160, color: C.red, label: 'H' },          // 9-... H finally runs
-        ];
-        const bars = segs.map((sg) =>
-          tlSeg(s, sg.x, 225, sg.w, 30, sg.color, sg.label, { visible: false }),
-        );
-
-        const hWake = s.line(180, 210, 180, 260, { color: C.red, width: 2, dash: [4, 4], visible: false });
-        const hWakeLbl = s.text('H wakes, needs lock', { x: 180, y: 198, size: 16, color: C.red, visible: false });
-
-        const problem = s.text('H is the highest priority but waits for L. M — which has nothing to do with the lock — delays H even further!', {
-          y: 320, size: 22, color: C.yellow, width: 720, visible: false,
+        const blockedLbl = s.text('blocked on the mutex', {
+          x: x0 + ((H_BLOCKED.t0 + H_BLOCKED.t1) / 2) * unit, y: rowY[H], size: 24, color: C.yellow, visible: false,
         });
-
-        const mars = s.text('Mars Pathfinder (1997): priority inversion caused the spacecraft\'s computer to reset repeatedly. Fixed by enabling priority inheritance in VxWorks.', {
-          y: 410, size: 20, color: C.muted, width: 720, visible: false,
+        const problem = s.text('H, the highest priority, waits while M runs: M never touches the mutex, yet it delays H. That is priority inversion.', {
+          y: 385, size: 26, color: C.yellow, width: 840, visible: false,
         });
-        return { heading, tLbls, axis, bars, hWake, hWakeLbl, problem, mars };
+        const mars = s.text('Mars Pathfinder, 1997: a low-priority task held a mutex the high-priority bus task needed, medium-priority work ran, and the computer kept resetting. JPL fixed it from Earth by turning on priority inheritance.', {
+          y: 495, size: 24, color: C.muted, width: 840, visible: false,
+        });
+        const byStep = (k) => bars.filter((_, i) => inWindow(NO_PI.slices[i].t0, INV_WINDOWS, k));
+        return { tLbls, axis, blockedBox, blockedLbl, problem, mars, byStep };
       },
       steps: [
         {
-          say: 'Here is the nightmare scenario for real-time systems. Three tasks: H at priority 90, M at 50, L at 10. L grabs a mutex and starts running.',
+          say: 'Here is the nightmare scenario for real-time systems. Three tasks share one CPU: H at priority 90, M at 50, L at 10. L runs first and locks a mutex.',
           do: async (s, o) => {
-            await o.heading.write({ duration: 500 });
-            await s.all(o.tLbls.map((l, i) => l.fadeIn({ delay: i * 100 })));
-            await o.axis.fadeIn();
-            await o.bars[0].fadeIn({ shift: [-10, 0] });
+            await s.all(o.tLbls.map((l, i) => l.fadeIn({ delay: i * 200 })));
+            await s.all(o.axis.all.map((m) => m.fadeIn()));
+            await s.all(o.byStep(0).map((b) => b.fadeIn({ shift: [-10, 0] })));
           },
         },
         {
-          say: 'Now H wakes up. It needs the same lock. It cannot proceed, so it blocks. Meanwhile, M wakes up. M does not need the lock and has higher priority than L — so M preempts L and runs for ages.',
+          say: 'At time 2, H wakes up and preempts L. It runs briefly, then asks for the same mutex. L still holds it, so H blocks.',
           do: async (s, o) => {
-            await s.all(o.hWake.draw(), o.hWakeLbl.fadeIn());
-            await o.bars[1].fadeIn({ shift: [-10, 0] });
+            await s.all(o.byStep(1).map((b) => b.fadeIn({ shift: [-10, 0] })));
+            await s.all(o.blockedBox.fadeIn(), o.blockedLbl.fadeIn());
           },
         },
         {
-          say: 'The result: H — the highest priority task — is stuck waiting while M runs. M has nothing to do with the lock, yet it blocks H indirectly. This is priority inversion.',
+          say: 'M woke up too. M doesn\'t need the lock, and 50 beats L\'s 10, so M takes the CPU from 3 to 7. L, holding the lock H needs, cannot run.',
           do: async (s, o) => {
-            await o.bars[2].fadeIn({ shift: [-10, 0] });
-            await o.bars[3].fadeIn({ shift: [-10, 0] });
+            await s.all(o.byStep(2).map((b) => b.fadeIn({ shift: [-10, 0] })));
+          },
+        },
+        {
+          say: 'Only after M is done does L finish and release the lock, and H finally runs at 9. H, the most important task, waited behind M, a lower-priority task that never touched the lock. That is priority inversion.',
+          do: async (s, o) => {
+            await s.stagger(o.byStep(3).map((b) => () => b.fadeIn({ shift: [-10, 0] })), 700);
             await o.problem.fadeIn();
           },
         },
         {
-          say: 'This is not theoretical. In 1997, the Mars Pathfinder spacecraft kept resetting because of exactly this bug. NASA engineers patched it by enabling priority inheritance in the VxWorks operating system — remotely, from Earth.',
-          do: async (s, o) => {
-            await o.mars.fadeIn();
-          },
+          say: 'This is not theoretical. In 1997, NASA\'s Mars Pathfinder kept resetting because of exactly this pattern. JPL engineers fixed it from Earth by turning on priority inheritance for that mutex in the VxWorks operating system.',
+          do: (s, o) => o.mars.fadeIn(),
         },
       ],
     },
@@ -470,64 +574,45 @@ export default {
       id: 'priority-inheritance',
       title: 'Priority inheritance',
       scene(s) {
-        const heading = s.text('Priority Inheritance Protocol', { x: 480, y: 30, size: 28, color: C.green, weight: 700, visible: false });
-
-        const axis = s.line(80, 200, 900, 200, { color: C.muted, width: 1, visible: false });
-
-        // Without PI (top row)
-        const woLbl = s.text('Without PI:', { x: 60, y: 140, size: 18, color: C.muted, weight: 600, anchor: [0, 0.5], visible: false });
-        const woSegs = [
-          tlSeg(s, 100, 140, 80, 24, C.blue, 'L🔒', { visible: false }),
-          tlSeg(s, 180, 140, 240, 24, C.orange, 'M', { visible: false }),
-          tlSeg(s, 420, 140, 80, 24, C.blue, 'L🔓', { visible: false }),
-          tlSeg(s, 500, 140, 140, 24, C.red, 'H', { visible: false }),
-        ];
-
-        // With PI (bottom row)
-        const wLbl = s.text('With PI:', { x: 60, y: 260, size: 18, color: C.green, weight: 600, anchor: [0, 0.5], visible: false });
-        const wSegs = [
-          tlSeg(s, 100, 260, 80, 24, C.blue, 'L🔒', { visible: false }),
-          tlSeg(s, 180, 260, 80, 24, C.purple, 'L↑90', { visible: false }),  // boosted
-          tlSeg(s, 260, 260, 140, 24, C.red, 'H', { visible: false }),
-          tlSeg(s, 400, 260, 160, 24, C.orange, 'M', { visible: false }),
-          tlSeg(s, 560, 260, 80, 24, C.blue, 'L', { visible: false }),
-        ];
-
-        const hWake = s.line(180, 125, 180, 275, { color: C.red, width: 2, dash: [4, 4], visible: false });
-        const hLbl = s.text('H wakes', { x: 180, y: 115, size: 16, color: C.red, visible: false });
-
-        const explanation = s.text('When H blocks on L\'s mutex, the kernel temporarily boosts L to H\'s priority. M can no longer preempt L. L finishes quickly, releases the lock, and H runs.', {
-          y: 340, size: 22, color: C.muted, width: 720, visible: false,
+        const x0 = 220;
+        const unit = 55;
+        const woLbl = s.text('Without PI', { x: 50, y: 110, size: 24, color: C.muted, weight: 600, anchor: [0, 0.5], visible: false });
+        const wLbl = s.text('With PI', { x: 50, y: 200, size: 24, color: C.green, weight: 600, anchor: [0, 0.5], visible: false });
+        const woSegs = lockBars(s, NO_PI.slices, { x0, unit, y: 110 });
+        const wSegs = lockBars(s, WITH_PI.slices, { x0, unit, y: 200 });
+        const axis = timeAxis(s, { x0, unit, y: 248, end: LOCK_END, every: 2 });
+        const lName = LOCK_TASKS[BOOST.task].name;
+        const explanation = s.text(`H blocks on ${lName}'s mutex, so ${lName} inherits priority ${BOOST.prio} and M can't preempt it. ${lName} unlocks at ${BOOST.t1}, drops back to ${LOCK_TASKS[BOOST.task].prio}, and H is done at ${H_DONE.withPi} instead of ${H_DONE.noPi}.`, {
+          y: 370, size: 26, color: C.ink, width: 840, visible: false,
         });
-        const code = s.code('pthread_mutexattr_setprotocol(&attr,\n    PTHREAD_PRIO_INHERIT);', {
-          lang: 'c', x: 480, y: 450, size: 18, visible: false,
+        const code = s.code('pthread_mutexattr_t attr;\npthread_mutexattr_init(&attr);\npthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT);\npthread_mutex_init(&lock, &attr);', {
+          lang: 'c', x: 480, y: 375, size: 22, visible: false,
         });
-        const note = s.text('Linux RT mutexes (rt_mutex) implement PI by default. User-space: set PTHREAD_PRIO_INHERIT on the mutex.', {
-          y: 530, size: 20, color: C.green, width: 720, visible: false,
+        const note = s.text('Kernel: `rt_mutex` boosts the lock owner. User space: a PI mutex becomes a PI futex, built on `rt_mutex`.', {
+          y: 505, size: 24, color: C.green, width: 840, visible: false,
         });
-        return { heading, axis, woLbl, woSegs, wLbl, wSegs, hWake, hLbl, explanation, code, note };
+        return { woLbl, wLbl, woSegs, wSegs, axis, explanation, code, note };
       },
       steps: [
         {
-          say: 'Here is the same scenario side by side. Without priority inheritance on top: H wakes, L gets preempted by M, H waits a long time.',
+          say: 'The same three tasks, now on one CPU timeline. Top row, without priority inheritance: H blocks at 3, M runs, and H finishes only at 11.',
           do: async (s, o) => {
-            await o.heading.write({ duration: 500 });
-            await s.all(o.axis.fadeIn(), o.hWake.draw(), o.hLbl.fadeIn());
-            await o.woLbl.fadeIn();
-            await s.all(o.woSegs.map((seg, i) => seg.fadeIn({ shift: [-10, 0], delay: i * 120 })));
+            await s.all(o.woLbl.fadeIn(), ...o.axis.all.map((m) => m.fadeIn()));
+            await s.all(o.woSegs.map((seg, i) => seg.fadeIn({ shift: [-10, 0], delay: i * 300 })));
           },
         },
         {
-          say: 'With priority inheritance on the bottom: when H blocks on L\'s mutex, the kernel boosts L to priority 90. Now M cannot preempt L. L finishes quickly, releases the lock, and H runs almost immediately.',
+          say: 'Bottom row, with priority inheritance. When H blocks on L\'s mutex, the kernel lends L priority 90, so M can\'t preempt it. L releases the lock at 5, drops back to 10, and H is done at 7.',
           do: async (s, o) => {
             await o.wLbl.fadeIn();
-            await s.all(o.wSegs.map((seg, i) => seg.fadeIn({ shift: [-10, 0], delay: i * 120 })));
+            await s.all(o.wSegs.map((seg, i) => seg.fadeIn({ shift: [-10, 0], delay: i * 300 })));
             await o.explanation.fadeIn();
           },
         },
         {
-          say: 'In the kernel, `rt_mutex`{R T mutex} implements priority inheritance automatically. In user space, you set `PTHREAD_PRIO_INHERIT`{pthread prio inherit} on the mutex attributes.',
+          say: 'In the kernel, `rt_mutex`{R T mutex} does this boosting. In user space you ask for it with `PTHREAD_PRIO_INHERIT`{pthread prio inherit}; the mutex then becomes a PI futex, which the kernel backs with an R T mutex.',
           do: async (s, o) => {
+            await o.explanation.fadeOut();
             await o.code.fadeIn();
             await o.note.fadeIn();
           },
@@ -540,61 +625,49 @@ export default {
       id: 'rt-throttling',
       title: 'RT throttling',
       scene(s) {
-        const heading = s.text('RT Throttling: protecting the system', { x: 480, y: 36, size: 28, color: C.purple, weight: 700, visible: false });
-
-        const problem = s.text('Problem: a runaway SCHED_FIFO task starves everything — including your shell.', {
-          y: 100, size: 24, color: C.red, width: 720, visible: false,
+        const problem = s.text('A runaway `SCHED_FIFO` task starves everything else on its CPU, including your shell.', {
+          y: 76, size: 26, color: C.red, width: 840, visible: false,
         });
-
-        const params = [
-          { file: '/proc/sys/kernel/sched_rt_period_us', val: '1000000 (1 s)', color: C.blue },
-          { file: '/proc/sys/kernel/sched_rt_runtime_us', val: '950000 (950 ms)', color: C.green },
-        ];
-        const pItems = params.map((p, i) => {
-          const y = 190 + i * 60;
-          const f = s.text(p.file, { x: 140, y, size: 18, color: p.color, anchor: [0, 0.5], weight: 600, visible: false });
-          const v = s.text(`= ${p.val}`, { x: 640, y, size: 18, color: C.muted, anchor: [0, 0.5], visible: false });
-          return s.group(f, v);
+        const code = s.code(`$ cat /proc/sys/kernel/sched_rt_period_us\n${RT_PERIOD_US}\n$ cat /proc/sys/kernel/sched_rt_runtime_us\n${RT_RUNTIME_US}`, {
+          lang: 'sh', x: 480, y: 185, size: 22, visible: false,
         });
-
-        // Visual: 1-second bar, 950ms RT, 50ms reserved
-        const bar = s.rect(120, 340, 720, 50, { color: C.blue, fill: C.blue, opacity: 0.1, radius: 8, visible: false });
-        const rtBar = s.rect(120, 340, 684, 50, { color: C.red, fill: C.red, opacity: 0.4, radius: 8, visible: false });
-        const nrtBar = s.rect(804, 340, 36, 50, { color: C.green, fill: C.green, opacity: 0.5, radius: 8, visible: false });
-        const rtLbl = s.text('RT: 950 ms', { x: 460, y: 360, size: 18, color: FILL, weight: 600, visible: false });
-        const nrtLbl = s.text('50 ms', { x: 822, y: 360, size: 14, color: FILL, weight: 600, visible: false });
-        const resLbl = s.text('Reserved for non-RT tasks', { x: 822, y: 410, size: 16, color: C.green, visible: false });
-
-        const note = s.text('Set sched_rt_runtime_us to -1 to disable throttling (dangerous!).', {
-          y: 480, size: 20, color: C.muted, visible: false,
+        const x0 = 100;
+        const w = 760;
+        const y = 330;
+        const rtW = w * RT_RUNTIME_US / RT_PERIOD_US;
+        const perLbl = s.text(`one period: ${RT_PERIOD_US / 1e6} s`, { x: 480, y: y - 46, size: 24, color: C.muted, visible: false });
+        const rtBar = s.rect(x0, y - 24, rtW, 48, { color: C.red, fill: FILL.red, radius: 6, visible: false });
+        const nrtBar = s.rect(x0 + rtW, y - 24, w - rtW, 48, { color: C.green, fill: FILL.green, radius: 6, visible: false });
+        const rtLbl = s.text(`RT tasks: up to ${RT_RUNTIME_US / 1000} ms`, { x: x0, y: y + 50, size: 24, color: C.red, anchor: [0, 0.5], visible: false });
+        const nrtLbl = s.text(`${(RT_PERIOD_US - RT_RUNTIME_US) / 1000} ms: normal tasks`, { x: x0 + w, y: y + 50, size: 24, color: C.green, anchor: [1, 0.5], visible: false });
+        const bar = s.group(perLbl, rtBar, nrtBar, rtLbl, nrtLbl);
+        const note = s.text('Writing -1 to `sched_rt_runtime_us` turns throttling off: a runaway RT task can then hang its CPU.', {
+          y: 440, size: 24, color: C.yellow, width: 840, visible: false,
         });
-        const dl = s.text('SCHED_DEADLINE tasks are not throttled this way — CBS already limits their bandwidth.', {
-          y: 530, size: 20, color: C.green, visible: false,
+        const dl = s.text('SCHED_DEADLINE is held to its own runtime by CBS instead. Since 6.12 a fair server keeps 50 ms/s per CPU for normal tasks.', {
+          y: 532, size: 24, color: C.green, width: 840, visible: false,
         });
-        return { heading, problem, pItems, bar, rtBar, nrtBar, rtLbl, nrtLbl, resLbl, note, dl };
+        return { problem, code, bar, note, dl };
       },
       steps: [
         {
-          say: 'A buggy `SCHED_FIFO`{sched fifo} task at priority 99 that never yields will lock out every other task — including your terminal. The system is alive but unreachable.',
+          say: 'A buggy `SCHED_FIFO`{sched fifo} task at priority 99 that never blocks would shut out everything else on its CPU, including your shell. The machine is alive but won\'t answer.',
+          do: (s, o) => o.problem.fadeIn(),
+        },
+        {
+          say: 'Linux limits this with RT throttling, set by two files. In every 1 second period, real-time tasks may use at most 950 milliseconds of a CPU. The last 50 milliseconds go to normal tasks.',
           do: async (s, o) => {
-            await o.heading.write({ duration: 500 });
-            await o.problem.fadeIn();
+            await o.code.fadeIn();
+            await o.bar.fadeIn();
           },
         },
         {
-          say: 'Linux defends against this with RT throttling. By default, real-time tasks get at most 950 milliseconds out of every second. The remaining 50 milliseconds are reserved for normal tasks.',
-          do: async (s, o) => {
-            await s.all(o.pItems.map((p, i) => p.fadeIn({ delay: i * 150 })));
-            await s.all(o.bar.fadeIn(), o.rtBar.fadeIn(), o.nrtBar.fadeIn());
-            await s.all(o.rtLbl.fadeIn(), o.nrtLbl.fadeIn(), o.resLbl.fadeIn());
-          },
+          say: 'You can tune these, or write minus one to the runtime file to switch throttling off. Then a runaway real-time task can hang its CPU, so do that only on a system you have tested.',
+          do: (s, o) => o.note.fadeIn(),
         },
         {
-          say: 'You can tune these values or set runtime to minus one to disable throttling — but that is dangerous. Deadline tasks are not affected by this knob; they already have bandwidth control built in through CBS.',
-          do: async (s, o) => {
-            await o.note.fadeIn();
-            await o.dl.fadeIn();
-          },
+          say: 'Deadline tasks don\'t depend on this knob: the constant bandwidth server already holds each one to its own runtime. And since Linux 6.12, a fair deadline server keeps 50 milliseconds of every second on each CPU for normal tasks.',
+          do: (s, o) => o.dl.fadeIn(),
         },
       ],
     },
@@ -605,26 +678,25 @@ export default {
       kind: 'workout',
       title: 'RT scheduling scenario',
       say: 'Work through this scheduling scenario by hand.',
-      prompt: 'Three tasks on one CPU: A (SCHED_FIFO, prio 80), B (SCHED_FIFO, prio 60), C (SCHED_RR, prio 60). At t=0 all are runnable. At t=5, A blocks on I/O. At t=8, A wakes. Draw the timeline from t=0 to t=12. When does each task run?',
-      answer: { type: 'proof' },
+      prompt: 'Three tasks on one CPU: A (`SCHED_FIFO`, priority 80), B (`SCHED_FIFO`, priority 60), C (`SCHED_RR`, priority 60). At t = 0 all are runnable, and B is ahead of C in the priority-60 queue. At t = 5 ms, A blocks on I/O; at t = 8 ms, A wakes and never blocks again before t = 12. Draw the timeline from t = 0 to t = 12 ms: when does each task run?',
+      answer: { type: 'proof', noun: 'timeline' },
       hints: [
-        'Highest static priority always runs first.',
-        'When A blocks, the two prio-60 tasks compete. B is FIFO and was queued first.',
-        'When A wakes at t=8, it preempts immediately (prio 80 > 60).',
+        'The highest static priority always runs first.',
+        'When A blocks, B and C compete at priority 60. B is at the head of that queue, and as a FIFO task it has no quantum to run out.',
+        'When A wakes at t = 8, it preempts at once (80 > 60). Where does the preempted B go in its queue?',
       ],
       solution: [
-        't=0–5: A runs (prio 80, highest).',
-        't=5: A blocks on I/O. B and C both at prio 60.',
-        't=5–8: B runs (FIFO, queued before C, no quantum limit).',
-        't=8: A wakes, preempts B immediately (80 > 60).',
-        't=8–12: A runs.',
-        'C never ran in this window — it is at the back of the prio-60 queue behind B.',
+        't = 0–5: A runs (priority 80, the highest).',
+        't = 5: A blocks. B and C are both at priority 60; B is at the head of the queue.',
+        't = 5–8: B runs. It is FIFO, so it keeps the CPU: C\'s 100 ms quantum only limits C, it never forces B off.',
+        't = 8: A wakes and preempts B immediately (80 > 60). A preempted FIFO task stays at the head of its priority queue.',
+        't = 8–12: A runs.',
+        'C never runs in this window: it waits behind B, which will resume first the next time A blocks.',
       ],
-      rubric: ['Check your answer against the solution.'],
       rubric: [
-        'A runs t=0–5 as highest priority.',
-        'B runs t=5–8 (not C, since B was queued first as FIFO).',
-        'A preempts at t=8 when it wakes.',
+        'A runs t = 0–5 as the highest priority.',
+        'B (not C) runs t = 5–8: it is ahead in the queue and FIFO has no quantum.',
+        'A preempts B at t = 8 when it wakes, and runs to t = 12.',
         'C does not run in this interval.',
       ],
     },
@@ -635,13 +707,13 @@ export default {
       kind: 'explain',
       title: 'Explain real-time scheduling trade-offs',
       say: 'Sum up what you have learned about real-time scheduling on Linux.',
-      prompt: 'Compare SCHED_FIFO, SCHED_RR, and SCHED_DEADLINE. When would you choose each, and what risks does each carry?',
+      prompt: 'Compare `SCHED_FIFO`, `SCHED_RR` and `SCHED_DEADLINE`. When would you choose each, and what risks does each carry?',
       points: [
-        'SCHED_FIFO: simplest RT policy. Use for tasks that must not be interrupted by equal-priority peers. Risk: a runaway task starves everything below it.',
-        'SCHED_RR: adds a time quantum so equal-priority tasks share the CPU. Use when multiple RT tasks at the same priority need fair access. Same starvation risk for lower priorities.',
-        'SCHED_DEADLINE: best isolation — each task declares its bandwidth. The kernel guarantees deadlines if total utilization ≤ 1. Use for periodic tasks with known timing. Harder to configure.',
-        'Priority inversion is a danger for FIFO/RR; mitigate with priority inheritance mutexes. DEADLINE avoids the problem by design since it has no static priorities.',
-        'RT throttling protects the system from runaway FIFO/RR tasks but adds latency jitter at the throttle boundary.',
+        '`SCHED_FIFO`: static priority 1–99, no time slice; a task runs until it blocks, yields or a higher priority wakes. Good for short, well-behaved latency-critical work. Risk: a runaway task starves everything below it on its CPU.',
+        '`SCHED_RR`: FIFO plus a quantum (100 ms by default) shared among tasks of equal priority. Use it when several RT tasks share a priority. Lower priorities can still starve.',
+        '`SCHED_DEADLINE`: each task declares runtime, deadline and period; the kernel admits it only if the bandwidth fits, schedules by EDF, and CBS throttles a task that overruns, so one bad task cannot hurt the others. Best for periodic work with known worst-case runtime; harder to configure, and it outranks FIFO/RR.',
+        'Locks shared across priorities invite priority inversion; use priority inheritance (`rt_mutex` in the kernel, `PTHREAD_PRIO_INHERIT` in user space). `rt_mutex` can also lend a deadline task\'s deadline to the lock owner.',
+        'Safety nets: RT throttling (950 ms of every 1 s by default) and, since 6.12, the fair deadline server keep runaway RT tasks from locking normal tasks out completely.',
       ],
     },
   ],
