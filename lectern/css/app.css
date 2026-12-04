@@ -943,6 +943,13 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; color: var(--ink-stron
   .tt-thumb { width: 72px; height: 72px; }
   .tt-thumb-remove { width: 32px; height: 32px; top: 2px; right: 2px; }
 }
+/* a phone: with the attach button the row holds four buttons, which would squeeze the box to a few words. The box
+   takes the whole row and the buttons line up under it: attach on the left, the others (send last) on the right. */
+@media (max-width: 560px) {
+  .tt-reply:has(> .tt-attach) { justify-content: flex-end; }
+  .tt-reply:has(> .tt-attach) > .ix-in.tt-input { flex: 1 1 100%; }
+  .tt-reply > .tt-attach { margin-right: auto; }
+}
 
 /* links in tutor replies (tutor/links.js): a slide or lecture opens in place, a web page in a new tab */
 .tt-text .md-link { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }

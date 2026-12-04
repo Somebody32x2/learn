@@ -6,8 +6,10 @@
  *   const a = imageAttach(bridge, { label })   null when the bridge can't send images
  *   a.button          the attach button (`label` beside the icon; '' = icon only)
  *   a.tray            the thumbnails and a line for what went wrong (hidden while empty)
- *   a.listen(target)  paste and drop on `target` attach the images among them. A paste that carries text as well
- *                     (copied from a document, which also offers a picture of it) is left to the text box.
+ *   a.listen(target)  paste and drop on `target` attach the images among them. A paste with a document's text as
+ *                     well (Word or a spreadsheet also offer a picture of what was copied) goes in as text; text
+ *                     that only names the image (its address or file path, which browsers and file managers add)
+ *                     does not count.
  *   a.count           images attached (ready or still being prepared)
  *   a.peek() → Promise<images>   the attached images once prepared (ones that failed or were removed are dropped)
  *   a.take() → Promise<images>   the same, and they leave the tray (they went out with a message); images
@@ -25,6 +27,15 @@ const PATHS = {
 const icon = (name) => svg('svg', { class: 'ix-icon', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, svg('path', { d: PATHS[name] }));
 const ERROR_MS = 6000;
 const isImage = (file) => String(file?.type ?? '').startsWith('image/');
+/** A line that only names a file: a URL, a file path or a file URI. */
+const NAMES_FILE = /^(?:(?:https?|file|data|blob):\S+|~?\/\S.*|[A-Za-z]:\\\S.*)$/i;
+
+/** The files a paste carries: `files`, or its file items (some browsers fill only those). */
+function pastedFiles(data) {
+  const files = [...(data?.files ?? [])];
+  if (files.length) return files;
+  return [...(data?.items ?? [])].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter(Boolean);
+}
 
 export function imageAttach(bridge, { label = '' } = {}) {
   const images = bridge?.images;
@@ -121,8 +132,10 @@ export function imageAttach(bridge, { label = '' } = {}) {
     listen(target) {
       const onPaste = (e) => {
         const data = e.clipboardData;
-        const files = [...(data?.files ?? [])].filter(isImage);
-        if (!files.length || data.getData('text/plain').trim()) return;
+        const files = pastedFiles(data);
+        if (!files.length) return;
+        const text = data.getData('text/plain').trim();
+        if (text && !text.split(/\r?\n/).every((line) => NAMES_FILE.test(line.trim()))) return;
         e.preventDefault();
         add(files);
       };
