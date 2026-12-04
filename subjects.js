@@ -135,9 +135,9 @@ export const subjects = [
     blurb:
       'Narrated lectures you watch like a private class: row reduction you can see, linear maps that bend the plane, determinants as area, eigenvectors that stay on their line, projections and least squares. Every few slides the lecture stops for you to try a problem; skipped ones wait in a bank.',
     line: 'Row reduction to eigenvectors and least squares, as narrated lectures.',
-    size: '29 lectures \u00b7 7 h',
+    size: '31 lectures \u00b7 7.5 h',
     topics: [
-      { title: 'All lectures', href: 'matrix/', meta: 'Lay, chapters 1\u20137', blurb: 'Linear systems, matrix algebra, determinants, vector spaces, eigenvalues, orthogonality, symmetric matrices.', storage: 'matrix' },
+      { title: 'All lectures', href: 'matrix/', meta: 'Lay, chapters 1\u20137, plus Jordan form', blurb: 'Linear systems, matrix algebra, determinants, vector spaces, eigenvalues, orthogonality, symmetric matrices, block matrices and the Jordan canonical form.', storage: 'matrix' },
       { title: 'Problem bank', href: 'matrix/#/bank', meta: 'skipped problems', blurb: 'The work-it-out problems you skipped, ready when you are.' },
       { title: 'Calculators & explorers', href: 'lab/#/c/matrix', meta: 'lab \u00b7 4 tools', blurb: 'Row reduction step by step, a 2\u00d72 matrix as a map, an exact matrix calculator, least-squares fitting.' },
     ],

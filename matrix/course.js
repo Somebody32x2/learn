@@ -135,5 +135,16 @@ export default {
           load: () => import('./lectures/svd.js') },
       ],
     },
+    {
+      title: 'Block matrices & Jordan form',
+      lectures: [
+        { id: 'block-matrices', title: 'Block matrices', section: 'Lay 2.4', minutes: 14,
+          summary: 'Partitioned matrices multiplied block by block, block-diagonal and block-triangular matrices.',
+          load: () => import('./lectures/block-matrices.js') },
+        { id: 'jordan', title: 'Jordan canonical form', section: 'Beyond Lay 5.4', minutes: 18,
+          summary: 'Jordan blocks, generalized eigenvectors and chains, and A = PJP⁻¹ for every square matrix.',
+          load: () => import('./lectures/jordan.js') },
+      ],
+    },
   ],
 };

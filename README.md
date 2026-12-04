@@ -8,7 +8,7 @@ exactly where an answer went wrong. This repo is the hub page plus one folder pe
 | `/` | the hub: a chalkboard that tours one scene from each class (`hub/`, scenes in `hub/scenes/`), then the class list (`subjects.js`); installable as one app (`manifest.webmanifest`, `sw.js`) |
 | [`dsa/`](dsa/) | Data Structures & Algorithms: analysis and recursion, trees and AVL rotations, the master theorem, priority queues and heaps, maps and hash tables, graphs, disjoint partitions and union-find, Dijkstra's algorithm, Huffman coding, dominance; extras beyond the syllabus |
 | [`physics2/`](physics2/) | Physics II: fields, circuits, magnetism, light and optics, early quantum physics, with narration |
-| [`matrix/`](matrix/) | Matrix Algebra: narrated, animated lectures following Lay, chapters 1–7, with practice after every idea |
+| [`matrix/`](matrix/) | Matrix Algebra: narrated, animated lectures following Lay, chapters 1–7, then block matrices and the Jordan canonical form, with practice after every idea |
 | [`foundations/`](foundations/) | Foundations of Higher Math: logic, proofs, sets, functions, relations, induction, counting, cardinality, narrated |
 | [`calc3/`](calc3/) | Calculus III: narrated lectures with live 3D surfaces, solids and vector fields, following the workbook chapters 1–5 |
 | [`os/`](os/) | Operating Systems: narrated lectures on the Linux kernel (system calls to interrupts) with syntax-highlighted code, following the WashU CSE 4202 schedule, plus supplementary classic OS topics from OSTEP |
