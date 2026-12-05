@@ -2,6 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pickVoice } from '../tts/voices.mjs';
+import { spokenTags } from '../tts/cues.mjs';
+import { spoken } from '../tts/speech.mjs';
 
 const order = ['gemini', 'fish', 'kokoro']; // upgrade, voice, previous
 const counts = (c) => (v) => c[v] ?? 0;
@@ -17,4 +19,14 @@ test('an edited line keeps the lecture in the voice with the most clips until it
   assert.equal(pickVoice(order, counts({ gemini: 29 }), 30), 'gemini');
   assert.equal(pickVoice(order, counts({}), 30), null);
   assert.equal(pickVoice([null, 'fish', null], counts({ fish: 3 }), 30), 'fish');
+});
+
+test('Gemini is sent no pause tags, and a recording that reads one aloud is caught', () => {
+  const say = 'First the trap. <short pause> Then the handler <pause> runs. <long pause> Done.';
+  assert.doesNotMatch(spoken(say), /pause|<|>|\[/i);
+  const w = (words) => words.split(' ').map((x, i) => ({ w: x, s: i, e: i + 0.5 }));
+  assert.deepEqual(spokenTags(w('first the trap short pause then'), spoken(say)).map((x) => x.w), ['pause']);
+  assert.deepEqual(spokenTags(w('first the trap then the handler runs'), spoken(say)), []);
+  // a line that really says "pause" is not flagged
+  assert.deepEqual(spokenTags(w('press pause to stop'), 'Press pause to stop.'), []);
 });

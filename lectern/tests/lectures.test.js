@@ -108,6 +108,9 @@ function assertSay(say, where) {
   assert.deepEqual(warnings, [], `${where}: speech warnings`);
   assert.ok(/[a-z]/i.test(text), `${where}: nothing to speak`);
   assert.ok(!/[$<>{}]/.test(text), `${where}: markup left in the spoken text "${text}"`);
+  // Gemini reads any tag aloud ("short pause"), so its text carries none at all
+  const gemini = spoken(say, { warn: () => {} });
+  assert.ok(!/[$<>{}[\]]/.test(gemini), `${where}: markup left in the Gemini text "${gemini}"`);
 }
 
 function checkGenerate(beat, where) {

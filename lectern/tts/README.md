@@ -37,7 +37,9 @@ changing. Editing a `say` later re-records only that line.
   `[break]` / `[long-break]`. Key: `~/.config/fish-audio.key`.
 - **Gemini** (`gemini-3.8-flash-tts`, free tier: 10 requests a day): one request per run of consecutive missing
   lines of a lecture (up to ~1500 characters), cut into one clip per line where Vosk (`align.py`) hears each
-  line's first words (`cues.mjs`). A request whose cut points can't all be found makes no clips and keeps its recording in
+  line's first words (`cues.mjs`). Gemini reads any tag aloud ("short pause"), so it is sent none: pause tags
+  become sentence breaks, and a recording in which Vosk hears "pause" or "break" that the text doesn't say makes no
+  clips. A request that makes no clips (that, or cut points that can't all be found) keeps its recording in
   `.work/gemini/` (cut it by hand, or delete it to record again). Key: `~/.config/gemini.key`; Vosk: `TTS_PY` (a
   python with `vosk`) and `VOSK_MODEL`, default the `~/tts-lab` install on the Pi.
 

@@ -34,7 +34,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { clipKey } from '../src/core/hash.js';
 import { spoken } from './speech.mjs';
-import { cues } from './cues.mjs';
+import { cues, spokenTags } from './cues.mjs';
 import { COURSES, ENCODING, FISH_MODEL, GEMINI_MODEL, GEMINI_STYLE, VOICES, pickVoice } from './voices.mjs';
 
 const TTS = dirname(fileURLToPath(import.meta.url));
@@ -244,7 +244,16 @@ async function gemini(c, voice, lines) {
     const { stdout } = await run(ALIGN_PY, ['-I', join(TTS, 'align.py'), wav, ALIGN_MODEL], { maxBuffer: 1 << 26 });
     save(`${base}.words.json`, stdout);
   }
-  const t = cues(await duration(wav), lines.map((x) => spoken(x.say)), JSON.parse(readFileSync(`${base}.words.json`, 'utf8')));
+  const texts = lines.map((x) => spoken(x.say));
+  const heard = JSON.parse(readFileSync(`${base}.words.json`, 'utf8'));
+  // Gemini is sent no tags (spoken() turns pause tags into sentence breaks), but it has read markup aloud before
+  // ("short pause"): a recording with a tag word the text doesn't have makes no clips.
+  const said = spokenTags(heard, texts.join(' '));
+  if (said.length) {
+    console.warn(`  ${wav} says ${said.map((w) => `"${w.w}" at ${w.s}s`).join(', ')}, which the text doesn't: no clips made (delete it to record again)`);
+    return false;
+  }
+  const t = cues(await duration(wav), texts, heard);
   if (!t) {
     console.warn(`  could not find where each line starts in ${wav}: no clips made (the recording is kept)`);
     return false;
