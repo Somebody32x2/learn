@@ -33,7 +33,7 @@ function costTable() {
       <tr><td>restructure(x)</td><td>\u2014</td><td>O(1)</td><td>at most 2 rotations, or one trinode step: 7 links, 3 heights</td></tr>
       <tr><td>Search</td><td>O(n)</td><td>O(log n)</td><td>one root-to-leaf path, at most h nodes</td></tr>
       <tr><td>Insertion</td><td>O(n)</td><td>O(log n)</td><td>down the path, back up it, at most <b>one</b> restructure</td></tr>
-      <tr><td>Deletion</td><td>O(n)</td><td>O(log n)</td><td>down the path (and to the successor), back up it, up to O(log n) restructures at O(1) each</td></tr>
+      <tr><td>Deletion</td><td>O(n)</td><td>O(log n)</td><td>down the path (and to the predecessor), back up it, up to O(log n) restructures at O(1) each</td></tr>
       <tr><td>Build from n keys</td><td>O(n<sup>2</sup>)</td><td>O(n log n)</td><td>n insertions</td></tr>
     </tbody>` }));
 }
@@ -166,7 +166,7 @@ export default {
     root.append(section('Deletion: O(log n)'));
     root.append(
       h('ol', { class: 'steps reveal', html: `
-        <li><b>Walk down</b> to the key: O(log n). If its node has two children, keep going to the inorder successor (leftmost node of the right subtree): still on one downward path, O(log n).</li>
+        <li><b>Walk down</b> to the key: O(log n). If its node has two children, keep going to the inorder predecessor (rightmost node of the left subtree): still on one downward path, O(log n).</li>
         <li><b>Unlink</b> the node, which has at most one child: O(1).</li>
         <li><b>Walk up</b> from its parent to the root, updating heights and checking balance: O(log n).</li>
         <li>Each restructure on the way up is O(1), and there is at most one per node on the path: O(log n) restructures, <b>O(log n)</b> time for all of them.</li>` }),

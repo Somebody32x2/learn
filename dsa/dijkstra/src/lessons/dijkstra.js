@@ -136,7 +136,7 @@ const quiz = [
       'Process v every time: its edges get relaxed again with the newer distance',
       'Remove every other entry for v from the queue first',
       'Nothing special: a vertex can never appear in the queue twice',
-      'Skip it if v is already in the cloud (then d &gt; dist[v]: the entry is stale); otherwise process v as usual',
+      'Skip it if v is already in the cloud (then d > dist[v]: the entry is stale); otherwise process v as usual',
     ],
     answer: 3,
     explain: 'The first entry for v to come out has the smallest key, which is v\u2019s final dist; later entries for v are leftovers with larger keys. Processing them again changes no label, but it scans v\u2019s edges once per stale entry, which can cost far more than m in total. Removing them is O(n) each in a <span class="mono">PriorityQueue</span>. With the skip, the queue holds at most m + 1 entries, and log m \u2264 2 log n, so the time is still O((n + m) log n).',

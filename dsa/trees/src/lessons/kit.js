@@ -15,6 +15,24 @@ export const section = (title) => h('h2', { class: 'reveal', html: title });
 /** Paint a set of keys with one role. */
 export const paint = (tree, keys, role) => Object.fromEntries(keys.map((k) => [idOf(tree, k), role]));
 
+/**
+ * Hang an empty placeholder (an external node) under every missing child of every key.
+ * Mutates the tree, which can no longer be searched; call it after the last lookup. Returns how many were added.
+ */
+export function withEmpties(tree) {
+  const keysOnly = tree.inorder().filter((n) => n.kind === 'node');
+  let added = 0;
+  for (const n of keysOnly) {
+    for (const side of ['left', 'right']) {
+      if (!n[side]) {
+        tree.link(n, side, new Node(null, { kind: 'empty' }));
+        added++;
+      }
+    }
+  }
+  return added;
+}
+
 /** The frame in which an AVL update identified z, y, x (null if the update needed no restructure). */
 export function identifyFrame(frames) {
   return frames.find((f) => f.meta?.stage === 'identify') ?? null;

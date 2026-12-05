@@ -6,7 +6,7 @@ import { lab } from '../ui/lab.js';
 import { avl, still, idOf, identifyFrame } from './kit.js';
 
 const PRESETS = {
-  book: { keys: [44, 17, 62, 32, 50, 78, 48, 54, 88], remove: 32, label: 'Textbook: remove 32 (tie)' },
+  book: { keys: [36, 11, 58, 23, 45, 70, 41, 49, 84], remove: 23, label: 'Sample tree: remove 23 (tie)' },
   double: { keys: [50, 30, 70, 40], remove: 70, label: 'Double rotation: remove 70' },
   cascade: { keys: [25, 85, 40, 75, 65, 15, 70, 95, 20, 45, 50, 35], remove: 70, label: 'Two restructures: remove 70' },
 };
@@ -69,7 +69,7 @@ export default {
     root.append(p('Deletion uses the same restructure(x). What changes is how you pick x, y and z, and when you stop.'));
     root.append(
       h('ol', { class: 'steps reveal', html: `
-        <li><b>Remove</b> the key as in a plain BST. If its node has two children, copy in its inorder successor and remove the successor\u2019s node instead.</li>
+        <li><b>Remove</b> the key as in a plain BST. If its node has two children, copy in its inorder predecessor and remove the predecessor\u2019s node instead.</li>
         <li><b>Walk up</b> from the parent of the node that was physically removed, updating heights.</li>
         <li>At the first node with balance \u00b12: that is <b>z</b>. <b>y</b> is z\u2019s taller child, which is on the side <em>away</em> from the deletion. <b>x</b> is y\u2019s taller child; <b>if they tie, take the child on the same side as y</b>.</li>
         <li>Call <b>restructure(x)</b>, then <b>keep walking up</b> from b. More restructures may be needed.</li>` }),
@@ -100,7 +100,7 @@ export default {
       callout(
         'warn',
         'The tie rule',
-        'After an insertion, y\u2019s children can never tie. After a deletion they can, as in the textbook example: 62\u2019s children 50 and 78 both have height 2. Choosing x = 78, on the same side as y, gives a straight line and a single left rotation, which is always balanced. Choosing 50 would give a zig-zag. Here its double rotation happens to work out, but in general it hands c a subtree from x that can be two levels shorter than its other subtree, so the rule always takes the straight line.',
+        'After an insertion, y\u2019s children can never tie. After a deletion they can, as in the first preset: 58\u2019s children 45 and 70 both have height 2. Choosing x = 70, on the same side as y, gives a straight line and a single left rotation, which is always balanced. Choosing 45 would give a zig-zag. Here its double rotation happens to work out, but in general it hands c a subtree from x that can be two levels shorter than its other subtree, so the rule always takes the straight line.',
       ),
       callout(
         'key',

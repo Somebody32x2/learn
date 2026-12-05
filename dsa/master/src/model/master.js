@@ -295,7 +295,7 @@ export function walkthrough(pr) {
         { label: 'b', check: (t) => near(parseNum(t), b) },
       ],
     },
-    explain: `a = ${fracText(a)} (subproblems per call), b = ${b} (each has size n/${b}), f(n) = ${fHtml(f)} (work outside the recursive calls).${f.c !== 1 || f.lower ? ` For \u0398 only the growth of f matters: f(n) = \u0398(${fCoreHtml(f)}).` : ''}`,
+    explain: `a = ${fracText(a)} (subproblems per call), b = ${b} (each has size n/${b}), f(n) = ${fHtml(f)} (work outside the recursive calls).${f.c !== 1 || f.lower ? ` For \u0398 only the growth of f matters: f(n) is \u0398(${fCoreHtml(f)}).` : ''}`,
   });
   if (a < 1) {
     steps.push({
@@ -324,7 +324,7 @@ export function walkthrough(pr) {
   steps.push({
     id: 'compare',
     title: `Compare f(n) with ${res.watershed}`,
-    ask: { type: 'mcq', prompt: `f(n) = \u0398(${fCoreHtml(f)}) against n${sup('log<sub>b</sub> a')} = ${res.watershed}:`, choices: COMPARE, answer: cmpIndex },
+    ask: { type: 'mcq', prompt: `f(n) is \u0398(${fCoreHtml(f)}) against n${sup('log<sub>b</sub> a')} = ${res.watershed}:`, choices: COMPARE, answer: cmpIndex },
     explain: compareExplain(pr, res),
   });
   steps.push({

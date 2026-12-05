@@ -5,12 +5,12 @@ import { figure, callout, toggle } from '../ui/figure.js';
 import { checkpoint } from '../ui/quiz.js';
 import { avl, bst, still, paint, ids, section, identifyFrame, tag } from './kit.js';
 
-const TEXTBOOK = [44, 17, 78, 32, 50, 88, 48, 62];
+const START_KEYS = [36, 11, 70, 23, 45, 84, 41, 58];
 
 function breakFrames() {
-  const t = avl(TEXTBOOK);
-  const start = still(t, 'An AVL tree. Every balance factor is \u22121, 0 or +1. Now insert 54.', { view: { showBalance: true } });
-  const frames = t.insert(54);
+  const t = avl(START_KEYS);
+  const start = still(t, 'An AVL tree. Every balance factor is \u22121, 0 or +1. Now insert 49.', { view: { showBalance: true } });
+  const frames = t.insert(49);
   const k = frames.indexOf(identifyFrame(frames));
   const shown = frames.slice(0, k + 1).map((f) => ({ ...f, view: { showBalance: true } }));
   const last = shown[k];
@@ -19,7 +19,7 @@ function breakFrames() {
     tags: {},
     roles: Object.fromEntries(Object.entries(last.roles).filter(([, r]) => r === 'z')),
     badge: '',
-    caption: `<b>78</b> now has balance +2: its left side is two levels taller than its right. The tree is no longer an AVL tree. Notice where the damage is: only nodes on the path from 54 back up to the root changed height, so only they can become unbalanced. The first such node on the way up is called ${tag('z')}.`,
+    caption: `<b>70</b> now has balance +2: its left side is two levels taller than its right. The tree is no longer an AVL tree. Notice where the damage is: only nodes on the path from 49 back up to the root changed height, so only they can become unbalanced. The first such node on the way up is called ${tag('z')}.`,
   };
   return [start, ...shown];
 }
@@ -65,14 +65,14 @@ export default {
       p('It helps to put a number on each node, its <b>balance factor</b>: <code>balance(v) = height(v.left) \u2212 height(v.right)</code>. An AVL tree is a BST in which every balance factor is \u22121, 0 or +1. A positive balance means left-heavy; negative means right-heavy.'),
     );
 
-    const t = avl(TEXTBOOK);
+    const t = avl(START_KEYS);
     const stage = h('div', { class: 'stage' });
     const view = new TreeView(stage, { height: 300, showHeights: true, showBalance: true });
     const f1 = figure(
       {
         title: 'An AVL tree with heights and balance factors',
         tools: [toggle('Heights', true, (v) => view.setOption('showHeights', v)), toggle('Balance', true, (v) => view.setOption('showBalance', v))],
-        note: 'Upper right of a node: its balance factor. Lower right: its height. Check a few by hand: 78 has a left child of height 2 and a right child of height 1, so +1.',
+        note: 'Upper right of a node: its balance factor. Lower right: its height. Check a few by hand: 70 has a left child of height 2 and a right child of height 1, so +1.',
       },
       stage,
     );
@@ -89,7 +89,7 @@ export default {
 
     root.append(section('How an insertion breaks it'));
     root.append(p('Insert a key the ordinary BST way and some heights grow by one. If a node was already leaning one way (balance \u00b11) and the new node lands on its heavy side, it becomes \u00b12.'));
-    const f2 = figure({ title: 'Inserting 54 into an AVL tree' });
+    const f2 = figure({ title: 'Inserting 49 into an AVL tree' });
     root.append(f2);
     new Player(f2.querySelector('.fig-body'), { frames: breakFrames(), view: { height: 340 } });
 

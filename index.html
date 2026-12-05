@@ -4,63 +4,104 @@
     <meta charset="utf-8" />
     <!-- Behind a prefix-stripping proxy, /learn and /learn/ reach the server as the same request;
          relative URLs only resolve with the slash, so add it before anything else loads. -->
-    <script>if (!/\/$|\.[a-z]+$/i.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);</script>
+    <script>if (!/\/$|\.[a-z]+$/i.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash); document.documentElement.classList.add('js');</script>
     <!-- Resume where you left off; synchronous on purpose: the installed app may jump to the last lesson before this page paints. -->
     <script src="resume.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#fbfbfa" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0c0c0b" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#1e1f20" />
     <title>Learn · Samuel Shuster</title>
-    <meta name="description" content="Interactive lessons by Samuel Shuster: data structures and algorithms, Physics II, Matrix Algebra, Foundations of Higher Math and Calculus III, with step-through figures, narrated lectures and guided practice." />
+    <meta name="description" content="Interactive lectures and courses by Samuel Shuster: narrated lectures, figures you can turn, and problems that stop you to try one yourself." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23787774' stroke-width='1.8'%3E%3Cpath d='M3 9.5 12 5l9 4.5-9 4.5z'/%3E%3Cpath d='M7 11.5V16c1.5 1.3 3.2 2 5 2s3.5-.7 5-2v-4.5'/%3E%3C/g%3E%3C/svg%3E" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-title" content="Learn" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400..500&display=swap" />
+    <link rel="stylesheet" href="lectern/vendor/katex/katex.min.css" />
     <link rel="stylesheet" href="styles.css" />
+    <script defer src="lectern/vendor/katex/katex.min.js"></script>
     <script type="module" src="main.js"></script>
   </head>
   <body>
-    <header class="bar">
-      <a class="home" href="/"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4" /></svg>Home</a>
-      <span class="bar-meta" id="count"></span>
-    </header>
+    <!-- Chalk: one grain filter for everything written on the board in HTML (the maths and the row marks). -->
+    <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+      <filter id="chalk" x="-4%" y="-10%" width="108%" height="120%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="2" result="grain" />
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -2.4 2.15" result="mask" />
+        <feComposite in="SourceGraphic" in2="mask" operator="in" />
+      </filter>
+    </svg>
 
-    <main>
-      <section class="hero">
-        <div class="eyebrow">Learn</div>
-        <h1>Learning, <em>worked out</em>.</h1>
-        <p class="lede">
-          Interactive lessons I build for the classes I take. Each one is a set of figures you can step through,
-          a checkpoint after every idea, and practice that shows exactly where an answer went wrong.
-        </p>
-      </section>
+    <a class="skip" href="#classes">Skip to the classes</a>
 
-      <div id="resume" class="resume" hidden></div>
+    <div class="board">
+      <header class="top wrap">
+        <a class="brand" href="./" aria-current="page">Learn</a>
+        <nav class="top-nav" aria-label="Site">
+          <a href="#classes">Classes</a>
+          <a id="tools-link" href="#tools">Tools</a>
+          <a class="home" href="/"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4" /></svg>Home</a>
+        </nav>
+      </header>
 
-      <section class="overview">
-        <h2 class="overview-title">Classes</h2>
-        <div id="classes" class="classes"></div>
-      </section>
+      <main>
+        <section class="hero wrap" aria-labelledby="hero-title">
+          <div class="hero-copy">
+            <h1 id="hero-title">Interactive lectures and courses</h1>
+            <p class="hero-sub">I build these to learn a subject properly: narrated lectures, figures you can turn, and problems that stop you to try one yourself.</p>
+          </div>
 
-      <section>
-        <h2 class="reveal">Every class in detail</h2>
-        <div id="subjects" class="subjects"></div>
-      </section>
+          <div class="stage" id="stage">
+            <canvas class="figure" id="figure" tabindex="0" role="img" aria-label="A chalk drawing from one of the classes."></canvas>
+            <div class="note" id="note">
+              <p class="note-class"><span class="note-code" id="note-code"></span> <a class="note-title" id="note-title" href="./"></a></p>
+              <p class="eq" id="eq"></p>
+              <p class="note-cap" id="note-cap"></p>
+            </div>
+            <div class="controls">
+              <button class="pause" id="pause" type="button" aria-label="Pause the figure">
+                <svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M11 3v10" /></svg>
+                <svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l8 5-8 5z" /></svg>
+                <span class="pause-label">Pause</span>
+              </button>
+              <div class="steps" id="steps" role="group" aria-label="Scenes of this class">
+                <button class="step" id="step-prev" type="button" aria-label="Previous scene"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5" /></svg></button>
+                <span class="step-count" id="step-count"></span>
+                <button class="step" id="step-next" type="button" aria-label="Next scene"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></button>
+              </div>
+            </div>
+          </div>
+        </section>
 
-      <section>
-        <h2 class="reveal">Study tools</h2>
-        <div id="tools" class="tools reveal"></div>
-      </section>
-    </main>
+        <section class="classes wrap" id="classes" aria-labelledby="classes-title">
+          <div id="resume" class="resume" hidden></div>
+          <div class="list-head">
+            <h2 id="classes-title">Classes</h2>
+            <p class="list-count" id="list-count"></p>
+          </div>
+          <ol class="rows" id="rows"></ol>
+          <noscript>
+            <ul class="noscript">
+              <li><a href="dsa/">Data Structures &amp; Algorithms</a></li>
+              <li><a href="physics2/">Physics II</a></li>
+              <li><a href="matrix/">Matrix Algebra</a></li>
+              <li><a href="foundations/">Foundations of Higher Math</a></li>
+              <li><a href="calc3/">Calculus III</a></li>
+              <li><a href="os/">Operating Systems</a></li>
+              <li><a href="lab/">Lab: calculators &amp; explorers</a></li>
+            </ul>
+          </noscript>
+        </section>
+      </main>
 
-    <footer class="foot">
-      <span>Samuel Shuster</span>
-      <span>Progress is saved in this browser only.</span>
-    </footer>
-    <noscript><p class="noscript">This page lists its subjects with JavaScript. Direct links: <a href="dsa/">Data Structures &amp; Algorithms</a>, <a href="physics2/">Physics II</a>, <a href="matrix/">Matrix Algebra</a>, <a href="foundations/">Foundations of Higher Math</a>, <a href="calc3/">Calculus III</a>, <a href="os/">Operating Systems</a>.</p></noscript>
+      <footer class="foot wrap" id="tools" aria-label="Tools">
+        <ul class="foot-tools" id="tool-list"></ul>
+        <p class="foot-note">Samuel Shuster. Progress is saved in this browser only.</p>
+      </footer>
+    </div>
+
+    <dialog class="sheet" id="sheet"></dialog>
   </body>
 </html>

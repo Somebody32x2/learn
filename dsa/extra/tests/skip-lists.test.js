@@ -23,15 +23,15 @@ const pred = (ref, k) => Math.max(-Infinity, ...[...ref].filter((x) => x <= k));
 test('the lesson list: levels and searches', () => {
   const lv = levels(EXAMPLE);
   assert.equal(EXAMPLE.h, 5);
-  assert.deepEqual(lv[4], [17]);
-  assert.deepEqual(lv[3], [17, 25, 55]);
-  assert.deepEqual(lv[1], [12, 17, 25, 31, 38, 44, 55]);
-  const r = skipSearch(EXAMPLE, 50);
-  assert.equal(r.at, 50);
+  assert.deepEqual(lv[4], [15]);
+  assert.deepEqual(lv[3], [15, 35]);
+  assert.deepEqual(lv[1], [15, 19, 26, 35, 43, 57]);
+  const r = skipSearch(EXAMPLE, 48);
+  assert.equal(r.at, 48);
   assert.ok(r.found);
-  assert.deepEqual(r.steps.filter((s) => s.kind === 'scan').map((s) => s.at), [17, 25, 31, 38, 44, 50]);
+  assert.deepEqual(r.steps.filter((s) => s.kind === 'scan').map((s) => s.at), [15, 35, 43, 48]);
   assert.equal(skipSearch(EXAMPLE, 5).at, -Infinity);
-  assert.equal(skipSearch(EXAMPLE, 99).at, 55);
+  assert.equal(skipSearch(EXAMPLE, 99).at, 57);
 });
 
 test('random inserts and removes keep every level a sorted subsequence and match a reference set', () => {
@@ -78,7 +78,7 @@ test('coin flips set the tower height; promoting into the top level adds a level
   assert.equal(b.height, 6);
   assert.equal(b.list.h, 6);
   const placed = b.steps.filter((s) => s.kind === 'place');
-  assert.deepEqual(placed.map((s) => s.pred), [55, 55, 55, 55, 17, -Infinity]);
+  assert.deepEqual(placed.map((s) => s.pred), [57, 57, 57, 35, 15, -Infinity]);
   assert.deepEqual(placed.map((s) => s.grow), [false, false, false, false, false, true]);
   // From empty, the first key adds S1.
   const c = insert({ towers: [], h: 0 }, 7, flips([false]));
@@ -89,10 +89,10 @@ test('coin flips set the tower height; promoting into the top level adds a level
 });
 
 test('remove drops the whole tower and empty top levels', () => {
-  const r = remove(EXAMPLE, 17);
+  const r = remove(EXAMPLE, 15);
   assert.equal(r.height, 5);
   assert.equal(r.list.h, 4);
-  assert.ok(!levels(r.list).flat().includes(17));
+  assert.ok(!levels(r.list).flat().includes(15));
   const all = [...EXAMPLE.towers].reduce((l, t) => remove(l, t.key).list, EXAMPLE);
   assert.deepEqual(all, { towers: [], h: 0 });
 });
@@ -113,7 +113,7 @@ test('expected space about 2n and height about log2 n', () => {
 });
 
 test('frames: ids stable, one shape per id, search path ends at p', () => {
-  const frames = [...searchFrames(EXAMPLE, 42), ...insertFrames(EXAMPLE, 42, flips([true, false])), ...removeFrames(EXAMPLE, 25), ...heroFrames()];
+  const frames = [...searchFrames(EXAMPLE, 42), ...insertFrames(EXAMPLE, 42, flips([true, false])), ...removeFrames(EXAMPLE, 26), ...heroFrames()];
   const shapes = new Map();
   for (const f of frames) {
     assert.ok(f.caption && f.caption.length > 20);
@@ -130,7 +130,7 @@ test('frames: ids stable, one shape per id, search path ends at p', () => {
     for (const id of Object.keys(f.roles)) assert.ok(ids.has(id) || f.links.some((l) => l.id === id), `role on ${id}`);
   }
   const s = searchFrames(EXAMPLE, 42);
-  assert.equal(s.at(-1).roles[boxId(39, 0)], 'visit');
+  assert.equal(s.at(-1).roles[boxId(37, 0)], 'visit');
   // The insert's final frame equals the list after the insert.
   const after = insert(EXAMPLE, 42, flips([true, false])).list;
   assert.deepEqual(insertFrames(EXAMPLE, 42, flips([true, false])).at(-1).items, listFrame(after).items);

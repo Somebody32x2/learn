@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OPS, BUILD16, FINDS16, run, components, rootOf, depth, heights, maxHeight, logStar, forestFrame, runFrames, heroFrames } from '../src/model/union-find.js';
+import { OPS, BUILD16, FINDS16, run, components, rootOf, depth, heights, maxHeight, logStar, subtreeSizes, staleSizes, forestFrame, runFrames, heroFrames } from '../src/model/union-find.js';
 
 /** Deterministic PRNG so failures reproduce. */
 function rng(seed) {
@@ -175,4 +175,15 @@ test('frames: one per step, consistent ids, links between drawn items, still arr
   const f = forestFrame(run(4, []), { array: false, sizes: true });
   assert.equal(f.items.length, 4);
   assert.deepEqual(f.tags.v0, ['1']);
+});
+
+test('stale sizes: compression leaves the stored sizes of the find path\u2019s inner nodes too big, roots stay exact', () => {
+  const built = run(16, BUILD16, { bySize: true });
+  assert.deepEqual(staleSizes(built), [], 'without compression every stored size is its subtree');
+  const after = run(16, [['find', 0]], { compress: true, from: built });
+  const path = after.steps.find((s) => s.kind === 'find').path;
+  assert.deepEqual(staleSizes(after), path.slice(1, -1));
+  const now = subtreeSizes(after.parent);
+  for (const x of staleSizes(after)) assert.ok(after.size[x] > now[x]);
+  for (let x = 0; x < 16; x++) if (after.parent[x] === x) assert.equal(after.size[x], now[x]);
 });

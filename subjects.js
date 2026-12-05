@@ -1,6 +1,7 @@
 /**
  * Everything the hub lists. Each subject is a folder of this repo, served at <hub>/<slug>/
- * (see README.md, "Adding a subject").
+ * (see README.md, "Adding a subject"). `color` is the class's chalk on the hub's board; `art` is its line-art
+ * mark, drawn on the board until the class has scenes of its own (hub/scenes/<slug>.js, see hub/scenes/README.md).
  */
 export const subjects = [
   {
@@ -8,16 +9,24 @@ export const subjects = [
     title: 'Data Structures & Algorithms',
     course: 'CSE 2407 \u00b7 WashU',
     short: 'DSA', // button label
+    color: '#93c1ea', // chalk on the hub's board: its marks, scenes, links and progress (pale blue)
     blurb:
-      'Lessons built around figures you can step through: balanced trees and rotations, divide-and-conquer recurrences, heaps, shortest paths, Huffman codes, dominators. Every idea ends in a checkpoint, and practice problems walk you through the step you got wrong.',
-    line: 'Trees, recurrences, heaps, shortest paths, Huffman codes and dominators, stepped through figure by figure.', // overview tile
-    size: '6 topics \u00b7 23 chapters',
+      'Lessons built around figures you can step through: analysis and recursion, trees and their traversals, balanced trees and rotations, divide-and-conquer recurrences, priority queues and heaps, hash tables and maps, graph traversals and spanning trees, disjoint partitions and union-find, shortest paths, Huffman codes, dominators. Every idea ends in a checkpoint, and practice problems walk you through the step you got wrong.',
+    line: 'Analysis, trees, recurrences, heaps, hash tables, graphs, union-find, shortest paths, Huffman codes and dominators, stepped through figure by figure.', // overview tile
+    size: '10 topics \u00b7 52 chapters',
     topics: [
+      {
+        title: 'Analysis & recursion',
+        href: 'dsa/analysis/',
+        meta: '6 chapters',
+        blurb: 'Arrays and shifting, the seven functions, big-Oh with c and n\u2080, counting operations, justification techniques, recursion traces.',
+        storage: 'analysis',
+      },
       {
         title: 'Trees & AVL rotations',
         href: 'dsa/trees/',
-        meta: '9 chapters',
-        blurb: 'BSTs, balance factors, single and double rotations, restructure(x), AVL insertion and deletion.',
+        meta: '11 chapters',
+        blurb: 'General trees and traversals, BSTs, balance factors, single and double rotations, restructure(x), AVL insertion and deletion.',
         storage: 'tree-rotations', // localStorage namespace of the topic's checkpoint progress
       },
       {
@@ -30,9 +39,30 @@ export const subjects = [
       {
         title: 'Heaps',
         href: 'dsa/heaps/',
-        meta: '1 chapter',
-        blurb: 'Heap order, complete binary trees stored in an array, insert with up-heap, removeMin with down-heap.',
+        meta: '5 chapters',
+        blurb: 'Priority queues from lists to heaps, up-heap and down-heap, bottom-up construction, heap-sort, adaptable priority queues.',
         storage: 'heaps',
+      },
+      {
+        title: 'Maps & hash tables',
+        href: 'dsa/maps/',
+        meta: '7 chapters',
+        blurb: 'Hash codes and compression, chaining, open addressing, rehashing, sorted maps, sets and multimaps.',
+        storage: 'maps',
+      },
+      {
+        title: 'Graphs & traversals',
+        href: 'dsa/graphs/',
+        meta: '5 chapters',
+        blurb: 'Graph vocabulary and representations, DFS and BFS, topological sort, minimum spanning trees.',
+        storage: 'graphs',
+      },
+      {
+        title: 'Disjoint partitions & union-find',
+        href: 'dsa/partitions/',
+        meta: '5 chapters',
+        blurb: 'The partition ADT, clusters as sequences and as trees, union by size, path compression and log* n, a sandbox.',
+        storage: 'partitions',
       },
       {
         title: 'Dijkstra\u2019s algorithm',
@@ -58,8 +88,8 @@ export const subjects = [
       {
         title: 'Extras (not on the syllabus)',
         href: 'dsa/extra/',
-        meta: '8 chapters',
-        blurb: 'Red-black, splay and B-trees, skip lists, Bloom filters, tries, union-find, segment and Fenwick trees.',
+        meta: '7 chapters',
+        blurb: 'Red-black, splay and B-trees, skip lists, Bloom filters, tries, segment and Fenwick trees.',
         storage: 'extra',
       },
       { title: 'Calculators & explorers', href: 'lab/#/c/dsa', meta: 'lab \u00b7 1 tool', blurb: 'A master theorem solver for any f(n), with the recursion tree drawn level by level.' },
@@ -72,6 +102,7 @@ export const subjects = [
     title: 'Physics II',
     course: 'PHYS 1742 \u00b7 WashU',
     short: 'Physics II',
+    color: '#f29a8a', // coral
     blurb:
       'A visual head start on the whole semester: every chapter animates the physics, says in plain words what each equation relates, and ends with a checkpoint. Fields you can drag, circuits that light up, rays you can trace.',
     line: 'Fields, circuits, magnetism, optics and quantum, animated chapter by chapter.',
@@ -100,12 +131,13 @@ export const subjects = [
     title: 'Matrix Algebra',
     course: 'MATH 3300 \u00b7 WashU',
     short: 'Matrix Algebra',
+    color: '#ecd27e', // butter
     blurb:
       'Narrated lectures you watch like a private class: row reduction you can see, linear maps that bend the plane, determinants as area, eigenvectors that stay on their line, projections and least squares. Every few slides the lecture stops for you to try a problem; skipped ones wait in a bank.',
     line: 'Row reduction to eigenvectors and least squares, as narrated lectures.',
-    size: '29 lectures \u00b7 7 h',
+    size: '31 lectures \u00b7 7.5 h',
     topics: [
-      { title: 'All lectures', href: 'matrix/', meta: 'Lay, chapters 1\u20137', blurb: 'Linear systems, matrix algebra, determinants, vector spaces, eigenvalues, orthogonality, symmetric matrices.', storage: 'matrix' },
+      { title: 'All lectures', href: 'matrix/', meta: 'Lay, chapters 1\u20137, plus Jordan form', blurb: 'Linear systems, matrix algebra, determinants, vector spaces, eigenvalues, orthogonality, symmetric matrices, block matrices and the Jordan canonical form.', storage: 'matrix' },
       { title: 'Problem bank', href: 'matrix/#/bank', meta: 'skipped problems', blurb: 'The work-it-out problems you skipped, ready when you are.' },
       { title: 'Calculators & explorers', href: 'lab/#/c/matrix', meta: 'lab \u00b7 4 tools', blurb: 'Row reduction step by step, a 2\u00d72 matrix as a map, an exact matrix calculator, least-squares fitting.' },
     ],
@@ -116,6 +148,7 @@ export const subjects = [
     title: 'Foundations of Higher Math',
     course: 'MATH 3010 \u00b7 WashU',
     short: 'Foundations',
+    color: '#93d7b0', // mint
     blurb:
       'How mathematicians think and write: logic and quantifiers, proofs written live line by line, sets, functions, relations, induction, number theory, counting, and the infinite sizes of sets. Narrated like a 1-on-1, with proof exercises you write yourself.',
     line: 'Logic, proofs, sets, functions, counting and infinity, proof by proof.',
@@ -132,6 +165,7 @@ export const subjects = [
     title: 'Calculus III',
     course: 'MATH 2130 \u00b7 WashU',
     short: 'Calc III',
+    color: '#f5b882', // peach
     blurb:
       'Multivariable calculus you can turn in your hands: surfaces sliced into contour maps, tangent planes, gradients, solids swept by slabs, vector fields and flux, built in 3D while a professor talks you through them. Every few slides you work an exam-style problem; skipped ones wait in a bank.',
     line: 'Surfaces, gradients, multiple integrals and the big theorems, built in 3D.',
@@ -149,6 +183,7 @@ export const subjects = [
     title: 'Operating Systems',
     course: 'CSE 4202 \u00b7 WashU',
     short: 'OS',
+    color: '#f0a6c4', // rose
     blurb:
       'The Linux kernel from the inside: system calls, processes, scheduling, virtual memory, file systems, synchronization and interrupts, animated step by step while a professor talks you through the mechanisms, with real C, shell and assembly on screen. Every few slides you try it yourself; skipped problems wait in a bank.',
     line: 'System calls to interrupts: the Linux kernel, mechanism by mechanism.',

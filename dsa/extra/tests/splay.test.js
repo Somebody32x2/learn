@@ -43,7 +43,7 @@ function saneFrames(frames, label) {
   }
 }
 
-test('the three cases on the textbook picture', () => {
+test('the three cases on the generic picture', () => {
   const order = (t) => {
     const out = [];
     const walk = (n) => n && (walk(n.left), out.push(n.tri ?? n.label), walk(n.right));

@@ -11,7 +11,7 @@
  *   runFrames(freqs)           one frame per event of huffman(freqs), ending with the codes under the leaves
  *   decodeFrames(run, bits)    one frame per bit: walk down from the root, restart at every leaf
  *
- * Follows Goodrich & Tamassia: every character starts as a one-node tree in a priority queue keyed by
+ * The algorithm: every character starts as a one-node tree in a priority queue keyed by
  * frequency; while the queue holds two or more trees, removeMin twice (T1, then T2) and insert a new tree
  * with T1 as its LEFT subtree and T2 as its RIGHT, keyed f(T1) + f(T2). A left edge is bit 0, a right edge
  * bit 1. Ties go to the tree created first (leaves are created in the order of `freqs`, merged trees after

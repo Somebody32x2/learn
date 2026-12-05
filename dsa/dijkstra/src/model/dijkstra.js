@@ -10,7 +10,7 @@
  *   runFrames(graph, source)   one frame per step of dijkstra(graph, source)
  *   improved(run)              vertices whose finite dist[v] was lowered later (relaxation found a shorter path)
  *
- * Follows Goodrich & Tamassia (they write D[v]; the lesson writes dist[v]): every vertex starts in the
+ * The usual priority-queue formulation (the distance label is written dist[v]): every vertex starts in the
  * priority queue keyed by dist (0 at the source, infinity elsewhere); removeMin pulls u into the cloud, its
  * dist is final; then every edge (u, z) with z still in the queue is relaxed, and an improvement is a
  * replaceKey. The queue is kept as a list sorted by (dist, name): any correct priority queue removes the

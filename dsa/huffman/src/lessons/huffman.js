@@ -150,7 +150,7 @@ export default {
   render(root) {
     root.append(
       p('Storing text as bits needs a <b>code</b>: a bit string for every character. ASCII uses 8 bits for each, and a text with only d different characters could get by with \u2308log<sub>2</sub> d\u2309 bits each. A fixed length is easy to decode (cut every k bits) but wasteful: an e costs as much as a z.'),
-      p('A <b>variable-length</b> code spends fewer bits on frequent characters. The catch is decoding: the reader has to know where one code ends and the next begins. That is safe when the code is <b>prefix-free</b>: no character\u2019s code is the beginning of another\u2019s.'),
+      p('A <b>variable-length</b> code spends fewer bits on frequent characters. The catch is decoding: the reader has to know where one code ends and the next begins. That is safe when the code is <b>prefix-free</b> (a <b>prefix code</b>): no character\u2019s code is the beginning of another\u2019s.'),
     );
 
     root.append(section('Codes are trees'));
@@ -168,7 +168,7 @@ export default {
   Q \u2190 an empty priority queue
   <span class="kw">for each</span> character c:
     Q.insert(f(c), a one-node tree storing c)
-  <span class="kw">while</span> Q.size() &gt; 1:
+  <span class="kw">while</span> Q.size() > 1:
     (f1, T1) \u2190 Q.removeMin()
     (f2, T2) \u2190 Q.removeMin()
     T \u2190 a new tree with left subtree T1 and right subtree T2

@@ -10,7 +10,7 @@ const PRESETS = {
   RR: { keys: [10, 20], insert: 30, label: 'RR: 10, 20, 30' },
   LR: { keys: [30, 10], insert: 20, label: 'LR: 30, 10, 20' },
   RL: { keys: [10, 30], insert: 20, label: 'RL: 10, 30, 20' },
-  book: { keys: [44, 17, 78, 32, 50, 88, 48, 62], insert: 54, label: 'Textbook: insert 54' },
+  book: { keys: [36, 11, 70, 23, 45, 84, 41, 58], insert: 49, label: 'Sample tree: insert 49' },
 };
 
 function presetFrames(name) {
@@ -118,10 +118,10 @@ export default {
     );
 
     root.append(section('Your turn'));
-    root.append(p('This is the textbook tree. Insert keys and step through what happens. Good ones to try, each on a fresh tree (press Reset between them): 54 (left-right), 35 (right-right), 20 (right-left), 46 then 47. The history list names the case each time.'));
+    root.append(p('This is the tree from the start of the chapter. Insert keys and step through what happens. Good ones to try, each on a fresh tree (press Reset between them): 49 (left-right), 27 (right-right), 15 (right-left), 38 then 39. The history list names the case each time.'));
     const host2 = h('div');
     root.append(figure({ title: 'AVL insertion lab', wide: true }, host2));
-    lab(host2, { type: 'avl', keys: [44, 17, 78, 32, 50, 88, 48, 62], height: 380 });
+    lab(host2, { type: 'avl', keys: [36, 11, 70, 23, 45, 84, 41, 58], height: 380 });
 
     root.append(checkpoint(quiz));
   },

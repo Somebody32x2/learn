@@ -105,7 +105,7 @@ const REG_Q = D(3, 2, Q(2));
 const gapLab = {
   title: 'Lab: the gap between the cases',
   tool: 'recurrence',
-  prompt: 'The lab\u2019s **recurrence solver** goes a little past the textbook: when $f(n)$ is the watershed times $\\log^k n$ with a **negative** $k$, it answers with an *extended* case 2. Your exam uses the three cases above, and there the answer is still **does not apply**.',
+  prompt: 'The lab\u2019s **recurrence solver** goes a little past the standard statement: when $f(n)$ is the watershed times $\\log^k n$ with a **negative** $k$, it answers with an *extended* case 2. Your exam uses the three cases above, and there the answer is still **does not apply**.',
   hide: ['presets', 'notes'],
   example: {
     values: { a: '2', b: '2', f: 'n/log n', k: 6 },
@@ -129,7 +129,7 @@ const gapLab = {
     },
     hint: 'Divide the watershed by a log. That is smaller than $n^2$, but not by any factor $n^{\\varepsilon}$.',
     solution: { values: { f: 'n^2/log n' }, note: '$f(n) = n^2/\\log n$ is the watershed times $\\log^{-1} n$: $k = -1$, in the gap. On the exam: the master theorem does not apply. The recursion tree, like the lab\u2019s extended case 2, gives $\\Theta(n^2\\log\\log n)$.' },
-    success: '**In the gap.** Smaller by a log is not smaller by $n^{\\varepsilon}$, and $k < 0$ is not case 2 in your textbook: the master theorem does not apply.',
+    success: '**In the gap.** Smaller by a log is not smaller by $n^{\\varepsilon}$, and $k < 0$ is not case 2 of the theorem as stated: the master theorem does not apply.',
   },
 };
 
@@ -174,7 +174,7 @@ export default {
     root.append(
       p(`The last row has the right form, and still no case fits. With ${m('a = b = 2')} the watershed is n, and ${m('f(n) = n / log n')} is smaller than n, but only by a log. Case 1 needs a polynomial gap (${m('n<sup>\u03b5</sup>')}), and case 2 needs ${m('log<sup>k</sup> n')} with ${m('k \u2265 0')}; here it is ${m('k = \u22121')}. The cases do not cover every f(n): there are gaps between them, and ${m(`${W} / log n`)} lives in one.`),
       gapTable(),
-      p(`So the recursion tree gives ${m('T(n) = \u0398(n log log n)')} for ${m('2T(n/2) + n / log n')}: more than case 1\u2019s \u0398(n), less than case 2\u2019s \u0398(n log n). Neither answer from the theorem is right, which is why the correct exam answer is <b>the master theorem does not apply</b>.`),
+      p(`So the recursion tree gives ${m('T(n) is \u0398(n log log n)')} for ${m('2T(n/2) + n / log n')}: more than case 1\u2019s \u0398(n), less than case 2\u2019s \u0398(n log n). Neither answer from the theorem is right, which is why the correct exam answer is <b>the master theorem does not apply</b>.`),
     );
     root.append(
       callout('warn', 'Smaller is not enough', `\u201cf(n) is smaller than ${W}\u201d is not case 1. It has to be smaller by a factor ${m('n<sup>\u03b5</sup>')}. The same holds on the other side: ${m('n log n')} is larger than n, but not polynomially, so ${m('2T(n/2) + n log n')} is case 2 (k = 1), not case 3.`),

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEXTBOOK, fromKeys, isHeap, height, insert, removeMin, keysOf, parent, left, right, heapFrame } from '../src/model/heap.js';
+import { EXAMPLE, fromKeys, isHeap, height, insert, removeMin, keysOf, parent, left, right, heapFrame, upheap, downheap } from '../src/model/heap.js';
 
 /** Deterministic PRNG so failures reproduce. */
 function rng(seed) {
@@ -24,19 +24,21 @@ test('height of a complete binary tree is floor(log2 n)', () => {
   assert.equal(height(1000), 9);
 });
 
-test('textbook heap: insert 2 climbs to the root, removeMin sinks 13 to index 10', () => {
-  const h0 = fromKeys(TEXTBOOK);
+test('example heap: insert 2 climbs to the root, removeMin sinks 21 to index 11', () => {
+  const h0 = fromKeys(EXAMPLE);
   assert.ok(isHeap(h0));
   const ins = insert(h0, 2);
-  assert.deepEqual(ins.moved, [20, 6, 4]);
+  assert.deepEqual(ins.moved, [25, 5, 3]);
   assert.equal(ins.heap[0].key, 2);
   assert.ok(isHeap(ins.heap));
-  assert.deepEqual(keysOf(h0), TEXTBOOK, 'insert does not mutate its input');
+  assert.deepEqual(keysOf(h0), EXAMPLE, 'insert does not mutate its input');
+  assert.deepEqual(insert(h0, 6).moved, [25], 'stops halfway');
+  assert.deepEqual(insert(h0, 30).moved, [], 'never moves');
 
   const rem = removeMin(h0);
-  assert.equal(rem.min, 4);
-  assert.deepEqual(rem.moved, [5, 9, 12]);
-  assert.equal(rem.heap.findIndex((e) => e.key === 13), 10);
+  assert.equal(rem.min, 3);
+  assert.deepEqual(rem.moved, [5, 8, 10]);
+  assert.equal(rem.heap.findIndex((e) => e.key === 21), 11);
   assert.ok(isHeap(rem.heap));
 });
 
@@ -66,7 +68,7 @@ test('random inserts and removeMins keep heap order and return keys in sorted or
 });
 
 test('frames keep ids stable and edges keyed by slot', () => {
-  const h0 = fromKeys(TEXTBOOK);
+  const h0 = fromKeys(EXAMPLE);
   const { frames, heap } = insert(h0, 2);
   const ids = (f) => new Set(f.items.map((it) => it.id));
   const last = ids(frames.at(-1));
@@ -81,4 +83,40 @@ test('frames keep ids stable and edges keyed by slot', () => {
     assert.equal(at(`n${k}`).text, String(k));
     if (k > 0) assert.ok(boxes[k] > boxes[k - 1]);
   });
+});
+
+test('upheap and downheap work for a max-heap and keep location-aware indices current', () => {
+  for (let s = 1; s <= 100; s++) {
+    const r = rng(s);
+    const heap = [];
+    const all = [];
+    for (let k = 0; k < 30; k++) {
+      const e = { id: `e${k}`, key: Math.floor(r() * 40), index: heap.length };
+      heap.push(e);
+      all.push(e.key);
+      upheap(heap, heap.length - 1, { max: true });
+      assert.ok(isHeap(heap, { max: true }));
+      heap.forEach((x, j) => assert.equal(x.index, j));
+    }
+    const out = [];
+    while (heap.length) {
+      out.push(heap[0].key);
+      const last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        last.index = 0;
+        downheap(heap, 0, { max: true });
+      }
+      assert.ok(isHeap(heap, { max: true }));
+      heap.forEach((x, j) => assert.equal(x.index, j));
+    }
+    assert.deepEqual(out, all.sort((a, b) => b - a));
+  }
+});
+
+test('downheap with a bound n leaves the rest of the array alone', () => {
+  const heap = fromKeys([9, 1, 2, 0, -1]);
+  const moved = downheap(heap, 0, { n: 3 });
+  assert.deepEqual(moved, [1]);
+  assert.deepEqual(keysOf(heap), [1, 9, 2, 0, -1]);
 });

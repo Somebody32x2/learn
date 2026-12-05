@@ -1,18 +1,18 @@
 /**
  * Tries: model and frame builders (no DOM). Every figure and quiz answer in the Tries chapter comes from here.
  *
- * Follows Goodrich & Tamassia: a standard trie for a set S of strings is an ordered tree; every node but the
+ * A standard trie for a set S of strings is an ordered tree; every node but the
  * root is labeled with one character, the children of a node have distinct labels and are kept in alphabetical
- * order, and the path from the root to a node spells a prefix of a string in S. G&T assume no string is a prefix
+ * order, and the path from the root to a node spells a prefix of a string in S. A common variant assumes no string is a prefix
  * of another (or append a terminator such as $); here every node instead carries a word-end flag, which does
- * the same job: "be" and "bear" can both be in S. A compressed trie (Patricia / radix trie) collapses every
+ * the same job: "la" and "lamp" can both be in S. A compressed trie (Patricia / radix trie) collapses every
  * chain of nodes that have one child and do not end a word into one node labeled with the whole substring.
  *
  * A node is { id, label, end, children: [] } with children sorted by label. id is the string spelled from the
  * root down to (and including) the node: unique, and it stays the same while the trie grows, so nodes glide.
  * In a compressed trie a node keeps the id of the top node of the chain it replaced.
  *
- *   WORDS                      G&T's example set: bear, bell, bid, bull, buy, sell, stock, stop
+ *   WORDS                      the lesson's example set: lamp, lane, last, lily, limb, pint, pit, plot, plum
  *   buildTrie(words)           the standard trie of a list of words (duplicates ignored)
  *   insert(trie, word)         { trie, steps, created }   walk down, create missing nodes, set the word-end flag
  *   search(trie, word)         { found, steps }           walk down; fails on a missing child or a missing flag
@@ -31,7 +31,7 @@
  * Link ids: `e<id>` (from the parent to the node with that id).
  */
 
-export const WORDS = ['bear', 'bell', 'bid', 'bull', 'buy', 'sell', 'stock', 'stop'];
+export const WORDS = ['lamp', 'lane', 'last', 'lily', 'limb', 'pint', 'pit', 'plot', 'plum'];
 
 const node = (id, label) => ({ id, label, end: false, children: [] });
 const cloneNode = (n) => ({ ...n, children: n.children.map(cloneNode) });
@@ -310,5 +310,5 @@ export function compressFrames(words) {
 }
 
 export function heroFrames() {
-  return [...opFrames(WORDS, 'insert', 'bet'), ...opFrames([...WORDS, 'bet'], 'search', 'bulk')];
+  return [...opFrames(WORDS, 'insert', 'lad'), ...opFrames([...WORDS, 'lad'], 'search', 'lime')];
 }

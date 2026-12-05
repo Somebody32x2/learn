@@ -13,7 +13,7 @@ function rng(seed) {
 
 const sorted = (set) => [...set].sort((a, b) => a - b);
 
-test('key bounds follow G&T: order d is an (ceil(d/2), d) tree', () => {
+test('key bounds: order d is an (ceil(d/2), d) tree', () => {
   assert.deepEqual([3, 4, 5, 6, 7, 128].map(minKeys), [1, 1, 2, 2, 3, 63]);
   assert.deepEqual([3, 4, 5, 6, 7, 128].map(maxKeys), [2, 3, 4, 5, 6, 127]);
   assert.throws(() => createTree(2));

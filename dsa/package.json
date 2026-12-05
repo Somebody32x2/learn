@@ -1,7 +1,7 @@
 {
   "name": "dsa",
   "version": "1.0.0",
-  "description": "Interactive, visual lessons on data structures and algorithms: AVL trees and rotations, the master theorem, heaps, Dijkstra's algorithm, Huffman coding, dominance, and extras beyond the syllabus.",
+  "description": "Interactive, visual lessons on data structures and algorithms: analysis and recursion, AVL trees and rotations, the master theorem, heaps, hash tables, graphs, Dijkstra's algorithm, Huffman coding, dominance, and extras beyond the syllabus.",
   "type": "module",
   "private": true,
   "license": "MIT",

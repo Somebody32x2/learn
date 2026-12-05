@@ -1,57 +1,74 @@
-import { h, icon } from './ui/dom.js';
-import { observeReveals } from './shell.js';
-import { topics, extras } from './topics.js';
+import { h } from './ui/dom.js';
+import { subject, topics, extras } from './topics.js';
+import { setChalk, setMenu, topBar, head, unit, row, toc, foot, chapterState, nextUp, lastVisited, loadJSON } from './menu.js';
 
-/** Count of correctly answered checkpoint questions saved by a compartment. */
-function solved(storage) {
-  try {
-    return Object.values(JSON.parse(localStorage.getItem(`${storage}.progress.v1`)) ?? {}).filter((v) => v === true).length;
-  } catch {
-    return 0;
-  }
+/**
+ * The DSA home: the subject's header and the table of contents of every topic (and the extras), with checkpoint
+ * progress. Chapter progress needs the chapter -> questions map a topic saves when it is opened (menu.js
+ * saveChapterMap); before that its chapters show as not started, which they are.
+ */
+const folder = (t) => t.href.replace(/\/$/, '');
+
+function topicState(t) {
+  const data = loadJSON(`${t.storage}.progress.v1`);
+  const map = loadJSON(`${t.storage}.chapters.v1`);
+  const solved = Object.values(data).filter((v) => v === true).length;
+  const items = t.chapters.map((ch) => ({ ch, href: `${t.href}#/${ch.id}`, st: chapterState(map[ch.id] ?? null, data) }));
+  return { t, solved, items, done: items.every((x) => x.st.done || x.st.total === 0) && items.some((x) => x.st.done) };
 }
 
-const main = h('main', { class: 'main', id: 'main' },
-  h('article', { class: 'page home' },
-    // The DSA hub is the dsa/ folder of the lessons hub; one level up is the hub's homepage.
-    h('a', { class: 'up-link hub-up', href: '../', html: `${icon.arrow}<span>All subjects</span>` }),
-    h('section', { class: 'hero' },
-      h('div', { class: 'eyebrow', text: 'Data structures \u00b7 Algorithms' }),
-      h('h1', { html: 'DSA, <em>seen</em>.' }),
-      h('p', {
-        class: 'lede',
-        text: 'Interactive lessons for data structures and algorithms. Each topic has figures you can step through, checkpoints after every idea, and practice that explains the answer when you get one wrong.',
+function render() {
+  const all = [...topics, extras].map(topicState);
+  const main$ = all.slice(0, topics.length);
+  const last = lastVisited('dsa/');
+  const lastExtra = all.at(-1).items.find((x) => x.href === last && !x.st.done);
+  const next = lastExtra ? { item: lastExtra, label: 'Continue' } : nextUp(main$.flatMap((s) => s.items), last);
+  const solved = all.reduce((n, s) => n + s.solved, 0);
+  const chapters = topics.reduce((n, t) => n + t.chapters.length, 0);
+
+  const section = (s) =>
+    unit({
+      id: `t-${folder(s.t)}`,
+      title: s.t.title,
+      href: s.t.href,
+      mark: s.t.mark,
+      meta: [h('b', { text: String(s.t.chapters.length) }), ` ${s.t.chapters.length === 1 ? 'chapter' : 'chapters'}`, s.solved > 0 && [' \u00b7 ', h('b', { text: String(s.solved) }), ' solved']],
+      note: s.t.blurb,
+      rows: s.items.map((x, i) => row({ num: String(i + 1).padStart(2, '0'), title: x.ch.title, line: x.ch.blurb, href: x.href, st: x.st, next: x === next.item })),
+    });
+
+  const page = h('div', { class: 'm-page' },
+    topBar({ hub: '../', path: [{ label: subject.short }], nav: [{ label: 'Lab tools', href: '../lab/#/c/dsa' }] }),
+    h('div', { class: 'm-wrap m-layout' },
+      head({
+        mark: subject.mark,
+        code: subject.code,
+        title: subject.title,
+        blurb: subject.blurb,
+        action: { label: next.label, title: next.item.ch.title, href: next.item.href },
+        facts: [[topics.length, 'topics'], [chapters, 'chapters'], [extras.chapters.length, 'extras'], solved > 0 && [solved, 'checkpoint questions solved']].filter(Boolean),
+      }),
+      toc({
+        units: all.map(section),
+        index: all.map((s) => ({ id: `t-${folder(s.t)}`, label: s.t.title, n: s.t.chapters.length, done: s.done })),
+        indexTitle: 'Topics',
+        jumpLabel: 'Jump to a topic',
       }),
     ),
-    h('h2', { class: 'reveal', text: 'Topics' }),
-    h('div', { class: 'topic-grid' },
-      topics.map((t, i) => {
-        const n = solved(t.storage);
-        return h('a', { class: 'topic-card reveal', href: t.href, style: `--i:${i}` },
-          h('div', { class: 'topic-art', html: t.art }),
-          h('h3', { text: t.title }),
-          h('p', { text: t.blurb }),
-          h('ul', { class: 'topic-list' }, t.chapters.map((c) => h('li', { text: c }))),
-          h('div', { class: 'topic-foot' },
-            h('span', { text: n > 0 ? `${n} checkpoint question${n === 1 ? '' : 's'} solved` : `${t.chapters.length} chapter${t.chapters.length === 1 ? '' : 's'}` }),
-            h('span', { class: 'go', html: `Open ${icon.arrow}` }),
-          ),
-        );
-      }),
-    ),
-    h('h2', { class: 'reveal extra-head', text: extras.title }),
-    h('p', { class: 'extra-note reveal', text: extras.blurb }),
-    h('div', { class: 'extra-grid' },
-      extras.chapters.map((c, i) =>
-        h('a', { class: 'extra-card reveal', href: `${extras.href}#/${c.id}`, style: `--i:${i % 6}` },
-          h('h3', { text: c.title }),
-          h('p', { text: c.blurb }),
-        ),
+    h('div', { class: 'm-wrap' },
+      foot(
+        h('a', { href: '../', text: 'All classes' }),
+        h('a', { href: '../lab/#/c/dsa', text: 'Lab tools' }),
       ),
     ),
-  ),
-);
+  );
+  main.replaceChildren(page);
+}
 
-document.body.classList.add('hub-body');
+const main = h('main', { class: 'main', id: 'main' });
+setChalk(subject.color);
+setMenu(true);
 document.getElementById('app').append(main);
-observeReveals(main);
+render();
+// Back from a topic (the page restored from the back/forward cache): show the progress made there.
+addEventListener('pageshow', (e) => e.persisted && render());

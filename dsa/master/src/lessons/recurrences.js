@@ -235,7 +235,7 @@ export default {
       h('ol', { class: 'steps', html: `
         <li><b>Counting written calls instead of running calls.</b> Binary search has two calls in its code, but only one runs: a = 1, not 2.</li>
         <li><b>Assuming a = b.</b> a counts calls and b measures their size. Merge sort happens to have a = b = 2; Karatsuba has a = 3, b = 2, and Strassen a = 7, b = 2.</li>
-        <li><b>Counting operations instead of work in f(n).</b> Strassen does 18 additions, but each adds (n/2)<sup>2</sup> entries: f(n) = \u0398(n<sup>2</sup>), not 18.</li>
+        <li><b>Counting operations instead of work in f(n).</b> Strassen does 18 additions, but each adds (n/2)<sup>2</sup> entries: f(n) is \u0398(n<sup>2</sup>), not 18.</li>
         <li><b>Putting the recursive work into f(n).</b> f(n) is only what happens outside the calls. Merge sort\u2019s f(n) is the merge, n, not n log n.</li>` }),
     );
     root.append(

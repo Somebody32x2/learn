@@ -33,8 +33,12 @@ npm test      # model tests (Node 22+)
 
 ```
 index.html, styles.css      shell and every style (physics colors: "physics figures" section)
-src/main.js                 sidebar, hash router (#/chapter-id, #/toc/<group slug> contents), home page, pager
-src/site.js                 title, hero text
+chrome.css                  the hub's graphite board: contents pages, sidebar, phone top bar (same file as dsa/chrome.css)
+src/main.js                 hash router: #/ contents (every part, progress, live figure), #/toc/<group slug> one part,
+                            #/<chapter id> a chapter with the sidebar and pager
+src/site.js                 title, course code, chalk colour, blurb, mark
+src/ui/menu.js              contents page pieces (same module as dsa/shared/menu.js)
+src/lessons/listen.js       narration minutes per chapter for the contents (tests/menu.test.js checks them against audio/)
 src/lessons/index.js        chapter order, home hero figure, color legend
 src/lessons/<id>.js         one chapter per file: prose, equation cards, figures, checkpoint
 src/model/*.js              the physics, no DOM: fields, electric, circuits, magnetism, optics, quantum

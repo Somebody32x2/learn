@@ -209,7 +209,7 @@ export default {
       p('To get prefix(i) = A[1] + \u2026 + A[i], take T[i], which covers the end of the range, and continue with what is left, A[1..i \u2212 lowbit(i)]. Subtracting lowbit(i) clears the lowest 1 bit, so the walk reads one cell per 1 bit of i. An update goes the other way: the cells covering i are i, then i + lowbit(i), and so on, each adding the lowest 1 bit.'),
       h('pre', { class: 'code reveal', html: `<span class="kw">Algorithm</span> prefix(i):               <span class="cm">// A[1] + \u2026 + A[i]</span>
   s \u2190 0
-  <span class="kw">while</span> i &gt; 0:
+  <span class="kw">while</span> i > 0:
     s \u2190 s + T[i]
     i \u2190 i \u2212 lowbit(i)           <span class="cm">// clear the lowest 1 bit</span>
   <span class="kw">return</span> s

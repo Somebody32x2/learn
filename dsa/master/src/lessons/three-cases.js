@@ -162,7 +162,7 @@ export default {
   quiz,
   render(root) {
     root.append(
-      p(`The recursion tree showed three outcomes: the leaves do most of the work, every level does the same work, or the root does most of the work. The master theorem turns that picture into a test you can run on ${m('f(n)')} alone. This is the statement from the textbook, exactly as you should be able to write it:`),
+      p(`The recursion tree showed three outcomes: the leaves do most of the work, every level does the same work, or the root does most of the work. The master theorem turns that picture into a test you can run on ${m('f(n)')} alone. This is the standard statement, exactly as you should be able to write it:`),
       theoremCard(),
       p(`In all three cases you compare the same two functions: ${m('f(n)')}, the work at the root, and ${m(W)}, the number of leaves. (${m('a')} children per node, ${m('log<sub>b</sub> n')} levels, so ${m('a<sup>log<sub>b</sub> n</sup> = n<sup>log<sub>b</sub> a</sup>')} leaves.) Call ${m(W)} the <b>watershed</b>. The cases differ only in how ${m('f(n)')} compares with it.`),
     );
@@ -186,7 +186,7 @@ export default {
     root.append(section('Case 2: what k means'));
     root.append(
       p(`Here ${m('f(n)')} has the same polynomial part as the watershed and possibly some extra logs: ${m(`f(n) is \u0398(${W} log<sup>k</sup> n)`)}. Then every level of the tree costs about the same, about ${m('f(n)')}, and there are about ${m('log<sub>b</sub> n')} levels. Multiplying by the number of levels adds one log: <b>log<sup>k</sup> n in, log<sup>k+1</sup> n out.</b>`),
-      p(`${m('k = 0')} is the plain tie, the one you see most: ${m('f(n) = \u0398(' + W + ')')} gives ${m(`T(n) = \u0398(${W} log n)`)}. Merge sort, ${m('T(n) = 2T(n/2) + n')}, is this case: Θ(n log n). With ${m('k = 1')}, ${m('T(n) = 2T(n/2) + n log n')} is ${m('\u0398(n log<sup>2</sup> n)')}. The textbook requires k to be a nonnegative integer; a negative k (dividing by logs) is not covered.`),
+      p(`${m('k = 0')} is the plain tie, the one you see most: ${m('f(n) is \u0398(' + W + ')')} gives ${m(`T(n) is \u0398(${W} log n)`)}. Merge sort, ${m('T(n) = 2T(n/2) + n')}, is this case: Θ(n log n). With ${m('k = 1')}, ${m('T(n) = 2T(n/2) + n log n')} is ${m('\u0398(n log<sup>2</sup> n)')}. The theorem requires k to be a nonnegative integer; a negative k (dividing by logs) is not covered.`),
     );
 
     root.append(section('Case 3: what regularity means'));

@@ -172,18 +172,18 @@ export class BinaryTree {
 
     let target = cur;
     if (target.left && target.right) {
-      let s = target.right;
-      while (s.left) s = s.left;
+      let r = target.left;
+      while (r.right) r = r.right;
       rec.frame(
-        `<b>${key}</b> has two children. Its inorder successor <b>${s.key}</b> (the smallest key in its right subtree) will take its place.`,
-        { roles: { [target.id]: 'remove', [s.id]: 'succ' } },
+        `<b>${key}</b> has two children. Its inorder predecessor <b>${r.key}</b> (the largest key in its left subtree: one step left, then right as far as possible) will take its place.`,
+        { roles: { [target.id]: 'remove', [r.id]: 'pred' } },
       );
-      target.key = s.key;
+      target.key = r.key;
       rec.frame(
-        `Copy <b>${s.key}</b> up into ${key}'s node. Now delete the old <b>${s.key}</b> node, which has at most one child.`,
-        { roles: { [target.id]: 'found', [s.id]: 'remove' } },
+        `Copy <b>${r.key}</b> up into ${key}'s node. Now delete the old <b>${r.key}</b> node: it has no right child, so at most one child moves up.`,
+        { roles: { [target.id]: 'found', [r.id]: 'remove' } },
       );
-      target = s;
+      target = r;
     } else {
       rec.frame(
         `Found <b>${key}</b>. ${

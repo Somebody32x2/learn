@@ -80,18 +80,18 @@ function compareGrid() {
   );
 }
 
-function textbookFigure() {
+function sampleFigure() {
   let style = 'rotations';
   let player;
   const host = h('div');
   const make = () => {
-    const t = avl([44, 17, 78, 32, 50, 88, 48, 62], { style });
-    const frames = t.insert(54);
+    const t = avl([36, 11, 70, 23, 45, 84, 41, 58], { style });
+    const frames = t.insert(49);
     return frames.slice(frames.indexOf(identifyFrame(frames)) - 1);
   };
   const fig = figure(
     {
-      title: 'On real keys: inserting 54',
+      title: 'On real keys: inserting 49',
       tools: [
         segmented(
           [
@@ -219,7 +219,7 @@ export default {
         </tbody>` })),
     );
     root.append(
-      callout('key', 'A double rotation is not a new operation', 'It is two single rotations, both lifting x: first above y, then above z. In the textbook\u2019s words, rotate(x) twice. A single rotation is rotate(y) once. Either way the result is exactly what restructure(x) builds in one step.'),
+      callout('key', 'A double rotation is not a new operation', 'It is two single rotations, both lifting x: first above y, then above z. Written as rotations, that is rotate(x) twice. A single rotation is rotate(y) once. Either way the result is exactly what restructure(x) builds in one step.'),
     );
 
     root.append(section('The algorithm'));
@@ -243,8 +243,8 @@ export default {
     );
 
     root.append(section('On real keys'));
-    root.append(p('Here is the same thing in a real AVL tree. Inserting 54 makes 78 unbalanced; 50 is its taller child and 62 is 50\u2019s taller child. 50 is a left child and 62 is a right child: left-right, so b = 62.'));
-    root.append(textbookFigure());
+    root.append(p('Here is the same thing in a real AVL tree. Inserting 49 makes 70 unbalanced; 45 is its taller child and 58 is 45\u2019s taller child. 45 is a left child and 58 is a right child: left-right, so b = 58.'));
+    root.append(sampleFigure());
 
     root.append(checkpoint(quiz));
   },

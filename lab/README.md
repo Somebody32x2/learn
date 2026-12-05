@@ -12,8 +12,8 @@ lab/
   index.html            loads css/lab.css and src/app.js
   css/lab.css           tool page layout, form fields, results, tables (tokens only)
   css/exercise.css      a tool embedded in another page, and the guided exercise around it
-  src/app.js            shell and routes: #/ (all tools), #/c/<course>, #/t/<tool>
-  src/tools/index.js    the registry: courses and tools (id, course, title, blurb, lede, tags, load)
+  src/app.js            shell and routes: #/ (every tool by class, on the hub's board), #/c/<course>, #/t/<tool>
+  src/tools/index.js    the registry: courses (with each class's chalk colour) and tools (id, course, title, blurb, lede, tags, load)
   src/tools/<id>.js     one tool: export function render(page, { tool }) → cleanup?
   src/ui.js             toolPage, Form (fields, presets, parameter sliders), Figure, results, numTex
   src/embed.js          mountTool: one tool inside another page (a lecture card)

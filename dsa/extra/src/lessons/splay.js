@@ -164,7 +164,7 @@ const quiz = [
   {
     type: 'mcq',
     id: 'splay.remove',
-    prompt: 'In Goodrich & Tamassia\u2019s splay tree, which node is splayed after removing a key?',
+    prompt: 'In the splay tree of this lesson, which node is splayed after removing a key?',
     choices: [
       'The node that held the removed key',
       'The root',
