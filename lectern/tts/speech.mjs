@@ -1,32 +1,25 @@
 /**
- * Narration text → speech (pure, dependency-free ESM; used by tts/gen.mjs and importable by the browser narrator).
+ * Narration text → what the voice is sent (pure, dependency-free ESM; used by tts/gen.mjs and the lecture tests).
  *
- * A lecture `say` writes math as `$tex${spoken words}`: captions show the TeX, the voice reads the words.
- * Pause tags `<short pause>` (300 ms), `<pause>` (600 ms), `<long pause>` (900 ms) insert silence.
+ * A lecture `say` writes math as `$tex${spoken words}` and code as `` `code`{spoken words} ``: captions show the
+ * TeX / code, the voice reads the words. Pause tags `<short pause>`, `<pause>`, `<long pause>` mark silences.
  *
  *   spoken(say, { warn, pauses }) → string   words only: `$tex${words}` → words, stray `$…$` dropped (warned),
- *                                            pronunciation fixes (LEX) applied, pause tags turned into sentence
- *                                            breaks (or kept as written with `pauses: 'keep'`)
- *   pieces(say, { warn, max }) → [{ text, pause }]   what Kokoro synthesizes: chunks ≤ 400 chars split at sentence
- *                                            boundaries, `pause` = ms of silence after the chunk
- *   chunk(text, max) → string[]              the sentence chunker
- *   LEX                                      [regex, replacement] pronunciation table (extend here; every clip whose
- *                                            text changes is re-recorded only if `say` changes or hash VERSION bumps)
- *   PAUSES                                   pause tag → ms
+ *                                            LEX applied. `pauses`: 'break' (default) turns pause tags into
+ *                                            sentence breaks (Gemini: it would read a tag aloud), 'fish' into Fish
+ *                                            Audio's `[break]` / `[long-break]`, 'drop' removes them
+ *   LEX                                      [regex, replacement] spoken forms of notation and abbreviations
  *
- * Note: clip names hash the raw `say` (core/hash.js clipKey), not the output here. After changing LEX, bump VERSION
- * in lectern/src/core/hash.js to re-record everything, or delete the affected mp3s.
+ * Note: clip names hash the raw `say` (core/hash.js clipKey), not the output here. After changing LEX, delete the
+ * affected mp3s (gen.mjs --redo <regex>) or bump VERSION in lectern/src/core/hash.js to re-record everything.
  */
-
-export const PAUSES = { 'short pause': 300, pause: 600, 'long pause': 900 };
-const MAX_CHUNK = 400; // Kokoro truncates long inputs (~510 phonemes); stay well below
 
 const SUP = { 'ⁿ': 'n', '²': 'two', '³': 'three', '¹': 'one', '⁴': 'four', 'ᵐ': 'm', 'ᵏ': 'k' };
 const WORD = { 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', n: 'n', m: 'm', k: 'k', p: 'p' };
 
-/** Pronunciation fixes for math vocabulary Kokoro misreads. Order matters (earlier rules run first). */
+/** Spoken forms of notation, acronyms and abbreviations. Order matters (earlier rules run first). */
 export const LEX = [
-  // Latin abbreviations (before sentence splitting sees their dots).
+  // Latin abbreviations.
   [/\be\.g\.(?=\s|,|$)/gi, 'for example'],
   [/\bi\.e\.(?=\s|,|$)/gi, 'that is'],
   [/\bvs\.(?=\s|$)/gi, 'versus'],
@@ -62,22 +55,13 @@ export const LEX = [
   [/\barc(sin|cos|tan)\b/g, (_, f) => `arc ${{ sin: 'sine', cos: 'cosine', tan: 'tan' }[f]}`],
   [/\bsin\b/g, 'sine'],
   [/\bcos\b/g, 'cosine'],
-  [/\bxi\b/gi, 'zye'],
-  [/\b([uvxyz])([uvxyz])([uvxyz])?(?![\w'’])/g, (_, a, b, c) => [a, b, c].filter(Boolean).join(' ')], // yz-plane: "iz-plane"
-  // Names and words espeak stresses or sounds wrongly that a respelling fixes (the rest: PHONEME_FIXES in kokoro_say.py).
-  [/\bHasse\b/g, 'Hahssa'],
-  [/\bGoldbach\b/g, 'Goldbahk'],
-  [/\bSchr(?:ö|oe)der\b/g, 'Shrayder'],
-  [/\bZermelo\b/g, 'Zermello'],
-  [/\bFraenkel\b/g, 'Frenkel'],
-  [/\bPeano\b/g, 'Peeahno'],
-  [/\bM(?:ö|oe)bius\b/g, 'Mobius'],
-  [/\bhelices\b/gi, 'helisees'],
-  // Systems vocabulary (os/): acronyms espeak reads as one word, and kernel names it splits wrongly.
-  [/\bAArch64\b/g, 'Eh arch sixty four'],
+  [/\bxi\b/gi, 'zye'], // read as the Roman numeral eleven otherwise
+  [/\b([uvxyz])([uvxyz])([uvxyz])?(?![\w'’])/g, (_, a, b, c) => [a, b, c].filter(Boolean).join(' ')], // yz-plane
+  // Systems vocabulary (os/): acronyms read letter by letter, kernel names read as their parts.
+  [/\bAArch64\b/g, 'A arch sixty four'],
   [/\bEEVDF\b/g, 'E E V D F'],
-  [/\bASIDs\b/g, 'Eh S I Dees'],
-  [/\bASID\b/g, 'Eh S I D'],
+  [/\bASIDs\b/g, 'A S I Dees'],
+  [/\bASID\b/g, 'A S I D'],
   [/\blibc\b/g, 'lib C'],
   [/\bsysfs\b/g, 'sys F S'],
   [/\bsoftirq(s?)\b/g, 'soft I R Q$1'],
@@ -100,26 +84,20 @@ export const LEX = [
   [/\s*⇔\s*/g, ' if and only if '],
   [/\s*∈\s*/g, ' in '],
   [/−(?=\d)/g, 'minus '],
-  // The letter A (a matrix, a set) and the variable a: espeak reads them as the article "uh"; "Eh" says the letter.
-  // A capital A inside a sentence is the letter; at a sentence start, and a lowercase a anywhere, only when what
-  // follows can't come after the article (an operator, a verb like "is", another letter, punctuation).
-  [/(?<![.!?:;"“(—]\s*)(?<!^\s*)(?<![\w'’-])A(?![\w'’-])/g, 'Eh'],
-  [/(?<![\w'’-])A(?=(?: (?:is|isn't|equals|times|transpose|inverse|minus(?! sign)|plus(?! sign)|to the|turns|sends|maps|stretches|has|and|or|union|intersect|(?:dot|cross) [A-Za-z]|x|[A-Z]))(?![\w'’-])|\s*[,;:.!?)]|\s*$)/g, 'Eh'],
-  [/(?<![\w'’-])a(?=(?: (?:is|isn't|be|equals|times|minus(?! sign)|plus(?! sign)|over|divides|squared|cubed|to the|and|or|has|mod|sub|in|between|(?:dot|cross) [a-zA-Z]|[b-z](?= (?:equals|plus|minus|times|over|squared|cubed|is|and|or|congruent|divides|tends|to|[a-z]|one|two|three|four)\b|\s*[,;:.!?)]|\s*$)))(?![\w'’-])|\s*[,;:.!?)]|\s*$)/g, 'eh'],
-  [/(?<=(?<![\w'’-])[a-zA-Z] of |\b(?:vectors?|constants?|scalars?) )a(?![\w'’-])/g, 'eh'],
 ];
 
 const TAG = /<\s*(short pause|long pause|pause)\s*>/gi;
+const FISH_PAUSE = { 'short pause': '[break]', pause: '[break]', 'long pause': '[long-break]' };
 
 /** `$tex${words}` and `\`code\`{words}` → words; leftover `$…$` and bare `\`…\`` handled. */
 function mathToWords(say, warn) {
   let t = say.replace(/\$((?:[^$\\]|\\.)+)\$\{([^}]*)\}/g, (_, _tex, words) => words);
-  t = t.replace(/`([^`]+)`\{([^}]*)\}/g, (_, _code, words) => words);  // `code`{spoken} → spoken
+  t = t.replace(/`([^`]+)`\{([^}]*)\}/g, (_, _code, words) => words); // `code`{spoken} → spoken
   t = t.replace(/\$((?:[^$\\]|\\.)+)\$/g, (m) => {
     warn?.(`speech: dropped unspoken math ${m} in "${say.slice(0, 80)}"`);
     return '';
   });
-  t = t.replace(/`([^`]+)`/g, (_, code) => code);  // bare `code` → code text
+  t = t.replace(/`([^`]+)`/g, (_, code) => code); // bare `code` → code text
   return t;
 }
 
@@ -136,60 +114,19 @@ const tidy = (t) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/**
- * Words the voice should read. `pauses`: 'break' (default) turns pause tags into sentence breaks, 'keep' leaves
- * them in place (pieces() uses that), 'drop' removes them.
- */
+/** Words the voice should read (see the header for `pauses`). */
 export function spoken(say, { warn = console.warn, pauses = 'break' } = {}) {
-  let t = mathToWords(String(say ?? ''), warn);
-  if (pauses !== 'keep') {
-    t = t.replace(TAG, (_, __, off, whole) => {
-      if (pauses === 'drop') return ' ';
-      const before = whole.slice(0, off).trimEnd();
-      return !before || /[.!?;:,]$/.test(before) ? ' ' : '. ';
-    });
+  const t = mathToWords(String(say ?? ''), warn);
+  // LEX runs on the text between pause tags, so no rule can touch a tag.
+  const parts = t.split(TAG);
+  let out = '';
+  for (let i = 0; i < parts.length; i += 2) {
+    out += applyLex(parts[i]);
+    const tag = parts[i + 1]?.toLowerCase().replace(/\s+/g, ' ');
+    if (!tag) continue;
+    if (pauses === 'fish') out += ` ${FISH_PAUSE[tag]} `;
+    else if (pauses === 'break' && out.trim() && !/[.!?;:,]\s*$/.test(out)) out = `${out.trimEnd()}. `;
+    else out += ' ';
   }
-  // Keep tags out of LEX/tidy: odd parts of the split are tags, normalized to `<name>`.
-  const parts = t.split(/(<\s*(?:short pause|long pause|pause)\s*>)/i);
-  return tidy(parts.map((p, i) => (i % 2 ? ` <${p.slice(1, -1).trim().toLowerCase().replace(/\s+/g, ' ')}> ` : applyLex(p))).join(''));
-}
-
-/** Split on sentence boundaries into chunks of at most `max` characters (a single long sentence splits on commas/spaces). */
-export function chunk(text, max = MAX_CHUNK) {
-  if (!text.trim()) return [];
-  const sentences = text.match(/[^.!?;:]+(?:[.!?;:]+|$)\s*/g) ?? [text];
-  const out = [];
-  let cur = '';
-  const push = (s) => {
-    if (cur && (cur + s).length > max) {
-      out.push(cur.trim());
-      cur = '';
-    }
-    cur += s;
-  };
-  for (const s of sentences) {
-    if (s.length <= max) push(s);
-    else for (const w of s.split(/(?<=,)\s+|\s+/)) push(`${w} `);
-  }
-  if (cur.trim()) out.push(cur.trim());
-  return out;
-}
-
-/** Narration → pieces to synthesize, each with the silence (ms) that follows it. */
-export function pieces(say, { warn = console.warn, max = MAX_CHUNK } = {}) {
-  const text = spoken(say, { warn, pauses: 'keep' });
-  const out = [];
-  const re = new RegExp(TAG.source, 'gi');
-  let last = 0;
-  const add = (seg, pause) => {
-    const parts = chunk(seg, max);
-    parts.forEach((t, i) => out.push({ text: t, pause: i === parts.length - 1 ? pause : 0 }));
-    if (!parts.length && pause && out.length) out.at(-1).pause += pause;
-  };
-  for (let m; (m = re.exec(text)); ) {
-    add(text.slice(last, m.index), PAUSES[m[1].toLowerCase()] ?? 0);
-    last = re.lastIndex;
-  }
-  add(text.slice(last), 0);
-  return out.filter((p) => p.text || p.pause);
+  return tidy(out);
 }

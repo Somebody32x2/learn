@@ -8,7 +8,7 @@ export default {
   slug: 'matrix',
   title: 'Matrix Algebra',
   course: 'MATH 3300 · WashU',
-  voice: 'am_michael',
+  color: '#ecd27e', // chalk color on the hub and the course menus (CONTRACT.md)
   blurb:
     'Linear algebra the way it looks: every row operation, linear map and eigenvector drawn and animated while a professor talks you through it, following Lay chapter by chapter. Each lecture builds the picture first, states the definitions and theorems exactly, works a full example step by step, and stops for you to try it yourself.',
   units: [
@@ -132,6 +132,17 @@ export default {
         { id: 'svd', title: 'The singular value decomposition', section: 'Lay 7.4', minutes: 17,
           summary: 'Every matrix maps a circle to an ellipse: singular values and A = UΣVᵀ.',
           load: () => import('./lectures/svd.js') },
+      ],
+    },
+    {
+      title: 'Block matrices & Jordan form',
+      lectures: [
+        { id: 'block-matrices', title: 'Block matrices', section: 'Lay 2.4', minutes: 14,
+          summary: 'Partitioned matrices multiplied block by block, block-diagonal and block-triangular matrices.',
+          load: () => import('./lectures/block-matrices.js') },
+        { id: 'jordan', title: 'Jordan canonical form', section: 'Beyond Lay 5.4', minutes: 18,
+          summary: 'Jordan blocks, generalized eigenvectors and chains, and A = PJP⁻¹ for every square matrix.',
+          load: () => import('./lectures/jordan.js') },
       ],
     },
   ],

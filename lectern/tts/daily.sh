@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Daily narration run, from cron on the Pi after the Gemini free tier resets (03:00 US Eastern):
+# records what is ready (missing Fish clips, then up to $GEMINI_REQUESTS Gemini requests), commits the courses'
+# audio/ here, copies the public courses' audio/ to the hub repo, runs its tests, and commits and pushes both.
+#
+#   lectern/tts/daily.sh          LECTERN (this repo) and LEARN_HUB (the public hub repo) default to ~/Coding/…
+#
+# Only audio/ folders are published; code and lectures still go out with a full publish (README.md, "Publishing").
+set -euo pipefail
+LECTERN=${LECTERN:-$HOME/Coding/learn-lectern}
+HUB=${LEARN_HUB:-$HOME/Coding/learn}
+GEMINI=${GEMINI_REQUESTS:-9}
+day=$(date +%F)
+status=0
+
+cd "$LECTERN"
+git pull --ff-only --quiet
+node lectern/tts/gen.mjs --gemini "$GEMINI" || status=$? # keep and publish what was made even if a request failed
+
+# "+slug" public, "-slug" private, from voices.mjs
+mapfile -t courses < <(node --input-type=module -e "const { COURSES } = await import('./lectern/tts/voices.mjs'); for (const [s, c] of Object.entries(COURSES)) console.log((c.private ? '-' : '+') + s)")
+mine=()
+public=()
+for c in "${courses[@]}"; do
+  s=${c:1}
+  [ -d "$s/audio" ] || continue
+  mine+=("$s/audio")
+  [ "${c:0:1}" = + ] && public+=("$s")
+done
+git add -A -- "${mine[@]}"
+if git diff --cached --quiet; then
+  echo "$day: nothing new"
+  exit "$status"
+fi
+git commit --quiet -m "Narration: daily recording ($day)"
+git push --quiet
+
+cd "$HUB"
+git pull --ff-only --quiet
+for s in "${public[@]}"; do rsync -a --delete "$LECTERN/$s/audio/" "$HUB/$s/audio/"; done
+npm test --silent
+git add -A -- "${public[@]/%//audio}"
+if ! git diff --cached --quiet; then
+  git commit --quiet -m "Narration: daily recording ($day)"
+  git push --quiet
+fi
+echo "$day: published"
+exit "$status"

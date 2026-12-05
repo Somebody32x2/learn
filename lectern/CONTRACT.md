@@ -47,14 +47,14 @@ lectern/
   src/interlude/         index.js (renderInterlude), try.js, blanks.js, workout.js, explain.js, lab.js, common.js,
                          samples.js
   src/player/            player.js (LecturePlayer), narrator.js, controls.js
-  src/pages/             home.js, bank.js, kit.js, audit.js
+  src/pages/             home.js, bank.js (the course menus), menu.js (their shared pieces), kit.js, audit.js
   src/progress/store.js  Store
   src/tutor/             detect.js (getBridge()), thread.js (inline tutor conversations), voice.js (mic, read aloud),
                          attach.js (images for the tutor), links.js (slide links in replies)
   src/app.js             boot(course): shell and router
   src/scene-player.js    Player for the tutor's show_scene
   tests/*.test.js        node:test (pure modules and structural checks of every lecture)
-  tts/                   Kokoro narration generator: gen.mjs, speech.mjs, kokoro_say.py (not deployed)
+  tts/                   narration generator (Fish Audio, Gemini): gen.mjs, voices.mjs, speech.mjs, cues.mjs, align.py, daily.sh (not deployed)
 lectern-tutor/           PRIVATE (served only by the tutor): bridge.js, prompts.js, voice.js, images.js
 matrix/, foundations/, calc3/   subjects: index.html, course.js, lectures/*.js, audio/, PLAN.md
 dev/serve.mjs            dev server (private repo only): public :5173, tutor emulation :5174
@@ -121,23 +121,28 @@ voice:   "The kernel calls sys write to handle the request."
 export default {
   slug: 'matrix',                 // folder and storage namespace
   title: 'Matrix Algebra',
-  course: 'MATH 3300 · WashU',
-  voice: 'am_michael',            // Kokoro voice of every clip (foundations: 'af_heart')
-  blurb: '…',
-  units: [{ title, lectures: [...] }],
-  sources: [...],                  // optional: rendered at the bottom of the home page
+  course: 'MATH 3300 · WashU',     // code first: the menus show the part before ' · '
+  color: '#ecd27e',                // the class's chalk color (see below)
+  blurb: '…',                     // the course menu shows its first sentence
+  units: [{ title, supplementary?, note?, lectures: [{ id, title, section, minutes, summary, load: () => import('./lectures/<id>.js') }] }],
+  sources: [...],                 // optional: listed under "Sources" at the bottom of the course home
 };
 ```
 
-**Unit fields:** `{ title, lectures: [{ id, title, section, minutes, summary, load }] }`. Optional:
-`supplementary: true` marks the unit as supplementary (home page shows "Supplementary" instead of "Unit N",
-dashed border, amber label); `note: 'markdown string'` adds a note below the unit heading. These are for
-material that accompanies but is not part of the main syllabus.
+`color` is the class's chalk on the hub's graphite board (`#1e1f20`): its mark, links, progress and accents on
+the hub row and on the course menus (`#/`, `#/bank`). The same value as the class's `color` in the hub's
+`subjects.js` (Systems Software: `#c6da7f`, also used by `systems-lectures`). A new class picks a new pigment that
+reads at AA contrast on the board and is not violet. Lecture pages ignore it.
 
-**Sources:** `course.sources` is an optional array rendered as a "Sources" section at the bottom of the home
-page, before the footer. Each entry is either a plain string (rendered as a paragraph with inline math) or an
-object `{ title, url?, detail? }` (rendered as a linked title + detail text). Use it to cite textbooks,
-syllabi, and attribution. Courses without `sources` show nothing.
+**Units:** optional `supplementary: true` marks material that accompanies the course but is not on its syllabus
+(put those units last). The course home sets them apart under a "Supplementary" divider and numbers them S1, S2, …
+in the contents and the unit index; their lectures keep counting on from the main ones, and the header counts them
+separately ("24 lectures · 8 supplementary"). Optional `note` (markdown) is shown under any unit's heading, e.g. what
+a supplementary unit is for.
+
+**Sources:** optional `course.sources` is listed as "Sources" at the bottom of the course home. Each entry is a
+string (inline math allowed) or `{ title, url?, detail? }` (title linked when `url` is given, opening in a new tab;
+`detail` underneath). Use it for textbooks, the course syllabus and attribution. Courses without it show nothing.
 
 ## A lecture (`<subject>/lectures/<id>.js`, default export)
 
@@ -340,7 +345,7 @@ tab; anything else shows as plain text.
 ## Player and routes
 
 `boot(course)` (src/app.js) routes on the hash:
-`#/` home · `#/l/<lecture>` (resumes) · `#/l/<lecture>/<beat>` (also `/end`) · `#/l/<lecture>/<beat>/<step>`
+`#/` home (`#/u/<n>`: scrolled to unit n) · `#/l/<lecture>` (resumes) · `#/l/<lecture>/<beat>` (also `/end`) · `#/l/<lecture>/<beat>/<step>`
 (step from 1: that step shown, paused; the tutor's slide links) · `#/bank` · `#/kit` (every viz demo and interlude
 sample, in-memory store) · `#/audit[/<lecture>]` (dev layout audit, not linked; report in `window.__audit`).
 
@@ -350,10 +355,11 @@ sample, in-memory store) · `#/audit[/<lecture>]` (dev layout audit, not linked;
 - Window events: dispatches `narration` `{ detail: { playing, gated } }`; pauses on `learn:pause-narration`.
 - Saves `pos:` on every step; restores paused.
 
-**Narration:** `audio/index.json` `{ voice, clips: { <clipKey>: seconds } }`, clip `audio/<clipKey(voice, say)>.mp3`.
-A course with clips plays them, and uses timed captions for a step whose clip is missing (never a second voice).
-Only a course without any clips uses the browser's speechSynthesis (falling back to timed captions). Sound off is
-always timed captions.
+**Narration:** `audio/index.json` `{ lectures: { <lecture id>: voice }, clips: { <clipKey>: seconds } }`, clip
+`audio/<clipKey(voice, say)>.mp3` in the lecture's voice (lectern/tts/voices.mjs picks it; a re-recorded lecture gets
+a new voice, so new clip names). A lecture with a voice plays its clips, and uses timed captions for a step whose
+clip is missing (never a second voice). Only a lecture without a voice uses the browser's speechSynthesis (falling
+back to timed captions). Sound off is always timed captions.
 
 ## Scene player (src/scene-player.js)
 

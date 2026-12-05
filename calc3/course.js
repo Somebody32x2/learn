@@ -8,7 +8,7 @@ export default {
   slug: 'calc3',
   title: 'Calculus III',
   course: 'MATH 2130 · WashU',
-  voice: 'af_bella',
+  color: '#f5b882', // chalk color on the hub and the course menus (CONTRACT.md)
   blurb:
     'Multivariable calculus the way it looks: surfaces, solids, curves and vector fields built and turned in 3D while a professor talks you through them, following the workbook section by section. Each lecture draws the picture first, states the definitions and theorems exactly, works full examples step by step, and stops for you to try one yourself.',
   units: [

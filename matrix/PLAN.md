@@ -1691,3 +1691,155 @@ are automatically orthogonal; $P^{-1} = P^T$ for any P.
 13. `scene` **summary-svd** — *Summary, and the whole course.* Stage: rotate–stretch–rotate replay, then a slow pull-back showing thumbnails of earlier lecture pictures (row reduction, grid map, eigenlines,
    projection, ellipse). Steps: (1) Every matrix: rotate, stretch, rotate. (2) Singular values are the stretches; they reveal rank and the four subspaces. (3) That's the course: the same few pictures,
    seen more and more clearly.
+
+---
+
+# Unit 8 · Block matrices & Jordan form
+
+Diagonalization fails for matrices like the shear; this unit finishes the eigenvalue story. Block ("partitioned",
+Lay 2.4) matrices come first because a Jordan form is a block-diagonal matrix of Jordan blocks (some books call them
+Jordan *boxes*). Narration may say "block, or box" once when the idea is introduced; after that, "block".
+
+## 30. `block-matrices` — Block matrices (Lay 2.4 · 14 min)
+
+**Goals**
+- Partition a matrix into blocks; add and multiply partitioned matrices block by block when the partitions conform
+  (column split of A = row split of B), keeping the order of every block product.
+- Use the column–row expansion $AB = \operatorname{col}_1(A)\operatorname{row}_1(B) + \dots + \operatorname{col}_n(A)\operatorname{row}_n(B)$ (Lay Theorem 10).
+- Work with block-diagonal and block upper-triangular matrices: inverses, determinants
+  ($\det = \det A_{11}\det A_{22}$), eigenvalues (those of the diagonal blocks together), powers block by block.
+
+**Misconceptions:** blocks commute like numbers ($A_{12}B_{21} = B_{21}A_{12}$); any two partitions can be multiplied;
+$\det\begin{bmatrix}A&B\\C&D\end{bmatrix} = \det A\det D - \det B\det C$; the inverse of a block triangular matrix inverts each block in place.
+
+**Data** (recompute with `linalg.js`; build 4×4 matrices from 2×2 blocks with a small `blocks(a, b, c, d)` helper):
+$A_{11} = \begin{bmatrix}1&2\\0&1\end{bmatrix}, A_{12} = \begin{bmatrix}1&0\\2&1\end{bmatrix}, A_{21} = \begin{bmatrix}0&1\\1&0\end{bmatrix}, A_{22} = \begin{bmatrix}3&0\\0&1\end{bmatrix}$;
+$B_{11} = \begin{bmatrix}1&0\\1&1\end{bmatrix}, B_{12} = \begin{bmatrix}2&1\\0&1\end{bmatrix}, B_{21} = \begin{bmatrix}0&1\\1&0\end{bmatrix}, B_{22} = \begin{bmatrix}1&0\\0&2\end{bmatrix}$.
+$AB = \begin{bmatrix}3&3&3&3\\2&3&2&3\\1&4&3&1\\2&0&2&3\end{bmatrix}$; top-left block $A_{11}B_{11} + A_{12}B_{21} = \begin{bmatrix}3&2\\1&1\end{bmatrix} + \begin{bmatrix}0&1\\1&2\end{bmatrix} = \begin{bmatrix}3&3\\2&3\end{bmatrix}$.
+
+**Stage note.** Partition lines are dashed `s.line`s placed from `m.cellBox` midpoints (between columns 1|2 and
+rows 1|2 of a 4×4); block tints with `highlightCell` per cell or a soft `s.rect` behind the block. Block names
+$A_{11}$ … as small TeX labels outside the brackets, never inside them.
+
+**Beats**
+1. `scene` **partition** — *Cutting a matrix into blocks.* Stage: the 4×4 A at `size: 40`; a vertical then a horizontal dashed line split it 2+2; the four blocks tint blue, red, teal, orange
+   one by one; then a second picture morphs it to $A = \begin{bmatrix}A_{11}&A_{12}\\A_{21}&A_{22}\end{bmatrix}$. Steps: (1) Draw lines all the way across between rows and between columns: each piece is a
+   block, or box, a matrix of its own. (2) Written with blocks, A looks like a 2×2 matrix whose entries are matrices. (3) Lines must run the full width and height; any such cut is allowed, and the
+   right one depends on the structure you want to see.
+2. `scene` **block-multiply** — *Multiply blocks like entries.* Stage: $\begin{bmatrix}A_{11}&A_{12}\\A_{21}&A_{22}\end{bmatrix}\begin{bmatrix}B_{11}&B_{12}\\B_{21}&B_{22}\end{bmatrix} = \begin{bmatrix}A_{11}B_{11}+A_{12}B_{21} & A_{11}B_{12}+A_{12}B_{22}\\ A_{21}B_{11}+A_{22}B_{21} & A_{21}B_{12}+A_{22}B_{22}\end{bmatrix}$ (block row 1 and block column 1
+   highlighted as the top-left is formed); then the numbers: the 4×4 product with its top-left 2×2 boxed green, and the two block products adding to it. Steps: (1) Row of blocks times column of
+   blocks, exactly the row–column rule. (2) Keep the order: $A_{12}B_{21}$, A's block on the left; matrices don't commute. (3) Check the top-left block with numbers: $\begin{bmatrix}3&2\\1&1\end{bmatrix} + \begin{bmatrix}0&1\\1&2\end{bmatrix}$ is exactly the corner of AB.
+3. `try` **try-conform** — "A is $3\times 5$, partitioned with its columns split 2 + 3. B is $5\times 4$. For $AB$ to be computed block by block, how must B's rows be split?" answer `{type:'choice', value:'b'}`. Choices:
+   (a) "3 + 1, like B's columns" (why: "B's column split is free; it's the row split that must match A."); (b) ✓ "2 + 3, matching A's column split"; (c) "any split works" (why: "$A_{11}B_{11}$ needs
+   A₁₁'s column count to equal B₁₁'s row count."); (d) "3 + 2" (why: "Reversed: $A_{11}$ has 2 columns, so $B_{11}$ needs 2 rows.").
+4. `scene` **column-row** — *Columns times rows (Theorem 10).* Stage: $A = \begin{bmatrix}1&3\\2&1\end{bmatrix}$, $B = \begin{bmatrix}2&0\\1&4\end{bmatrix}$ split into columns and rows (blue and red); two rank-one outer products
+   $\begin{bmatrix}1\\2\end{bmatrix}\begin{bmatrix}2&0\end{bmatrix} = \begin{bmatrix}2&0\\4&0\end{bmatrix}$ and $\begin{bmatrix}3\\1\end{bmatrix}\begin{bmatrix}1&4\end{bmatrix} = \begin{bmatrix}3&12\\1&4\end{bmatrix}$ appear and add to $AB = \begin{bmatrix}5&12\\5&4\end{bmatrix}$ (green). Steps: (1) Split A into columns and B into rows: the partitions
+   conform. (2) Each column times row is a full matrix. (3) Their sum is AB; this view comes back in the SVD and spectral decomposition.
+5. `scene` **block-diagonal** — *Block-diagonal matrices.* Stage: $M = \begin{bmatrix}A_1&0\\0&A_2\end{bmatrix}$ with $A_1 = \begin{bmatrix}2&1\\0&2\end{bmatrix}$, $A_2 = \begin{bmatrix}3\end{bmatrix}$ as a 3×3 (zero blocks muted); a vector $(x_1, x_2, x_3)$ with
+   $x_1, x_2$ (blue) going through $A_1$ and $x_3$ (red) through $A_2$; then $M^k = \begin{bmatrix}A_1^k&0\\0&A_2^k\end{bmatrix}$ and $M^{-1} = \begin{bmatrix}A_1^{-1}&0\\0&A_2^{-1}\end{bmatrix}$. Steps: (1) Zero blocks off the diagonal: the two groups of coordinates never mix.
+   (2) So products, powers and inverses go block by block. (3) Keep $A_1$ in mind: its powers $\begin{bmatrix}2^k&k2^{k-1}\\0&2^k\end{bmatrix}$ are the subject of the next lecture.
+6. `blanks` **fill-block-inverse** — "$M = \begin{bmatrix}2&1&0\\1&1&0\\0&0&4\end{bmatrix}$. Fill in $M^{-1}$." One matrix blank, 3×3, every cell typed; answer $\begin{bmatrix}1&-1&0\\-1&2&0\\0&0&\tfrac14\end{bmatrix}$ (compute with `inverse`).
+   Hint: invert the 2×2 block and the 1×1 block separately. Solution: $\begin{bmatrix}2&1\\1&1\end{bmatrix}^{-1} = \begin{bmatrix}1&-1\\-1&2\end{bmatrix}$ (det 1), $[4]^{-1} = [\tfrac14]$, zeros stay zero.
+7. `scene` **block-triangular** — *Block triangular: determinants and eigenvalues.* Stage: $T = \begin{bmatrix}A_{11}&A_{12}\\0&A_{22}\end{bmatrix}$ with $A_{11} = \begin{bmatrix}2&1\\1&2\end{bmatrix}$, $A_{12} = \begin{bmatrix}1&5\\7&-2\end{bmatrix}$,
+   $A_{22} = \begin{bmatrix}4&2\\1&3\end{bmatrix}$; tex $\det T = \det A_{11}\cdot\det A_{22} = 3\cdot 10 = 30$ (A₁₂ struck through as irrelevant); $\det(T - \lambda I) = \det(A_{11} - \lambda I)\det(A_{22} - \lambda I)$, eigenvalues
+   3, 1 (from A₁₁) and 5, 2 (from A₂₂) in purple. Steps: (1) A zero block below the diagonal makes T block upper triangular. (2) Its determinant is the product of the diagonal blocks'
+   determinants; the corner block $A_{12}$ never matters. (3) Apply that to $T - \lambda I$: the eigenvalues of T are those of $A_{11}$ together with those of $A_{22}$.
+8. `scene` **block-inverse** — *Inverting a block triangular matrix (Lay Example 5).* Stage: $\begin{bmatrix}A_{11}&A_{12}\\0&A_{22}\end{bmatrix}\begin{bmatrix}X&Y\\Z&W\end{bmatrix} = \begin{bmatrix}I&0\\0&I\end{bmatrix}$; the four block equations
+   appear one by one ($A_{22}Z = 0$, $A_{22}W = I$, $A_{11}X + A_{12}Z = I$, $A_{11}Y + A_{12}W = 0$) and are solved in that order to
+   $\begin{bmatrix}A_{11}^{-1} & -A_{11}^{-1}A_{12}A_{22}^{-1}\\ 0 & A_{22}^{-1}\end{bmatrix}$. Steps: (1) Name the unknown blocks and multiply. (2) Bottom row first: $Z = 0$, $W = A_{22}^{-1}$. (3) Then the top row:
+   $X = A_{11}^{-1}$, $Y = -A_{11}^{-1}A_{12}A_{22}^{-1}$. (4) Solving with blocks is solving a 2×2 system whose entries don't commute.
+9. `try` **try-det-block** — "Find $\det\begin{bmatrix}3&1&0&0\\2&4&0&0\\9&-4&1&2\\6&8&3&1\end{bmatrix}$." answer `{type:'number', value: -50}` (compute with `det`). Hint: the top-right block is zero, so it is block
+   lower triangular. Solution: $\det\begin{bmatrix}3&1\\2&4\end{bmatrix} = 10$, $\det\begin{bmatrix}1&2\\3&1\end{bmatrix} = -5$, product $-50$; the lower-left block doesn't enter.
+10. `scene` **mistake-det** — *The trap: blocks are not numbers.* Stage: $M = \begin{bmatrix}A&B\\C&D\end{bmatrix} = \begin{bmatrix}1&2&1&0\\0&1&0&1\\0&1&2&0\\1&0&1&1\end{bmatrix}$ ($A = \begin{bmatrix}1&2\\0&1\end{bmatrix}$, $B = I$,
+    $C = \begin{bmatrix}0&1\\1&0\end{bmatrix}$, $D = \begin{bmatrix}2&0\\1&1\end{bmatrix}$); the tempting $\det A\det D - \det B\det C = 2 - (-1) = 3$ (yellow, struck) vs the true $\det M = 6$ (green). Steps: (1) It's
+    tempting to use the 2×2 determinant formula on blocks. (2) It gives 3; the real determinant is 6. (3) The safe rule: with a zero block below or above the diagonal, multiply the
+    diagonal blocks' determinants; otherwise compute.
+11. `workout` **wo-block-product** **(generate)** — "$A = \begin{bmatrix}A_{11}&A_{12}\\0&A_{22}\end{bmatrix}$ and $B = \begin{bmatrix}B_{11}&0\\B_{21}&B_{22}\end{bmatrix}$ with $A_{11} = \begin{bmatrix}1&2\\0&1\end{bmatrix}$, $A_{12} = \begin{bmatrix}1&0\\2&1\end{bmatrix}$,
+    $B_{11} = \begin{bmatrix}1&0\\1&1\end{bmatrix}$, $B_{21} = \begin{bmatrix}0&1\\1&0\end{bmatrix}$ (2×2 blocks; the others don't matter here). Find the top-left block of AB." answer `{type:'matrix'}` $A_{11}B_{11} + A_{12}B_{21} = \begin{bmatrix}3&3\\2&3\end{bmatrix}$.
+    Hints: (1) Block row 1 of A times block column 1 of B. (2) $A_{11}B_{11} + A_{12}B_{21}$, in that order. Solution: both products and the sum, each as a matrix. `generate`: random 2×2 integer blocks with
+    entries in −3..3 (no zero block), answer entries ≤ 20 in absolute value; one `item(data)` builds prompt, answer, hints and solution for both the fixed and generated problems.
+12. `explain` **cp-blocks** — "Why can you compute the powers of a block-diagonal matrix $\begin{bmatrix}A_1&0\\0&A_2\end{bmatrix}$ one block at a time?" Points: block multiplication applies because the
+    partitions conform (same square split on both sides); each off-diagonal block of the product is a sum of terms that contain a zero block, so it is 0; the diagonal blocks are $A_1A_1$ and $A_2A_2$; by
+    induction $M^k = \operatorname{diag}(A_1^k, A_2^k)$; the coordinates of the two groups never interact.
+13. `scene` **summary-blocks** — *Summary.* Stage: the partitioned A, the block-diagonal M and the block-triangular T as three thumbnails (x = 170 / 480 / 790) with one-line captions. Steps: (1) Blocks
+    multiply like entries when the partitions conform, in order. (2) Block diagonal: everything block by block. (3) Block triangular: determinants and eigenvalues from the diagonal blocks.
+    Next: every square matrix is similar to a block-diagonal matrix of very simple blocks.
+
+---
+
+## 31. `jordan` — Jordan canonical form (beyond Lay 5.4 · 18 min)
+
+**Goals**
+- Recognize a Jordan block $J_k(\lambda) = \lambda I + N$ (λ on the diagonal, 1s just above it, N the nilpotent shift) and see why it has only one independent eigenvector.
+- Use generalized eigenvectors ($(A - \lambda I)^k\mathbf v = \mathbf 0$) and Jordan chains $\mathbf v_1 = (A - \lambda I)\mathbf v_2$, … to build P with $A = PJP^{-1}$.
+- State the Jordan canonical form theorem (every square matrix whose characteristic polynomial splits, so every complex matrix, is similar to a block-diagonal matrix of Jordan blocks,
+  unique up to the order of the blocks) and read J off from ranks: number of blocks for λ = $\dim\operatorname{Nul}(A - \lambda I)$; total size = algebraic multiplicity;
+  $\dim\operatorname{Nul}(A-\lambda I)^k - \dim\operatorname{Nul}(A-\lambda I)^{k-1}$ = number of blocks of size ≥ k.
+- Compute powers $J_k(\lambda)^m$ with the binomial theorem and see the $m\lambda^{m-1}$ (and $te^{\lambda t}$) terms.
+
+**Misconceptions:** "not diagonalizable" means nothing nice can be said; the algebraic multiplicity alone determines the blocks; the chain goes into P in the wrong order (1s land below the
+diagonal); any vector in $\operatorname{Nul}(A - \lambda I)^2$ can start a chain (it must not already be an eigenvector); $(\lambda I + N)^m = \lambda^m I + N^m$.
+
+**Data** (recompute with `linalg.js`): worked example $A = \begin{bmatrix}1&1&1\\0&2&0\\0&1&2\end{bmatrix}$. Expand along row 2: $\det(A - \lambda I) = (2-\lambda)^2(1-\lambda)$, so λ = 2 (algebraic multiplicity 2), λ = 1.
+$A - 2I = \begin{bmatrix}-1&1&1\\0&0&0\\0&1&0\end{bmatrix}$ has rank 2: one eigenvector $\mathbf v_1 = (1,0,1)$, so one 2×2 block. $(A-2I)^2$ has null space $\operatorname{Span}\{(0,1,0), (1,0,1)\}$; $\mathbf v_2 = (0,1,0)$
+is not an eigenvector and $(A - 2I)\mathbf v_2 = (1,0,1) = \mathbf v_1$. λ = 1: $\mathbf v_3 = (1,0,0)$. $P = [\mathbf v_1\ \mathbf v_2\ \mathbf v_3] = \begin{bmatrix}1&0&1\\0&1&0\\1&0&0\end{bmatrix}$,
+$J = \begin{bmatrix}2&1&0\\0&2&0\\0&0&1\end{bmatrix}$, check $AP = PJ$: $A\mathbf v_1 = 2\mathbf v_1$, $A\mathbf v_2 = \mathbf v_1 + 2\mathbf v_2$, $A\mathbf v_3 = \mathbf v_3$.
+
+**Beats**
+1. `scene` **shear-again** — *What diagonalization can't do.* Stage: `s.plane` with $\begin{bmatrix}2&1\\0&2\end{bmatrix}$ applied (`applyMatrix`, ghost grid): the $x_1$-axis (purple span) stays on its line, stretched by 2,
+   every other direction tilts toward it. Steps: (1) This matrix has one eigenvalue, 2, twice, but only one line of eigenvectors. (2) No eigenvector basis, so no $PDP^{-1}$. (3) So what is the simplest
+   matrix similar to it? Almost diagonal: λ on the diagonal and a 1 just above it.
+2. `scene` **jordan-block** — *A Jordan block.* Stage: $J_3(\lambda) = \begin{bmatrix}\lambda&1&0\\0&\lambda&1\\0&0&\lambda\end{bmatrix}$ (diagonal purple, superdiagonal yellow), split as $\lambda I + N$ with
+   $N = \begin{bmatrix}0&1&0\\0&0&1\\0&0&0\end{bmatrix}$; arrows $\mathbf e_3 \to \mathbf e_2 \to \mathbf e_1 \to \mathbf 0$ under N; $N^2$, $N^3 = 0$ (the 1s slide up a diagonal, then off). Steps: (1) λ down the
+   diagonal, 1s just above it, zeros everywhere else: a Jordan block, also called a Jordan box. (2) It is λI plus a shift N. (3) N pushes each basis vector down the line, so $N^3 = 0$: N is nilpotent.
+   (4) $J - \lambda I = N$ has rank 2, so the eigenspace is one-dimensional: only $\mathbf e_1$.
+3. `scene` **chain** — *Generalized eigenvectors and chains.* Stage: `s.defCard` (definition): "A nonzero $\mathbf v$ is a **generalized eigenvector** of A for λ if $(A - \lambda I)^k\mathbf v = \mathbf 0$ for some
+   $k \ge 1$." Below it the chain picture $\mathbf v_3 \xrightarrow{A-\lambda I} \mathbf v_2 \xrightarrow{A-\lambda I} \mathbf v_1 \xrightarrow{A-\lambda I} \mathbf 0$ with $\mathbf v_1$ purple (the true eigenvector);
+   then the column equations $A\mathbf v_1 = \lambda\mathbf v_1$, $A\mathbf v_2 = \mathbf v_1 + \lambda\mathbf v_2$, $A\mathbf v_3 = \mathbf v_2 + \lambda\mathbf v_3$. Steps: (1) An eigenvector dies after one
+   application of $A - \lambda I$; a generalized eigenvector after a few. (2) A chain: each vector maps to the one before, ending at an eigenvector. (3) Rewrite the arrows as $A\mathbf v_j = \mathbf v_{j-1} + \lambda\mathbf v_j$:
+   these are exactly the columns of a Jordan block.
+4. `try` **try-block-eigen** — "How many linearly independent eigenvectors does $J_4(5)$ (the 4×4 Jordan block with eigenvalue 5) have?" answer `{type:'number', value: 1}`. Hint: rank of $J - 5I$.
+   Solution: $J - 5I = N$ has three pivots (the 1s), rank 3, so $\dim\operatorname{Nul} = 4 - 3 = 1$; the eigenvectors are the multiples of $\mathbf e_1$.
+5. `scene` **jcf-theorem** — *The Jordan canonical form.* Stage: `s.defCard` (theorem, title "Jordan canonical form"): "Every $n\times n$ matrix A whose characteristic polynomial factors into linear factors
+   (always true over ℂ) is similar to a block-diagonal matrix $J = \operatorname{diag}(J_{k_1}(\lambda_1), \dots, J_{k_r}(\lambda_r))$: $A = PJP^{-1}$. J is unique up to the order of the blocks." Below,
+   a 6×6 example $J = \operatorname{diag}(J_2(3), J_1(3), J_3(-1))$ with each block boxed (`s.surround` around the block's cells) and zeros muted. Steps: (1) The statement. (2) The picture: boxes down the
+   diagonal, one eigenvalue per box, 1s only inside a box. (3) A diagonal matrix is the case where every box is 1×1. (4) Real matrices with complex eigenvalues need ℂ here (Lay's rotation–scaling
+   blocks are the real version).
+6. `scene` **counting** — *Reading J from ranks.* Stage: $J = \operatorname{diag}(J_3(2), J_1(2))$ (4×4, boxed) and its dot diagram: one column of dots per block (heights 3 and 1); a table
+   $k$ | $\dim\operatorname{Nul}(J - 2I)^k$: 1 → 2, 2 → 3, 3 → 4 filling in as rows of the dot diagram light up (row k has as many dots as blocks of size ≥ k). Steps: (1) Number of blocks for λ =
+   $\dim\operatorname{Nul}(A - \lambda I)$, the geometric multiplicity. (2) Their sizes add to the algebraic multiplicity. (3) Each power of $A - \lambda I$ kills one more layer: the jump
+   $\dim\operatorname{Nul}(A-\lambda I)^k - \dim\operatorname{Nul}(A-\lambda I)^{k-1}$ counts the blocks of size at least k. (4) These dimensions are the same for A and J, because $A - \lambda I = P(J - \lambda I)P^{-1}$.
+7. `blanks` **fill-counts** — "$J = \operatorname{diag}(J_2(4), J_2(4), J_1(4), J_1(7))$, a 6×6 matrix." Typed blanks: algebraic multiplicity of 4 = [5]; geometric multiplicity of 4 = [3];
+   $\operatorname{rank}(J - 4I)$ = [3]; size of the largest block for 4 = [2]. Solution: sizes 2 + 2 + 1 = 5; three blocks, so three eigenvectors; $J - 4I$ has a 1 in each 2×2 block and the
+   nonzero 3 in the last position: rank 3; largest block 2.
+8. `scene` **worked-find-j** — *Worked example: find J.* Stage: A from Data; characteristic polynomial by expanding row 2 (row 2 highlighted); $A - 2I$ appears and row reduces to rank 2
+   (`rref(...).steps` via `m.rowOp`); conclusion tex $J = \begin{bmatrix}2&1&0\\0&2&0\\0&0&1\end{bmatrix}$ assembling block by block. Steps: (1) Row 2 has two zeros: $(2-\lambda)^2(1-\lambda)$. (2) λ = 2 is double;
+   $A - 2I$ has rank 2, so only one eigenvector. (3) One eigenvector for a double eigenvalue: one 2×2 block. λ = 1 gets a 1×1 block.
+9. `scene` **worked-chain** — *Build P from a chain.* Stage: $(A - 2I)^2$ shown, its null space $\operatorname{Span}\{(0,1,0), (1,0,1)\}$; pick $\mathbf v_2 = (0,1,0)$ (not in $\operatorname{Nul}(A - 2I)$, yellow
+   check), $\mathbf v_1 = (A - 2I)\mathbf v_2 = (1,0,1)$ (purple), $\mathbf v_3 = (1,0,0)$ from $A - I$ (teal); P assembles column by column; final check $AP = PJ$ (both equal $\begin{bmatrix}2&1&1\\0&2&0\\2&1&0\end{bmatrix}$, computed with `mul`).
+   Steps: (1) Start the chain at the top: a vector killed by $(A-2I)^2$ but not by $A - 2I$. (2) Apply $A - 2I$ once to get the eigenvector at the bottom of the chain. (3) Add an eigenvector for
+   λ = 1 and put the chain into P bottom first: $[\mathbf v_1\ \mathbf v_2\ \mathbf v_3]$. (4) Check AP = PJ instead of inverting P.
+10. `scene` **mistake-chain-order** — *The trap: the chain in the wrong order.* Stage: $P' = [\mathbf v_2\ \mathbf v_1\ \mathbf v_3]$ (columns swapped, yellow); $P'^{-1}AP' = \begin{bmatrix}2&0&0\\1&2&0\\0&0&1\end{bmatrix}$
+    (computed) with the 1 below the diagonal (yellow ring); then the right order restored. Also a second strike: starting from $\mathbf v_1$ itself gives $(A - 2I)\mathbf v_1 = \mathbf 0$, no chain.
+    Steps: (1) Swap the chain's order and the 1 drops below the diagonal: not Jordan form. (2) The eigenvector goes first, then the vector that maps onto it. (3) And the chain must start outside
+    the eigenspace, or it stops at once.
+11. `try` **try-which-j** — "A is $4\times 4$ with the single eigenvalue 3, $\operatorname{rank}(A - 3I) = 2$ and $(A - 3I)^2 = 0$. Which is its Jordan form?" answer `{type:'choice', value:'a'}`. Choices:
+    (a) ✓ $\operatorname{diag}(J_2(3), J_2(3))$; (b) $\operatorname{diag}(J_3(3), J_1(3))$ (why: "A 3×3 block would make $(A-3I)^2 \ne 0$: $N^2$ of a 3×3 shift isn't zero."); (c) $\operatorname{diag}(J_2(3), J_1(3), J_1(3))$
+    (why: "Three blocks means three eigenvectors, so rank$(A - 3I) = 1$, not 2."); (d) $J_4(3)$ (why: "One block means rank$(A - 3I) = 3$."). Labels are TeX choices.
+12. `scene` **powers** — *Powers of a Jordan block.* Stage: $J^m = (\lambda I + N)^m = \lambda^m I + m\lambda^{m-1}N + \binom{m}{2}\lambda^{m-2}N^2 + \dots$ (the tail after $N^{k-1}$ struck: $N^k = 0$);
+    for $J_2(2)$: $J^m = \begin{bmatrix}2^m & m2^{m-1}\\0&2^m\end{bmatrix}$, checked at m = 3: $\begin{bmatrix}8&12\\0&8\end{bmatrix}$; then $A^m = PJ^mP^{-1}$ and, for $\mathbf x' = A\mathbf x$, $e^{tJ} = e^{\lambda t}\begin{bmatrix}1&t\\0&1\end{bmatrix}$.
+    Steps: (1) λI and N commute, so the binomial theorem applies. (2) N is nilpotent, so the sum stops after k terms. (3) The new term $m\lambda^{m-1}$ grows like m times $\lambda^m$: the polynomial factor
+    a missing eigenvector costs. (4) The same thing in differential equations: $te^{\lambda t}$ solutions appear exactly when a block is bigger than 1×1.
+13. `try` **try-power** — "Find the (1, 2) entry of $\begin{bmatrix}3&1\\0&3\end{bmatrix}^4$." answer `{type:'number', value: 108}` (compute with `mul`). Hint: $m\lambda^{m-1}$. Solution: $4\cdot 3^3 = 108$;
+    the full power is $\begin{bmatrix}81&108\\0&81\end{bmatrix}$; the corner 1 does not stay 1, because the cross terms of $(3I + N)^4$ pile up there.
+14. `workout` **wo-jordan** **(generate)** — "Find the Jordan form of A (3×3, given). Order the blocks by decreasing eigenvalue." answer `{type:'matrix'}` J. The author picks the fixed A as $PJP^{-1}$
+    (computed, never typed) with an integer P of det ±1, entries of A in −4..4, a row or column with two zeros so the characteristic polynomial expands easily, and J one of
+    $\operatorname{diag}(J_2(a), J_1(b))$ or $\operatorname{diag}(J_1(a), J_2(b))$ with $a > b$, different from the worked example. Hints: (1) Characteristic polynomial (expand along the row/column with zeros). (2) For the double eigenvalue, the rank of $A - \lambda I$.
+    Solution: polynomial, ranks, J, a chain and P with the check AP = PJ. `generate`: random distinct integers a > b in −3..4, random block layout, random integer P (entries −2..2, det ±1),
+    keep draws where A has entries ≤ 6 in absolute value and a row or column with two zeros (cofactor expansion), and the chain vector found from `nullspace((A − λI)²)` has integer entries.
+15. `explain` **cp-jordan** — "Why does the number of Jordan blocks for λ equal $\dim\operatorname{Nul}(A - \lambda I)$?" Points: $A - \lambda I = P(J - \lambda I)P^{-1}$, so the null spaces have the same dimension;
+    $J - \lambda I$ is block diagonal; a block for λ becomes a shift N with a one-dimensional null space; a block for $\mu \ne \lambda$ has $\mu - \lambda \ne 0$ on its diagonal, so it is invertible
+    and contributes nothing; so the null space dimension counts the blocks for λ.
+16. `scene` **summary-jordan** — *Summary.* Stage: the 6×6 boxed J from **jcf-theorem**, a chain diagram and $A = PJP^{-1}$. Steps: (1) Every square matrix (over ℂ) is similar to a block-diagonal
+    matrix of Jordan blocks. (2) The number and sizes of the blocks come from ranks of powers of $A - \lambda I$; P comes from chains. (3) Diagonalizable is the special case of all 1×1 blocks;
+    a bigger block means a missing eigenvector, and powers pick up a factor of m.

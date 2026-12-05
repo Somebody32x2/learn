@@ -2,15 +2,16 @@
  * Narrator: speaks one step's `say` at a time and resolves when it has been heard.
  *
  * Sources: the recorded clip `audio/<clipKey(voice, say)>.mp3` listed in `audio/index.json`
- * ({ voice, clips: { key: seconds } }; a missing index means no clips). A course with recordings uses timed captions
- * (≈ 2.7 words/s ÷ rate + 400 ms) for a step whose clip is missing, never a second voice. A course without any
- * recordings uses the browser's speechSynthesis (English voice, sound on) until it fails to start once, then timed
- * captions. Sound off is always timed captions.
+ * ({ lectures: { <lecture id>: voice }, clips: { key: seconds } }; a missing index means no clips). Each lecture
+ * plays in its one voice: a lecture with a voice uses timed captions (≈ 2.7 words/s ÷ rate + 400 ms) for a step
+ * whose clip is missing, never a second voice. A lecture without one (not recorded yet) uses the browser's
+ * speechSynthesis (English voice, sound on) until it fails to start once, then timed captions.
+ * Sound off is always timed captions.
  * Clips play through one reused <audio> element (playbackRate, preservesPitch); the next clip is fetched ahead
  * as a blob (preload), so the service worker caches it and playback starts without a gap.
  *
- *   const n = new Narrator({ voice, base: 'audio/', rate, sound });
- *   await n.load();                        index.json (never throws)
+ *   const n = new Narrator({ lecture, base: 'audio/', rate, sound });
+ *   await n.load();                        index.json (never throws): the lecture's voice and the clips
  *   n.say(text) → Promise<boolean>         true when heard to the end, false when stopped (seek, new say)
  *   n.pause() / n.resume() / n.stop()      a pending say stays pending while paused
  *   n.rate = 1.25; n.sound = false;        live
@@ -58,8 +59,9 @@ export function timedMs(text, rate = 1) {
 }
 
 export class Narrator {
-  constructor({ voice = '', base = 'audio/', rate = 1, sound = true } = {}) {
-    this.voice = voice;
+  constructor({ lecture = '', base = 'audio/', rate = 1, sound = true } = {}) {
+    this.lecture = lecture;
+    this.voice = null; // the lecture's recorded voice, from index.json
     this.base = base;
     this._rate = rate;
     this._sound = sound;
@@ -96,7 +98,11 @@ export class Narrator {
       const res = await fetch(`${this.base}index.json`, { cache: 'no-cache' });
       if (!res.ok) return;
       const data = await res.json();
-      if (data && typeof data.clips === 'object') this.clips = data.clips;
+      const voice = data?.lectures?.[this.lecture];
+      if (voice && typeof data.clips === 'object') {
+        this.voice = voice;
+        this.clips = data.clips;
+      }
     } catch {
       /* no recordings (or offline and never fetched): speech or timed captions */
     }
@@ -190,10 +196,9 @@ export class Narrator {
     if (!spokenText(job.text)) return this.timed(job, 400);
     const key = clipKey(this.voice, job.text);
     if (this._sound && this.audio && this.clips[key] != null) return this.clip(job, key);
-    // One voice per lecture: a course with recordings never switches to the browser's voice for a missing clip
-    // (timed captions instead); speech only stands in when there are no recordings at all, and not once it failed.
-    const recorded = Object.keys(this.clips).length > 0;
-    if (this._sound && !recorded && !this.speechBroken && this.synth && typeof SpeechSynthesisUtterance === 'function') return this.speak(job);
+    // One voice per lecture: a recorded lecture never switches to the browser's voice for a missing clip (timed
+    // captions instead); speech only stands in for a lecture without recordings, and not once it failed.
+    if (this._sound && !this.voice && !this.speechBroken && this.synth && typeof SpeechSynthesisUtterance === 'function') return this.speak(job);
     return this.timed(job, timedMs(job.text, this._rate));
   }
 

@@ -16,7 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check, exprRevealText } from '../src/core/answer.js';
 import { rng } from '../src/core/hash.js';
 import { texNum } from '../src/core/calc.js';
-import { spoken, pieces } from '../tts/speech.mjs';
+import { spoken } from '../tts/speech.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SUBJECTS = ['matrix', 'foundations', 'calc3', 'os', 'systems-lectures'];
@@ -104,10 +104,10 @@ function assertSay(say, where) {
   assert.ok(nonEmpty(say), `${where}: empty say`);
   assert.deepEqual(unspokenMath(say), [], `${where}: math without {spoken words} in "${say}"`);
   const warnings = [];
-  const ps = pieces(say, { warn: (m) => warnings.push(m) });
+  const text = spoken(say, { pauses: 'fish', warn: (m) => warnings.push(m) });
   assert.deepEqual(warnings, [], `${where}: speech warnings`);
-  assert.ok(ps.length > 0, `${where}: nothing to speak`);
-  for (const p of ps) assert.ok(p.text.length <= 400 && !p.text.includes('$'), `${where}: bad speech piece "${p.text}"`);
+  assert.ok(/[a-z]/i.test(text), `${where}: nothing to speak`);
+  assert.ok(!/[$<>{}]/.test(text), `${where}: markup left in the spoken text "${text}"`);
 }
 
 function checkGenerate(beat, where) {
@@ -252,7 +252,8 @@ for (const slug of SUBJECTS) {
   test(`${slug}: lectures`, async (t) => {
     const { default: course } = await import(pathToFileURL(file).href);
     assert.equal(course.slug, slug, 'course.slug must equal the folder name');
-    for (const k of ['title', 'course', 'voice']) assert.ok(nonEmpty(course[k]), `course.${k} missing`);
+    for (const k of ['title', 'course']) assert.ok(nonEmpty(course[k]), `course.${k} missing`);
+    assert.match(course.color ?? '', /^#[0-9a-f]{6}$/i, 'course.color must be a #rrggbb chalk color');
     assert.ok(Array.isArray(course.units) && course.units.length > 0, 'course.units missing');
     const entries = course.units.flatMap((u) => {
       assert.ok(nonEmpty(u.title), 'unit without title');
@@ -300,18 +301,14 @@ test('speech: math becomes words, pauses, pronunciation', () => {
   assert.equal(spoken('The det is zero, so determinants vanish.'), 'The determinant is zero, so determinants vanish.');
   assert.equal(spoken('First <pause> then'), 'First. then');
   assert.equal(spoken('First, <short pause> then'), 'First, then');
-  // The letter A / variable a is respelled where it can't be the article.
-  assert.equal(spoken('A is invertible, so A x equals b. A matrix of a and b, where a divides b.'), 'Eh is invertible, so Eh x equals b. A matrix of eh and b, where eh divides b.');
-  assert.equal(spoken('the jth column, arctan of x, Hasse diagrams'), 'the jayth column, arc tan of x, Hahssa diagrams');
+  assert.equal(spoken('the jth column, arctan of x, AArch64'), 'the jayth column, arc tan of x, A arch sixty four');
   assert.deepEqual(unspokenMath('Fine $a${a} and $b$ and $c${ }'), ['$b$', '$c${ }']);
   assert.deepEqual(unspokenMath('costs 5 $'), ['unpaired $']);
 });
 
-test('speech: pieces carry pauses and stay under 400 characters', () => {
-  assert.deepEqual(pieces('One. <pause> Two. <short pause>'), [{ text: 'One.', pause: 600 }, { text: 'Two.', pause: 300 }]);
-  const long = Array.from({ length: 30 }, (_, i) => `Sentence number ${i} is here.`).join(' ');
-  const ps = pieces(long);
-  assert.ok(ps.length > 1);
-  assert.ok(ps.every((p) => p.text.length <= 400 && p.pause === 0));
-  assert.equal(ps.map((p) => p.text).join(' '), long);
+test('speech: pause tags become Fish breaks, or sentence breaks for Gemini', () => {
+  const say = 'One <pause> two, <short pause> three <long pause> four.';
+  assert.equal(spoken(say, { pauses: 'fish' }), 'One [break] two, [break] three [long-break] four.');
+  assert.equal(spoken(say), 'One. two, three. four.');
+  assert.equal(spoken('<pause> Start.'), 'Start.');
 });

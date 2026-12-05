@@ -2,7 +2,7 @@
  * Foundations for Higher Mathematics (WashU MATH 3010): the course manifest read by lectern's boot(course).
  *
  * Default export, in the shape fixed by lectern/CONTRACT.md:
- *   { slug, title, course, voice, blurb, units: [{ title, lectures: [{ id, title, section, minutes, summary, load }] }] }
+ *   { slug, title, course, blurb, units: [{ title, lectures: [{ id, title, section, minutes, summary, load }] }] }
  * `id` is stable forever (progress keys) and names the lecture file `./lectures/<id>.js`.
  * `section` cites the readings: the course zyBook (Irani, *Discrete Mathematics*, cited by chapter name because
  * WashU uses a custom build), Dumas–McCarthy *Transition to Higher Mathematics* and Liebeck *A Concise
@@ -12,7 +12,7 @@ export default {
   slug: 'foundations',
   title: 'Foundations of Higher Math',
   course: 'MATH 3010 · WashU',
-  voice: 'af_heart',
+  color: '#93d7b0', // chalk color on the hub and the course menus (CONTRACT.md)
   blurb:
     'Learn to read and write rigorous mathematics: logic, quantifiers, proof techniques, sets, functions, relations, induction and the integers. ' +
     'Then use those tools on counting, the sizes of infinite sets and the construction of the real numbers, with every proof written line by line.',

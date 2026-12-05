@@ -99,7 +99,7 @@ export class LecturePlayer {
     this.rate = Number(prefs.rate) || 1;
     this.captions = prefs.captions !== false;
     this.sound = prefs.sound !== false;
-    this.narrator = new Narrator({ voice: this.course.voice, base: 'audio/', rate: this.rate, sound: this.sound });
+    this.narrator = new Narrator({ lecture: this.id, base: 'audio/', rate: this.rate, sound: this.sound });
     await this.narrator.load();
     if (this.destroyed) return this.narrator.destroy();
 
