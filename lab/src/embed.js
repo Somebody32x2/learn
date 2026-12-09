@@ -52,11 +52,13 @@ function ready() {
 /**
  * Hides fields by name (every form), preset rows ('presets'), the notes ('notes'), and headings (with their hints)
  * left with no visible field. Hidden fields stay in use: a lecture hides an input to fix it, not to switch it off
- * (a hidden expression's parameters keep their sliders).
+ * (a hidden expression's parameters keep their sliders). Hiding the presets also hides the notes' "Try" tip, which
+ * sends the reader to a preset; the lecture's own task takes its place.
  */
 function applyHide(page, hide) {
   if (!hide.length) return;
   if (hide.includes('notes')) page.notes.hidden = true;
+  else if (hide.includes('presets')) for (const note of page.notes.querySelectorAll('.lab-note')) if (note.querySelector('h3')?.textContent === 'Try') note.hidden = true;
   for (const form of page.forms) {
     for (const name of hide) if (form.fields.has(name)) form.conceal(name);
     if (hide.includes('presets')) for (const row of form.host.querySelectorAll('.lab-chips')) row.closest('.lab-field').hidden = true;
