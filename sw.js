@@ -8,7 +8,7 @@
  * (live endpoints when the site is served by the private tutor, some of them long polls) go straight to the network.
  * Bump VERSION when the shell list changes; old caches are dropped on activate.
  */
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE = `learn-${VERSION}`;
 const FONTS = 'learn-fonts';
 // Caches this worker may delete: its own old versions. Other apps on the same origin keep theirs.
@@ -30,6 +30,7 @@ const SHELL = [
   'hub/scenes/foundations.js',
   'hub/scenes/calc3.js',
   'hub/scenes/os.js',
+  'hub/scenes/ldm.js',
   'lectern/vendor/katex/katex.min.css',
   'lectern/vendor/katex/katex.min.js',
   'icons/icon.svg',

@@ -21,6 +21,7 @@ browser's speech. This folder is not deployed.
 | `foundations` | Fish "calm storyteller male" | |
 | `calc3` | Fish "Ethan" | |
 | `systems-lectures` (private) | Fish "Adrian" | |
+| `ldm` | Fish "calm storyteller male" | |
 
 A lecture plays the first of these that has every one of its clips: the course's Gemini `upgrade`, its Fish
 `voice`, the voice `index.json` gave it before (Kokoro, the first recordings). So a lecture moves to Fish as soon
@@ -34,14 +35,17 @@ changing. Editing a `say` later re-records only that line.
 ## Engines
 
 - **Fish Audio** (`FISH_MODEL`, `s3-pro-free`): one request per clip, 4 at a time. Pause tags become Fish's
-  `[break]` / `[long-break]`. Key: `~/.config/fish-audio.key`.
+  `[break]` / `[long-break]`. Requests carry the pronunciation dictionary in `pronounce.mjs` (alias or phoneme
+  rules for what Fish misreads, mostly systems acronyms and kernel names; math names it reads well); it is not part
+  of the clip name, so after changing a rule re-record its word with `--redo`. Key: `~/.config/fish-audio.key`.
 - **Gemini** (`gemini-3.8-flash-tts`, free tier: 10 requests a day): one request per run of consecutive missing
-  lines of a lecture (up to ~1500 characters), cut into one clip per line where Vosk (`align.py`) hears each
-  line's first words (`cues.mjs`). Gemini reads any tag aloud ("short pause"), so it is sent none: pause tags
-  become sentence breaks, and a recording in which Vosk hears "pause" or "break" that the text doesn't say makes no
-  clips. A request that makes no clips (that, or cut points that can't all be found) keeps its recording in
-  `.work/gemini/` (cut it by hand, or delete it to record again). Key: `~/.config/gemini.key`; Vosk: `TTS_PY` (a
-  python with `vosk`) and `VOSK_MODEL`, default the `~/tts-lab` install on the Pi.
+  lines of a lecture (up to ~1500 characters), cut into one clip per line by aligning the script with the words
+  Vosk (`align.py`) hears, so a misheard word is placed by the words around it (`cues.mjs`). Gemini reads any tag
+  aloud ("short pause"), so it is sent none: pause tags become sentence breaks, and a recording in which Vosk hears
+  "pause" or "break" that the text doesn't say makes no clips. A recording that makes no clips (that, or a line it
+  doesn't hold) is set aside in `.work/gemini/` as `<hash>.failed.wav`, and the next run records its lines again as
+  two halves. Key: `~/.config/gemini.key`; Vosk: `TTS_PY` (a python with `vosk`) and `VOSK_MODEL`, default the
+  `~/tts-lab` install on the Pi.
 
 The raw audio of every request is saved in `.work/` before anything else, so a failed conversion is never paid
 for (or counted against the quota) twice. A lock file stops two runs at once.
@@ -55,7 +59,13 @@ node lectern/tts/gen.mjs os --gemini 9       # also up to 9 Gemini requests
 node lectern/tts/gen.mjs --max 50            # at most 50 Fish clips
 node lectern/tts/gen.mjs --all               # also lectures not marked ready
 node lectern/tts/gen.mjs --redo softirq      # delete the clips whose say matches /softirq/i, then record them
+node lectern/tts/gen.mjs --recut             # cut every saved Gemini recording again (after a change to cues.mjs)
+node lectern/tts/gen.mjs os --rename-voice gemini-charon-2=gemini-charon-3   # then give the clips new names
 ```
+
+Clips are served `immutable` for a year, so a clip's name must never get new audio: after a `--recut` that changed
+published clips, add the next slug of that voice to `voices.mjs` (`gemini-charon-3`), point the course's `upgrade`
+at it and rename the clips with `--rename-voice`, so browsers and Cloudflare fetch the new cuts.
 
 `index.json` is rewritten after every lecture, so an interrupted run keeps what it made. A lecture that fails to
 import keeps its earlier entry, and nothing is deleted that run.

@@ -97,8 +97,7 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
     if (view?.retry === 'start') cached = [];
     conv?.retry();
   });
-  const openBtn = btn('Open the chat', 'quiet', null, () => bridge.open?.());
-  const errorRow = el('div', { class: 'tt-error', hidden: true }, ico('info'), errorText, el('span', { class: 'tt-error-actions' }, retryBtn, openBtn));
+  const errorRow = el('div', { class: 'tt-error', hidden: true }, ico('info'), errorText, el('span', { class: 'tt-error-actions' }, retryBtn));
   const inputId = nextId('tt-in');
   const input = el('textarea', { class: 'ix-in tt-input', id: inputId, rows: 1, placeholder, enterkeyhint: 'send', autocomplete: 'off' });
   const sendBtn = btn('', 'primary', 'send', () => submit(), { class: 'tt-send', 'aria-label': 'Send to the tutor', title: 'Send (Enter)' });
@@ -267,12 +266,6 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
     errorRow.hidden = !err;
     errorText.textContent = err;
     retryBtn.hidden = !view?.retry;
-    setText(retryBtn, view?.retry === 'start' && view?.moved ? 'Start again' : 'Try again');
-    openBtn.hidden = !view?.moved && !(view?.activity && /in the chat/.test(view.activity));
-    if (view?.activity && /in the chat/.test(view.activity)) {
-      // the tutor waits on an answer only the chat can take: offer the chat right in the status line
-      if (!status.contains(openBtn)) status.append(openBtn);
-    } else if (!errorRow.contains(openBtn)) errorRow.querySelector('.tt-error-actions').append(openBtn);
     const canReply = !!conv && replyOpen && (s === 'ready' || (s === 'error' && view?.retry === 'reply'));
     const wasHidden = form.hidden;
     form.hidden = !(replyOpen && (canReply || pending || s === 'writing') && (view?.thread || cached.length));
@@ -320,12 +313,9 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
         dirty.add('lead');
         if (v.messages.length) {
           for (const m of v.messages) dirty.add(`m${m.id}`);
-          if (v.status === 'ready' || (v.status === 'error' && !v.moved)) {
-            cached = [];
-            save(v);
-          }
+          if (v.status === 'ready' || v.status === 'error') save(v);
         }
-        if (!v.moved && v.messages.length) cached = [];
+        if (v.messages.length) cached = [];
         onView?.(v);
         schedule();
       },

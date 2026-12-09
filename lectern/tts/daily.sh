@@ -28,21 +28,19 @@ for c in "${courses[@]}"; do
   [ "${c:0:1}" = + ] && public+=("$s")
 done
 git add -A -- "${mine[@]}"
-if git diff --cached --quiet; then
-  echo "$day: nothing new"
-  exit "$status"
-fi
-git commit --quiet -m "Narration: daily recording ($day)"
-git push --quiet
+git diff --cached --quiet || git commit --quiet -m "Narration: daily recording ($day)"
+git push --quiet # also what was committed here by hand since the last run (a re-cut, say)
 
 cd "$HUB"
 git pull --ff-only --quiet
 for s in "${public[@]}"; do rsync -a --delete "$LECTERN/$s/audio/" "$HUB/$s/audio/"; done
-npm test --silent
 git add -A -- "${public[@]/%//audio}"
-if ! git diff --cached --quiet; then
-  git commit --quiet -m "Narration: daily recording ($day)"
-  git push --quiet
+if git diff --cached --quiet; then
+  echo "$day: nothing new"
+  exit "$status"
 fi
+npm test --silent > "$HOME/.cache/narration-daily-test.log" 2>&1 || { tail -40 "$HOME/.cache/narration-daily-test.log"; exit 1; }
+git commit --quiet -m "Narration: daily recording ($day)"
+git push --quiet
 echo "$day: published"
 exit "$status"

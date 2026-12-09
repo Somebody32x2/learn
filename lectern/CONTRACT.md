@@ -32,7 +32,7 @@ This file is the contract every module is written against. Read it fully before 
 lectern/
   CONTRACT.md            this file
   AUTHORING.md           how to write a lecture well
-  docs/                  component references: viz-common.md, viz-la.md, viz-logic.md, viz-calc2d.md,
+  docs/                  component references: viz-common.md, viz-la.md, viz-logic.md, viz-graph.md, viz-calc2d.md,
                          viz-calc3d.md, scene-player.md
   vendor/katex/          KaTeX 0.16 (MIT)
   vendor/fonts/          JetBrains Mono (SIL OFL), vendored for offline code rendering
@@ -43,7 +43,8 @@ lectern/
                          hash.js (fnv64, clipKey, rng), md.js, highlight.js (syntax highlighter), code-mob.js (CodeMob)
   src/viz/               common.js (cards, stamps, scratch, strike, ring, symbols), shapes.js, matrix.js, plane.js,
                          fields.js (2D calculus on planes), space.js (3D, canvas-backed), surface.js (surfaces,
-                         curves, solids, fields in 3D), logic.js, sets.js; index.js registers them all; demos*.js feed #/kit
+                         curves, solids, fields in 3D), logic.js, sets.js, graph.js (graphs, automata, tapes);
+                         index.js registers them all; demos*.js feed #/kit
   src/interlude/         index.js (renderInterlude), try.js, blanks.js, workout.js, explain.js, lab.js, common.js,
                          samples.js
   src/player/            player.js (LecturePlayer), narrator.js, controls.js
@@ -287,19 +288,19 @@ card).
 ## Tutor bridge (private side)
 
 `getBridge()` (src/tutor/detect.js, cached) → null unless `window.__tutor` is set, then imports
-`<__tutor.root>lectern-tutor/bridge.js` (null on failure). Every AI feature runs **inline**, in the lecture; the
-bridge never opens the tutor panel (only `open()` does, on the learner's request). API (details in
-lectern-tutor/bridge.js):
+`<__tutor.root>lectern-tutor/bridge.js` (null on failure). Every AI feature runs **inline**, in the lecture: each
+card conversation is a thread of the tutor's own card chat, never shown in the tutor panel, and the bridge never
+opens the panel (only `open()` does, on the learner's request). API (details in lectern-tutor/bridge.js):
 
 ```js
-bridge.open() → boolean                 // the tutor panel, for the full chat history
+bridge.open() → boolean                 // the tutor panel
 bridge.reveal() → boolean               // scrolls to the newest figure the tutor drew on the page
 bridge.conversation({ kind: 'explain'|'grade'|'help'|'ask', context, saved, onUpdate, onMark }) → {
   start({ spoken, images }), reply(text, { spoken, images }), retry(), stop(), close()   // → Promise<{ ok, error }>
 }
   // onUpdate({ status: 'idle'|'sending'|'waiting'|'writing'|'ready'|'busy'|'error', activity, messages:
-  //   [{ id, role: 'tutor'|'learner', text, images?, done, error, asking, effects, verdict? }], images, passed,
-  //   verdict, verdictAt, feedback, error, retry, moved, thread, since, turns }); onMark({ thread, since, turns }) →
+  //   [{ id, role: 'tutor'|'learner', text, images?, done, error, effects, verdict? }], images, passed,
+  //   verdict, verdictAt, feedback, error, retry, thread, since, turns }); onMark({ thread, since, turns }) →
   //   store it, pass it back as `saved`. `images`: thumbnails (data URLs) of the images sent with the first message
   //   (view) or a follow-up (message). Grading: every tutor reply carries its own `verdict`; the view's `verdict` is
   //   the newest (`verdictAt`: that reply's id), so a follow-up that re-grades the answer moves it.

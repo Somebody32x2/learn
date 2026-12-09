@@ -119,10 +119,11 @@ recoloring in a step: mark `\part{name}{…}` and `tex.color('name', C.green)`. 
 ### Pronunciation
 
 The voice is Fish Audio S3 Pro (Gemini TTS for some courses, `lectern/tts/voices.mjs`) reading what `spoken()`
-(`lectern/tts/speech.mjs`) makes of your `say`. Both read names and terms well; `LEX` there turns notation and
-acronyms into words (RREF, iff, gcd, `R^n`, `Aᵀ`, jth, sin/cos, systems names like AArch64 or softirq). Write words
-normally; never respell them in `say` (captions show it). If a clip mispronounces something, add a `LEX` row and
-re-record the clips it touches (`node lectern/tts/gen.mjs --redo <regex>`).
+(`lectern/tts/speech.mjs`) makes of your `say`. `LEX` there turns notation and acronyms into words (RREF, iff, gcd,
+`R^n`, `Aᵀ`, jth, sin/cos, systems names like AArch64 or softirq); Fish also gets the dictionary in
+`lectern/tts/pronounce.mjs` for acronyms and names it misreads. Write words normally; never respell them in `say`
+(captions show it). If a Fish clip mispronounces a word, add a `pronounce.mjs` rule (if Gemini needs it too, a `LEX`
+row) and re-record the clips it touches (`node lectern/tts/gen.mjs --redo <regex>`).
 - Other symbols go into the spoken braces as words ("theta", "rho", "grad f", "del dot F").
 
 ## Interlude recipes

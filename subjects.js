@@ -195,6 +195,23 @@ export const subjects = [
     // Line-art mark: user space over kernel space, with a system call crossing the boundary and a page table beside it.
     art: '<svg viewBox="0 0 160 72" aria-hidden="true"><rect x="6" y="6" width="64" height="24" rx="2" /><rect x="6" y="42" width="64" height="24" rx="2" class="dot" /><path d="M2 36h72" style="fill:none;stroke-dasharray:3 3" /><path d="M38 18v36M33 49l5 5 5-5" style="fill:none" /><rect x="96" y="6" width="22" height="60" rx="2" /><path d="M96 21h22M96 36h22M96 51h22" style="fill:none" /><rect x="136" y="38" width="18" height="12" rx="2" class="dot" /><path d="M118 28C130 28 128 44 136 44" style="fill:none" /></svg>',
   },
+  {
+    slug: 'ldm',
+    title: 'Logic and Discrete Mathematics',
+    course: 'CSE 2400 \u00b7 WashU',
+    short: 'Discrete',
+    color: '#80d0d2', // aqua (the same value as ldm/course.js)
+    blurb:
+      'The mathematics under computer science: propositional and predicate logic, proofs, sets and functions, induction and recursion, counting, relations, graphs, and finite automata and regular languages, animated step by step while a professor talks you through them. Every few slides you work a problem yourself; skipped ones wait in a bank.',
+    line: 'Logic, proofs, counting, relations, graphs and automata, step by step.',
+    size: '66 lectures \u00b7 15.5 h',
+    topics: [
+      { title: 'All lectures', href: 'ldm/', meta: 'the 2400 schedule, plus supplementary', blurb: 'Logic, proofs, sets, functions, induction, counting, relations, graphs, finite automata and regular languages, plus supplementary units: recurrences, probability, trees, number theory and RSA, Boolean algebra, computability.', storage: 'ldm' },
+      { title: 'Problem bank', href: 'ldm/#/bank', meta: 'skipped problems', blurb: 'The proofs and problems you skipped, ready when you are.' },
+    ],
+    // Line-art mark: a truth-table grid beside a small graph.
+    art: '<svg viewBox="0 0 160 72" aria-hidden="true"><rect x="6" y="6" width="60" height="60" rx="2" style="fill:none" /><path d="M6 21h60M6 36h60M6 51h60M26 6v60M46 6v60" style="fill:none" /><rect x="48" y="38" width="16" height="11" class="dot" /><circle cx="96" cy="20" r="6" /><circle cx="136" cy="16" r="6" /><circle cx="114" cy="54" r="6" class="dot" /><circle cx="148" cy="52" r="6" /><path d="M102 20h28M99 25l12 24M120 54h22M136 22l10 24" style="fill:none" /></svg>',
+  },
 ];
 
 /**

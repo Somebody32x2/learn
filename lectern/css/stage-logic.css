@@ -165,6 +165,22 @@
 .lx-rel-head { fill: currentColor; }
 .lx-rel-blob { stroke-linejoin: round; stroke-linecap: round; }
 
+/* ---------- graphs, state machines, tapes (viz/graph.js) ---------- */
+.lx-graph-circle { fill: var(--lx-stage); stroke: var(--lx-ink); stroke-width: 2.5; }
+.lx-graph-ring { fill: none; stroke: var(--lx-ink); stroke-width: 2.5; }
+.lx-graph-node { color: var(--lx-ink); }
+.lx-graph-edge { color: var(--lx-ink); }
+.lx-graph-shaft { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+.lx-graph-head { fill: currentColor; }
+.lx-graph-elabel, .lx-graph-note { color: var(--lx-ink); paint-order: stroke; stroke: var(--lx-stage); stroke-width: 14px; stroke-linejoin: round; }
+.lx-graph-elabel.lx-it { font-style: normal; }
+.lx-graph-token { fill: currentColor; }
+.lx-tape { color: var(--lx-ink); }
+.lx-tape-cell { fill: var(--lx-stage); stroke: var(--lx-ink); stroke-width: 2.5; }
+.lx-tape-dots { color: var(--lx-muted); }
+.lx-tape-head { color: var(--lx-ink); }
+.lx-tape-head path { fill: var(--lx-yellow); }
+
 /* ---------- number line ---------- */
 .lx-nl { color: var(--lx-ink); }
 .lx-nl-line, .lx-nl-tick { stroke: var(--lx-ink); stroke-width: 2.5; }

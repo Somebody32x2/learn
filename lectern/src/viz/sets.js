@@ -64,7 +64,7 @@ export function texPlain(tex) {
 
 /** Fills an SVG <text> with a TeX-ish label: symbols via texPlain, `_x` / `^{…}` as smaller lowered / raised tspans.
  *  A single letter (with scripts or primes) is set italic. */
-function setLabel(node, str, size) {
+export function setLabel(node, str, size) {
   const src = String(str);
   const parts = [];
   const re = /([_^])(?:\{([^}]*)\}|(.))/g;
@@ -90,13 +90,13 @@ function setLabel(node, str, size) {
 }
 
 /** An SVG text label (centered on x, y unless anchor says otherwise). */
-function svgText(str, { x = 0, y = 0, size = 34, anchor = 'middle', cls } = {}) {
+export function svgText(str, { x = 0, y = 0, size = 34, anchor = 'middle', cls } = {}) {
   const node = svg('text', { x, y, 'font-size': size, 'text-anchor': anchor, 'dominant-baseline': 'central', class: ['lx-svg-label', cls] });
   return setLabel(node, str, size);
 }
 
 /** Rough text width in user units (for layout before the fonts are measured). */
-const textW = (str, size) => [...texPlain(String(str)).replace(/[_^]/g, '')].length * size * 0.52;
+export const textW = (str, size) => [...texPlain(String(str)).replace(/[_^]/g, '')].length * size * 0.52;
 
 const fmt = (v) => (Number.isInteger(v) ? String(v) : String(+v.toFixed(3))).replace('-', '−');
 const unit = (x, y) => {
@@ -108,7 +108,7 @@ const deg = (v) => (Math.atan2(v[1], v[0]) * 180) / Math.PI;
 const HEAD = 'M0 0 L-16 -7.5 L-16 7.5 Z';
 
 /** Draws an SVG path/line along its length (dash animation); `fromEnd` draws it from its far end. */
-function drawStroke(clock, node, len, { duration = 650, delay = 0, fromEnd = false, head } = {}) {
+export function drawStroke(clock, node, len, { duration = 650, delay = 0, fromEnd = false, head } = {}) {
   const sign = fromEnd ? -1 : 1;
   node.style.strokeDasharray = `${len} ${len}`;
   node.style.strokeDashoffset = String(sign * len);
@@ -127,7 +127,7 @@ function drawStroke(clock, node, len, { duration = 650, delay = 0, fromEnd = fal
   );
 }
 
-const lengthOf = (node, fallback) => {
+export const lengthOf = (node, fallback) => {
   try {
     return node.getTotalLength() || fallback;
   } catch {

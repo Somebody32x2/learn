@@ -18,7 +18,9 @@ export const VOICES = {
   'fish-ethan': { engine: 'fish', id: '536d3a5e000945adb7038665781a4aca' }, // Fish Official "Ethan"
   'fish-adrian': { engine: 'fish', id: 'bf322df2096a46f18c579d0baa36f41d' }, // Fish Official "Adrian"
   'fish-storyteller': { engine: 'fish', id: 'e686ae649ee44f219a108aacba206c1a' }, // "calm storyteller male" (community)
-  'gemini-charon': { engine: 'gemini', voice: 'Charon' },
+  // -2: the OS clips were re-cut on 2026-12-09 (cues.mjs); a new slug gives them new names, so no cache keeps the
+  // old cuts. Bump it again after any --recut that changes published clips (gen.mjs --rename-voice).
+  'gemini-charon-2': { engine: 'gemini', voice: 'Charon' },
   'gemini-achird': { engine: 'gemini', voice: 'Achird' },
 };
 
@@ -26,13 +28,14 @@ export const COURSES = {
   // QA done (polisher → critic → fix-up): units 1-3. Add ids as the QA pass finishes them.
   os: {
     voice: 'fish-adrian',
-    upgrade: 'gemini-charon',
+    upgrade: 'gemini-charon-2',
     ready: ['linux-intro', 'syscalls', 'modules', 'processes', 'timing', 'tracing', 'kernel-sync', 'userspace-sync', 'fair-scheduling', 'rt-scheduling', 'review-1'],
   },
   matrix: { voice: 'fish-ethan', upgrade: 'gemini-achird', ready: false },
   foundations: { voice: 'fish-storyteller', ready: false },
   calc3: { voice: 'fish-ethan', ready: false },
   'systems-lectures': { voice: 'fish-adrian', ready: false, private: true },
+  ldm: { voice: 'fish-storyteller', ready: true }, // Logic and Discrete Mathematics
 };
 
 /** Fish model: `s3-pro-free` (fair-use free tier) or `s3-pro` (billed per UTF-8 byte). */

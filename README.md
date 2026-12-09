@@ -12,7 +12,8 @@ exactly where an answer went wrong. This repo is the hub page plus one folder pe
 | [`foundations/`](foundations/) | Foundations of Higher Math: logic, proofs, sets, functions, relations, induction, counting, cardinality, narrated |
 | [`calc3/`](calc3/) | Calculus III: narrated lectures with live 3D surfaces, solids and vector fields, following the workbook chapters 1–5 |
 | [`os/`](os/) | Operating Systems: narrated lectures on the Linux kernel (system calls to interrupts) with syntax-highlighted code, following the WashU CSE 4202 schedule, plus supplementary classic OS topics from OSTEP |
-| [`lectern/`](lectern/) | the lecture engine behind `matrix/`, `foundations/`, `calc3/` and `os/` (see `lectern/CONTRACT.md`) |
+| [`ldm/`](ldm/) | Logic and Discrete Mathematics: narrated lectures following the WashU CSE 2400 schedule (logic, proofs, sets, functions, induction, counting, relations, graphs, finite automata and regular languages), plus supplementary units from recurrences to computability |
+| [`lectern/`](lectern/) | the lecture engine behind `matrix/`, `foundations/`, `calc3/`, `os/` and `ldm/` (see `lectern/CONTRACT.md`) |
 | [`lab/`](lab/) | the lab: calculators and explorers for every class (flux, integrals, surfaces, row reduction, truth tables…), built on `lectern/` |
 
 ## Run locally

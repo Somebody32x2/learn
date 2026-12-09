@@ -242,9 +242,10 @@ function visibleTextNodes(node) {
 
 /**
  * The text runs of a mob as boxes: one per KaTeX formula (its rendered box), one per plain text node. A mob that
- * holds many labels (axis ticks) then overlaps only where one of its labels really does.
+ * holds many labels (axis ticks) then overlaps only where one of its labels really does. Runs are clipped by any
+ * ancestor that clips its overflow (a scrolled proof window hides the rows above it); fully hidden runs are dropped.
  */
-function textRuns(nodes, origin) {
+function textRuns(nodes, origin, stop) {
   const runs = [];
   const seen = new Set();
   const range = document.createRange();
@@ -259,9 +260,29 @@ function textRuns(nodes, origin) {
       range.selectNodeContents(tn);
       rect = range.getBoundingClientRect();
     }
-    if (rect.width && rect.height) runs.push(rel(rect, origin));
+    rect = clipped(k ?? tn.parentElement, rect, stop);
+    if (rect && rect.width && rect.height) runs.push(rel(rect, origin));
   }
   return runs;
+}
+
+/** rect intersected with every overflow-clipping ancestor of elm below stop; null when nothing is left. */
+function clipped(elm, rect, stop) {
+  let l = rect.left;
+  let t = rect.top;
+  let r = rect.right;
+  let b = rect.bottom;
+  for (let n = elm.parentElement; n && n !== stop; n = n.parentElement) {
+    const cs = getComputedStyle(n);
+    if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+    const c = n.getBoundingClientRect();
+    l = Math.max(l, c.left);
+    t = Math.max(t, c.top);
+    r = Math.min(r, c.right);
+    b = Math.min(b, c.bottom);
+    if (r <= l || b <= t) return null;
+  }
+  return { left: l, top: t, right: r, bottom: b, width: r - l, height: b - t };
 }
 
 function union(boxes) {
@@ -336,7 +357,7 @@ function measure(stage, lectureId, beatId, step, lr) {
     }
   }
   const textMobs = [...owned].map(([node, texts]) => {
-    const runs = textRuns(texts, origin);
+    const runs = textRuns(texts, origin, inner);
     return { node, texts, runs, box: union(runs) };
   });
   // only labels drawn directly on the stage's SVG layers (component internals use their own <svg>s too)
