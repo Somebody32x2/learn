@@ -9,7 +9,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "npx --yes serve -l 5173 .",
+    "start": "node offline-files.mjs && npx --yes serve -l 5173 .",
     "test": "node --test \"dsa/*/tests/*.test.js\" \"physics2/tests/**/*.test.js\" \"lectern/tests/*.test.js\" \"ldm/tests/*.test.js\" \"lab/tests/*.test.js\""
   }
 }

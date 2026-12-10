@@ -9,3 +9,6 @@ physics2/tts/.lock
 CLAUDE.md
 AGENTS.md
 .claude/
+
+# Written by offline-files.mjs (npm start, Docker build)
+offline-files.txt

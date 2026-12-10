@@ -667,7 +667,8 @@ button {
   gap: 4px 20px;
   margin-top: 8px;
 }
-.sheet-links a {
+.sheet-links a,
+.sheet-links button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -675,6 +676,43 @@ button {
   text-decoration: underline 1px var(--chalk-line);
   text-underline-offset: 4px;
   transition: text-decoration-color 160ms ease;
+}
+.sheet-links button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+/* saving a class for offline use (hub/offline.js) */
+.sheet-offline {
+  margin-top: 8px;
+}
+.sheet-offline .sheet-facts {
+  margin-top: 0;
+}
+.sheet-progress {
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin-top: 10px;
+  appearance: none;
+  border: 0 solid;
+  border-radius: 999px;
+  overflow: clip;
+  background: var(--chalk-line);
+}
+.sheet-progress::-webkit-progress-bar {
+  background: transparent;
+}
+.sheet-progress::-webkit-progress-value {
+  background: var(--c);
+  border-radius: 999px;
+  transition: inline-size 0.3s;
+}
+.sheet-progress::-moz-progress-bar {
+  background: var(--c);
+  border-radius: 999px;
+  transition: inline-size 0.3s;
 }
 .sheet-h {
   margin-top: 28px;
@@ -748,7 +786,8 @@ button {
   .sheet-topics a:hover .t-title {
     color: var(--c);
   }
-  .sheet-links a:hover {
+  .sheet-links a:hover,
+  .sheet-links button:hover {
     text-decoration-color: currentColor;
   }
   .sheet-close:hover {
