@@ -1,9 +1,10 @@
 /**
  * Saving a class for offline use, from its details sheet. The server lists what it serves in `offline-files.txt`
  * (`<bytes> <path>` lines; one at the root for the hub's own files and one per top-level folder: offline-files.mjs
- * writes them, the private tutor generates them). Saving a class downloads the hub, the shared `lectern/` and
- * `lab/`, and the class's own folder (narration included) into the OFFLINE cache, which sw.js answers from when
- * the network can't and keeps fresh as pages are used. What is saved is recorded per device in localStorage.
+ * writes them, the private tutor generates them). Saving a class downloads the hub (with `fonts/` and `vendor/`
+ * where a hub vendors them), the shared `lectern/` and `lab/`, and the class's own folder (narration included) into
+ * the OFFLINE cache, which sw.js answers from when the network can't and keeps fresh as pages are used. What is
+ * saved is recorded per device in localStorage.
  *
  *   mountOffline(el, s) → { destroy() }   the sheet's Save / Update / Remove controls for class `s`
  *   subscribe(fn) → unsubscribe           fn(slug) after a class is saved, removed, or its save moves on
@@ -14,7 +15,8 @@ import { esc } from './classes.js';
 const OFFLINE = 'learn-offline'; // also in sw.js
 const FONTS = 'learn-fonts'; // also in sw.js
 const KEY = 'learn.offline.v1'; // { [slug]: { at, bytes } }
-const SHARED = ['', 'hub/', 'icons/', 'lectern/', 'lab/'];
+// Folders every class needs; a site without one of them (404) just has nothing there to save.
+const SHARED = ['', 'hub/', 'icons/', 'fonts/', 'vendor/', 'lectern/', 'lab/'];
 const HASHED_AUDIO = /\/audio\/[0-9a-f]{8,}\.mp3$/; // named by their content: never changes once saved
 const PARALLEL = 6;
 // Cache Storage exists only in secure contexts (https, localhost).
@@ -68,9 +70,13 @@ const jobs = new Map(); // slug -> { done, total, error, controller }
 
 const fetchSaved = (url, signal) => fetch(url, { cache: 'no-cache', signal, headers: { 'Learn-Save': '1' } });
 
-/** The files a folder serves (`dir` '' for the hub's root), as absolute URLs; a folder's page by the folder's URL. */
-async function listing(dir, signal) {
+/**
+ * The files a folder serves (`dir` '' for the hub's root), as absolute URLs; a folder's page by the folder's URL.
+ * A shared folder the site doesn't have lists nothing.
+ */
+async function listing(dir, shared, signal) {
   const res = await fetchSaved(`${dir}offline-files.txt`, signal);
+  if (res.status === 404 && shared) return [];
   if (!res.ok) throw new Error(`the server has no file list for ${dir || 'the home page'}`);
   return (await res.text())
     .split('\n')
@@ -124,7 +130,7 @@ async function storeFonts(cache, urls, signal) {
 
 async function run(slug, job) {
   const { signal } = job.controller;
-  const lists = await Promise.all([...SHARED, `${slug}/`].map((dir) => listing(dir, signal)));
+  const lists = await Promise.all([...SHARED.map((dir) => listing(dir, true, signal)), listing(`${slug}/`, false, signal)]);
   const files = [...new Map(lists.flat().map((f) => [f.url, f])).values()];
   job.total = files.reduce((sum, f) => sum + f.bytes, 0);
   notify(slug);
