@@ -9,6 +9,9 @@
  *   (sessionStorage `learn.session` marks a session as started, so going back to the hub later stays there).
  * - Arriving with sessionStorage `learn.resume.restore` = '1' (the launch jump above, or the hub's "Continue"
  *   card) puts the scroll position back once the page has rendered.
+ * - Tells the service worker each time a page loads online and whenever the device comes back online
+ *   ('learn:online'), so classes saved for offline use catch up with the server (sw.js decides whether a check
+ *   is due).
  *
  * The hub's root is derived from this script's own URL, so the site works at any root or path prefix.
  */
@@ -29,6 +32,13 @@
   var file = path.split(/[?#]/)[0];
   var isHub = file === '' || file === 'index.html';
   var ignored = /^_tutor\//.test(file);
+
+  function online() {
+    var worker = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (worker && navigator.onLine !== false) worker.postMessage('learn:online');
+  }
+  online();
+  addEventListener('online', online);
 
   function read() {
     try {

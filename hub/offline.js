@@ -1,60 +1,34 @@
 /**
- * Saving a class for offline use, from its details sheet. The server lists what it serves in `offline-files.txt`
- * (`<bytes> <path>` lines; one at the root for the hub's own files and one per top-level folder: offline-files.mjs
- * writes them, the private tutor generates them). Saving a class downloads the hub (with `fonts/` and `vendor/`
+ * Saving a class for offline use, from its details sheet. Saving downloads the hub (with `fonts/` and `vendor/`
  * where a hub vendors them), the shared `lectern/` and `lab/`, and the class's own folder (narration included) into
- * the OFFLINE cache, which sw.js answers from when the network can't and keeps fresh as pages are used. What is
- * saved is recorded per device in localStorage.
+ * the OFFLINE cache, which sw.js answers from when the network can't. The download itself is hub/offline-sync.js,
+ * which the service worker also runs to bring saved classes up to date by itself (only what changed) whenever a
+ * page loads online or the device comes back online. Update here does the same on demand.
+ *
+ * What is saved is recorded per device in localStorage (`learn.offline.v1`), for the rows to read synchronously;
+ * the cache's saved file lists are the truth, and the record is brought in line with them on load and after the
+ * worker has synced.
  *
  *   mountOffline(el, s) → { destroy() }   the sheet's Save / Update / Remove controls for class `s`
- *   subscribe(fn) → unsubscribe           fn(slug) after a class is saved, removed, or its save moves on
- *   savedOf(slug) → { at, bytes } | null
+ *   subscribe(fn) → unsubscribe           fn(slug) after a class is saved, updated, removed, or its save moves on
+ *   savedOf(slug) → { at, bytes } | null   at: when it was last brought up to date
  */
+import './offline-sync.js';
 import { esc } from './classes.js';
 
-const OFFLINE = 'learn-offline'; // also in sw.js
+const { OFFLINE, sync, savedDirs, savedInfo, drop } = self.LearnOffline;
 const FONTS = 'learn-fonts'; // also in sw.js
 const KEY = 'learn.offline.v1'; // { [slug]: { at, bytes } }
+const ROOT = new URL('./', document.baseURI).href; // the hub's folder
+const dirOf = (slug) => `${ROOT}${slug}/`;
 // Folders every class needs; a site without one of them (404) just has nothing there to save.
-const SHARED = ['', 'hub/', 'icons/', 'fonts/', 'vendor/', 'lectern/', 'lab/'];
-const HASHED_AUDIO = /\/audio\/[0-9a-f]{8,}\.mp3$/; // named by their content: never changes once saved
-const PARALLEL = 6;
+const SHARED = ['', 'hub/', 'icons/', 'fonts/', 'vendor/', 'lectern/', 'lab/'].map((d) => ROOT + d);
 // Cache Storage exists only in secure contexts (https, localhost).
 export const supported = typeof caches !== 'undefined' && 'serviceWorker' in navigator;
 
 /* ---------- what is saved ---------- */
 
-function records() {
-  try {
-    return JSON.parse(localStorage.getItem(KEY)) ?? {};
-  } catch {
-    return {};
-  }
-}
-function setRecord(slug, value) {
-  const all = records();
-  if (value) all[slug] = value;
-  else delete all[slug];
-  try {
-    if (Object.keys(all).length) localStorage.setItem(KEY, JSON.stringify(all));
-    else localStorage.removeItem(KEY);
-  } catch {
-    // Quota: the files are saved all the same; the sheet just won't say so.
-  }
-  return all;
-}
-export const savedOf = (slug) => records()[slug] ?? null;
-
-// The browser may evict a site's storage under pressure (less likely once persist() is granted): forget the
-// records when the cache is gone, so the sheet doesn't claim a class is saved.
-if (supported && Object.keys(records()).length) {
-  caches.has(OFFLINE).then((has) => {
-    if (has) return;
-    for (const slug of Object.keys(records())) setRecord(slug, null);
-    notify(null);
-  });
-}
-
+const jobs = new Map(); // slug -> { done, total, error, controller }
 const listeners = new Set();
 export function subscribe(fn) {
   listeners.add(fn);
@@ -64,50 +38,68 @@ function notify(slug) {
   for (const fn of listeners) fn(slug);
 }
 
-/* ---------- saving ---------- */
-
-const jobs = new Map(); // slug -> { done, total, error, controller }
-
-const fetchSaved = (url, signal) => fetch(url, { cache: 'no-cache', signal, headers: { 'Learn-Save': '1' } });
-
-/**
- * The files a folder serves (`dir` '' for the hub's root), as absolute URLs; a folder's page by the folder's URL.
- * A shared folder the site doesn't have lists nothing.
- */
-async function listing(dir, shared, signal) {
-  const res = await fetchSaved(`${dir}offline-files.txt`, signal);
-  if (res.status === 404 && shared) return [];
-  if (!res.ok) throw new Error(`the server has no file list for ${dir || 'the home page'}`);
-  return (await res.text())
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => {
-      const at = line.indexOf(' ');
-      const path = `${dir}${line.slice(at + 1)}`.replace(/(^|\/)index\.html$/, '$1');
-      return { url: new URL(path, document.baseURI).href, bytes: Number(line.slice(0, at)) || 0 };
-    });
-}
-
-async function store(cache, url, signal) {
-  if (HASHED_AUDIO.test(url) && (await cache.match(url))) return;
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const res = await fetchSaved(url, signal);
-      if (!res.ok) throw new Error(`${new URL(url).pathname} answered ${res.status}`);
-      // a redirected response can't answer a navigation, so keep a plain copy of it
-      await cache.put(url, res.redirected ? new Response(await res.blob(), res) : res);
-      return;
-    } catch (err) {
-      if (signal.aborted || attempt === 3) throw err;
-      await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
-    }
+function records() {
+  try {
+    return JSON.parse(localStorage.getItem(KEY)) ?? {};
+  } catch {
+    return {};
   }
 }
+function writeRecords(all) {
+  try {
+    if (Object.keys(all).length) localStorage.setItem(KEY, JSON.stringify(all));
+    else localStorage.removeItem(KEY);
+  } catch {
+    // Quota: the files are saved all the same; the sheet just won't say so.
+  }
+}
+export const savedOf = (slug) => records()[slug] ?? null;
+
+/** A saved class's record from the cache: its size (with the shared folders) and when it was last checked. */
+async function recordOf(slug) {
+  const own = await savedInfo(dirOf(slug));
+  if (!own) return null;
+  const shared = await Promise.all(SHARED.map(savedInfo));
+  return { at: own.checked, bytes: shared.reduce((sum, info) => sum + (info?.bytes ?? 0), own.bytes) };
+}
+
+/**
+ * Brings the records in line with the cache: a class the browser evicted (or saved before its file lists were
+ * kept) goes, an updated one gets its new size and date.
+ */
+async function reconcile() {
+  const all = records();
+  let changed = false;
+  for (const slug of Object.keys(all)) {
+    if (jobs.has(slug)) continue;
+    const rec = await recordOf(slug);
+    if (rec?.at === all[slug].at && rec?.bytes === all[slug].bytes) continue;
+    if (rec) all[slug] = rec;
+    else delete all[slug];
+    changed = true;
+  }
+  if (!changed) return;
+  writeRecords(all);
+  notify(null);
+}
+if (supported) {
+  reconcile();
+  // the worker brought the saved classes up to date (sw.js)
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type === 'learn-offline-synced') reconcile();
+  });
+}
+
+/* ---------- saving ---------- */
 
 /** The Google Fonts the saved pages use (stylesheets and font files), into the worker's fonts cache. */
-async function storeFonts(cache, urls, signal) {
+async function storeFonts(slug, signal) {
+  const cache = await caches.open(OFFLINE);
+  const pages = (await cache.keys())
+    .map((r) => r.url)
+    .filter((u) => (u === ROOT || u.startsWith(dirOf(slug))) && (u.endsWith('/') || u.endsWith('.html')));
   const sheets = new Set();
-  for (const url of urls.filter((u) => u.endsWith('/') || u.endsWith('.html'))) {
+  for (const url of pages) {
     const html = await (await cache.match(url))?.text();
     for (const [, href] of html?.matchAll(/href="(https:\/\/fonts\.googleapis\.com\/[^"]+)"/g) ?? []) sheets.add(href.replaceAll('&amp;', '&'));
   }
@@ -130,49 +122,49 @@ async function storeFonts(cache, urls, signal) {
 
 async function run(slug, job) {
   const { signal } = job.controller;
-  const lists = await Promise.all([...SHARED.map((dir) => listing(dir, true, signal)), listing(`${slug}/`, false, signal)]);
-  const files = [...new Map(lists.flat().map((f) => [f.url, f])).values()];
-  job.total = files.reduce((sum, f) => sum + f.bytes, 0);
-  notify(slug);
-  if (!savedOf(slug)) {
-    const { quota = 0, usage = 0 } = (await navigator.storage?.estimate?.()) ?? {};
-    if (quota && quota - usage < job.total) throw new Error(`it needs ${size(job.total)} and this device has ${size(quota - usage)} free`);
-  }
-  // ask the browser not to evict what is saved (it may decide by itself, or ask the user)
-  navigator.storage?.persist?.().catch(() => {});
-  const cache = await caches.open(OFFLINE);
-  let next = 0;
-  const worker = async () => {
-    while (next < files.length) {
-      const f = files[next++];
-      await store(cache, f.url, signal);
-      job.done += f.bytes;
+  const first = !savedOf(slug);
+  await sync([...SHARED, dirOf(slug)], {
+    optional: SHARED,
+    signal,
+    onTotal: async (total) => {
+      job.total = total;
       notify(slug);
-    }
-  };
-  await Promise.all(Array.from({ length: PARALLEL }, worker));
+      if (first) {
+        const { quota = 0, usage = 0 } = (await navigator.storage?.estimate?.()) ?? {};
+        if (quota && quota - usage < total) throw new Error(`it needs ${size(total)} and this device has ${size(quota - usage)} free`);
+      }
+      // ask the browser not to evict what is saved (it may decide by itself, or ask the user)
+      navigator.storage?.persist?.().catch(() => {});
+    },
+    onProgress: (bytes) => {
+      job.done += bytes;
+      notify(slug);
+    },
+  });
   // without the fonts the pages fall back to system ones, so a failure here doesn't fail the save
-  await storeFonts(cache, files.map((f) => f.url), signal).catch(() => {});
-  setRecord(slug, { at: Date.now(), bytes: job.total });
+  await storeFonts(slug, signal).catch(() => {});
+  writeRecords({ ...records(), [slug]: await recordOf(slug) });
 }
 
 function save(slug) {
   if (jobs.has(slug) && !jobs.get(slug).error) return;
-  const job = { done: 0, total: 0, error: null, controller: new AbortController() };
+  const job = { done: 0, total: -1, error: null, controller: new AbortController() };
   jobs.set(slug, job);
   notify(slug);
-  run(slug, job).then(
-    () => jobs.delete(slug),
-    (err) => {
-      if (job.controller.signal.aborted) jobs.delete(slug);
-      else job.error = err?.message || String(err);
-    },
-  ).finally(() => notify(slug));
+  run(slug, job)
+    .then(
+      () => jobs.delete(slug),
+      (err) => {
+        if (job.controller.signal.aborted) jobs.delete(slug);
+        // fetch rejects with a TypeError ("Failed to fetch", "Load failed") when there is no network
+        else job.error = err instanceof TypeError ? 'the server can’t be reached' : err?.message || String(err);
+      },
+    )
+    .finally(() => notify(slug));
 }
 
 function cancel(slug) {
-  const job = jobs.get(slug);
-  job?.controller.abort();
+  jobs.get(slug)?.controller.abort();
   jobs.delete(slug);
   // a first save stopped halfway leaves nothing behind; an update keeps the copy it was refreshing
   if (!savedOf(slug)) remove(slug);
@@ -181,14 +173,13 @@ function cancel(slug) {
 
 async function remove(slug) {
   jobs.delete(slug);
-  const rest = setRecord(slug, null);
-  if (!Object.keys(rest).length) await caches.delete(OFFLINE);
-  else {
-    // the hub, lectern/ and lab/ stay for the classes still saved
-    const cache = await caches.open(OFFLINE);
-    const prefix = new URL(`${slug}/`, document.baseURI).href;
-    await Promise.all((await cache.keys()).filter((r) => r.url.startsWith(prefix)).map((r) => cache.delete(r)));
-  }
+  const all = records();
+  delete all[slug];
+  writeRecords(all);
+  await drop([dirOf(slug)]);
+  // the hub, lectern/ and lab/ stay while another class is saved
+  const rest = (await savedDirs(ROOT)).filter((d) => !SHARED.includes(d));
+  if (!rest.length) await caches.delete(OFFLINE);
   notify(slug);
 }
 
@@ -208,8 +199,10 @@ function stateOf(slug) {
 }
 
 function progressText(job) {
-  return job.total ? `Saving for offline use: ${size(job.done)} of ${size(job.total)}` : 'Saving for offline use…';
+  if (job.total > 0) return `Saving for offline use: ${size(job.done)} of ${size(job.total)}`;
+  return job.total === 0 ? 'Saving for offline use: nothing has changed' : 'Saving for offline use: checking what to download…';
 }
+const fraction = (job) => (job.total > 0 ? job.done / job.total : 0);
 
 function markup(s, state) {
   const job = jobs.get(s.slug), rec = savedOf(s.slug);
@@ -217,13 +210,13 @@ function markup(s, state) {
   switch (state) {
     case 'saving':
       return `<p class="sheet-facts" data-text>${progressText(job)}</p>
-        <progress class="sheet-progress" max="1" value="${job.total ? job.done / job.total : 0}" aria-label="Saving ${name} for offline use"></progress>
+        <progress class="sheet-progress" max="1" value="${fraction(job)}" aria-label="Saving ${name} for offline use"></progress>
         <ul class="sheet-links">${action('cancel', 'Cancel')}</ul>`;
     case 'error':
       return `<p class="sheet-facts" role="status">Couldn’t finish saving ${name}: ${esc(job.error)}.</p>
         <ul class="sheet-links">${action('save', 'Try again')}${rec ? '' : action('remove', 'Discard')}</ul>`;
     case 'saved':
-      return `<p class="sheet-facts" role="status">Saved on this device for offline use · ${size(rec.bytes)} · ${day(rec.at)}</p>
+      return `<p class="sheet-facts" role="status">Saved on this device for offline use · ${size(rec.bytes)} · updated ${day(rec.at)}</p>
         <ul class="sheet-links">${action('save', 'Update')}${action('remove', 'Remove')}</ul>`;
     default:
       return `<ul class="sheet-links">${action('save', 'Save for offline use')}</ul>`;
@@ -242,7 +235,7 @@ export function mountOffline(el, s) {
       // in place, so focus stays on Cancel
       const job = jobs.get(s.slug);
       el.querySelector('[data-text]').textContent = progressText(job);
-      el.querySelector('progress').value = job.total ? job.done / job.total : 0;
+      el.querySelector('progress').value = fraction(job);
       return;
     }
     const focused = el.contains(document.activeElement);

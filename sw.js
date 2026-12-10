@@ -11,13 +11,19 @@
  *
  * Classes saved for offline use (hub/offline.js) live in OFFLINE, which survives new versions; a saved file is
  * refreshed there whenever the network answers for it. The hub's own downloads carry a `Learn-Save` header and
- * bypass this worker: it stores them itself.
+ * bypass this worker: they are stored by hub/offline-sync.js. Every page tells this worker when it loads online
+ * and when the device comes back online (resume.js posts 'learn:online'); when the saved classes were last checked
+ * CHECK_EVERY_MS ago or more, it brings them up to date (only what changed, hub/offline-sync.js) and tells the
+ * open pages ('learn-offline-synced').
  * Bump VERSION when the shell list changes; old caches are dropped on activate.
  */
-const VERSION = 'v6';
+importScripts('hub/offline-sync.js');
+
+const VERSION = 'v7';
 const CACHE = `learn-${VERSION}`;
 const FONTS = 'learn-fonts'; // also in hub/offline.js
-const OFFLINE = 'learn-offline'; // also in hub/offline.js
+const OFFLINE = self.LearnOffline.OFFLINE;
+const CHECK_EVERY_MS = 15 * 60 * 1000;
 // Caches this worker may delete: its own old versions. Other apps on the same origin keep theirs.
 const OWN = /^(learn|education)-/;
 const SHELL = [
@@ -32,6 +38,7 @@ const SHELL = [
   'hub/classes.js',
   'hub/list.js',
   'hub/offline.js',
+  'hub/offline-sync.js',
   'hub/scenes/dsa.js',
   'hub/scenes/physics2.js',
   'hub/scenes/matrix.js',
@@ -66,6 +73,25 @@ self.addEventListener('activate', (event) => {
       .then(() => self.clients.claim()),
   );
 });
+
+let syncing = null;
+self.addEventListener('message', (event) => {
+  if (event.data !== 'learn:online') return;
+  syncing ??= syncSaved().catch(() => {}).finally(() => { syncing = null; });
+  event.waitUntil(syncing);
+});
+
+/** Brings every saved folder up to date when they were last checked CHECK_EVERY_MS ago or more. */
+async function syncSaved() {
+  const { savedDirs, savedInfo, sync } = self.LearnOffline;
+  const dirs = await savedDirs(self.registration.scope);
+  if (!dirs.length) return;
+  const checked = await Promise.all(dirs.map(async (dir) => (await savedInfo(dir))?.checked ?? 0));
+  if (Date.now() - Math.min(...checked) < CHECK_EVERY_MS) return;
+  // a folder the server no longer has (404) keeps what was saved
+  const result = await sync(dirs, { optional: dirs });
+  for (const client of await self.clients.matchAll()) client.postMessage({ type: 'learn-offline-synced', ...result });
+}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;

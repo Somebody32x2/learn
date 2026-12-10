@@ -39,8 +39,11 @@ the offline fallback.
 A class's details sheet on the hub (its size on the row) can also save the whole class for offline use,
 narration included (`hub/offline.js`): it downloads the hub, `lectern/`, `lab/` and the class's folder into a
 cache of their own that new service-worker versions keep. It reads what to download from `offline-files.txt`
-lists that `offline-files.mjs` writes at the root and in each top-level folder; `npm start` and the Docker
-build run it, and the lists are not committed. The private tutor generates the same lists.
+lists (`<bytes> <version> <path>`) that `offline-files.mjs` writes at the root and in each top-level folder;
+`npm start` and the Docker build run it, and the lists are not committed. The private tutor generates the same
+lists. Saved classes stay current by themselves: every page tells the service worker when it loads online or the
+device comes back online (`resume.js`), and at most every 15 minutes the worker fetches the lists again and
+downloads only the files whose version changed (`hub/offline-sync.js`, shared by the hub and the worker).
 
 `resume.js` (a classic script every page includes early in `<head>`: `resume.js` on the hub, `../resume.js` or
 `../../resume.js` below it) remembers the last lesson page and its scroll position in `localStorage`
