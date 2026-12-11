@@ -5,7 +5,8 @@
  * Coordinates are paper units: a page is PAGE_W units wide whatever its size on screen, so ink keeps its place when
  * the card is resized or the paper goes full screen. y grows down; a page is `h` units tall.
  *
- *   stroke { c, w, p }   c: color index (COLORS), w: pen size in units, p: flat [x, y, pressure, x, y, pressure, …]
+ *   stroke { c, w, p, k? }   c: color index (COLORS), w: pen size in units, p: flat [x, y, pressure, …];
+ *                            k: 1 = highlighter (constant width w, translucent, drawn under the ink)
  *   page   { h, strokes }
  *
  *   widthAt(w, pressure)               the line width at a point (pressure 0..1)
@@ -13,6 +14,10 @@
  *   strokeBox(stroke) → [x0, y0, x1, y1]   bounds including the line's half width (cached on the stroke)
  *   hitStroke(stroke, x, y, r)         a circle of radius r at (x, y) touches the line
  *   inkBounds(page) → [x0, y0, x1, y1] | null
+ *   unionBox(strokes) → [x0, y0, x1, y1] | null
+ *   inLasso(strokes, poly) → strokes   the strokes with at least half their points inside the polygon [[x, y], …]
+ *   moved(stroke, { dx, dy, s, ox, oy }) → { p, w }   the stroke's points scaled by s about (ox, oy), then shifted
+ *   byLayer(strokes) → strokes          highlighter strokes first (they sit under the ink)
  *   traceStroke(g, stroke, { scale, x, y, color })   draws the stroke on a canvas context, offset by (x, y) units
  *   imagePlan(pages, { maxEdge, maxImages, scale, minScale, margin }) → { scale, tiles: [{ page, x, y, w, h }], dropped }
  *       crops each page with ink to its ink (plus a margin) and cuts tall ones into tiles of at most maxEdge px a
@@ -24,14 +29,17 @@ export const PAGE_W = 1000;
 export const PAGE_H = 720;
 export const GROW_H = 480;
 export const MAX_H = 6000;
-/** Pen sizes in units (fine, normal, bold). */
+/** Pen sizes in units (fine, normal, bold); highlighter widths. */
 export const SIZES = [1.6, 2.6, 4.2];
+export const HL_SIZES = [10, 16, 26];
+export const HL_ALPHA = 0.32;
 /** Ink colors by index: CSS variables for the screen, fixed colors for images sent to the tutor (on white). */
 export const COLORS = [
   { name: 'Ink', css: '--lx-ink', print: '#1b1d1f' },
   { name: 'Blue', css: '--lx-blue', print: '#1f5f9a' },
   { name: 'Red', css: '--lx-red', print: '#b33a36' },
   { name: 'Green', css: '--lx-green', print: '#2f6f35' },
+  { name: 'Yellow', css: '--lx-yellow', print: '#d9a400' },
 ];
 
 const MIN_STEP = 0.6;
@@ -39,6 +47,8 @@ const round1 = (v) => Math.round(v * 10) / 10;
 const round2 = (v) => Math.round(v * 100) / 100;
 
 export const widthAt = (w, pressure) => w * (0.4 + 0.9 * Math.min(1, Math.max(0, pressure)));
+/** Half the widest the line gets. */
+const halfWidth = (stroke) => (stroke.k === 1 ? stroke.w : widthAt(stroke.w, 1)) / 2;
 
 export function addPoint(stroke, x, y, pressure) {
   const p = stroke.p;
@@ -70,7 +80,7 @@ export function strokeBox(stroke) {
     if (p[i + 1] < y0) y0 = p[i + 1];
     if (p[i + 1] > y1) y1 = p[i + 1];
   }
-  const r = widthAt(stroke.w, 1) / 2;
+  const r = halfWidth(stroke);
   const box = [x0 - r, y0 - r, x1 + r, y1 + r];
   Object.defineProperty(stroke, 'box', { value: box, writable: true, enumerable: false, configurable: true });
   return box;
@@ -92,7 +102,7 @@ export function hitStroke(stroke, x, y, r) {
   const [x0, y0, x1, y1] = strokeBox(stroke);
   if (x < x0 - r || x > x1 + r || y < y0 - r || y > y1 + r) return false;
   const p = stroke.p;
-  const reach = r + widthAt(stroke.w, 1) / 2;
+  const reach = r + halfWidth(stroke);
   const reach2 = reach * reach;
   if (p.length === 3) return (p[0] - x) ** 2 + (p[1] - y) ** 2 <= reach2;
   for (let i = 3; i < p.length; i += 3) {
@@ -102,9 +112,13 @@ export function hitStroke(stroke, x, y, r) {
 }
 
 export function inkBounds(page) {
-  if (!page?.strokes?.length) return null;
+  return unionBox(page?.strokes ?? []);
+}
+
+export function unionBox(strokes) {
+  if (!strokes.length) return null;
   const out = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const s of page.strokes) {
+  for (const s of strokes) {
     const b = strokeBox(s);
     out[0] = Math.min(out[0], b[0]);
     out[1] = Math.min(out[1], b[1]);
@@ -114,9 +128,42 @@ export function inkBounds(page) {
   return out;
 }
 
+/** Even-odd point-in-polygon. */
+function inside(x, y, poly) {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}
+
+export function inLasso(strokes, poly) {
+  if (poly.length < 3) return [];
+  return strokes.filter((s) => {
+    const p = s.p;
+    let n = 0;
+    for (let i = 0; i < p.length; i += 3) if (inside(p[i], p[i + 1], poly)) n++;
+    return n * 2 >= p.length / 3;
+  });
+}
+
+export function moved(stroke, { dx = 0, dy = 0, s = 1, ox = 0, oy = 0 } = {}) {
+  const p = stroke.p.slice();
+  for (let i = 0; i < p.length; i += 3) {
+    p[i] = Math.round((ox + (p[i] - ox) * s + dx) * 10) / 10;
+    p[i + 1] = Math.round((oy + (p[i + 1] - oy) * s + dy) * 10) / 10;
+  }
+  return { p, w: Math.round(stroke.w * s * 100) / 100 };
+}
+
+export const byLayer = (strokes) => [...strokes.filter((s) => s.k === 1), ...strokes.filter((s) => s.k !== 1)];
+
 /**
  * Draws the stroke as quadratic curves through the midpoints of its points, each piece as wide as the pressure at
- * its control point; pieces of about the same width share one path (round caps hide the joins).
+ * its control point; pieces of about the same width share one path (round caps hide the joins). A highlighter
+ * stroke is one translucent path of constant width (so its overlaps don't darken).
  */
 export function traceStroke(g, stroke, { scale = 1, x = 0, y = 0, color = '#000' } = {}) {
   const p = stroke.p;
@@ -129,6 +176,21 @@ export function traceStroke(g, stroke, { scale = 1, x = 0, y = 0, color = '#000'
   g.fillStyle = color;
   g.lineCap = 'round';
   g.lineJoin = 'round';
+  if (stroke.k === 1) {
+    g.save();
+    g.globalAlpha = HL_ALPHA;
+    g.lineWidth = Math.max(1, stroke.w * scale);
+    g.beginPath();
+    g.moveTo(X(0), Y(0));
+    if (n === 1) g.lineTo(X(0) + 0.01, Y(0));
+    for (let i = 1; i < n; i++) {
+      if (i === n - 1) g.lineTo(X(i), Y(i));
+      else g.quadraticCurveTo(X(i), Y(i), (X(i) + X(i + 1)) / 2, (Y(i) + Y(i + 1)) / 2);
+    }
+    g.stroke();
+    g.restore();
+    return;
+  }
   if (n === 1) {
     g.beginPath();
     g.arc(X(0), Y(0), W(0) / 2, 0, Math.PI * 2);
@@ -226,7 +288,7 @@ export function imagePlan(pages, { maxEdge = 1568, maxImages = 6, scale = 1.4, m
 
 /** A copy of the pages that is safe to store (plain arrays, no cached boxes). */
 export function serialize(pages) {
-  return pages.map((pg) => ({ h: pg.h, strokes: pg.strokes.map((s) => ({ c: s.c, w: s.w, p: [...s.p] })) }));
+  return pages.map((pg) => ({ h: pg.h, strokes: pg.strokes.map((s) => ({ c: s.c, w: s.w, p: [...s.p], ...(s.k === 1 ? { k: 1 } : {}) })) }));
 }
 
 /** Pages read back from storage, dropping anything malformed. */
@@ -238,6 +300,6 @@ export function deserialize(data) {
       h: Math.min(MAX_H, Math.max(PAGE_H, Number(pg.h) || PAGE_H)),
       strokes: pg.strokes
         .filter((s) => s && Array.isArray(s.p) && s.p.length >= 3 && s.p.length % 3 === 0)
-        .map((s) => ({ c: COLORS[s.c] ? s.c : 0, w: Number(s.w) || SIZES[1], p: s.p.map(Number) })),
+        .map((s) => ({ c: COLORS[s.c] ? s.c : 0, w: Number(s.w) || SIZES[1], p: s.p.map(Number), ...(s.k === 1 ? { k: 1 } : {}) })),
     }));
 }

@@ -348,8 +348,11 @@ a finger or a mouse. A workout has **Work on paper** (open by itself on a device
 the card has kept pages); a try card with a typed answer has **Scratch paper**. The stylus always draws and its side
 button (or eraser end, or the right mouse button) erases whole strokes while held; a finger draws until a stylus has
 been seen, then scrolls, and touches while the stylus is near are the palm (the hand button switches fingers to
-drawing). Undo / redo, colors, pen sizes, more pages, a page that grows as you near its bottom, full screen with the
-problem above (Back, Escape or Done leave it). Pages are kept per card on the device (IndexedDB `lectern-paper`, key
+drawing). In a card the toolbar is short (pen, eraser, undo, redo, full screen); full screen shows the problem above
+the pages and every tool: highlighter, lasso (move, resize, delete, duplicate, recolor), 5 colors, 3 sizes, zoom 50–400 %
+(pinch, Ctrl + wheel, buttons; a finger pans with momentum; two / three fingers tapped undo / redo), squared, lined or
+plain paper (Back, Escape or Done leave it). A pen held still at the end of a stroke snaps it to a straight line.
+More pages; a page grows as you near its bottom. Pages are kept per card on the device (IndexedDB `lectern-paper`, key
 `<course>:wo:<key>` / `<course>:q:<key>`; never synced), cleared by **New numbers**. In private mode a workout's
 pages with ink go to the tutor first among the images of grading and help (cropped to the ink, tall pages cut
 between lines, PNG on white; the context's `paper` says how many, prompts.js tells the tutor they are handwritten),

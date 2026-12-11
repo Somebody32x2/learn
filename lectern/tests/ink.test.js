@@ -1,7 +1,7 @@
 /** Ink on paper (core/ink.js): hit testing, cropping and cutting pages into images for the tutor, storage. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addPoint, hitStroke, inkBounds, imagePlan, cutBands, serialize, deserialize, PAGE_W } from '../src/core/ink.js';
+import { addPoint, hitStroke, inkBounds, imagePlan, cutBands, serialize, deserialize, inLasso, moved, byLayer, strokeBox, PAGE_W } from '../src/core/ink.js';
 
 /** A horizontal stroke from x0 to x1 at height y. */
 const line = (y, x0 = 100, x1 = 600) => {
@@ -81,6 +81,37 @@ test('a band with no free place to cut is cut straight at the limit', () => {
   // one tall stroke covering the whole range
   const boxes = [[0, 0, 10, 1000]];
   assert.deepEqual(cutBands(boxes, 0, 1000, 400), [[0, 400], [400, 800], [800, 1000]]);
+});
+
+test('the lasso takes strokes mostly inside it, not ones it only clips', () => {
+  const a = line(100, 100, 300);
+  const b = line(400, 100, 300);
+  const clipped = line(200, 250, 700); // a third of it inside
+  const poly = [[80, 60], [420, 60], [420, 260], [80, 260]];
+  assert.deepEqual(inLasso([a, b, clipped], poly), [a]);
+  assert.deepEqual(inLasso([a], [[0, 0], [10, 10]]), []);
+});
+
+test('moving and resizing keep the shape, scale the pen, and leave the stroke itself alone', () => {
+  const s = line(100, 100, 200);
+  const before = [...s.p];
+  const m = moved(s, { dx: 10, dy: -5 });
+  assert.equal(m.p[0], 110);
+  assert.equal(m.p[1], 95);
+  assert.equal(m.p[2], before[2]);
+  const big = moved(s, { s: 2, ox: 100, oy: 100 });
+  assert.equal(big.p[big.p.length - 3], 300);
+  assert.equal(big.w, 5.2);
+  assert.deepEqual(s.p, before);
+});
+
+test('highlighter strokes sit under the ink and count their full width', () => {
+  const ink = line(100);
+  const hl = { c: 4, w: 16, k: 1, p: [100, 100, 0.5, 200, 100, 0.5] };
+  assert.deepEqual(byLayer([ink, hl]), [hl, ink]);
+  assert.equal(strokeBox(hl)[1], 92);
+  assert.equal(hitStroke(hl, 150, 107, 0), true);
+  assert.equal(deserialize({ pages: serialize([{ h: 720, strokes: [hl] }]) })[0].strokes[0].k, 1);
 });
 
 test('stored pages round-trip, and malformed ones are dropped', () => {
