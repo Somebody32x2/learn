@@ -34,18 +34,29 @@ const MAX_DEPTH = Math.max(...TRACE.trace.map((c) => c.stack.length));
 const EXTRA = pdaRun(ZERO_ONE, '00011');
 const STRAY = pdaRun(ZERO_ONE, '0111');
 if (EXTRA.accepted || EXTRA.stuck !== null || stackTex(EXTRA.trace.at(-1).stack) !== '0Z' || STRAY.stuck !== 2) throw new Error('machines-preview: rejections changed');
+const traceTex = (k) => (k === 0 ? '\\text{start} \\;\\Rightarrow\\; ' : `\\text{read } ${TRACE_X[k - 1]} \\;\\Rightarrow\\; `) + `(${TRACE.trace[k].state}, ${stackTex(TRACE.trace[k].stack)})`;
+const confShort = (c) => `(${c.state}, ${stackTex(c.stack)})`;
+const EXTRA_TEX = `${tt('00011')} \\text{ ends in } ${confShort(EXTRA.trace.at(-1))}\\text{: a } 0 \\text{ is left, rejected}`;
+const STRAY_TEX = `${tt('0111')} \\text{ reaches } ${confShort(STRAY.trace.at(-1))}\\text{; the next } 1 \\text{ has no move, rejected}`;
 const PDA_EDGES = [
   ['p', 'p', '0,\\ x \\,/\\, 0x', { loop: 'up' }],
   ['p', 'q', '1,\\ 0 \\,/\\, \\lambda'],
   ['q', 'q', '1,\\ 0 \\,/\\, \\lambda', { loop: 'up' }],
 ];
 
+// try-power: the run of the 0^n 1^(2n) machine on 011
+const POWER_RUN = pdaRun(ZERO_TWO_ONES, '011');
+if (!POWER_RUN.accepted) throw new Error('machines-preview: 011 not accepted');
+const POWER_CHAIN = POWER_RUN.trace.map((c, k) => `${k === 0 ? '' : `\\xrightarrow{${'011'[k - 1]}} `}(${c.state}, ${stackTex(c.stack)})`).join(' ');
+
 // wo-stack
 function stackItem({ a, b }) {
   const w = '0'.repeat(a) + '1'.repeat(b);
   const r = pdaRun(ZERO_ONE, w);
+  const conf = (k) => `${k === 0 ? '' : `\\xrightarrow{${w[k - 1]}} `}(${r.trace[k].state}, ${stackTex(r.trace[k].stack)})`;
+  const zeros = r.trace.slice(0, a + 1).map((c, k) => conf(k)).join(' ');
+  const ones = `(${r.trace[a].state}, ${stackTex(r.trace[a].stack)}) ` + r.trace.slice(a + 1).map((c, k) => conf(a + 1 + k)).join(' ');
   const left = r.trace.at(-1).stack.length - 1;
-  const chain = r.trace.map((c) => `(${c.state}, ${stackTex(c.stack)})`).join(' \\to ');
   return {
     prompt: `The stack machine from the trace pushes a $0$ for every $0$ it reads in state $p$, and pops a $0$ for every $1$. It starts in $p$ with only $Z$ on the stack and reads $w = ${tt(w)}$. When the input is finished, how many $0$s are on the stack above $Z$?`,
     answer: { type: 'number', value: left },
@@ -54,7 +65,8 @@ function stackItem({ a, b }) {
       `The ${a} zeros push ${a} times, and each of the ${b} ones pops once.`,
     ],
     solution: [
-      `State and stack (top first) after each symbol: $$${chain}.$$`,
+      `Write each configuration as (state, stack), the stack read top first with the bottom marker $Z$ last; the symbol over each arrow is the one just read. The zeros push: $$${zeros}$$ then the ones pop: $$${ones}.$$`,
+      `Count: the ${a} zeros push ${a} times and the ${b} ones pop ${b} times, so $${a} - ${b} = ${left}$.`,
       `So $${left}$ ${left === 1 ? 'zero is' : 'zeros are'} left above $Z$. ${left === 0 ? 'Only the bottom marker remains and the whole input was read, so $w$ is accepted.' : `The input is finished but the stack is not back to $Z$, so $w$ is rejected: it has ${left} more ${left === 1 ? 'zero' : 'zeros'} than ones.`}`,
     ],
   };
@@ -132,8 +144,9 @@ export default {
         const pair = tc(s, '0^i 1^i \\in L \\quad \\text{but} \\quad 0^j 1^i \\notin L \\ \\ (j \\ne i)', 480, 260);
         const diff = tc(s, '\\Rightarrow \\ 0^i \\text{ and } 0^j \\text{ must end in different states}', 480, 330);
         const inf = tc(s, `${tt('')}, \\ ${tt('0')}, \\ ${tt('00')}, \\ ${tt('000')}, \\ \\dots \\ \\text{need infinitely many states}`, 480, 400, { color: C.red });
-        const fix = note(s, 'The fix: memory that can grow with the input.', 480, 500, { color: C.blue, width: 860 });
-        return { k, lang, pair, diff, inf, fix };
+        const fix = note(s, 'The fix: memory that can grow with the input.', 480, 480, { color: C.blue, width: 860 });
+        const rem = note(s, '$0^i$: the string of $i$ zeros; $\\lambda$: the empty string', 480, 545, { size: 28, width: 860 });
+        return { k, lang, pair, diff, inf, fix, rem };
       },
       steps: [
         {
@@ -144,8 +157,10 @@ export default {
           say: 'Take zeros followed by as many ones. After $0^i${zero to the i}, the ending $1^i${one to the i} must be accepted, but after any other number of zeros it must be rejected.',
           do: async (s, o) => {
             await o.lang.write();
+            await o.rem.fadeIn();
             await o.pair.write();
           },
+          hold: 2500,
         },
         {
           say: 'So $0^i${zero to the i} and $0^j${zero to the j} must lead to different states, for every pair. That takes infinitely many states: the language needs counting without a bound.',
@@ -153,6 +168,7 @@ export default {
             await o.diff.write();
             await o.inf.write();
           },
+          hold: 2500,
         },
         {
           say: 'Every machine in this lecture keeps the finite control and adds memory that can grow.',
@@ -171,11 +187,11 @@ export default {
         const ops = tc(s, '\\text{push } 0, \\ \\text{push } 0, \\ \\text{pop}', 200, 120, { size: 32 });
         const card = s.defCard({
           x: 650, y: 215, width: 500, visible: false,
-          body: 'A **pushdown automaton** (PDA) is a finite automaton plus a stack. Each move reads a symbol, looks at the top of the stack, changes state, and replaces the top by a string: push, or $\\lambda$ to pop.',
+          body: 'A **pushdown automaton** (PDA) is a finite automaton plus a stack. Each move reads a symbol, looks at the top of the stack, changes state, and replaces the top by a string: push, or $\\lambda$ (the empty string) to pop.',
         });
         const thm = s.defCard({
-          x: 650, y: 475, width: 500, kind: 'theorem', title: false, visible: false,
-          body: 'PDAs recognize exactly the **context-free** languages.',
+          x: 650, y: 300, width: 500, kind: 'theorem', title: 'A preview, without proof', visible: false,
+          body: 'PDAs recognize exactly the **context-free** languages: those generated by a grammar whose productions all have a single nonterminal (a symbol still to be rewritten) on the left, such as $S \\to 0S1 \\mid \\lambda$ for $\\{0^n 1^n\\}$.',
         });
         return { lv, label, ops, card, thm };
       },
@@ -197,10 +213,15 @@ export default {
         {
           say: 'A pushdown automaton is a finite automaton with such a stack. Each move reads a symbol, looks at the top, changes state, and replaces the top by a string, which pushes, or by $\\lambda${the empty string}, which pops.',
           do: (s, o) => o.card.reveal(),
+          hold: 3000,
         },
         {
-          say: 'The languages these machines recognize are exactly the context-free languages, and zeros followed by as many ones is one of them.',
-          do: (s, o) => o.thm.reveal(),
+          say: 'Looking ahead, without proof: these machines recognize exactly the context-free languages. Those are the languages a grammar generates when every production has a single nonterminal on its left, like $S \\to 0S1${S goes to zero S one} or $S \\to \\lambda${S goes to lambda}, and that grammar generates zeros followed by as many ones.',
+          do: async (s, o) => {
+            await o.card.fadeOut();
+            await o.thm.reveal();
+          },
+          hold: 3000,
         },
       ],
     },
@@ -211,31 +232,36 @@ export default {
       title: 'Watching the stack on 0011',
       scene(s) {
         const g = s.graph({
-          x: 320, y: 200, directed: true, nodeR: 32, size: 32, edgeSize: 30,
+          x: 330, y: 150, directed: true, nodeR: 32, size: 32, edgeSize: 30,
           nodes: { p: [-130, 0], q: [130, 0] }, edges: PDA_EDGES, start: 'p', visible: false,
         });
-        const rule = note(s, '$x$ is the top symbol; accept when the input is read and only $Z$ is left.', 320, 300, { width: 520, color: C.ink });
-        const t = s.tape({ x: 320, y: 410, cells: [...TRACE_X], cell: 64, size: 34, head: 0, state: 'p', ends: false, visible: false });
-        const lv = stackMobs(s, 760, 480, ['Z', ...Array(MAX_DEPTH - 1).fill('0')]);
-        const label = note(s, 'stack', 760, 520);
-        const ok = s.stamp('accepted', { x: 760, y: 130, color: 'green' });
-        return { g, rule, t, lv, label, ok };
+        const rule = note(s, 'Arrow $a,\\ x \\,/\\, y$: read $a$ with $x$ on top, replace $x$ by $y$ ($\\lambda$, the empty string: pop). Runs list (state, stack), the stack top first.', 330, 262, { width: 580, size: 28 });
+        const acc = note(s, 'Accept: input read, only $Z$ left.', 760, 215, { width: 270, size: 28, color: C.ink });
+        const t = s.tape({ x: 260, y: 410, cells: [...TRACE_X], cell: 64, size: 34, head: 0, state: 'p', ends: false, visible: false });
+        const lv = stackMobs(s, 862, 470, ['Z', ...Array(MAX_DEPTH - 1).fill('0')], { w: 80 });
+        const label = note(s, 'stack', 862, 505);
+        const run = TRACE.trace.map((c, k) => tc(s, traceTex(k), 495, 362 + 45 * k, { size: 30, anchor: [0, 0.5] }));
+        const ok = s.stamp('accepted', { x: 760, y: 120, color: 'green' });
+        const extra = tc(s, EXTRA_TEX, 480, 410, { size: 30, color: C.red });
+        const stray = tc(s, STRAY_TEX, 480, 480, { size: 30, color: C.red });
+        return { g, rule, acc, t, lv, label, run, ok, extra, stray };
       },
       steps: [
         {
           say: 'Here is a PDA for zeros followed by as many ones. In state $p${p} every zero is pushed; the first one pops a zero and moves to $q${q}, where every one pops another.',
           do: async (s, o) => {
             await o.g.build();
-            await o.rule.fadeIn();
-            await s.all(o.t.fadeIn(), o.label.fadeIn(), push(s, o.lv[0]));
+            await s.all(o.rule.fadeIn(), o.acc.fadeIn());
+            await s.all(o.t.fadeIn(), o.label.fadeIn(), push(s, o.lv[0]), o.run[0].write());
           },
+          hold: 3000,
         },
         {
           say: 'Read $0011${zero zero one one}. The two zeros push two zeros, and the machine stays in $p${p}.',
           do: async (s, o) => {
             for (let k = 0; k < 2; k++) {
               const [from, to] = [TRACE.trace[k].state, TRACE.trace[k + 1].state];
-              await s.all(o.g.travel(from, to, { color: 'blue' }), o.t.moveHead(k + 1), o.t.dim(k + 1), o.t.setState(to), push(s, o.lv[k + 1]));
+              await s.all(o.g.travel(from, to, { color: 'blue' }), o.t.moveHead(k + 1), o.t.dim(k + 1), o.t.setState(to), push(s, o.lv[k + 1]), o.run[k + 1].write());
             }
           },
         },
@@ -244,13 +270,22 @@ export default {
           do: async (s, o) => {
             for (let k = 2; k < 4; k++) {
               const [from, to] = [TRACE.trace[k].state, TRACE.trace[k + 1].state];
-              await s.all(o.g.travel(from, to, { color: 'green' }), o.t.moveHead(k + 1), o.t.dim(k + 1), o.t.setState(to), pop(s, o.lv[TRACE.trace[k].stack.length - 1]));
+              await s.all(o.g.travel(from, to, { color: 'green' }), o.t.moveHead(k + 1), o.t.dim(k + 1), o.t.setState(to), pop(s, o.lv[TRACE.trace[k].stack.length - 1]), o.run[k + 1].write());
             }
           },
         },
         {
-          say: 'The input is finished and only $Z${Z} is left, so $0011${zero zero one one} is accepted. With $00011${zero zero zero one one} a zero would be left over, and with $0111${zero one one one} the third symbol finds $Z${Z} on top and has no move.',
+          say: 'The input is finished and only $Z${Z} is left, so $0011${zero zero one one} is accepted.',
           do: (s, o) => o.ok.slam(),
+        },
+        {
+          say: 'With $00011${zero zero zero one one} a zero would be left over, and with $0111${zero one one one} the third symbol finds $Z${Z} on top and has no move.',
+          do: async (s, o) => {
+            await s.all(o.t.fadeOut(), o.label.fadeOut(), ...o.run.map((m) => m.fadeOut()), ...o.lv.map((lv) => s.all(lv.r.fadeOut(), lv.t.fadeOut())));
+            await o.extra.write();
+            await o.stray.write();
+          },
+          hold: 3000,
         },
       ],
     },
@@ -289,11 +324,13 @@ export default {
           row(265, 'linear bounded automaton', 'context-sensitive', '0^n 1^n 2^n'),
           row(330, 'Turing machine', 'the most general', '', C.blue),
         ];
-        const notCf = tc(s, '\\{0^n 1^n 2^n : n \\ge 0\\} \\text{ is not context-free}', 480, 420, { color: C.red });
-        const why = note(s, 'The ones pop away the count of zeros, so nothing is left to check the twos against.', 480, 490, { width: 860 });
-        const lba = note(s, 'An LBA reads and writes its input, moving both ways, but never leaves the cells the input occupies.', 480, 450, { width: 860, color: C.ink });
-        const tm = note(s, "A Turing machine's tape has no end in either direction.", 480, 450, { width: 860, color: C.ink });
-        return { head, rows, notCf, why, lba, tm };
+        const rem = note(s, '$0^* 1^*$: any 0s, then any 1s. A preview, stated without proof.', 480, 385, { size: 28, width: 860 });
+        const notCf = tc(s, '\\{0^n 1^n 2^n : n \\ge 0\\} \\text{ is not context-free}', 480, 450, { color: C.red });
+        const why = note(s, 'The ones pop away the count of zeros, so nothing is left to check the twos against.', 480, 515, { width: 860 });
+        const lba = note(s, 'An LBA reads and writes its input, moving both ways, but never leaves the cells the input occupies.', 480, 435, { width: 860, color: C.ink });
+        const cs = note(s, 'Context-sensitive: generated by a grammar whose productions never make the string shorter.', 480, 515, { size: 28, width: 860 });
+        const tm = note(s, "A Turing machine's tape has no end in either direction.", 480, 435, { width: 860, color: C.ink });
+        return { head, rows, rem, notCf, why, lba, cs, tm };
       },
       steps: [
         {
@@ -302,6 +339,7 @@ export default {
             await s.all(...o.head.map((m) => m.fadeIn()));
             await s.stagger(o.rows[0].map((m) => () => m.fadeIn()), 150);
             await s.stagger(o.rows[1].map((m) => () => m.fadeIn()), 150);
+            await o.rem.fadeIn();
           },
         },
         {
@@ -314,15 +352,17 @@ export default {
         {
           say: 'A linear bounded automaton may read and write its input and move both ways, but it never leaves the cells the input occupies. These machines recognize the context-sensitive languages, and that language is one of them.',
           do: async (s, o) => {
-            await s.all(o.notCf.fadeOut(), o.why.fadeOut());
+            await s.all(o.notCf.fadeOut(), o.why.fadeOut(), o.rem.fadeOut());
             await s.stagger(o.rows[2].map((m) => () => m.fadeIn()), 150);
             await o.lba.fadeIn();
+            await o.cs.fadeIn();
           },
+          hold: 3000,
         },
         {
           say: 'Drop the bound on the tape and you get a Turing machine, the most general model of computation we have.',
           do: async (s, o) => {
-            await o.lba.fadeOut();
+            await s.all(o.lba.fadeOut(), o.cs.fadeOut());
             await s.stagger(o.rows[3].slice(0, 2).map((m) => () => m.fadeIn()), 150);
             await o.tm.fadeIn();
           },
@@ -341,9 +381,10 @@ export default {
       choices: POWER,
       hint: 'Rule out the regular languages first, then the one that needs two counts checked.',
       solution: [
-        'The languages $0^* 1^*$ and "an even number of $1$s" are regular, so a finite automaton already recognizes them.',
-        'The language $\\{0^n 1^{2n} : n \\ge 0\\}$ is not regular, by the same repeated-state argument as for $0^n 1^n$. A PDA recognizes it: push two $0$s for each $0$, pop one for each $1$, and accept when only $Z$ is left.',
-        'The language $\\{0^n 1^n 2^n : n \\ge 0\\}$ is not context-free, so no PDA recognizes it.',
+        'The languages $0^* 1^*$ (any zeros, then any ones) and "an even number of $1$s" are regular, so a finite automaton already recognizes them.',
+        'The language $\\{0^n 1^{2n} : n \\ge 0\\}$ is not accepted by any DFA, by the same repeated-state argument as for $0^n 1^n$: for $i \\ne j$, the ending $1^{2i}$ must be accepted after $0^i$ and rejected after $0^j$, so $0^i$ and $0^j$ must lead to different states, for every pair.',
+        `A PDA recognizes it: push two $0$s for each $0$, pop one for each $1$, and accept when only $Z$ is left. On $\\mathtt{011}$, writing (state, stack) with the stack top first: $$${POWER_CHAIN},$$ and only $Z$ is left, so it is accepted.`,
+        'The language $\\{0^n 1^n 2^n : n \\ge 0\\}$ is not context-free (stated without proof), so no PDA recognizes it.',
       ],
     },
 
@@ -358,7 +399,7 @@ export default {
           body: 'A **Turing machine** is $T = (S, I, f, s_0)$: a finite set of states $S$, a tape alphabet $I$ that contains the blank $B$, a start state $s_0 \\in S$, and a partial function $f : S \\times I \\to S \\times I \\times \\{R, L\\}$.',
         });
         const read = tc(s, "f(s, x) = (s', y, D)", 480, 490, { size: 36 });
-        const say = note(s, "In state $s$ reading $x$: write $y$, enter $s'$, move one cell to $D$.", 480, 545, { width: 860, color: C.ink });
+        const say = note(s, "Reading $x$ in state $s$: write $y$, go to $s'$, move to $D$ ($R$ or $L$).", 480, 545, { width: 860, color: C.ink });
         const halt = note(s, 'No value for $f(s, x)$: the machine halts.', 480, 545, { width: 860, color: C.blue });
         return { t, card, read, say, halt };
       },
@@ -370,6 +411,7 @@ export default {
         {
           say: 'Formally it is a quadruple: states $S${S}, a tape alphabet $I${I} that contains the blank $B${B}, a start state $s_0${s zero}, and a transition function $f${f}.',
           do: (s, o) => o.card.reveal(),
+          hold: 3500,
         },
         {
           say: "A value $f(s, x) = (s', y, D)${f of s, x equals s prime, y, D} says: in state $s${s} reading $x${x}, write $y${y}, go to state $s'${s prime}, and move one cell left or right.",
@@ -393,11 +435,12 @@ export default {
       id: 'tm-step',
       title: 'One transition, applied',
       scene(s) {
-        const rule = tc(s, transTex(DEMO_C.state, DEMO_C.tape[DEMO_C.head], DEMO_T), 480, 100, { size: 40 });
+        const rule = tc(s, transTex(DEMO_C.state, DEMO_C.tape[DEMO_C.head], DEMO_T), 480, 95, { size: 40 });
+        const parts = note(s, '(new state, symbol to write, direction)', 600, 155, { size: 28 });
         const t = s.tape({ x: 480, y: 240, cells: DEMO_C.tape, cell: 80, size: 38, head: DEMO_C.head, state: sub(DEMO_C.state), visible: false });
         const before = tc(s, readingTex(DEMO_C), 480, 410, { size: 32 });
         const after = note(s, `Write, change state, move. Next: $f(${sub(DEMO_N.state)}, ${DEMO_NEXT_SYM})$.`, 480, 490, { width: 860, color: C.ink });
-        return { rule, t, before, after };
+        return { rule, parts, t, before, after };
       },
       steps: [
         {
@@ -411,8 +454,10 @@ export default {
           say: 'Look up the pair: $f(s_0, 1) = (s_1, 0, R)${f of s zero, one, equals s one, zero, R}.',
           do: async (s, o) => {
             await o.rule.write();
+            await o.parts.fadeIn();
             await o.t.highlight(DEMO_C.head, 'yellow');
           },
+          hold: 2500,
         },
         {
           say: 'First the machine writes $0${zero} into the cell it is reading.',
@@ -434,7 +479,7 @@ export default {
       kind: 'try',
       title: 'Apply one transition',
       say: 'Your turn. Read the triple in order: state, symbol, direction.',
-      prompt: `A Turing machine is in the configuration $$${confTex(TRY_C)}$$ where the underlined symbol is the one under the head. Its transition function has $${transTex(TRY_C.state, TRY_C.tape[TRY_C.head], TRY_F[`${TRY_C.state},${TRY_C.tape[TRY_C.head]}`])}$. What is the configuration after one step?`,
+      prompt: `A configuration lists the tape, underlines the symbol under the head, and names the state; $B$ is the blank. A Turing machine is in the configuration $$${confTex(TRY_C)}$$ and its transition function has $${transTex(TRY_C.state, TRY_C.tape[TRY_C.head], TRY_F[`${TRY_C.state},${TRY_C.tape[TRY_C.head]}`])}$, read as (new state, symbol to write, direction). What is the configuration after one step?`,
       figure(s) {
         s.tape({ x: 480, y: 300, cells: TRY_C.tape, cell: 110, size: 56, head: TRY_C.head, state: sub(TRY_C.state) });
       },
@@ -442,8 +487,10 @@ export default {
       choices: TRY_CHOICES,
       hint: 'Write first, into the cell under the head; then change state; then move.',
       solution: [
-        `The head reads $0$ in state $s_1$, so $f$ says: write $1$, go to $s_2$, move left.`,
-        `The tape becomes $${TRY_N.tape.join('\\,')}$, the head is now on the first $1$, one cell to the left, and the state is $s_2$: $$${confTex(TRY_N)}.$$`,
+        `The head reads $0$ in state $s_1$, so look up $${transTex(TRY_C.state, TRY_C.tape[TRY_C.head], TRY_F[`${TRY_C.state},${TRY_C.tape[TRY_C.head]}`])}$: write $1$, go to $s_2$, move left.`,
+        `Write $1$ into the cell under the head: $$${confTex({ ...TRY_C, tape: TRY_N.tape })}$$`,
+        `Switch to $s_2$: $$${confTex({ ...TRY_C, tape: TRY_N.tape, state: TRY_N.state })}$$`,
+        `Move one cell left, onto the first $1$: $$${confTex(TRY_N)}.$$`,
       ],
     },
 

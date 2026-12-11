@@ -41,6 +41,8 @@ const grid = (rows, cols) =>
   `\\begin{array}{c|${'c'.repeat(cols.length)}} & ${cols.map(wordTex).join(' & ')} \\\\ \\hline ${rows.map((r) => `${wordTex(r)} & ${cols.map((c) => wordTex(r + c)).join(' & ')}`).join(' \\\\ ')} \\end{array}`;
 const wordSet = (xs) => `\\{${xs.map(wordTex).join(', ')}\\}`;
 const PQ_TEX = `PQ = \\{${EX.PQ.map((x) => (x === 'abb' ? `\\part{c}{${tt(x)}}` : tt(x))).join(', ')}\\}`;
+/** Every product x·y of a string of X with a string of Y: the joined string and its TeX line. */
+const prodRows = (X, Y) => X.flatMap((x) => Y.map((y) => ({ str: x + y, tex: `${tt(x)}\\cdot${tt(y)} = ${tt(x + y)}` })));
 
 // try-concat
 const zip = (X, Y) => shortlex(X.map((x, i) => x + Y[i]));
@@ -61,6 +63,9 @@ const TREE_X = { '': 520, a: 330, ba: 710, aa: 230, aba: 430, baa: 610, baba: 81
 const BLOCK_COLOR = { a: 'blue', ba: 'orange' };
 /** A child string with the block it got appended in color. */
 const childTex = (parent, b) => `${parent ? `\\mathtt{${parent}}` : ''}\\col{${BLOCK_COLOR[b]}}{\\mathtt{${b}}}`;
+/** A^3 = A^2 A, one row per appended block: every string of A^2 with that block in its color. */
+const A3_ROWS = A.map((b) => POW[2].map((p) => childTex(p, b)));
+if (shortlex(A.flatMap((b) => POW[2].map((p) => p + b))).join() !== POW[3].join()) throw new Error('strings-languages: A^3 rows');
 
 // powers-trap
 const A2_TEX = `A^2 = \\{${POW[2].map((x) => (EX.mixed.includes(x) ? `\\part{m${x}}{${tt(x)}}` : tt(x))).join(', ')}\\}`;
@@ -72,7 +77,7 @@ const UPTO = EX.upto4.slice(0, 7);
 // star-cases
 const listTex = (xs) => `\\{${xs.map(tt).join(', ')}, \\dots\\}`;
 const loopGraph = (s, y, label) =>
-  s.graph({ x: 760, y, nodes: { p: [0, 0] }, labels: { p: 's_0' }, edges: [['p', 'p', label, { loop: 'right' }]], directed: true, nodeR: 28, size: 30, start: 'p', accept: ['p'], visible: false });
+  s.graph({ x: 760, y, nodes: { p: [0, 0] }, labels: { p: '' }, edges: [['p', 'p', label, { loop: 'right' }]], directed: true, nodeR: 28, size: 30, start: 'p', accept: ['p'], visible: false });
 
 // describe
 const D = EX.D;
@@ -90,6 +95,20 @@ const starWhy = (c) =>
 
 // ---------------------------------------------------------------- workouts
 
+/** One markdown list line per string x of X: x·y = xy for each y of Y; a string produced before is marked "again". */
+function productRows(X, Y) {
+  const seen = new Set();
+  return X.map(
+    (x) =>
+      '- ' +
+      Y.map((y) => {
+        const again = seen.has(x + y);
+        seen.add(x + y);
+        return `$${tt(x)}\\cdot${tt(y)} = ${tt(x + y)}$${again ? ' (again)' : ''}`;
+      }).join(', '),
+  ).join('\n');
+}
+
 function powersItem({ A: S }) {
   const P = [0, 1, 2, 3].map((n) => power(S, n));
   const products = power(S, 2).length * S.length;
@@ -102,12 +121,17 @@ function powersItem({ A: S }) {
       `$A^2 = ${texSet(P[2])}$. Now append $${tt(S[0])}$ and $${tt(S[1])}$ to each of these.`,
     ],
     solution: [
-      `$A^0 = \\{\\lambda\\}$ and $A^1 = A^0 A = ${texSet(P[1])}$.`,
-      `$A^2 = A^1 A = ${texSet(P[2])}$.`,
-      `$A^3 = A^2 A = ${texSet(P[3])}$.`,
+      `Start from $A^0 = \\{\\lambda\\}$ and append one string of $A$ in each round.`,
+      `$A^1 = A^0 A$: ${productRows(P[0], S).slice(2)}, so $A^1 = ${texSet(P[1])}$.`,
+      `$A^2 = A^1 A$, each string of $A^1$ followed by each string of $A$:`,
+      productRows(P[1], S),
+      `So $A^2 = ${texSet(P[2])}$.`,
+      `$A^3 = A^2 A$, each string of $A^2$ followed by each string of $A$:`,
+      productRows(P[2], S),
+      `So $A^3 = ${texSet(P[3])}$.`,
       lost
-        ? `There are ${products} ways to choose three blocks but only ${P[3].length} different strings: some strings come out of more than one choice, and a set lists each string once.`
-        : `All ${products} choices of three blocks give different strings, so $|A^3| = ${products}$.`,
+        ? `The list has ${products} products but only ${P[3].length} different strings: the ones marked "again" were already there, and a set lists each string once.`
+        : `All ${products} products are different strings, so $|A^3| = ${products}$.`,
     ],
   };
 }
@@ -117,7 +141,7 @@ function starItem({ A: S, n }) {
   const ans = starLayer(S, n);
   const lens = S.map((x) => x.length);
   return {
-    prompt: `Let $A = ${texSet(S)}$. List every string of length $${n}$ in $A^*$, separated by commas.`,
+    prompt: `Let $A = ${texSet(S)}$. List every string of length $${n}$ in $A^*$ (every concatenation of finitely many strings of $A$), separated by commas.`,
     answer: { type: 'set', value: ans },
     hints: [
       `A string is in $A^*$ when it cuts into blocks from $A$. The blocks have lengths $${lens.join('$ and $')}$, so look for ways to add those lengths up to $${n}$.`,
@@ -182,6 +206,7 @@ export default {
             await o.sig.write();
             await s.stagger(o.rows.map((r, n) => () => s.all(show(o.lens[n]), r.write())), 450);
           },
+          hold: 3000,
         },
         {
           say: 'Collect every string of every finite length and you get $\\Sigma^*${sigma star}: infinitely many strings, but each one is finite.',
@@ -196,6 +221,7 @@ export default {
             await o.card.reveal();
             await s.all(NUMERALS_3.map((x) => o.rows[x.length].color(pid(x), C.green)));
           },
+          hold: 2500,
         },
         {
           say: 'Languages can be infinite like that one, or tiny. The empty set has no strings; the set holding only $\\lambda${lambda} has exactly one, so the two are different. And $\\Sigma^*${sigma star} itself is a language too.',
@@ -203,6 +229,7 @@ export default {
             await s.all(o.rows.map((r) => r.fadeOut()), o.lens.map((r) => r.fadeOut()), o.star.fadeOut(), o.starNote.fadeOut(), o.sig.fadeOut());
             await s.stagger(o.others.map((m) => () => (m.write ? m.write() : show(m))), 350);
           },
+          hold: 3000,
         },
       ],
     },
@@ -227,6 +254,7 @@ export default {
         {
           say: 'For two sets of strings, the concatenation $AB${A B} takes every string of $A${A} and follows it with every string of $B${B}.',
           do: (s, o) => o.card.reveal(),
+          hold: 2500,
         },
         {
           say: 'Take the prefixes re and un, and the stems do and set. A grid lists every pair: the row gives the first piece, the column the second.',
@@ -234,6 +262,7 @@ export default {
             await s.stagger(o.sets.map((x) => () => x.write()), 400);
             await o.g.write({ duration: 1400 });
           },
+          hold: 3000,
         },
         {
           say: 'So $AB${A B} has four strings: redo, undo, reset and unset. Two choices times two choices gives at most four products.',
@@ -247,21 +276,30 @@ export default {
       id: 'commute',
       title: 'Order matters',
       scene(s) {
-        const g = tc(s, grid(EX.stem, EX.pre), 480, 140, { size: 34 });
-        const ab = tc(s, `AB = ${wordSet(EX.AB)}`, 480, 275, { size: 32, color: C.blue });
-        const ba = tc(s, `BA = ${wordSet(EX.BA)}`, 480, 335, { size: 32, color: C.orange });
-        const ne = tc(s, 'AB \\ne BA', 480, 410, { size: 38, color: C.red });
-        const pq = tc(s, `P = ${texSet(EX.P)}, \\quad Q = ${texSet(EX.Q)}`, 480, 90, { size: 34 });
-        const pqs = tl(s, PQ_TEX, 150, 195, { size: 34, color: C.blue });
-        const why = note(s, '$\\mathtt{a}\\cdot\\mathtt{bb}$ and $\\mathtt{ab}\\cdot\\mathtt{b}$ are the same string', 150, 260, { color: C.ink, width: 700 });
-        const qps = tl(s, `QP = ${texSet(EX.QP)}`, 150, 360, { size: 34, color: C.orange });
-        const cnt = note(s, `${EX.PQ.length} strings in one order, ${EX.QP.length} in the other`, 150, 425, { color: C.ink, width: 700 });
-        return { g, ab, ba, ne, pq, pqs, why, qps, cnt };
+        const rem = tc(s, `A = ${wordSet(EX.pre)}, \\quad B = ${wordSet(EX.stem)}`, 480, 55, { size: 28, color: C.muted });
+        const g = tc(s, grid(EX.stem, EX.pre), 480, 165, { size: 34 });
+        const ab = tc(s, `AB = ${wordSet(EX.AB)}`, 480, 285, { size: 32, color: C.blue });
+        const ba = tc(s, `BA = ${wordSet(EX.BA)}`, 480, 345, { size: 32, color: C.orange });
+        const ne = tc(s, 'AB \\ne BA', 480, 420, { size: 38, color: C.red });
+        const pq = tc(s, `P = ${texSet(EX.P)}, \\quad Q = ${texSet(EX.Q)}`, 480, 70, { size: 34 });
+        const pqRows = prodRows(EX.P, EX.Q);
+        const pqProd = pqRows.map((r, i) => tl(s, r.tex, 90, 135 + 50 * i, { size: 32 }));
+        const pqHit = pqRows.flatMap((r, i) => (r.str === 'abb' ? [i] : []));
+        const pqs = tl(s, PQ_TEX, 90, 355, { size: 32, color: C.blue });
+        const why = note(s, '$\\mathtt{a}\\cdot\\mathtt{bb}$ and $\\mathtt{ab}\\cdot\\mathtt{b}$ are the same string', 90, 410, { color: C.ink, width: 800 });
+        const qpProd = prodRows(EX.Q, EX.P).map((r, i) => tl(s, r.tex, 500, 135 + 50 * i, { size: 32 }));
+        const qps = tl(s, `QP = ${texSet(EX.QP)}`, 90, 470, { size: 32, color: C.orange });
+        const cnt = note(s, `${EX.PQ.length} strings in one order, ${EX.QP.length} in the other`, 90, 528, { color: C.ink, width: 800 });
+        return { rem, g, ab, ba, ne, pq, pqProd, pqHit, pqs, why, qpProd, qps, cnt };
       },
       steps: [
         {
           say: 'Now swap the order: $BA${B A} puts the stem first. The grid gives dore, doun, setre and setun.',
-          do: (s, o) => o.g.write({ duration: 1400 }),
+          do: async (s, o) => {
+            await show(o.rem);
+            await o.g.write({ duration: 1400 });
+          },
+          hold: 2500,
         },
         {
           say: 'Not one of these is in $AB${A B}, so $AB \\ne BA${A B is not equal to B A}. Concatenation of sets is not commutative, just like concatenation of strings.',
@@ -273,19 +311,24 @@ export default {
         {
           say: `A second pair: ${m('P', 'P')} is ${m(texSet(EX.P), setSay(EX.P))} and ${m('Q', 'Q')} is ${m(texSet(EX.Q), setSay(EX.Q))}. Four products, but ${m('PQ', 'P Q')} has only three strings, because ${ms('abb')} comes out twice.`,
           do: async (s, o) => {
-            await s.all(o.g.fadeOut(), o.ab.fadeOut(), o.ba.fadeOut(), o.ne.fadeOut());
+            await s.all(o.rem.fadeOut(), o.g.fadeOut(), o.ab.fadeOut(), o.ba.fadeOut(), o.ne.fadeOut());
             await o.pq.write();
+            await s.stagger(o.pqProd.map((r) => () => r.write()), 350);
+            await s.all(o.pqHit.map((i) => s.ring(o.pqProd[i], { color: 'yellow' })));
             await o.pqs.write();
             await s.ring([o.pqs, 'c'], { color: 'yellow' });
             await o.why.fadeIn();
           },
+          hold: 3000,
         },
         {
           say: 'In the other order nothing collides: $QP${Q P} has four strings. The two sets differ even in size.',
           do: async (s, o) => {
+            await s.stagger(o.qpProd.map((r) => () => r.write()), 350);
             await o.qps.write();
             await o.cnt.fadeIn();
           },
+          hold: 2500,
         },
       ],
     },
@@ -323,20 +366,21 @@ export default {
             arrows.push({ level, a: s.arrow(TREE_X[parent], TREE_Y[level] + 24, TREE_X[x], TREE_Y[level + 1] - 26, { color: C[BLOCK_COLOR[b]], width: 3, visible: false }) });
           }
         }
-        const half = POW[3].length / 2;
         const a3 = [
-          tl(s, `A^3 = \\{${POW[3].slice(0, half).map(tt).join(', ')},`, 60, 480, { size: 32 }),
-          tl(s, `${POW[3].slice(half).map(tt).join(', ')}\\}`, 160, 535, { size: 32 }),
+          tl(s, `A^3 = A^2 A = \\{${A3_ROWS[0].join(', ')},`, 60, 480, { size: 32 }),
+          tl(s, `${A3_ROWS[1].join(', ')}\\}`, 225, 535, { size: 32 }),
         ];
-        return { card, aset, lab, node, arrows, a3 };
+        const lam = note(s, '$\\lambda$: the empty string', 60, 210, { size: 28 });
+        return { card, aset, lab, node, arrows, a3, lam };
       },
       steps: [
         {
           say: 'Concatenating a set with itself again and again gives its powers. The zeroth power is the set holding only $\\lambda${lambda}, and each next power appends one more string of $A${A}.',
           do: async (s, o) => {
             await o.card.reveal();
-            await s.all(show(o.aset), show(o.lab[0]), o.node[''].write());
+            await s.all(show(o.aset), show(o.lab[0]), show(o.lam), o.node[''].write());
           },
+          hold: 2500,
         },
         {
           say: `With ${m('A', 'A')} equal to ${m(texSet(A), setSay(A))}, append each block to ${m('\\lambda', 'lambda')}: the first power is ${m('A', 'A')} itself.`,
@@ -351,6 +395,7 @@ export default {
             await s.all(o.arrows.filter((r) => r.level === 1).map((r) => r.a.draw()));
             await s.all(show(o.lab[2]), ...POW[2].map((x) => o.node[x].write()));
           },
+          hold: 2500,
         },
         {
           say: 'One more round gives the third power, with eight strings. Here every choice of blocks spells a different string, so the sizes double each time.',
@@ -358,6 +403,7 @@ export default {
             await o.a3[0].write();
             await o.a3[1].write();
           },
+          hold: 3000,
         },
       ],
     },
@@ -367,14 +413,21 @@ export default {
       id: 'powers-trap',
       title: 'Two traps with powers',
       scene(s) {
-        const def = tl(s, 'A^2 = AA = \\{\\, xy : x \\in A,\\ y \\in A \\,\\}', 90, 70, { size: 34 });
-        const a2 = tl(s, A2_TEX, 90, 135, { size: 34 });
-        const sq = tl(s, `\\{\\, xx : x \\in A \\,\\} = ${texSet(EX.squares)}`, 90, 200, { size: 34, color: C.red });
-        const sqNote = note(s, 'too small', 640, 200, { color: C.red });
-        const one = tl(s, '\\{\\lambda\\}\\, A = A \\qquad \\varnothing\\, A = \\varnothing', 90, 290, { size: 36 });
-        const bad = tl(s, '\\text{if } A^0 = \\varnothing: \\quad A^1 = A^0 A = \\varnothing A = \\varnothing', 90, 360, { size: 34, color: C.red });
-        const card = s.defCard({ y: 475, width: 860, kind: 'warning', body: '$\\varnothing$ has no strings, $\\{\\lambda\\}$ has one: $A^0 = \\{\\lambda\\}$ for every $A$.', visible: false });
-        return { def, a2, sq, sqNote, one, bad, card };
+        const def = tl(s, 'A^2 = AA = \\{\\, xy : x \\in A,\\ y \\in A \\,\\}', 90, 60, { size: 34 });
+        const a2 = tl(s, A2_TEX, 90, 118, { size: 34 });
+        const sq = tl(s, `\\{\\, xx : x \\in A \\,\\} = ${texSet(EX.squares)}`, 90, 176, { size: 34, color: C.red });
+        const sqNote = note(s, 'too small', 640, 176, { color: C.red });
+        const one = [
+          tl(s, '\\{\\lambda\\}\\, A = \\{\\, \\lambda y : y \\in A \\,\\} = A', 90, 238, { size: 34 }),
+          tl(s, '\\varnothing\\, A = \\{\\, xy : x \\in \\varnothing,\\ y \\in A \\,\\} = \\varnothing', 90, 292, { size: 34 }),
+        ];
+        const oneNote = note(s, '(no $x$ in $\\varnothing$)', 700, 292);
+        const bad = [
+          tl(s, '\\text{if } A^0 = \\varnothing: \\quad A^1 = A^0 A = \\varnothing A = \\varnothing,', 90, 350, { size: 32, color: C.red }),
+          tl(s, 'A^2 = A^1 A = \\varnothing A = \\varnothing, \\ \\dots', 200, 396, { size: 32, color: C.red }),
+        ];
+        const card = s.defCard({ y: 502, width: 860, kind: 'warning', body: '$\\varnothing$ has no strings, $\\{\\lambda\\}$ has one: $A^0 = \\{\\lambda\\}$ for every $A$.', visible: false });
+        return { def, a2, sq, sqNote, one, oneNote, bad, card };
       },
       steps: [
         {
@@ -384,6 +437,7 @@ export default {
             await o.a2.write();
             await s.all(EX.mixed.map((x) => s.ring([o.a2, `m${x}`], { color: 'yellow' })));
           },
+          hold: 2500,
         },
         {
           say: 'Doubling each string gives only two of the four. That set is a real thing, but it is not $A^2${A squared}.',
@@ -394,14 +448,21 @@ export default {
         },
         {
           say: 'Second trap: why start the powers at $\\{\\lambda\\}${the set holding lambda} and not at the empty set? Gluing on $\\lambda${lambda} changes nothing, but gluing on the empty set leaves nothing, because there is no string to pick from it.',
-          do: (s, o) => o.one.write(),
+          do: async (s, o) => {
+            await o.one[0].write();
+            await o.one[1].write();
+            await o.oneNote.fadeIn();
+          },
+          hold: 2500,
         },
         {
           say: 'With the empty set as the zeroth power, every power would be empty. So $A^0${A to the zero} is $\\{\\lambda\\}${the set holding lambda}, for every $A${A}, even the empty one.',
           do: async (s, o) => {
-            await o.bad.write();
+            await o.bad[0].write();
+            await o.bad[1].write();
             await o.card.reveal();
           },
+          hold: 3000,
         },
       ],
     },
@@ -417,17 +478,24 @@ export default {
           body: 'The **Kleene closure** of $A$ is $A^* = A^0 \\cup A^1 \\cup A^2 \\cup \\cdots$: every concatenation of finitely many strings of $A$.',
           visible: false,
         });
-        const list = tc(s, `A^* = ${listTex(UPTO)}`, 480, 250, { size: 32 });
-        const yes = tl(s, `${tt(EX.yes)} = ${cutTex(EX.yesCut)} \\in A^*`, 90, 330, { size: 38, color: C.green });
-        const no = tl(s, `${tt(EX.no)} \\notin A^*`, 90, 405, { size: 38, color: C.red });
-        const noWhy = note(s, 'after $\\mathtt{a}$, the rest $\\mathtt{bb}$ begins no block', 330, 405, { color: C.ink, width: 560 });
-        const facts = tc(s, '\\lambda \\in A^* \\ \\text{(zero blocks)} \\qquad A \\subseteq A^* \\ \\text{(one block)}', 480, 500, { size: 34, color: C.blue });
-        return { card, list, yes, no, noWhy, facts };
+        const layers = tc(s, `A^* = ${POW.slice(0, 3).map(texSet).join(' \\cup ')} \\cup \\cdots`, 480, 245, { size: 32 });
+        const list = tc(s, `A^* = ${listTex(UPTO)}`, 480, 300, { size: 32 });
+        const yes = tl(s, `${tt(EX.yes)} = ${cutTex(EX.yesCut)} \\in A^*`, 90, 365, { size: 38, color: C.green });
+        const no = tl(s, `${tt(EX.no)} \\notin A^*`, 90, 435, { size: 38, color: C.red });
+        const noWhy = note(s, 'after $\\mathtt{a}$, the rest $\\mathtt{bb}$ begins no block', 330, 435, { color: C.ink, width: 560 });
+        const facts = tc(s, '\\lambda \\in A^* \\ \\text{(zero blocks)} \\qquad A \\subseteq A^* \\ \\text{(one block)}', 480, 510, { size: 34, color: C.blue });
+        return { card, layers, list, yes, no, noWhy, facts };
       },
       steps: [
         {
           say: 'Now take all the powers at once. The Kleene closure, $A^*${A star}, is the union of every power of $A${A}: any number of blocks from $A${A}, glued in any order.',
           do: (s, o) => o.card.reveal(),
+          hold: 3000,
+        },
+        {
+          say: `Our set ${m('A', 'A')} is still ${m(texSet(A), setSay(A))}. Its powers are the layers: ${m('\\{\\lambda\\}', 'the set holding lambda')}, then ${m('A', 'A')} itself, then the four strings of ${m('A^2', 'A squared')}, and so on; the closure pours them all into one set.`,
+          do: (s, o) => o.layers.write({ duration: 1400 }),
+          hold: 2500,
         },
         {
           say: `For our set ${m('A', 'A')}, list its closure shortest first: ${m('\\lambda', 'lambda')}, then ${ms('a')}, then ${ms('aa')} and ${ms('ba')}, and on forever.`,
@@ -440,6 +508,7 @@ export default {
             await o.no.write();
             await o.noWhy.fadeIn();
           },
+          hold: 3000,
         },
         {
           say: 'Two facts hold for every set: zero blocks spell $\\lambda${lambda}, so $\\lambda${lambda} is always in the closure, and one block at a time gives back $A${A} itself.',
@@ -474,7 +543,7 @@ export default {
         const r3 = tl(s, '\\{\\mathtt{ab}\\}^* = \\{\\, (\\mathtt{ab})^n : n \\ge 0 \\,\\}', 60, 385, { size: 34 });
         const r3b = tl(s, `= ${listTex(EX.two)}`, 100, 440, { size: 32, color: C.muted });
         const g3 = s.graph({
-          x: 750, y: 425, nodes: { p: [-70, 0], q: [90, 0] }, labels: { p: 's_0', q: 's_1' },
+          x: 750, y: 425, nodes: { p: [-70, 0], q: [90, 0] }, labels: { p: '', q: '' },
           edges: [['p', 'q', '\\mathtt{a}'], ['q', 'p', '\\mathtt{b}']], directed: true, nodeR: 28, size: 30, start: 'p', accept: ['p'], visible: false,
         });
         // the two strings the narration names (the model checks both are missing from {ab}*)
@@ -488,6 +557,7 @@ export default {
             await s.all(o.r1.write(), o.g1.build());
             await o.r1b.write();
           },
+          hold: 2500,
         },
         {
           say: 'Close the whole alphabet and every symbol is a block on its own, so every string can be cut up: the closure of $\\Sigma${sigma} is $\\Sigma^*${sigma star}, which is where that star came from.',
@@ -495,6 +565,7 @@ export default {
             await s.all(o.r2.write(), o.g2.build());
             await o.r2b.write();
           },
+          hold: 2500,
         },
         {
           say: `Close the two-symbol string ${ms('ab')} and the blocks must stay whole: ${ms('a')} then ${ms('b')}, repeated. The loop now goes out and back.`,
@@ -503,6 +574,7 @@ export default {
             await o.r3b.write();
             await o.g3.walk(['p', 'q', 'p', 'q', 'p'], { color: 'yellow' });
           },
+          hold: 2500,
         },
         {
           say: `Every string in it has even length, but even length is not enough: ${ms('ba')} and ${ms('aabb')} are not made of whole ${ms('ab')} blocks.`,
@@ -529,8 +601,9 @@ export default {
         });
         const fwd = note(s, 'In $D^*$ ⇒ pattern: each $\\mathtt{b}$ arrives inside a block $\\mathtt{ab}$.', 70, 465, { color: C.ink, width: 840 });
         const back = note(s, 'Pattern ⇒ in $D^*$: cut before every $\\mathtt{a}$.', 70, 525, { color: C.ink, width: 520 });
-        const backCut = tl(s, `${tt('aabab')} = ${cutTex(EX.dCut)}`, 600, 525, { size: 32 });
-        return { head, lines, out, card, fwd, back, backCut };
+        const backCut = tl(s, `${tt('aabab')} = ${cutTex(EX.dCut)}`, 575, 525, { size: 30 });
+        const rem = note(s, '$\\{\\mathtt{a}, \\mathtt{b}\\}^*$: all strings of $\\mathtt{a}$s and $\\mathtt{b}$s', 450, 290, { size: 28 });
+        return { head, lines, out, card, fwd, back, backCut, rem };
       },
       steps: [
         {
@@ -539,6 +612,7 @@ export default {
             await o.head.write();
             await s.stagger(o.lines.map((l) => () => l.write()), 600);
           },
+          hold: 3000,
         },
         {
           say: `Look at where the ${ms('b')}s sit, and at strings that are missing: ${EX.dOut.map(ms).join(', ')}. Each has a ${ms('b')} with no ${ms('a')} right before it.`,
@@ -546,14 +620,17 @@ export default {
         },
         {
           say: 'That is the description, in set-builder form: the strings over $\\mathtt{a}${a} and $\\mathtt{b}${b} in which every $\\mathtt{b}${b} comes right after an $\\mathtt{a}${a}.',
-          do: (s, o) => o.card.reveal(),
+          do: (s, o) => s.all(o.card.reveal(), show(o.rem)),
+          hold: 2500,
         },
         {
           say: `Check both directions. A ${ms('b')} only arrives inside the block ${ms('ab')}, so it follows an ${ms('a')}. Conversely, cut such a string just before every ${ms('a')}: each piece is ${ms('a')} or ${ms('ab')}.`,
           do: async (s, o) => {
             await o.fwd.fadeIn();
             await o.back.write();
+            await o.backCut.write();
           },
+          hold: 3000,
         },
       ],
     },
@@ -632,7 +709,7 @@ export default {
           do: (s, o) => o.items[2].fadeIn({ shift: [-16, 0] }),
         },
         {
-          say: 'The Kleene closure collects every power: all strings that cut into blocks, the empty string included. In later expressions, the union sign is sometimes written as a vertical bar.',
+          say: 'The Kleene closure collects every power: all strings that cut into blocks, the empty string included.',
           do: (s, o) => o.items[3].fadeIn({ shift: [-16, 0] }),
         },
         {

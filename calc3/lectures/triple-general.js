@@ -89,6 +89,25 @@ const VOL8_IT = integrate3(one, 0, 1, 0, (x) => 1 - x, (x, z) => x + z, 1);
 keyed('1/6', VOL8_IT, 'tetra by iterated integral');
 assert(close(VOL8, VOL8_IT), 'determinant and iterated integral agree');
 
+/** The intermediate lines shown on the slides and in the solutions, checked against the computed integrals. */
+for (const x of PTS) {
+  assert(close(integrate((y) => ROOF(x, y), 0, x), 3 * x - 1.5 * x * x), 'beat 1: inner y integral 3x − 3x²/2');
+  assert(close(integrate((y) => T2.top(x, y), 0, (24 - 3 * x) / 8), (24 - 3 * x) ** 2 / 64), 'beat 2: y integral (24 − 3x)²/64');
+  assert(close(integrate((y) => 1 - x - y, 0, 1 - x), (1 - x) ** 2 / 2), 'x + y + z ≤ 1: (1 − x)²/2');
+  assert(close(integrate((y) => x * (1 - x - y), 0, 1 - x), (x * (1 - x) ** 2) / 2), '∭ x dV: x(1 − x)²/2');
+  assert(close(integrate((z) => sq(1 - x * x - z * z), 0, sq(1 - x * x), { tol: 1e-12 }), (Math.PI * (1 - x * x)) / 4, 1e-5), 'ball: a quarter disk of radius √(1 − y²)');
+}
+assert(close(integrate((x) => 3 * x - 1.5 * x * x, 0, 1), V1) && close(3 / 2 - 1 / 2, V1), 'beat 1: 3/2 − 1/2 = 1');
+assert(close(24 ** 3 / 576, T2.V) && close(integrate((x) => (24 - 3 * x) ** 2 / 64, 0, 8), T2.V), 'beat 2: 24³/576 = 24');
+assert(close(V4_SLICE, 9 * 3 - 27 / 3) && close(2 * V4_SLICE, V4), 'beat 4: [9y − y³/3]₀³ = 18, 2 · 18 = 36');
+assert(close(integrate((x) => (x * (1 - x) ** 2) / 2, 0, 1), T1_X) && close((1 / 2 - 2 / 3 + 1 / 4) / 2, T1_X), '½(½ − ⅔ + ¼) = 1/24');
+assert(close(integrate((x) => (1 - x) ** 2 / 2, 0, 1), T1.V), '∫ (1 − x)²/2 dx = 1/6');
+assert(close((Math.PI / 4) * (2 / 3), BALL), 'ball: π/4 · 2/3 = π/6');
+assert(close((27 / 2 - 9 / 4) / 2, FT_V), 'fill-triple: ½(27/2 − 9/4)');
+/** The lab task: first-octant solid under x + 2y + 3z = 6. */
+const LAB = tetra(1, 2, 3, 6);
+assert(close(LAB.V, 6) && close(integrate((x) => (6 - x) ** 2 / 12, 0, 6), 6), 'lab: (6 − x)²/12 integrates to 6');
+
 // ---------------------------------------------------------------- workout: volume under a plane
 
 const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
@@ -106,6 +125,8 @@ function volumeItem(p, q, r) {
   const zTop = c === 1 ? `${d} - ${lin(a, 'x')} - ${lin(b, 'y')}` : `\\frac{${d} - ${lin(a, 'x')} - ${lin(b, 'y')}}{${c}}`;
   const yTop = b === 1 ? `${d} - ${lin(a, 'x')}` : `\\frac{${d} - ${lin(a, 'x')}}{${b}}`;
   const inner = `\\frac{(${d} - ${lin(a, 'x')})^2}{${2 * b * c}}`;
+  assert(close(d ** 3 / (6 * a * b * c), T.V), `wo-volume ${p} ${q} ${r}: d³/(6abc)`);
+  const outer = `\\Big[-\\frac{(${d} - ${lin(a, 'x')})^3}{${6 * a * b * c}}\\Big]_0^{${p}} = \\frac{${d ** 3}}{${6 * a * b * c}}`;
   return {
     prompt: `Find the volume of the solid in the first octant under the plane $${planeTex(T)}$ (bounded by it and the three coordinate planes). Give the exact value.`,
     answer: { type: 'number', value: V.toString() },
@@ -114,8 +135,9 @@ function volumeItem(p, q, r) {
       `A vertical stick runs from $z = 0$ to $z = ${zTop}$. The shadow is the triangle under the trace $${lin(a, 'x')} + ${lin(b, 'y')} = ${d}$: $0 \\le x \\le ${p}$, $0 \\le y \\le ${yTop}$.`,
     ],
     solution: [
-      `Stick: $0 \\le z \\le ${zTop}$. Shadow $D$ (set $z = 0$): $0 \\le x \\le ${p}$, $0 \\le y \\le ${yTop}$.`,
-      `$$V = \\int_0^{${p}}\\!\\int_0^{${yTop}}\\!\\int_0^{${zTop}} dz\\,dy\\,dx = \\int_0^{${p}}\\!\\int_0^{${yTop}} ${zTop}\\,dy\\,dx = \\int_0^{${p}} ${inner}\\,dx = ${V.tex()}.$$`,
+      `Stick: $0 \\le z \\le ${zTop}$. Shadow $D$ (set $z = 0$): $0 \\le x \\le ${p}$, $0 \\le y \\le ${yTop}$. So $$V = \\iiint_E 1\\,dV = \\int_0^{${p}}\\!\\int_0^{${yTop}}\\!\\int_0^{${zTop}} dz\\,dy\\,dx.$$`,
+      `Along the stick, $\\int_0^{${zTop}} dz$ is the stick's height: $$V = \\int_0^{${p}}\\!\\int_0^{${yTop}} ${zTop}\\,dy\\,dx.$$`,
+      `Across the shadow, $y$ from $0$ to $${yTop}$: $$V = \\int_0^{${p}} ${inner}\\,dx = ${outer} = ${V.tex()}.$$`,
       `Check: a corner tetrahedron is a sixth of its box, $\\frac16\\cdot${p}\\cdot${q}\\cdot${r} = ${V.tex()}$.`,
     ],
   };
@@ -126,6 +148,8 @@ assert(WO_VOL.answer.value === '16/3' && WO_VOL.prompt.includes('2x + y + z = 4'
 // ---------------------------------------------------------------- scene helpers
 
 const L = { x: 46, anchor: [0, 0.5] };
+/** A left-aligned line in text style (integral limits beside the sign): compact enough to stack derivations. */
+const LI = { ...L, display: false };
 const CAM = [-35, 20];
 /**
  * A stick along x from the yz-plane to the surface x = far(y, z): `slide([y, z], { duration })` moves it on the
@@ -185,10 +209,17 @@ export default {
         const R = p.region({ ...TRI1, tex: { a: '0', b: '1', lo: 'y = 0', hi: 'y = x' } }, { color: C.yellow, visible: false });
         const strip = R.strip(0.6, { visible: false, labels: false });
         const r3 = s.tex('D:\\ 0 \\le x \\le 1,\\ \\ 0 \\le y \\le x', { x: 235, y: 490, size: 30, visible: false });
-        const card = s.defCard({ kind: 'theorem', title: 'Stick and shadow', x: 245, y: 230, width: 420, size: 28,
+        const card = s.defCard({ kind: 'theorem', title: 'Stick and shadow', x: 260, y: 170, width: 440, size: 28,
           body: 'If $E$ lies between $z = u_1(x,y)$ and $z = u_2(x,y)$ over the region $D$, then ${\\iiint_E f\\,dV = \\iint_D \\int_{u_1}^{u_2} f\\,dz\\,dA}$.', visible: false });
-        const vol = s.tex(`V = \\int_0^1\\!\\!\\int_0^x\\!\\!\\int_0^{3 - x - y} dz\\,dy\\,dx = \\col{green}{${texNum(V1)}}`, { ...L, x: 40, y: 490, size: 28, visible: false });
-        return { sp, E, st, zHi, zLo, shadow, r1, r2, p, R, strip, r3, card, vol };
+        const work = [
+          '\\iiint_E 1\\,dV = \\int_{\\col{yellow}{0}}^{\\col{yellow}{1}}\\!\\int_{\\col{yellow}{0}}^{\\col{yellow}{x}}\\!\\int_{\\col{green}{0}}^{\\col{red}{3 - x - y}} dz\\,dy\\,dx',
+          '= \\int_0^1\\!\\int_0^x (3 - x - y)\\,dy\\,dx',
+          dfrac('= \\int_0^1 \\Big[3y - xy - \\frac{y^2}{2}\\Big]_{y=0}^{y=x}\\,dx'),
+          dfrac('= \\int_0^1 \\Big(3x - \\frac{3x^2}{2}\\Big)\\,dx'),
+          dfrac('= \\Big[\\frac{3x^2}{2} - \\frac{x^3}{2}\\Big]_0^1'),
+          dfrac(`= \\frac{3}{2} - \\frac{1}{2} = \\col{green}{${texNum(V1)}}`),
+        ].map((t, i) => s.tex(t, { ...LI, y: [70, 140, 220, 305, 390, 475][i], size: 30, color: i && i < 5 ? C.blue : undefined, visible: false }));
+        return { sp, E, st, zHi, zLo, shadow, r1, r2, p, R, strip, r3, card, work };
       },
       steps: [
         {
@@ -220,14 +251,28 @@ export default {
           },
         },
         {
-          say: 'So the triple integral is a double integral over the shadow, with an ordinary integral along the stick inside. With integrand one, it\'s the volume: one.',
+          say: 'So the triple integral is a double integral over the shadow, with an ordinary integral along the stick inside.',
           do: async (s, o) => {
             await s.all(o.p.fadeOut(), o.r3.fadeOut(), o.r2.fadeOut(), o.r1.fadeOut());
             await o.card.reveal();
-            await o.vol.write({ duration: 1400 });
-            await s.all(o.sp.rotate(...CAM, { duration: 1400 }), o.shadow.fadeOut(), o.E.fadeIn());
+          },
+          hold: 3000,
+        },
+        {
+          say: 'Put in the limits. The stick runs from zero up to $3 - x - y${three minus x minus y}; the shadow has $y${y} from zero to $x${x}, and $x${x} from zero to one. With integrand one, the integral is the volume.',
+          do: async (s, o) => {
+            await s.all(o.card.fadeOut(), o.sp.rotate(...CAM, { duration: 1400 }), o.shadow.fadeOut(), o.E.fadeIn());
+            await o.work[0].write({ duration: 1400 });
+          },
+          hold: 3000,
+        },
+        {
+          say: 'Inside out. Along the stick, the integral of $dz${d z} is the stick\'s length, $3 - x - y${three minus x minus y}. Then $y${y} from zero to $x${x} leaves $3x - \\frac{3}{2}x^2${three x minus three halves x squared}, and the last integral is one.',
+          do: async (s, o) => {
+            for (const line of o.work.slice(1)) await line.write();
             await o.sp.orbit(-35, 4000);
           },
+          hold: 3000,
         },
       ],
     },
@@ -249,10 +294,18 @@ export default {
         const r1 = s.tex(dfrac(`\\text{stick: } 0 \\le z \\le \\frac{${T2.d} - ${T2.a}x - ${T2.b}y}{${T2.c}}`), { ...L, y: 160, size: 30, visible: false });
         const r2 = s.tex(`\\text{shadow: } ${T2.a}x + ${T2.b}y \\le ${T2.d}`, { ...L, y: 245, size: 30, color: C.yellow, visible: false });
         const r2b = s.tex(dfrac(`0 \\le x \\le ${T2.p},\\ \\ 0 \\le y \\le \\frac{${T2.d} - ${T2.a}x}{${T2.b}}`), { ...L, y: 315, size: 30, visible: false });
-        const r3 = s.tex(`V = ${texNum(T2.V)} = \\frac{1}{6}\\cdot ${T2.p}\\cdot ${T2.q}\\cdot ${T2.r}`, { ...L, y: 420, size: 34, visible: false });
-        const r4 = s.text('a sixth of the box', { ...L, y: 490, size: 30, color: C.muted, visible: false });
+        const work = [
+          'V = \\iiint_E 1\\,dV',
+          `= \\int_0^{${T2.p}}\\!\\int_0^{\\col{yellow}{(${T2.d} - ${T2.a}x)/${T2.b}}}\\!\\int_0^{\\col{red}{(${T2.d} - ${T2.a}x - ${T2.b}y)/${T2.c}}} dz\\,dy\\,dx`,
+          dfrac(`= \\int_0^{${T2.p}}\\!\\int_0^{(${T2.d} - ${T2.a}x)/${T2.b}} \\frac{${T2.d} - ${T2.a}x - ${T2.b}y}{${T2.c}}\\,dy\\,dx`),
+          dfrac(`= \\int_0^{${T2.p}} \\frac{(${T2.d} - ${T2.a}x)^2}{64}\\,dx`),
+          dfrac(`= \\Big[-\\frac{(${T2.d} - ${T2.a}x)^3}{576}\\Big]_0^{${T2.p}}`),
+          dfrac(`= \\frac{${T2.d}^3}{576} = \\col{green}{${texNum(T2.V)}}`),
+          dfrac(`= \\frac{1}{6}\\cdot ${T2.p}\\cdot ${T2.q}\\cdot ${T2.r}`),
+        ].map((t, i) => s.tex(t, { ...LI, y: [60, 118, 195, 280, 365, 448, 528][i], size: 30, color: [undefined, undefined, C.blue, C.blue, C.blue, undefined, C.muted][i], visible: false }));
+        const sixth = s.text('a sixth of the box', { ...L, x: 262, y: 528, size: 28, color: C.muted, visible: false });
         const box = sp.cuboid([0, 0, 0], [T2.p, T2.q, T2.r], { color: C.muted, opacity: 0.08, visible: false });
-        return { sp, pl, ints, E, shadow, st, r0, r1, r2, r2b, r3, r4, box };
+        return { sp, pl, ints, E, shadow, st, r0, r1, r2, r2b, work, sixth, box };
       },
       steps: [
         {
@@ -275,10 +328,26 @@ export default {
           },
         },
         {
-          say: 'Integrate one over it and the volume is twenty-four. That\'s a sixth of the box with the same corners, eight times three times six, as it is for every corner tetrahedron.',
+          say: 'Now assemble the volume: the triple integral of one over the solid, with the stick\'s limits innermost, then the shadow\'s limits for $y${y} and for $x${x}.',
           do: async (s, o) => {
-            await o.r3.write({ duration: 1200 });
-            await s.all(o.box.fadeIn({ shift: [0, 0] }), o.r4.fadeIn());
+            await s.all(o.r0.fadeOut(), o.r1.fadeOut(), o.r2.fadeOut(), o.r2b.fadeOut());
+            await o.work[0].write();
+            await o.work[1].write({ duration: 1400 });
+          },
+          hold: 3000,
+        },
+        {
+          say: 'Inside out. The $z${z} integral is the stick\'s height. The $y${y} integral leaves $\\frac{(24 - 3x)^2}{64}${twenty-four minus three x, squared, over sixty-four}, and the last integral gives twenty-four.',
+          do: async (s, o) => {
+            for (const line of o.work.slice(2, 6)) await line.write();
+          },
+          hold: 3000,
+        },
+        {
+          say: 'That\'s a sixth of the box with the same corners, eight times three times six, as it is for every corner tetrahedron.',
+          do: async (s, o) => {
+            await s.all(o.work[6].write(), o.sixth.fadeIn());
+            await o.box.fadeIn({ shift: [0, 0] });
             await o.sp.orbit(-35, 4000);
           },
         },
@@ -293,7 +362,7 @@ export default {
       say: 'Your turn. Picture a vertical stick inside this tetrahedron: where does it come out?',
       prompt: 'For the tetrahedron $x + y + z \\le 1$ in the first octant, a vertical stick at $(x, y)$ runs over which $z$ values?',
       figure(s) {
-        const sp = s.space3d({ x: 480, y: 300, size: 440, range: [[0, 1.25], [0, 1.25], [0, 1.25]], ticks: 1, floor: true, yaw: CAM[0], pitch: CAM[1] });
+        const sp = s.space3d({ x: 480, y: 315, size: 400, range: [[0, 1.25], [0, 1.25], [0, 1.25]], ticks: 1, floor: true, yaw: CAM[0], pitch: CAM[1] });
         sp.planeIntercepts(1, 1, 1, { labels: false });
         const E = sp.solid({ domain: { x: [0, 1], y: [0, (x) => 1 - x] }, top: T1.top, color: C.blue, opacity: 0.12, walls: false });
         E.stick(0.35, 0.3);
@@ -312,7 +381,8 @@ export default {
       solution: [
         'The stick enters on the floor, $z = 0$, and leaves through the slanted face. Solving $x + y + z = 1$ for $z$ gives the top: $z = 1 - x - y$.',
         'The shadow is the triangle $0 \\le x \\le 1$, $0 \\le y \\le 1 - x$. So $$\\iiint_E f\\,dV = \\int_0^1\\!\\!\\int_0^{1-x}\\!\\!\\int_0^{1-x-y} f\\,dz\\,dy\\,dx.$$',
-        `With $f = 1$ that's the volume $${texNum(T1.V)}$; with $f = x$ it's $\\iiint_E x\\,dV = ${texNum(T1_X)}$.`,
+        `With $f = 1$ that's the volume: $$\\iiint_E 1\\,dV = \\int_0^1\\!\\!\\int_0^{1-x} (1 - x - y)\\,dy\\,dx = \\int_0^1 \\frac{(1-x)^2}{2}\\,dx = ${texNum(T1.V)}.$$`,
+        `With $f = x$ (constant along the stick): $$\\iiint_E x\\,dV = \\int_0^1\\!\\!\\int_0^{1-x} x(1 - x - y)\\,dy\\,dx = \\int_0^1 \\frac{x(1-x)^2}{2}\\,dx = \\frac12\\Big(\\frac12 - \\frac23 + \\frac14\\Big) = ${texNum(T1_X)}.$$`,
       ],
     },
 
@@ -326,12 +396,17 @@ export default {
         const E = sp.solid({ domain: [0, 2, 0, CY_Y], top: CYL, color: C.teal, opacity: 0.75, res: 20, visible: false });
         const shadow = sp.region([0, 2, 0, CY_Y], { visible: false });
         const st = E.stick(1, 1.2, { visible: false });
-        const lab = sp.label3d([2.6, 0, 9], 'z = 9 - y^2', { color: C.blue, size: 32, anchor: 'right', backing: true, visible: false });
+        const lab = sp.label3d([2.6, 0, 9], 'z = 9 - y^2', { color: C.blue, size: 32, anchor: 'left', backing: true, visible: false });
         const r1 = s.tex('\\text{no } x\\text{: a parabolic cylinder}', { ...L, y: 80, size: 30, visible: false });
         const r2 = s.tex('\\text{stick: } 0 \\le z \\le 9 - y^2', { ...L, y: 170, size: 32, visible: false });
         const r3 = s.tex(`\\text{shadow: } 0 \\le x \\le 2,\\ 0 \\le y \\le ${texNum(CY_Y)}`, { ...L, y: 240, size: 30, color: C.yellow, visible: false });
-        const r4 = s.tex(`V = \\int_0^2\\!\\!\\int_0^{${texNum(CY_Y)}}\\!\\!\\int_0^{9 - y^2} dz\\,dy\\,dx`, { ...L, y: 340, size: 30, visible: false });
-        const r5 = s.tex(`= \\int_0^2 ${texNum(V4_SLICE)}\\,dx = \\col{green}{${texNum(V4)}}`, { ...L, y: 440, size: 32, visible: false });
+        const r4 = s.tex(`\\iiint_E 1\\,dV = \\int_0^2\\!\\int_0^{${texNum(CY_Y)}}\\!\\int_0^{9 - y^2} dz\\,dy\\,dx`, { ...LI, y: 240, size: 30, visible: false });
+        const r5 = [
+          `= \\int_0^2\\!\\!\\int_0^{${texNum(CY_Y)}} (9 - y^2)\\,dy\\,dx`,
+          dfrac(`= \\int_0^2 \\Big[9y - \\frac{y^3}{3}\\Big]_{0}^{${texNum(CY_Y)}}\\,dx`),
+          '= \\int_0^2 (27 - 9)\\,dx',
+          `= 2\\cdot ${texNum(V4_SLICE)} = \\col{green}{${texNum(V4)}}`,
+        ].map((t, i) => s.tex(t, { ...LI, y: [310, 385, 455, 515][i], size: 30, color: i < 3 ? C.blue : undefined, visible: false }));
         return { sp, cyl, E, shadow, st, lab, r1, r2, r3, r4, r5 };
       },
       steps: [
@@ -345,19 +420,27 @@ export default {
         {
           say: 'Cut it off with the planes $x = 0${x equals zero} and $x = 2${x equals two}, in the first octant. A stick runs from the floor up to the cylinder, and the shadow is a rectangle: $y${y} stops where the cylinder hits the floor, at three.',
           do: async (s, o) => {
-            await s.all(o.cyl.setOpacity(0.12), o.E.draw({ duration: 1400 }));
+            await s.all(o.cyl.setOpacity(0.12), o.lab.fadeOut(), o.E.draw({ duration: 1400 }));
             await s.all(o.st.draw(), o.r2.write());
             await s.all(o.shadow.fadeIn(), o.r3.write());
             await o.st.moveTo([1.6, 2.5], { duration: 1400 });
           },
         },
         {
-          say: 'Every slice has area eighteen, and there are two units of $x${x}. Thirty-six.',
+          say: 'Assemble it: the triple integral of one, with the stick innermost, from zero to $9 - y^2${nine minus y squared}, then $y${y} from zero to three and $x${x} from zero to two.',
           do: async (s, o) => {
+            await s.all(o.r1.fadeOut(), o.r2.shift(0, -80), o.r3.shift(0, -80));
             await o.r4.write({ duration: 1300 });
-            await o.r5.write();
+          },
+          hold: 3000,
+        },
+        {
+          say: 'Up the stick, the integral is its height, $9 - y^2${nine minus y squared}. The $y${y} integral is the area of each slice: twenty-seven minus nine, eighteen. And two units of $x${x} make thirty-six.',
+          do: async (s, o) => {
+            for (const r of o.r5) await r.write();
             await o.sp.orbit(-30, 4000);
           },
+          hold: 3000,
         },
       ],
     },
@@ -392,8 +475,8 @@ export default {
           return h.near(r.value, 6, 1e-4) || `The value is $${r.value.toFixed(4)}$; check the bounds again.`;
         },
         hint: 'Stick: $0 \\le z \\le \\frac{6 - x - 2y}{3}$. Shadow: the triangle in the $xy$-plane cut off by $x + 2y = 6$.',
-        solution: { values: { r3_o: ['0', '6'], r3_m: ['0', '(6 - x)/2'], r3_i: ['0', '(6 - x - 2y)/3'] }, note: 'Stick from $z = 0$ to $z = \\frac{6 - x - 2y}{3}$; shadow $0 \\le y \\le \\frac{6 - x}{2}$, $0 \\le x \\le 6$. The volume is $6$.' },
-        success: '**Volume $6$**, which is $\\frac16 \\cdot 6 \\cdot 3 \\cdot 2$, a sixth of the box through the intercepts, as it must be for a tetrahedron. The stick comes from the roof, the shadow from where the roof meets the floor.',
+        solution: { values: { r3_o: ['0', '6'], r3_m: ['0', '(6 - x)/2'], r3_i: ['0', '(6 - x - 2y)/3'] }, note: 'Stick from $z = 0$ to $z = \\frac{6 - x - 2y}{3}$; shadow $0 \\le y \\le \\frac{6 - x}{2}$, $0 \\le x \\le 6$: $$\\iiint_E 1\\,dV = \\int_0^6\\!\\!\\int_0^{(6-x)/2}\\!\\!\\int_0^{(6-x-2y)/3} dz\\,dy\\,dx = \\int_0^6\\!\\!\\int_0^{(6-x)/2} \\frac{6 - x - 2y}{3}\\,dy\\,dx = \\int_0^6 \\frac{(6-x)^2}{12}\\,dx = 6.$$' },
+        success: '**Volume $6$**: $\\int_0^6 \\frac{(6-x)^2}{12}\\,dx = \\frac{6^3}{36} = 6$, which is $\\frac16 \\cdot 6 \\cdot 3 \\cdot 2$, a sixth of the box through the intercepts, as it must be for a tetrahedron. The stick comes from the roof, the shadow from where the roof meets the floor.',
       },
     },
 
@@ -405,9 +488,10 @@ export default {
       say: 'Inside first: integrate along the stick, then what\'s left is a double integral.',
       prompt: 'Let $E = \\{(x,y,z) : 0 \\le x \\le 1,\\ 0 \\le y \\le 3x,\\ 0 \\le z \\le \\sqrt{9 - y^2}\\}$. Do the inner integral (an expression in $y$, typed like `(4 - y^2)/3`), then give the value of $\\iiint_E z\\,dV$.',
       lines: [
+        ['\\iiint_E z\\,dV = \\int_0^1\\!\\!\\int_0^{3x}\\!\\!\\int_0^{\\sqrt{9 - y^2}} z\\,dz\\,dy\\,dx'],
         [
           {
-            tex: '\\iiint_E z\\,dV = \\int_0^1\\!\\!\\int_0^{3x} \\blank{inner}\\,dy\\,dx = \\blank{val}',
+            tex: '= \\int_0^1\\!\\!\\int_0^{3x} \\blank{inner}\\,dy\\,dx = \\blank{val}',
             blanks: {
               inner: { answer: { type: 'expr', value: '(9 - y^2)/2', vars: ['y'], domain: [-2.9, 2.9] }, width: 4, hint: '$\\int_0^{\\sqrt{9 - y^2}} z\\,dz = \\Big[\\frac{z^2}{2}\\Big]_0^{\\sqrt{9-y^2}}$.' },
               val: { answer: { type: 'number', value: keyed('45/8', FT_V, 'fill key') }, width: 2.6, hint: 'The middle integral is $\\int_0^{3x}\\frac{9 - y^2}{2}\\,dy = \\frac{27x - 9x^3}{2}$.' },
@@ -416,8 +500,10 @@ export default {
         ],
       ],
       solution: [
-        'Along the stick: $\\int_0^{\\sqrt{9-y^2}} z\\,dz = \\frac{9 - y^2}{2}$. The square root disappears when you square it.',
-        `Then $\\int_0^{3x} \\frac{9 - y^2}{2}\\,dy = \\frac{27x - 9x^3}{2}$, and $\\int_0^1 \\frac{27x - 9x^3}{2}\\,dx = \\frac12\\left(\\frac{27}{2} - \\frac{9}{4}\\right) = ${texNum(FT_V)}$.`,
+        'The limits, read from $E$: $z$ (the stick) from $0$ to $\\sqrt{9 - y^2}$, then $y$ from $0$ to $3x$, then $x$ from $0$ to $1$: $$\\iiint_E z\\,dV = \\int_0^1\\!\\!\\int_0^{3x}\\!\\!\\int_0^{\\sqrt{9-y^2}} z\\,dz\\,dy\\,dx.$$',
+        'Along the stick: $\\int_0^{\\sqrt{9-y^2}} z\\,dz = \\Big[\\frac{z^2}{2}\\Big]_0^{\\sqrt{9-y^2}} = \\frac{9 - y^2}{2}$. The square root disappears when you square it.',
+        'Then $y$: $\\int_0^{3x} \\frac{9 - y^2}{2}\\,dy = \\Big[\\frac{9y}{2} - \\frac{y^3}{6}\\Big]_0^{3x} = \\frac{27x}{2} - \\frac{27x^3}{6} = \\frac{27x - 9x^3}{2}$.',
+        `Last, $x$: $\\int_0^1 \\frac{27x - 9x^3}{2}\\,dx = \\frac12\\Big[\\frac{27x^2}{2} - \\frac{9x^4}{4}\\Big]_0^1 = \\frac12\\left(\\frac{27}{2} - \\frac{9}{4}\\right) = ${texNum(FT_V)}$.`,
       ],
     },
 
@@ -426,23 +512,30 @@ export default {
       id: 'bounds-to-picture',
       title: 'From limits to a solid',
       scene(s) {
-        const sp = unitSpace(s, { x: 695, y: 320, yaw: -50, pitch: 20 });
+        const sp = unitSpace(s, { x: 700, y: 320, size: 285, yaw: -50, pitch: 20 });
         const disk = yzQuarter(sp, { visible: false });
         const ball = sp.parametric(P.sphere({ r: 1, theta: [0, Math.PI / 2], phi: [0, Math.PI / 2] }), { color: C.blue, opacity: 0.45, mesh: [4, 4], res: [16, 12], visible: false });
         const st = xStick(s, sp, (y, z) => sq(1 - y * y - z * z), [0.35, 0.3]);
-        const lim = s.tex('\\int_0^1\\!\\!\\int_0^{\\sqrt{1-y^2}}\\!\\!\\int_0^{\\sqrt{1-y^2-z^2}} f\\,\\part{dx}{dx}\\;\\;\\part{dzdy}{dz\\,dy}', { ...L, y: 85, size: 32, visible: false });
+        const limTex = (f) => `= \\int_0^1\\!\\!\\int_0^{\\sqrt{1-y^2}}\\!\\!\\int_0^{\\sqrt{1-y^2-z^2}} ${f}\\;\\;\\part{dx}{dx}\\;\\;\\part{dzdy}{dz\\,dy}`;
+        const lim0 = s.tex('\\iiint_E f\\,dV', { ...LI, y: 55, size: 30, visible: false });
+        const lim = s.tex(limTex('f'), { ...L, y: 125, size: 28, visible: false });
+        lim.one = limTex('1');
         const r1 = s.tex('\\text{outer: } 0 \\le y \\le 1,\\ 0 \\le z \\le \\sqrt{1 - y^2}', { ...L, y: 205, size: 28, color: C.yellow, visible: false });
         const r1b = s.text('a quarter disk in the yz-plane', { ...L, y: 255, size: 30, color: C.muted, visible: false });
         const r2 = s.tex('\\text{stick: } 0 \\le x \\le \\sqrt{1 - y^2 - z^2}', { ...L, y: 335, size: 30, color: C.red, visible: false });
         const r2b = s.text('out to the sphere x² + y² + z² = 1', { ...L, y: 385, size: 30, color: C.muted, visible: false });
-        const r3 = s.tex(`V = \\frac18\\cdot\\frac43\\pi = \\col{green}{${texNum(BALL)}}`, { ...L, y: 480, size: 34, visible: false });
-        return { sp, disk, ball, st, lim, r1, r1b, r2, r2b, r3 };
+        const e1 = s.tex('= \\int_0^1\\!\\int_0^{\\sqrt{1-y^2}} \\sqrt{1 - y^2 - z^2}\\,dz\\,dy', { ...LI, y: 215, size: 30, color: C.blue, visible: false });
+        const e1n = s.tex('\\text{quarter disk, radius } \\sqrt{1 - y^2}', { ...LI, y: 265, size: 28, color: C.muted, visible: false });
+        const e2 = s.tex(dfrac('= \\int_0^1 \\frac{\\pi}{4}(1 - y^2)\\,dy'), { ...LI, y: 330, size: 30, color: C.blue, visible: false });
+        const e3 = s.tex(dfrac('= \\frac{\\pi}{4}\\Big[y - \\frac{y^3}{3}\\Big]_0^1'), { ...LI, y: 410, size: 30, color: C.blue, visible: false });
+        const e4 = s.tex(dfrac(`= \\frac{\\pi}{4}\\cdot\\frac{2}{3} = \\col{green}{${texNum(BALL)}}`), { ...LI, y: 495, size: 30, visible: false });
+        return { sp, disk, ball, st, lim0, lim, r1, r1b, r2, r2b, e1, e1n, e2, e3, e4 };
       },
       steps: [
         {
           say: 'Now go backwards: limits first, picture second. Read the outer two limits. They describe a region in the plane of their variables, here $y${y} and $z${z}: $y${y} from zero to one, and $z${z} from zero up to $\\sqrt{1 - y^2}${root one minus y squared}. A quarter disk, in the $yz${y z}-plane.',
           do: async (s, o) => {
-            await s.all(o.lim.write({ duration: 1400 }), o.sp.draw());
+            await s.all(o.lim0.write(), o.lim.write({ duration: 1400 }), o.sp.draw());
             await s.ring([o.lim, 'dzdy'], { color: 'yellow' });
             await o.r1.write();
             await s.all(o.disk.grow({ duration: 1200 }), o.r1b.fadeIn());
@@ -459,10 +552,27 @@ export default {
           },
         },
         {
-          say: 'Sweep the stick over the quarter disk and it fills an eighth of the unit ball. So the integral of one is pi over six.',
+          say: 'Sweep the stick over the quarter disk and it fills an eighth of the unit ball. With integrand one, the integral is the volume of that solid.',
           do: async (s, o) => {
-            await s.all(o.ball.grow({ duration: 1600, along: 'v' }), o.st.slide([0.4, 0.4], { duration: 1600 }));
-            await o.r3.write();
+            await s.all(o.ball.grow({ duration: 1600, along: 'v' }), o.st.slide([0.4, 0.4], { duration: 1600 }), o.r1.fadeOut(), o.r1b.fadeOut(), o.r2.fadeOut(), o.r2b.fadeOut());
+            await s.all(o.lim0.swap('\\iiint_E 1\\,dV'), o.lim.swap(o.lim.one));
+          },
+          hold: 3000,
+        },
+        {
+          say: 'Along the stick, the integral is its length, $\\sqrt{1 - y^2 - z^2}${root one minus y squared minus z squared}. For a fixed $y${y}, the $z${z} integral of that is the area under a quarter circle of radius $\\sqrt{1 - y^2}${root one minus y squared}: $\\frac{\\pi}{4}(1 - y^2)${pi over four times one minus y squared}.',
+          do: async (s, o) => {
+            await o.e1.write();
+            await o.e1n.fadeIn();
+            await o.e2.write();
+          },
+          hold: 3000,
+        },
+        {
+          say: 'The last integral gives $\\frac{\\pi}{4}\\cdot\\frac{2}{3}${pi over four times two thirds}, which is pi over six: an eighth of four thirds pi, the volume of the unit ball.',
+          do: async (s, o) => {
+            await o.e3.write();
+            await o.e4.write();
             await o.sp.orbit(30, 4000);
           },
         },
@@ -474,18 +584,26 @@ export default {
       id: 'order-change-3d',
       title: 'Another order',
       scene(s) {
-        const sp = unitSpace(s, { x: 695, y: 320, yaw: -50, pitch: 20 });
+        const sp = unitSpace(s, { x: 702, y: 320, size: 280, yaw: -50, pitch: 20 });
         const pl = sp.planeIntercepts(1, 1, 1, { labels: false, opacity: 0.25 });
         const zs = sp.solid({ domain: { x: [0, 1], y: [0, (x) => 1 - x] }, top: T1.top, color: C.blue, opacity: 0.1, walls: false });
         const zst = zs.stick(0.3, 0.3);
         const floor = sp.region({ x: [0, 1], y: [0, (x) => 1 - x] }, { opacity: 0.3 });
         const tri = yzTriangle(sp, { visible: false });
         const st = xStick(s, sp, (y, z) => 1 - y - z, [0.3, 0.3]);
-        const a = s.tex(`\\int_0^1\\!\\!\\int_0^{1-x}\\!\\!\\int_0^{1-x-y} dz\\,dy\\,dx = ${texNum(T1.V)}`, { ...L, y: 90, size: 30 });
-        const cap = s.text('z-sticks over the floor', { ...L, y: 165, size: 30, color: C.muted });
-        const b = s.tex(`\\int_0^1\\!\\!\\int_0^{1-y}\\!\\!\\int_0^{1-y-z} dx\\,dz\\,dy = \\col{green}{${texNum(T1_YZ)}}`, { ...L, y: 280, size: 30, visible: false });
-        const capb = s.text('x-sticks over the yz-plane', { ...L, y: 355, size: 30, color: C.muted, visible: false });
-        const six = s.text('Six orders in all: pick a stick direction, then a strip direction.', { ...L, y: 470, size: 30, width: 420, visible: false });
+        const a = [
+          '\\iiint_E 1\\,dV = \\int_0^1\\!\\!\\int_0^{1-x}\\!\\!\\int_0^{1-x-y} dz\\,dy\\,dx',
+          '= \\int_0^1\\!\\!\\int_0^{1-x} (1 - x - y)\\,dy\\,dx',
+          dfrac(`= \\int_0^1 \\frac{(1-x)^2}{2}\\,dx = ${texNum(T1.V)}`),
+        ].map((t, i) => s.tex(t, { ...LI, y: [55, 112, 178][i], size: 30 }));
+        const cap = s.text('z-sticks over the floor', { ...L, y: 240, size: 30, color: C.muted });
+        const b = [
+          '\\iiint_E 1\\,dV = \\int_0^1\\!\\!\\int_0^{1-y}\\!\\!\\int_0^{1-y-z} dx\\,dz\\,dy',
+          '= \\int_0^1\\!\\!\\int_0^{1-y} (1 - y - z)\\,dz\\,dy',
+          dfrac(`= \\int_0^1 \\frac{(1-y)^2}{2}\\,dy = \\col{green}{${texNum(T1_YZ)}}`),
+        ].map((t, i) => s.tex(t, { ...LI, y: [300, 398, 462][i], size: 30, color: i === 1 ? C.blue : undefined, visible: false }));
+        const capb = s.text('x-sticks over the yz-plane', { ...L, y: 348, size: 30, color: C.muted, visible: false });
+        const six = s.text('Six orders: stick first, then strip.', { ...L, y: 535, size: 30, width: 440, align: 'left', visible: false });
         return { sp, pl, zs, zst, floor, tri, st, a, cap, b, capb, six };
       },
       steps: [
@@ -499,11 +617,20 @@ export default {
           },
         },
         {
-          say: 'Now each stick runs from the $yz${y z}-plane out to the slanted face, $x = 1 - y - z${x equals one minus y minus z}, and the shadow is a triangle in the $yz${y z}-plane. Same volume, one sixth.',
+          say: 'Now each stick runs from the $yz${y z}-plane out to the slanted face, $x = 1 - y - z${x equals one minus y minus z}. The shadow is the triangle in the $yz${y z}-plane under the line $y + z = 1${y plus z equals one}: $z${z} from zero to $1 - y${one minus y}, and $y${y} from zero to one.',
           do: async (s, o) => {
-            await s.all(o.b.write({ duration: 1400 }), o.capb.fadeIn());
+            await s.all(o.b[0].write({ duration: 1400 }), o.capb.fadeIn());
             await o.st.slide([0.3, 0.3], { duration: 1000 });
           },
+          hold: 3000,
+        },
+        {
+          say: 'Integrate along the stick, then across the shadow. It\'s the same computation with the letters renamed, so it\'s the same volume: one sixth.',
+          do: async (s, o) => {
+            await o.b[1].write();
+            await o.b[2].write();
+          },
+          hold: 2500,
         },
         {
           say: 'Any of the six orders works, as long as you redo the stick and the shadow for each one. Pick the order that makes the limits simplest.',
@@ -523,14 +650,15 @@ export default {
       say: 'Your turn. Look for a corner where three edges meet at right angles.',
       prompt: 'Find the volume of the tetrahedron with vertices $(0,0,0)$, $(0,1,0)$, $(1,1,0)$ and $(0,1,1)$. Give the exact value.',
       figure(s) {
-        const sp = s.space3d({ x: 480, y: 290, size: 420, range: [[0, 1.3], [0, 1.3], [0, 1.3]], ticks: 1, floor: true, yaw: -55, pitch: 24 });
+        const sp = s.space3d({ x: 480, y: 285, size: 380, range: [[0, 1.3], [0, 1.3], [0, 1.3]], ticks: 1, floor: true, yaw: -55, pitch: 24 });
         const [O, A, B, Cc] = V8;
         sp.path({ lines: [[O, A], [O, B], [O, Cc], [A, B], [A, Cc], [B, Cc]] }, { color: C.blue, width: 4 });
         sp.quad([O, B, Cc, Cc], { color: C.blue, opacity: 0.2 });
         sp.quad([A, B, Cc, Cc], { color: C.blue, opacity: 0.2 });
+        const at = [{ anchor: 'left', offset: [-10, -16] }, { anchor: 'right', offset: [10, -18] }, { anchor: 'left' }, { anchor: 'above' }];
         V8.forEach((p, i) => {
           sp.point(p, { color: i === 1 ? C.red : C.blue, r: 8 });
-          sp.label3d(p, `(${p.join(',')})`, { size: 40, anchor: i === 0 ? 'below' : i === 2 ? 'below' : i === 3 ? 'above' : 'right', offset: i === 1 ? [10, 0] : undefined, backing: true });
+          sp.label3d(p, `(${p.join(',')})`, { size: 40, ...at[i], backing: true });
         });
       },
       answer: { type: 'number', value: keyed('1/6', VOL8, 'tetra 4pts') },
@@ -538,7 +666,7 @@ export default {
       solution: [
         'At $(0,1,0)$ three edges meet: $\\langle 0,-1,0\\rangle$, $\\langle 1,0,0\\rangle$, $\\langle 0,0,1\\rangle$. They\'re mutually perpendicular with length $1$, so this is a corner tetrahedron of a unit cube.',
         `Its volume is $\\frac16$ of the box: $\\frac16\\left|\\det\\begin{bmatrix}0&-1&0\\\\1&0&0\\\\0&0&1\\end{bmatrix}\\right| = \\frac16\\cdot${Math.abs(DET8)} = ${texNum(VOL8)}$.`,
-        `Check with an iterated integral: the face through the origin is $y = x + z$, so the solid is $x, z \\ge 0$, $x + z \\le y \\le 1$. With sticks along $y$: $$\\int_0^1\\!\\!\\int_0^{1-x}\\!\\!\\int_{x+z}^{1} dy\\,dz\\,dx = \\int_0^1\\!\\!\\int_0^{1-x} (1 - x - z)\\,dz\\,dx = ${texNum(VOL8_IT)}.$$`,
+        `Check with an iterated integral: the face through the origin is $y = x + z$, so the solid is $x, z \\ge 0$, $x + z \\le y \\le 1$. A stick along $y$ enters on that face, $y = x + z$, and leaves at $y = 1$; its shadow in the $xz$-plane is the triangle $0 \\le x \\le 1$, $0 \\le z \\le 1 - x$. So $$\\iiint_E 1\\,dV = \\int_0^1\\!\\!\\int_0^{1-x}\\!\\!\\int_{x+z}^{1} dy\\,dz\\,dx = \\int_0^1\\!\\!\\int_0^{1-x} (1 - x - z)\\,dz\\,dx = \\int_0^1 \\frac{(1-x)^2}{2}\\,dx = ${texNum(VOL8_IT)}.$$`,
       ],
     },
 
@@ -551,27 +679,47 @@ export default {
         const dom = { x: [0, 1], y: [0, (x) => 1 - x] };
         const plain = sp.solid({ domain: dom, top: T1.top, color: C.blue, opacity: 0.55, res: 16 });
         const dens = sp.solid({ domain: dom, top: T1.top, colorBy: (x) => Math.min(1, Math.max(0, x)), colors: [C.blue, C.teal, C.green, C.yellow, C.orange], opacity: 0.8, res: 16, visible: false });
-        const one = s.tex(`\\iiint_E 1\\,dV = ${texNum(T1.V)}`, { ...L, y: 90, size: 36 });
-        const vol = s.text('the volume', { ...L, x: 330, y: 90, size: 30, color: C.green });
-        const bad = s.tex(`\\iiint_E x\\,dV = ${texNum(T1_X)}`, { ...L, y: 195, size: 36, color: C.yellow, visible: false });
-        const stamp = s.stamp('not a volume', { x: 200, y: 300, size: 30 });
-        const avg = s.tex(`= \\underbrace{${texNum(T1_XBAR)}}_{\\text{average } x}\\cdot\\underbrace{${texNum(T1.V)}}_{\\text{volume}}`, { ...L, y: 425, size: 34, visible: false });
-        const note = s.text('Only the integrand 1 gives volume.', { ...L, y: 545, size: 30, color: C.muted, visible: false });
-        return { sp, plain, dens, one, vol, bad, stamp, avg, note };
+        const one = s.tex(dfrac(`\\iiint_E 1\\,dV = \\int_0^1\\!\\int_0^{1-x}\\!\\int_0^{1-x-y} dz\\,dy\\,dx = ${texNum(T1.V)}`), { ...LI, y: 68, size: 30 });
+        const vol = s.text('the volume', { ...L, y: 122, size: 28, color: C.green });
+        const bad = s.tex('\\iiint_E x\\,dV = \\int_0^1\\!\\int_0^{1-x}\\!\\int_0^{1-x-y} x\\,dz\\,dy\\,dx', { ...LI, y: 178, size: 30, color: C.yellow, visible: false });
+        const d = [
+          '= \\int_0^1\\!\\!\\int_0^{1-x} x(1 - x - y)\\,dy\\,dx',
+          dfrac('= \\int_0^1 \\frac{x(1-x)^2}{2}\\,dx'),
+          dfrac(`= \\frac12\\Big(\\frac12 - \\frac23 + \\frac14\\Big) = \\col{yellow}{${texNum(T1_X)}}`),
+        ].map((t, i) => s.tex(t, { ...LI, y: [235, 305, 385][i], size: 30, color: i < 2 ? C.blue : undefined, visible: false }));
+        const stamp = s.stamp('not a volume', { x: 320, y: 470, size: 30 });
+        const avg = s.tex(`= \\underbrace{${texNum(T1_XBAR)}}_{\\text{average } x}\\cdot\\underbrace{${texNum(T1.V)}}_{\\text{volume}}`, { ...L, y: 370, size: 34, visible: false });
+        const avgNote = s.tex(dfrac('\\text{average } f = \\frac{1}{\\text{vol}(E)}\\iiint_E f\\,dV'), { ...LI, y: 486, size: 28, color: C.muted, visible: false });
+        const note = s.text('Only the integrand 1 gives volume.', { ...L, y: 548, size: 30, color: C.muted, visible: false });
+        return { sp, plain, dens, one, vol, bad, d, stamp, avg, avgNote, note };
       },
       steps: [
         {
-          say: 'Here\'s the trap: a triple integral isn\'t automatically a volume. The integral of one over this tetrahedron is its volume, one sixth. The integral of $x${x} is one twenty-fourth: that\'s not the volume of anything.',
+          say: 'Here\'s the trap. Take the same tetrahedron, with the same stick and the same shadow, but integrate $x${x} instead of one.',
           do: async (s, o) => {
-            await o.bad.write();
+            await o.bad.write({ duration: 1300 });
+          },
+          hold: 2500,
+        },
+        {
+          say: 'Along the stick, $x${x} is a constant, so the inner integral is $x${x} times the stick\'s length. Then integrate over $y${y}, then over $x${x}: one twenty-fourth.',
+          do: async (s, o) => {
+            for (const line of o.d) await line.write();
+          },
+          hold: 3000,
+        },
+        {
+          say: 'That number is not a volume. The integral of one is the volume, one sixth; the integral of $x${x} adds up the values of $x${x} over the solid.',
+          do: async (s, o) => {
             await o.stamp.slam();
           },
         },
         {
           say: 'Think of $x${x} as a density that grows as you move out along the $x${x}-axis. The integral adds up density times little volume: here it\'s the average value of $x${x}, one quarter, times the volume. Only the integrand one gives volume.',
           do: async (s, o) => {
-            await s.all(o.plain.fadeOut(), o.dens.fadeIn());
+            await s.all(o.d[0].fadeOut(), o.d[1].fadeOut(), o.stamp.fadeOut(), o.d[2].shift(0, -135), o.plain.fadeOut(), o.dens.fadeIn());
             await o.avg.write({ duration: 1400 });
+            await o.avgNote.fadeIn();
             await o.note.fadeIn();
             await o.sp.orbit(-30, 4000);
           },

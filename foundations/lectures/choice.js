@@ -140,8 +140,8 @@ export default {
       title: 'The axiom of choice',
       scene(s) {
         const card = s.defCard({
-          y: 92, width: 880, title: false, size: 30,
-          body: '**Axiom of choice.** For every family $\\{A_i\\}_{i \\in I}$ of nonempty sets there is a function $c\\colon I \\to \\bigcup_i A_i$ with $\\part{ci}{c(i) \\in A_i}$ for all $i$.',
+          y: 36, anchor: [0.5, 0], width: 880, title: false, size: 28,
+          body: '**Axiom of choice.** Every family $\\{A_i\\}_{i \\in I}$ of nonempty sets has a function $c\\colon I \\to \\bigcup_i A_i$ with $\\part{ci}{c(i) \\in A_i}$ for all $i$.',
           visible: false,
         });
         const sets = SET_X.map((cx, k) => {
@@ -166,7 +166,7 @@ export default {
         };
         const arrows = SET_X.map((_, k) => arrowTo(k, PICK[k], { color: C.green }));
         const ghosts = SET_X.map((_, k) => arrowTo(k, OTHER[k], { color: C.muted, dash: true, width: 3 }));
-        const st = s.stamp('exists, no recipe', { x: 790, y: 410, color: 'yellow', size: 30 });
+        const st = s.stamp('exists, no recipe', { x: 750, y: 395, color: 'yellow', size: 30 });
         const tuple = s.tex(
           '(\\part{e0}{c(1)}, \\part{e1}{c(2)}, \\part{e2}{c(3)}, \\part{e3}{c(4)}, \\dots) \\in \\textstyle\\prod_{i \\in I} A_i \\ne \\varnothing',
           { x: 480, y: 540, size: 34, visible: false },
@@ -227,10 +227,10 @@ export default {
         });
         const name = s.tex('f', { x: 300, y: 82, size: 36, visible: false });
         const fiber = s.tex('f^{-1}(\\{b\\}) \\ne \\varnothing', { x: 740, y: 125, size: 36, color: C.blue, visible: false });
-        const fiberWhy = s.text('for every $b$: $f$ is onto', { x: 740, y: 180, size: 30, color: C.blue, visible: false });
+        const fiberWhy = s.text('for all $b$: $f$ is onto', { x: 740, y: 180, size: 30, color: C.blue, visible: false });
         const gdef = s.tex('g(b) := \\text{chosen point}', { x: 740, y: 270, size: 30, color: C.green, visible: false });
         const id = s.tex('f \\circ g = \\mathrm{id}_B', { x: 740, y: 345, size: 38, color: C.green, visible: false });
-        const card = s.defCard({ x: 740, y: 470, kind: 'theorem', title: false, tex: '\\begin{gathered}\\text{every surjection has} \\\\ \\text{a right inverse} \\\\ \\iff \\text{AC}\\end{gathered}', visible: false });
+        const card = s.defCard({ x: 740, y: 470, width: 340, kind: 'theorem', title: false, body: 'AC $\\iff$ every surjection has a right inverse.', visible: false });
         return { f, name, fiber, fiberWhy, gdef, id, card };
       },
       steps: [
@@ -246,7 +246,7 @@ export default {
           },
         },
         {
-          say: 'Choice picks one point from every fiber at the same time. Here we keep two above $p${p}, four above $q${q}, and six above $r${r}.',
+          say: 'Pick one point from every fiber, all at once: here two for $p${p}, four for $q${q}, and six, the only option, for $r${r}.',
           do: async (s, o) => {
             const keep = [[1, 0], [3, 1], [5, 2]];
             const drop = [[0, 0], [2, 1], [4, 1]];
@@ -265,7 +265,7 @@ export default {
           },
         },
         {
-          say: 'For an arbitrary surjection there’s no rule for picking, so this needs choice. In fact, every surjection has a right inverse is equivalent to the axiom of choice.',
+          say: 'For an arbitrary surjection there’s no rule for picking, so this needs choice. In fact, the statement “every surjection has a right inverse” is equivalent to the axiom of choice.',
           do: async (s, o) => {
             await o.card.reveal();
             await o.card.indicate({ color: C.blue });
@@ -305,19 +305,19 @@ export default {
         const p = s.proof({ y: 30, width: 900, height: 320, size: 30 });
         const cols = [0, 1, 2].map((k) => {
           const x = 200 + k * 260;
-          const head = s.tex(`A_{${k + 1}}`, { x, y: 392, size: 32, color: C.blue, visible: false });
+          const head = s.tex(`A_{${k + 1}}`, { x, y: 378, size: 32, color: C.blue, visible: false });
           const lists = ['(a, b, c, \\dots)', '(b, a, c, \\dots)', '(c, a, b, \\dots)'].map((t, j) =>
-            s.tex(t.replace(/a/g, `x_{${k + 1}}`).replace(/b/g, `y_{${k + 1}}`).replace(/c/g, `z_{${k + 1}}`), { x, y: 440 + j * 46, size: 30, color: C.muted, visible: false }),
+            s.tex(t.replace(/a/g, `x_{${k + 1}}`).replace(/b/g, `y_{${k + 1}}`).replace(/c/g, `z_{${k + 1}}`), { x, y: 426 + j * 58, size: 30, color: C.muted, visible: false }),
           );
           return { head, lists };
         });
-        const more = s.text('⋯', { x: 870, y: 486, size: 40, color: C.muted, visible: false });
+        const more = s.text('⋯', { x: 870, y: 484, size: 40, color: C.muted, visible: false });
         const mild = s.text('countable choice, dependent choice: used without comment all over analysis', { x: 480, y: 470, size: 32, width: 760, color: C.muted, visible: false });
         return { p, cols, more, mild };
       },
       steps: [
         {
-          say: 'Recall the theorem from the cardinality lecture: a countable union of countable sets is countable. Here is its proof again.',
+          say: 'Recall the theorem from the cardinality lecture: a countable union of countable sets is countable. Here is that argument written as a proof; as before, empty sets are skipped and a finite set repeats its last element.',
           do: async (s, o) => {
             await o.p.add('**Proof.** Let $A_1, A_2, \\dots$ be countable sets.', { kind: 'assume', why: 'hypothesis' });
             o.pick = o.p.add('Choose a listing $a_{i1}, a_{i2}, \\dots$ of each $A_i$.', { why: 'countable' });
@@ -358,21 +358,23 @@ export default {
       id: 'equivalents',
       title: 'Equivalent forms',
       scene(s) {
-        const card = (y, body) => s.defCard({ x: 480, y, width: 880, title: false, body, visible: false });
+        // Size-28 cards anchored at the top: the second takes two lines, the first and third one line each; tops are
+        // spaced so the gaps are even, with the ⇕ links centred in them.
+        const card = (y, body) => s.defCard({ x: 480, y, anchor: [0.5, 0], width: 880, size: 28, title: false, body, visible: false });
         const cards = [
-          card(85, '**Axiom of choice:** every family of nonempty sets has a choice function.'),
-          card(248, '**Zorn’s lemma:** nonempty poset, every chain bounded above ⇒ a maximal element.'),
-          card(391, '**Well-ordering theorem:** every set can be well-ordered.'),
+          card(34, '**Axiom of choice:** every family of nonempty sets has a choice function.'),
+          card(158, '**Zorn’s lemma:** if every chain in a nonempty poset has an upper bound, the poset has a maximal element.'),
+          card(319, '**Well-ordering theorem:** every set can be well-ordered.'),
         ];
-        const iffs = [166, 329].map((y) => s.tex('\\Updownarrow', { x: 480, y, size: 28, visible: false }));
-        const over = s.text('equivalent, given the other axioms of set theory (ZF)', { x: 480, y: 458, size: 30, color: C.muted, visible: false });
-        const basis = s.text('**Zorn** ⇒ every vector space has a basis (Math 429)', { x: 480, y: 503, size: 30, visible: false });
-        const comp = s.text('**Well-ordering** ⇒ for all sets $A, B$: $\\lvert A \\rvert \\le \\lvert B \\rvert$ or $\\lvert B \\rvert \\le \\lvert A \\rvert$', { x: 480, y: 548, size: 30, visible: false });
+        const iffs = [132, 292].map((y) => s.tex('\\Updownarrow', { x: 480, y, size: 28, visible: false }));
+        const over = s.text('equivalent over ZF, the rest of set theory', { x: 480, y: 430, size: 30, color: C.muted, visible: false });
+        const basis = s.text('**Zorn** ⇒ every vector space has a basis (Math 429)', { x: 480, y: 478, size: 30, visible: false });
+        const comp = s.text('**Well-ordering** ⇒ comparability: $\\lvert A \\rvert \\le \\lvert B \\rvert$ or $\\lvert B \\rvert \\le \\lvert A \\rvert$', { x: 480, y: 526, size: 30, visible: false });
         return { cards, iffs, over, basis, comp };
       },
       steps: [
         {
-          say: 'The axiom of choice has two famous equivalent forms: Zorn’s lemma, and the well-ordering theorem, which says every set can be well-ordered. Over the other axioms of set theory, each one implies the others.',
+          say: 'The axiom of choice has two famous equivalent forms: Zorn’s lemma, and the well-ordering theorem, which says every set can be well-ordered. Over Z F, the other axioms of set theory, each one implies the others.',
           do: async (s, o) => {
             for (let k = 0; k < 3; k++) {
               await o.cards[k].reveal({ duration: 700 });
@@ -436,12 +438,12 @@ export default {
           const [ux, uy] = [(x2 - x1) / L, (y2 - y1) / L];
           return s.line(x1 + ux * 32, y1 + uy * 32, x2 - ux * 32, y2 - uy * 32, { color: C.muted, width: 3, visible: false });
         });
-        const caption = s.text('$(\\{1, 2, 3, 4, 6\\}, \\mid)$: up = divides', { x: 270, y: 60, size: 30, color: C.muted, visible: false });
+        const caption = s.text('$(\\{1, 2, 3, 4, 6\\}, \\mid)$: up = divides', { x: 300, y: 60, size: 30, color: C.muted, visible: false });
         const maximal = s.text('**maximal**: nothing strictly above it', { x: 700, y: 135, size: 30, width: 420, color: C.green, visible: false });
         const maximum = s.text('**maximum**: above or equal to everything', { x: 700, y: 240, size: 30, width: 420, visible: false });
         const noMax = s.text('no maximum: $4 \\nmid 6$ and $6 \\nmid 4$', { x: 700, y: 335, size: 30, color: C.red, visible: false });
         const cross = s.tex('\\times', { x: 215, y: 225, size: 40, color: C.red, visible: false });
-        const chain = s.tex('1 \\mid 2 \\mid 4 \\mid 8', { x: 700, y: 430, size: 38, visible: false });
+        const chain = s.tex('1 \\mid 2 \\mid 4', { x: 700, y: 430, size: 38, visible: false });
         const chainNote = s.text('a total order: the top is maximal **and** maximum', { x: 700, y: 505, size: 30, width: 420, color: C.muted, visible: false });
         return { nodes, edges, caption, maximal, maximum, noMax, cross, chain, chainNote };
       },
@@ -486,9 +488,9 @@ export default {
           who: s.text(who, { x, y: 215, size: 30, width: 270, visible: false }),
         });
         const events = [
-          ev(200, '1904', 'Zermelo: well-ordering from AC'),
-          ev(480, '1938', 'Gödel: AC consistent with ZF', C.blue),
-          ev(760, '1963', 'Cohen: so is its negation', C.red),
+          ev(200, '1904', 'Zermelo: AC ⇒\nwell-ordering'),
+          ev(480, '1938', 'Gödel: ZF + AC\nis consistent\nif ZF is', C.blue),
+          ev(760, '1963', 'Cohen: so is\nZF + $\\neg$AC', C.red),
         ];
         const zfc = s.text('ZFC = ZF + AC: the standard foundation', { x: 480, y: 315, size: 32, color: C.green, weight: 600, visible: false });
         const panel = (x, head, items, color) => ({
@@ -502,7 +504,7 @@ export default {
       },
       steps: [
         {
-          say: 'Is the axiom of choice true? Assuming the other axioms are consistent, it can be neither proved nor refuted from them: Gödel showed in 1938 that it is consistent with them, and Cohen showed in 1963 that its negation is too.',
+          say: 'Is the axiom of choice true? Zermelo used it in 1904 to prove that every set can be well-ordered. Assuming the other axioms are consistent, it can be neither proved nor refuted from them: Gödel showed in 1938 that adding it keeps them consistent, and Cohen showed in 1963 that adding its negation does too.',
           do: async (s, o) => {
             await o.line.draw({ duration: 600 });
             for (const e of o.events) await s.all(e.tick.draw(), e.year.fadeIn({ shift: [0, -8] }), e.who.fadeIn({ delay: 200 }));

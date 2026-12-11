@@ -39,6 +39,9 @@ const isPow2 = (n) => n > 0 && (n & (n - 1)) === 0;
 const sqLess = (x, y) => x * x < y;
 expect(isPow2(8) && !isPow2(12), 'P(8) true, P(12) false');
 expect(sqLess(3, 10) && !sqLess(4, 10), 'C(3, 10) true, C(4, 10) false');
+const LOG8 = Math.log2(8);
+const LO12 = Math.floor(Math.log2(12));
+expect(2 ** LOG8 === 8 && 2 ** LO12 < 12 && 12 < 2 ** (LO12 + 1), '8 = 2^3; 2^3 < 12 < 2^4');
 
 // the running table: five accounts
 const USERS = ['Ava', 'Ben', 'Cole', 'Dana', 'Eli'];
@@ -88,9 +91,14 @@ const EULER_VAL = EULER * EULER + EULER + 41;
 const EULER_F = range(2, EULER_VAL).find((d) => EULER_VAL % d === 0);
 const WIT14 = range(1, 1000).filter((n) => n * n === 5 * n + 14);
 expect(WIT14.length === 1, 'n^2 = 5n + 14 has one positive solution');
+const ROOT14 = 5 - WIT14[0]; // the other root of n^2 - 5n - 14 (roots add to 5)
+expect(WIT14[0] * ROOT14 === -14 && ROOT14 < 1, 'n^2 - 5n - 14 = (n - 7)(n + 2)');
+const EULER_SMALL = [1, 2, 3].map((n) => n * n + n + 41);
+expect(EULER_SMALL.every(isPrime) && range(1, EULER - 1).every((n) => isPrime(n * n + n + 41)), 'n^2 + n + 41 prime below the counterexample');
 const ALL_2N = range(1, 1000).every((n) => n * n >= 2 * n - 1);
 const SOME_3 = range(1, 1000).some((n) => (n * n + 1) % 3 === 0);
 expect(ALL_2N && !SOME_3, 'n^2 ≥ 2n − 1 holds; 3 never divides n^2 + 1');
+expect([0, 1, 2].map((r) => (r * r + 1) % 3).join() === '1,2,2', 'n^2 + 1 leaves 1, 2, 2 for n = 3k, 3k + 1, 3k + 2');
 
 // try-proposition
 expect(!range(-50, 50).some((x) => x * x === 2) && 12 % 3 === 0 && 12 % 5 !== 0, 'try-proposition facts');
@@ -117,11 +125,11 @@ const WO_STATEMENTS = [
 ];
 const IDS = ['a', 'b', 'c', 'd'];
 
-function verdictMd(st, I) {
+function verdictMd(st, I, id) {
   const body = st.args[0];
   const at = (e) => `$\\text{${I.names[e]}}$ (there $P = ${tv(I.val.P[e])}$, $R = ${tv(I.val.R[e])}$, so the body is $${tv(body.ev(envAt(I, e)))}$)`;
-  if (st.op === 'all') return st.ev(I) ? '**true**: the body is $\\mathrm{T}$ in every row.' : `**false**: counterexample ${at(counterexamples(body, I)[0])}.`;
-  return st.ev(I) ? `**true**: witness ${at(witnesses(body, I)[0])}.` : '**false**: the body is $\\mathrm{F}$ in every row, so there is no witness.';
+  if (st.op === 'all') return st.ev(I) ? `**true**: column (${id}) is $\\mathrm{T}$ in every row.` : `**false**: counterexample ${at(counterexamples(body, I)[0])}.`;
+  return st.ev(I) ? `**true**: witness ${at(witnesses(body, I)[0])}.` : `**false**: column (${id}) is $\\mathrm{F}$ in every row, so there is no witness.`;
 }
 
 function tableItem({ names, P, R: Rs, picks }) {
@@ -134,12 +142,13 @@ function tableItem({ names, P, R: Rs, picks }) {
     choices,
     answer: { type: 'multi', value },
     hints: [
-      'For a $\\forall$ statement, hunt for one row where the body is $\\mathrm{F}$; for an $\\exists$ statement, hunt for one row where it is $\\mathrm{T}$.',
+      'For a $\\forall$ statement, hunt for one row where the part after the quantifier is $\\mathrm{F}$; for an $\\exists$ statement, hunt for one row where it is $\\mathrm{T}$.',
       'A conditional is automatically $\\mathrm{T}$ in a row where its hypothesis is $\\mathrm{F}$.',
     ],
     solution: [
-      'Evaluate the body of each statement row by row, then read the verdict: $\\forall$ needs every row, $\\exists$ needs one.',
-      ...sts.map((st, i) => `(${IDS[i]}) $${st.tex}$ is ${verdictMd(st, I)}`),
+      `Give the part after each quantifier (its body) its own column and evaluate it row by row: (${IDS.map((id, i) => `${id}) $${sts[i].args[0].tex}$`).join(', (')}.\n\n$$${tableTex(I, [{ tex: 'P(x)', key: 'P' }, { tex: 'R(x)', key: 'R' }, ...sts.map((st, i) => ({ tex: `(\\text{${IDS[i]}})`, f: st.args[0] }))])}$$`,
+      'Then read each column: a $\\forall$ statement needs $\\mathrm{T}$ in every row, an $\\exists$ statement needs one $\\mathrm{T}$.',
+      ...sts.map((st, i) => `(${IDS[i]}) $${st.tex}$ is ${verdictMd(st, I, IDS[i])}`),
       `So the true statements are ${value.map((id) => `(${id})`).join(', ')}.`,
     ],
   };
@@ -210,44 +219,63 @@ export default {
       title: 'A sentence with a hole in it',
       scene(s) {
         const sentence = s.tex('\\part{x}{x} \\text{ is a power of } 2', { y: 75, size: 46, visible: false });
-        const row = (n, y) => s.tex(`P(${n}):\\ ${n} \\text{ is a power of } 2`, { x: 400, y, size: 38, visible: false });
+        const row = (n, y) => s.tex(`P(${n}):\\ ${n} \\text{ is a power of } 2`, { x: 300, y, size: 38, visible: false });
         const r8 = row(8, 150);
         const r12 = row(12, 228);
-        const st8 = s.stamp(isPow2(8) ? 'T' : 'F', { x: 760, y: 150, color: isPow2(8) ? 'green' : 'red', size: 36 });
-        const st12 = s.stamp(isPow2(12) ? 'T' : 'F', { x: 760, y: 228, color: isPow2(12) ? 'green' : 'red', size: 36 });
+        const why8 = s.tex(`8 = 2^${LOG8}`, { x: 700, y: 150, size: 32, color: C.muted, visible: false });
+        const why12 = s.tex(`2^${LO12} < 12 < 2^${LO12 + 1}`, { x: 700, y: 228, size: 32, color: C.muted, visible: false });
+        const st8 = s.stamp(isPow2(8) ? 'T' : 'F', { x: 850, y: 150, color: isPow2(8) ? 'green' : 'red', size: 36 });
+        const st12 = s.stamp(isPow2(12) ? 'T' : 'F', { x: 850, y: 228, color: isPow2(12) ? 'green' : 'red', size: 36 });
         const card = s.defCard({
           y: 390,
           width: 860,
           body: 'A **predicate** is a statement whose truth value depends on the values of its variables, like a function that returns true or false. Once every variable has a value, it is a proposition.',
           visible: false,
         });
-        const two = s.tex(`C(x, y):\\ x^2 < y \\qquad C(3, 10) = ${tv(sqLess(3, 10))} \\qquad C(4, 10) = ${tv(sqLess(4, 10))}`, { y: 532, size: 34, visible: false });
-        return { sentence, r8, r12, st8, st12, card, two };
+        const cDef = s.tex('C(x, y):\\ x^2 < y', { x: 480, y: 320, size: 40, visible: false });
+        const cRow = (x, y, yy) => s.tex(`C(${x}, ${y}):\\ ${x}^2 = ${x * x} ${sqLess(x, y) ? '<' : '\\not<'} ${y}`, { x: 400, y: yy, size: 36, visible: false });
+        const c3 = cRow(3, 10, 400);
+        const c4 = cRow(4, 10, 475);
+        const st3 = s.stamp(sqLess(3, 10) ? 'T' : 'F', { x: 700, y: 400, color: sqLess(3, 10) ? 'green' : 'red', size: 36 });
+        const st4 = s.stamp(sqLess(4, 10) ? 'T' : 'F', { x: 700, y: 475, color: sqLess(4, 10) ? 'green' : 'red', size: 36 });
+        return { sentence, r8, r12, why8, why12, st8, st12, card, cDef, c3, c4, st3, st4 };
       },
       steps: [
         {
           say: 'Is the sentence “x is a power of two” true or false? You can’t say: it has a hole in it, the variable $x${x}.',
           do: async (s, o) => {
             await o.sentence.write({ duration: 1000 });
-            await s.ring([o.sentence, 'x'], { color: 'yellow' });
+            o.ring = await s.ring([o.sentence, 'x'], { color: 'yellow' });
           },
         },
         {
           say: 'Call it $P(x)${P of x}. Fill the hole with eight and you get a proposition, and it is true. Fill it with twelve, and it is false.',
           do: async (s, o) => {
             await o.r8.write({ duration: 800 });
+            await o.why8.fadeIn();
             await o.st8.slam();
             await o.r12.write({ duration: 800 });
+            await o.why12.fadeIn();
             await o.st12.slam();
           },
         },
         {
           say: 'That is a predicate: a statement whose truth value depends on its variables. In code it is a function returning a `bool`{boolean}, and calling it on a value gives a proposition.',
           do: (s, o) => o.card.reveal(),
+          hold: 3000,
         },
         {
           say: 'A predicate can have several variables. With $C(x, y)${C of x, y} meaning x squared is less than y, $C(3, 10)${C of three, ten} is true and $C(4, 10)${C of four, ten} is false.',
-          do: (s, o) => o.two.write({ duration: 1300 }),
+          do: async (s, o) => {
+            await s.all(...[o.sentence, o.ring, o.r8, o.r12, o.why8, o.why12, o.st8, o.st12].map((m) => m.fadeOut()));
+            await o.card.shift(0, -235);
+            await o.cDef.write({ duration: 800 });
+            await o.c3.write({ duration: 800 });
+            await o.st3.slam();
+            await o.c4.write({ duration: 800 });
+            await o.st4.slam();
+          },
+          hold: 2500,
         },
       ],
     },
@@ -307,11 +335,12 @@ export default {
         const g = accGrid(s, { x: 240, y: 330 });
         const f = s.tex(ALL_S.tex, { x: 660, y: 140, size: 46, visible: false });
         const eng = s.text('“every account has two-step login on”', { x: 660, y: 200, size: 30, color: C.muted, visible: false });
-        const big = s.tex(`S(\\text{${USERS[0]}}) \\land S(\\text{${USERS[1]}}) \\land \\cdots \\land S(\\text{${USERS.at(-1)}})`, { x: 660, y: 280, size: 30, visible: false });
-        const stamp = s.stamp('F', { x: 660, y: 375, color: 'red', size: 40 });
-        const who = s.text('counterexample: Ben', { x: 660, y: 450, size: 30, color: C.red, weight: 600, visible: false });
-        const used = s.text('no free variable: a proposition', { x: 660, y: 515, size: 30, color: C.muted, visible: false });
-        return { g, f, eng, big, stamp, who, used };
+        const big = s.tex(`S(\\text{${USERS[0]}}) \\land S(\\text{${USERS[1]}}) \\land \\cdots \\land S(\\text{${USERS.at(-1)}})`, { x: 660, y: 270, size: 30, visible: false });
+        const vals = s.tex(`= ${USERS.map((_, i) => colored(ACC.val.S[i])).join(' \\land ')} = ${tv(ALL_S.ev(ACC))}`, { x: 660, y: 322, size: 30, visible: false });
+        const stamp = s.stamp('F', { x: 660, y: 395, color: 'red', size: 40 });
+        const who = s.text('counterexample: Ben', { x: 660, y: 460, size: 30, color: C.red, weight: 600, visible: false });
+        const used = s.text('no variable left open: a proposition', { x: 660, y: 520, size: 30, color: C.muted, visible: false });
+        return { g, f, eng, big, vals, stamp, who, used };
       },
       steps: [
         {
@@ -333,9 +362,11 @@ export default {
           do: async (s, o) => {
             await o.g.hl(BEN, 1, 'red');
             await s.ring(o.g.cellBox(BEN, 1), { color: 'red' });
+            await o.vals.write({ duration: 1000 });
             await o.stamp.slam();
             await o.who.fadeIn();
           },
+          hold: 2500,
         },
         {
           say: 'Notice that the quantifier uses up $x${x}: nothing is left without a value, so $\\forall x\\, S(x)${for all x, S of x} is a proposition, with a truth value of its own.',
@@ -355,11 +386,12 @@ export default {
         const g = accGrid(s, { x: 240, y: 330 });
         const f = s.tex(SOME_A.tex, { x: 660, y: 140, size: 46, visible: false });
         const eng = s.text('“some account is an admin”', { x: 660, y: 200, size: 30, color: C.muted, visible: false });
-        const big = s.tex(`A(\\text{${USERS[0]}}) \\lor A(\\text{${USERS[1]}}) \\lor \\cdots \\lor A(\\text{${USERS.at(-1)}})`, { x: 660, y: 280, size: 30, visible: false });
-        const stamp = s.stamp('T', { x: 660, y: 375, color: 'green', size: 40 });
-        const who = s.text(`witness: ${USERS[AVA]} (${USERS[DANA]} works too)`, { x: 660, y: 450, size: 30, color: C.green, weight: 600, visible: false });
+        const big = s.tex(`A(\\text{${USERS[0]}}) \\lor A(\\text{${USERS[1]}}) \\lor \\cdots \\lor A(\\text{${USERS.at(-1)}})`, { x: 660, y: 270, size: 30, visible: false });
+        const vals = s.tex(`= ${USERS.map((_, i) => colored(ACC.val.A[i])).join(' \\lor ')} = ${tv(SOME_A.ev(ACC))}`, { x: 660, y: 322, size: 30, visible: false });
+        const stamp = s.stamp('T', { x: 660, y: 395, color: 'green', size: 40 });
+        const who = s.text(`witness: ${USERS[AVA]} (${USERS[DANA]} works too)`, { x: 660, y: 460, size: 30, color: C.green, weight: 600, visible: false });
         const sum = s.tex('\\forall:\\ \\land \\text{ down the column} \\qquad \\exists:\\ \\lor', { x: 480, y: 535, size: 32, color: C.blue, visible: false });
-        return { g, f, eng, big, stamp, who, sum };
+        return { g, f, eng, big, vals, stamp, who, sum };
       },
       steps: [
         {
@@ -381,9 +413,11 @@ export default {
           do: async (s, o) => {
             await o.g.hl(AVA, 0, 'green');
             await s.ring(o.g.cellBox(AVA, 0), { color: 'green' });
+            await o.vals.write({ duration: 1000 });
             await o.stamp.slam();
             await o.who.fadeIn();
           },
+          hold: 2500,
         },
         {
           say: 'So for all is an “and” down the column, and there exists is an “or”. One false row sinks a for-all; one true row proves a there-exists.',
@@ -406,10 +440,10 @@ export default {
         { id: 'c', label: '$x$ divides $12$', why: 'Its truth value depends on $x$: true for $x = 3$, false for $x = 5$. That makes it a predicate.' },
         { id: 'd', label: '$P(y)$, where $P(x)$ means “$x$ is even”', why: 'Renaming the variable does not give it a value: $P(y)$ is still a predicate in $y$.' },
       ],
-      hint: 'A sentence is a proposition only when every variable either has a value or is bound by a quantifier.',
+      hint: 'A sentence is a proposition only when every variable either has a value or is used up by a quantifier.',
       solution: [
         'Check each sentence for a variable with no value. In $x + 1 > x$, “$x$ divides $12$” and $P(y)$, a variable is left open, so each is a predicate, even the one that happens to be true for every integer.',
-        'In $\\exists x\\,(x^2 = 2)$ the quantifier binds $x$, so the sentence is a proposition. Its truth value is false: no integer squared equals $2$.',
+        'In $\\exists x\\,(x^2 = 2)$ the quantifier uses up $x$, so the sentence is a proposition. Its truth value is false: no integer squared equals $2$.',
       ],
     },
 
@@ -441,6 +475,7 @@ export default {
             await s.all(o.claim.write({ duration: 900 }), o.dom.fadeIn());
             await s.stagger(o.tiles.map((t) => () => s.all(t.head.fadeIn({ shift: [0, 8] }), t.cmp.fadeIn({ shift: [0, 8] }))), 300);
           },
+          hold: 3000,
         },
         {
           say: 'At $n = 2${n equals two}, four is not greater than four. That one counterexample makes the claim false, even though it holds again from five on.',
@@ -477,14 +512,14 @@ export default {
           line('n \\ge 1, \\text{ so } n \\cdot n \\ge 1 \\cdot n.', 240),
           line('\\text{So } n^2 \\ge n \\text{ for every } n. \\;\\col{green}{\\checkmark}', 295),
         ];
-        const ex = s.tex('\\exists n\\,(n^2 < n):\\ \\text{every } n \\text{ fails}', { x: 140, y: 355, size: 34, anchor: [0, 0.5], visible: false });
+        const ex = s.tex('\\exists n\\,(n^2 < n):\\ n^2 \\ge n \\text{ for all } n', { x: 140, y: 355, size: 34, anchor: [0, 0.5], visible: false });
         const stF = s.stamp('F', { x: 760, y: 355, color: 'red', size: 34 });
         const g = grid(s, {
           x: 480,
           y: 482,
           rows: ['\\forall', '\\exists'],
           cols: ['\\text{to show true}', '\\text{to show false}'],
-          cell: (i, j) => ['\\text{argue for every element}', '\\text{one counterexample}', '\\text{one example}', '\\text{every element fails}'][i * 2 + j],
+          cell: (i, j) => ['\\text{an argument for all}', '\\text{one counterexample}', '\\text{one example}', '\\text{every element fails}'][i * 2 + j],
           size: 30,
           colW: 340,
           headW: 90,
@@ -503,6 +538,7 @@ export default {
         {
           say: 'Instead, argue for an arbitrary element: take any positive integer n, assuming nothing else about it. Since n is at least one, multiplying by n gives $n^2 \\ge n${n squared at least n}.',
           do: (s, o) => s.stagger(o.arg.map((l) => () => l.write({ duration: 900 })), 1300),
+          hold: 2500,
         },
         {
           say: 'The same argument shows $\\exists n\\,(n^2 < n)${there exists n with n squared less than n} is false: every n fails, so no witness exists.',
@@ -518,6 +554,7 @@ export default {
             await o.g.revealAll(120);
             await s.all(o.g.hl(0, 1, 'green'), o.g.hl(1, 0, 'green'), o.g.hl(0, 0, 'yellow'), o.g.hl(1, 1, 'yellow'));
           },
+          hold: 3000,
         },
       ],
     },
@@ -535,13 +572,20 @@ export default {
         ['\\exists n\\,(n^2 = 5n + 14) \\text{ is }', { id: 'v2', chips: [TT, FF], answer: tv(WIT14.length > 0) }],
         ['\\text{witness: } n =', { id: 'w2', answer: { type: 'number', value: WIT14[0] }, hint: 'Rewrite as $n^2 - 5n - 14 = 0$ and factor.' }],
         ['\\forall n\\,(n^2 \\ge 2n - 1) \\text{ is }', { id: 'v3', chips: [TT, FF], answer: tv(ALL_2N), hint: 'Move everything to one side: $n^2 - 2n + 1 = (n - 1)^2$.' }],
-        ['\\exists n\\,(3 \\mid n^2 + 1) \\text{ is }', { id: 'v4', chips: [TT, FF], answer: tv(SOME_3), hint: 'What remainders can $n^2$ leave when divided by $3$?' }],
+        ['\\exists n\\,(n^2 + 1 \\text{ is a multiple of } 3) \\text{ is }', { id: 'v4', chips: [TT, FF], answer: tv(SOME_3), hint: 'Dividing $n$ by $3$ leaves remainder $0$, $1$ or $2$: try $n = 3k$, $3k + 1$, $3k + 2$.' }],
       ],
       solution: [
-        `$\\forall n\\,(n^2 + n + 41 \\text{ is prime})$ is false. It holds for $n = 1, \\dots, ${EULER - 1}$, but at $n = ${EULER}$ the value is $${EULER_VAL} = ${EULER_F} \\cdot ${EULER_VAL / EULER_F}$. Many true cases never prove a $\\forall$ statement.`,
-        `$\\exists n\\,(n^2 = 5n + 14)$ is true with witness $n = ${WIT14[0]}$: $${WIT14[0] ** 2} = ${5 * WIT14[0]} + 14$. (The other root, $-2$, is not in the domain.)`,
-        '$\\forall n\\,(n^2 \\ge 2n - 1)$ is true. For an arbitrary $n$, $n^2 - 2n + 1 = (n - 1)^2 \\ge 0$.',
-        '$\\exists n\\,(3 \\mid n^2 + 1)$ is false. Any $n$ leaves remainder $0$, $1$ or $2$ mod $3$, so $n^2$ leaves $0$ or $1$, and $n^2 + 1$ leaves $1$ or $2$, never $0$. That argument covers every element at once.',
+        `$\\forall n\\,(n^2 + n + 41 \\text{ is prime})$ is false. Small values all work: $n = 1, 2, 3$ give $${EULER_SMALL.join('$, $')}$, all prime, and so on up to $n = ${EULER - 1}$. At $n = ${EULER}$: $${EULER}^2 + ${EULER} + 41 = ${EULER * EULER} + ${EULER} + 41 = ${EULER_VAL} = ${EULER_F} \\cdot ${EULER_VAL / EULER_F}$, which is not prime. Many true cases never prove a $\\forall$ statement.`,
+        `$\\exists n\\,(n^2 = 5n + 14)$ is true. To find the witness, move everything to one side: $n^2 - 5n - 14 = 0$, which factors as $(n - ${WIT14[0]})(n + ${-ROOT14}) = 0$, so $n = ${WIT14[0]}$ or $n = ${ROOT14}$. Only $${WIT14[0]}$ is a positive integer. Check: $${WIT14[0]}^2 = ${WIT14[0] ** 2}$ and $5 \\cdot ${WIT14[0]} + 14 = ${5 * WIT14[0]} + 14 = ${5 * WIT14[0] + 14}$.`,
+        '$\\forall n\\,(n^2 \\ge 2n - 1)$ is true. Let $n$ be any positive integer. Then $n^2 - (2n - 1) = n^2 - 2n + 1 = (n - 1)^2 \\ge 0$, because a square is never negative. So $n^2 \\ge 2n - 1$ for every $n$.',
+        [
+          '$\\exists n\\,(n^2 + 1 \\text{ is a multiple of } 3)$ is false. Let $n$ be any positive integer. Dividing $n$ by $3$ leaves remainder $0$, $1$ or $2$, so $n = 3k$, $3k + 1$ or $3k + 2$ for some whole number $k$:',
+          '- $n = 3k$: $n^2 + 1 = 9k^2 + 1 = 3(3k^2) + 1$, remainder $1$.',
+          '- $n = 3k + 1$: $n^2 + 1 = 9k^2 + 6k + 2 = 3(3k^2 + 2k) + 2$, remainder $2$.',
+          '- $n = 3k + 2$: $n^2 + 1 = 9k^2 + 12k + 5 = 3(3k^2 + 4k + 1) + 2$, remainder $2$.',
+          '',
+          'The remainder is never $0$, so no witness exists. That argument covers every element at once.',
+        ].join('\n'),
       ],
     },
 
@@ -558,7 +602,8 @@ export default {
         const f2 = s.tex(forall('x', ADMIN_ON).tex, { x: 420, y: 112, size: 38, visible: false });
         const e2 = s.text('“every admin has two-step login on”', { x: 420, y: 165, size: 30, color: C.muted, visible: false });
         const st2 = s.stamp('T', { x: 820, y: 130, color: 'green', size: 36 });
-        return { leg, g, f1, e1, st1, f2, e2, st2 };
+        const rem = s.text('$\\mathrm{F} \\to q$ is $\\mathrm{T}$', { x: 780, y: 200, size: 28, color: C.muted, visible: false });
+        return { leg, g, f1, e1, st1, f2, e2, st2, rem };
       },
       steps: [
         {
@@ -575,6 +620,7 @@ export default {
             await o.g.fillCol(2);
             await o.st1.slam();
           },
+          hold: 2500,
         },
         {
           say: 'Now $\\forall x\\,(A(x) \\to S(x))${for all x, if A of x then S of x}: every admin has two-step login on.',
@@ -589,9 +635,10 @@ export default {
           do: async (s, o) => {
             await o.g.showCol(3);
             await o.g.fillCol(3);
-            await hlRows(o.g, NON_ADMINS, 3, 'teal');
+            await s.all(hlRows(o.g, NON_ADMINS, 3, 'teal'), o.rem.fadeIn());
             await o.st2.slam();
           },
+          hold: 3000,
         },
       ],
     },
@@ -661,6 +708,7 @@ export default {
             await s.all(o.g.fadeOutAll(), o.eng2.fadeOut(), o.bad2.fadeOut(), o.good2.fadeOut(), o.leg.fadeOut());
             await o.card.reveal();
           },
+          hold: 3000,
         },
       ],
     },
@@ -674,15 +722,17 @@ export default {
         const g = accGrid(s, { x: 255, y: 380, keys: ['A', 'S', 'D'], hideKeys: ['D'] });
         const txt = (str, y, opts = {}) => s.text(str, { x: 690, y, size: 32, width: 420, visible: false, ...opts });
         const fml = (tex, y, color = C.ink) => s.tex(tex, { x: 690, y, size: 34, color, visible: false });
-        const eng1 = txt('“Only admins can delete.”', 150);
-        const only = fml(ONLY.tex, 210, C.green);
-        const rev = fml(ONLY_REV.tex, 295, C.red);
-        const revNote = txt('= every admin can delete: fails at Dana', 368, { size: 30, color: C.red });
-        const eng2 = txt('“No account without two-step login is an admin.”', 165);
-        const no1 = fml(NO_1.tex, 265, C.green);
-        const orTxt = txt('or, equivalently', 325, { size: 30, color: C.muted });
-        const no2 = fml(NO_2.tex, 385, C.green);
-        return { leg, g, eng1, only, rev, revNote, eng2, no1, orTxt, no2 };
+        const eng1 = txt('“Only admins can delete.”', 135);
+        const if1 = txt('if $x$ can delete, $x$ is an admin', 190, { size: 30, color: C.muted });
+        const only = fml(ONLY.tex, 260, C.green);
+        const rev = fml(ONLY_REV.tex, 345, C.red);
+        const revNote = txt('= every admin can delete: fails at Dana', 415, { size: 30, color: C.red });
+        const eng2 = txt('“No account without two-step login is an admin.”', 140);
+        const if2 = txt('if $x$ has it off, $x$ is not an admin', 225, { size: 28, width: 440, color: C.muted });
+        const no1 = fml(NO_1.tex, 290, C.green);
+        const orTxt = txt('or: no admin has it off', 362, { size: 30, color: C.muted });
+        const no2 = fml(NO_2.tex, 425, C.green);
+        return { leg, g, eng1, if1, only, rev, revNote, eng2, if2, no1, orTxt, no2 };
       },
       steps: [
         {
@@ -692,6 +742,7 @@ export default {
             await o.g.showCol(2);
             await o.g.fillCol(2);
             await o.eng1.fadeIn();
+            await o.if1.fadeIn({ shift: [-12, 0] });
             await o.only.write({ duration: 900 });
           },
         },
@@ -704,14 +755,21 @@ export default {
           },
         },
         {
-          say: '“No account without two-step login is an admin” becomes $\\forall x\\,(\\neg S(x) \\to \\neg A(x))${for all x, if not S of x then not A of x}. Or say there is no such account: $\\neg \\exists x\\,(\\neg S(x) \\land A(x))${not, there exists x with not S of x and A of x}. The next lecture shows why the two agree.',
+          say: '“No account without two-step login is an admin” means: if an account has two-step login off, it is not an admin. That is $\\forall x\\,(\\neg S(x) \\to \\neg A(x))${for all x, if not S of x then not A of x}.',
           do: async (s, o) => {
-            await s.all(o.eng1.fadeOut(), o.only.fadeOut(), o.rev.fadeOut(), o.revNote.fadeOut(), o.g.clear());
+            await s.all(o.eng1.fadeOut(), o.if1.fadeOut(), o.only.fadeOut(), o.rev.fadeOut(), o.revNote.fadeOut(), o.g.clear());
             await o.eng2.fadeIn();
+            await o.if2.fadeIn({ shift: [-12, 0] });
             await o.no1.write({ duration: 900 });
+          },
+        },
+        {
+          say: 'Or say there is no account that has it off and is an admin: $\\neg \\exists x\\,(\\neg S(x) \\land A(x))${not, there exists x with not S of x and A of x}. The next lecture shows why the two agree.',
+          do: async (s, o) => {
             await o.orTxt.fadeIn();
             await o.no2.write({ duration: 900 });
           },
+          hold: 2500,
         },
       ],
     },
@@ -743,10 +801,11 @@ export default {
       title: 'How far a quantifier reaches',
       scene(s) {
         const t1 = s.tex('\\part{scope}{\\forall x\\, P(x)} \\land Q(\\part{free}{x})', { x: 480, y: 105, size: 48, visible: false });
-        const freeNote = s.text('free: no value, so not a proposition', { x: 480, y: 242, size: 30, color: C.yellow, weight: 600, visible: false });
+        const freeNote = s.text('outside the reach: no value, so not a proposition', { x: 480, y: 242, size: 30, color: C.yellow, weight: 600, visible: false });
         const t2 = s.tex('\\part{scope}{\\forall x\\,(P(x) \\land Q(x))}', { x: 480, y: 315, size: 48, visible: false });
-        const t3 = s.tex('\\exists x\\, A(x) \\;\\equiv\\; \\exists u\\, A(u)', { x: 480, y: 490, size: 44, visible: false });
-        return { t1, freeNote, t2, t3 };
+        const t3 = s.tex('\\exists x\\, A(x) \\;\\equiv\\; \\exists u\\, A(u)', { x: 480, y: 465, size: 44, visible: false });
+        const eqNote = s.text('$\\equiv$: logically equivalent, always the same truth value', { x: 480, y: 528, size: 28, color: C.muted, visible: false });
+        return { t1, freeNote, t2, t3, eqNote };
       },
       steps: [
         {
@@ -766,7 +825,7 @@ export default {
           },
         },
         {
-          say: 'Parentheses extend the reach: $\\forall x\\,(P(x) \\land Q(x))${for all x, open bracket, P of x and Q of x, close bracket} binds both, and now it is a proposition.',
+          say: 'Parentheses extend the reach: $\\forall x\\,(P(x) \\land Q(x))${for all x, open bracket, P of x and Q of x, close bracket} reaches both, and now it is a proposition.',
           do: async (s, o) => {
             await o.t2.write({ duration: 1000 });
             const b = o.t2.partBox('scope');
@@ -775,8 +834,11 @@ export default {
           },
         },
         {
-          say: 'And a bound variable is only a placeholder, like a loop counter: $\\exists x\\, A(x)${there exists x, A of x} and $\\exists u\\, A(u)${there exists u, A of u} say exactly the same thing.',
-          do: (s, o) => o.t3.write({ duration: 1100 }),
+          say: 'And a variable the quantifier uses up is only a placeholder, like a loop counter: $\\exists x\\, A(x)${there exists x, A of x} and $\\exists u\\, A(u)${there exists u, A of u} say exactly the same thing.',
+          do: async (s, o) => {
+            await o.t3.write({ duration: 1100 });
+            await o.eqNote.fadeIn();
+          },
         },
       ],
     },
@@ -816,7 +878,7 @@ export default {
       title: 'Recap',
       scene(s) {
         const items = [
-          recapLine(s, '• A predicate becomes a proposition when its variables get values or are bound by a quantifier.', 110),
+          recapLine(s, '• A predicate becomes a proposition when its variables get values or are used up by a quantifier.', 110),
           recapLine(s, '• $\\forall$ is an “and” over the domain: one counterexample makes it false. $\\exists$ is an “or”: one witness makes it true.', 215),
           recapLine(s, '• Every $K$ is $Q$: $\\forall x\\,(K(x) \\to Q(x))$. Some $K$ is $Q$: $\\exists x\\,(K(x) \\land Q(x))$. “Only” puts its condition after the arrow.', 330),
           recapLine(s, 'Next: negating quantified statements.', 450, C.blue),
@@ -825,7 +887,7 @@ export default {
       },
       steps: [
         {
-          say: 'A predicate becomes a proposition once its variables get values, or are bound by a quantifier.',
+          say: 'A predicate becomes a proposition once its variables get values, or are used up by a quantifier.',
           do: (s, o) => o.items[0].fadeIn({ shift: [-16, 0] }),
         },
         {

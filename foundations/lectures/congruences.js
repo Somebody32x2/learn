@@ -150,7 +150,7 @@ export default {
         const clock = s.modClock({ x: 240, y: 300, n: CLK.n, visible: false });
         const sum = s.tex(`${CLK.from} + ${CLK.by} = ${CLK_SUM} \\equiv ${CLK_TO} \\ (\\mathrm{mod}\\ ${CLK.n})`, { x: 690, y: 90, size: 36, visible: false });
         const card = s.defCard({ x: 690, y: 230, width: 440, body: '${a \\equiv b \\ (\\mathrm{mod}\\ n)}$ means ${n \\mid (a - b)}$.', visible: false });
-        const diff = s.tex(`${CLK_SUM} - ${CLK_TO} = ${CLK_SUM - CLK_TO} = ${(CLK_SUM - CLK_TO) / CLK.n} \\cdot ${CLK.n}`, { x: 690, y: 345, size: 34, visible: false });
+        const diff = s.tex(`${CLK_SUM} - ${CLK_TO} = ${CLK_SUM - CLK_TO} = ${(CLK_SUM - CLK_TO) / CLK.n} \\cdot ${CLK.n}`, { x: 690, y: 362, size: 34, visible: false });
         const r1 = s.tex(`${CLK_SUM} = ${Math.floor(CLK_SUM / CLK.n)} \\cdot ${CLK.n} + \\part{r}{${CLK_SUM % CLK.n}}`, { x: 690, y: 435, size: 34, visible: false });
         const r2 = s.tex(`${CLK_TO} = 0 \\cdot ${CLK.n} + \\part{r}{${CLK_TO}}`, { x: 690, y: 490, size: 34, visible: false });
         const same = s.text('same remainder', { x: 690, y: 545, size: 30, color: C.green, visible: false });
@@ -216,7 +216,7 @@ export default {
           },
         },
         {
-          say: 'For $n = 7${n equals seven} there are seven classes. We usually name a class by its remainder: nine and minus five both land on two, so $[9] = [2]${the class of nine equals the class of two}.',
+          say: 'For $n = 7${n equals seven} there are seven classes. We usually name a class by its remainder: nine hops once around the clock and lands on two, and minus five lands there too, so $[9] = [2] = [-5]${the class of nine equals the class of two equals the class of minus five}.',
           do: async (s, o) => {
             await s.all(o.c3.fadeOut(), o.z3.fadeOut(), ...o.cls.map((c) => c.fadeOut()));
             await s.all(o.c7.fadeIn({ shift: [0, 0] }), o.z7.write());
@@ -236,7 +236,7 @@ export default {
         const thm = s.text('**Theorem.** If $a \\equiv b$ and $c \\equiv d$ (mod $n$), then $a + c \\equiv b + d$ and $ac \\equiv bd$ (mod $n$).', { y: 72, size: 30, width: 860, visible: false });
         const { a, b, c, n } = PROD_EX;
         const ex = s.tex(`${a} \\equiv ${b}${M(n)}: \\quad ${a} \\cdot ${c} = ${a * c} \\equiv ${mod(a * c, n)}, \\quad ${b} \\cdot ${c} = ${b * c} \\equiv ${mod(b * c, n)}`, { x: 480, y: 145, size: 30, color: C.muted, visible: false });
-        const p = s.proof({ y: 124, width: 900, height: 446, size: 30, visible: false });
+        const p = s.proof({ y: 124, width: 900, height: 446, size: 28, visible: false });
         return { thm, ex, p };
       },
       steps: [
@@ -252,9 +252,9 @@ export default {
           do: async (s, o) => {
             await o.ex.fadeOut({ shift: [0, -10] });
             await o.p.fadeIn({ shift: [0, 0], duration: 250 });
-            await o.p.add('**Proof.** Let $a, b, c, d \\in \\mathbb{Z}$, $n \\in \\mathbb{N}$.', { kind: 'assume', why: 'hypotheses' });
-            await o.p.add('$a \\equiv b$, $c \\equiv d$: $n \\mid a - b$, $n \\mid c - d$.', { why: 'def. of $\\equiv$' });
-            await o.p.add('Sum: $n \\mid (a + c) - (b + d)$.', { why: 'two multiples of $n$' });
+            await o.p.add('**Proof.** Suppose $a \\equiv b$ and $c \\equiv d \\pmod n$.', { kind: 'assume', why: 'hypotheses' });
+            await o.p.add('Then $n \\mid a - b$ and $n \\mid c - d$.', { why: 'def. of $\\equiv$' });
+            await o.p.add('So $n \\mid (a + c) - (b + d) = (a - b) + (c - d)$.', { why: 'line 2' });
           },
         },
         {
@@ -263,9 +263,9 @@ export default {
             o.trick = o.p.add('$ac - bd = ac - ad + ad - bd$', { why: '$\\pm ad$' });
             await o.trick;
             await o.p.highlight(o.trick, 'yellow');
-            await o.p.add('$\\phantom{ac} = a(c - d) + d(a - b)$.', { why: 'factor', indent: 1 });
-            await o.p.add('So $n \\mid ac - bd$.', { why: 'sum of multiples' });
-            await o.p.add('Therefore $ac \\equiv bd \\pmod n$.', { kind: 'conclude', why: 'def. of $\\equiv$' });
+            await o.p.add('$\\phantom{ac - bd} = a(c - d) + d(a - b)$.', { why: 'factor' });
+            await o.p.add('So $n \\mid ac - bd$.', { why: 'line 2' });
+            await o.p.add('Therefore $a + c \\equiv b + d$ and $ac \\equiv bd \\pmod n$.', { kind: 'conclude', why: 'def. of $\\equiv$' });
             await o.p.qed();
           },
         },
@@ -390,7 +390,7 @@ export default {
       kind: 'blanks',
       title: '$2^{50} \\bmod 7$',
       say: 'Fill in the steps to find two to the fiftieth, mod seven.',
-      prompt: 'Find $2^{50} \\bmod 7$ by finding a cycle. Enter remainders between $0$ and $6$.',
+      prompt: 'Find $2^{50} \\bmod 7$ by finding a cycle. The first and last blanks are remainders (from $0$ to $6$); the middle one is a quotient.',
       lines: [
         ['2^3 = 8 \\equiv ', { id: 'c', answer: { type: 'number', value: FP_CYC } }, '\\pmod 7'],
         ['50 = 3 \\cdot ', { id: 'q', answer: { type: 'number', value: FP_Q }, hint: 'Divide 50 by 3.' }, '{} + 2'],
@@ -408,10 +408,10 @@ export default {
         const arrow = s.arrow(518, 65, 578, 65, { color: C.red, width: 3, visible: false });
         const cancel = s.tex(`3 \\equiv 0${M(6)}\\,?`, { x: 730, y: 65, size: 32, color: C.red, visible: false });
         const card = s.defCard({ x: 680, y: 225, width: 450, body: '$a$ has an inverse mod $n$ (some $b$ with ${ab \\equiv 1}$) exactly when ${\\gcd(a, n) = 1}$.', visible: false });
-        const clock = s.modClock({ x: 230, y: 375, n: 12, r: 120, nodeR: 26, size: 30, visible: false });
-        const units = s.text(`units mod $12$: $${UNITS12.join(', ')}$`, { x: 230, y: 555, size: 30, color: C.green, visible: false });
+        const clock = s.modClock({ x: 230, y: 365, n: 12, r: 120, nodeR: 26, size: 30, visible: false });
+        const units = s.text(`units mod $12$: $${UNITS12.join(', ')}$`, { x: 230, y: 545, size: 30, color: C.green, visible: false });
         const five = s.tex(`5 \\cdot 5 = 25 = 2 \\cdot 12 + 1 \\equiv 1`, { x: 680, y: 380, size: 34, visible: false });
-        const iff = s.tex(`ax \\equiv 1${M('n')} \\iff ax + ny = 1`, { x: 665, y: 450, size: 30, visible: false });
+        const iff = s.tex(`ax \\equiv 1${M('n')} \\iff ax + ny = 1`, { x: 655, y: 450, size: 28, visible: false });
         const bez = s.text('Bézout: Euclid finds $x$', { x: 680, y: 515, size: 30, color: C.muted, visible: false });
         return { bad, arrow, cancel, card, clock, units, five, iff, bez };
       },
@@ -435,9 +435,10 @@ export default {
           },
         },
         {
-          say: 'Five is its own inverse: five times five, five added to itself again and again, is twenty-five, which is one mod twelve.',
+          say: 'Five is its own inverse. Start at five and hop by five four more times: that is five fives, twenty-five, and you land on one, because twenty-five is one mod twelve.',
           do: async (s, o) => {
             await o.clock.step(5, 5, { color: 'blue', count: 4, duration: 500 });
+            await o.clock.highlight(5, 'green');
             await o.five.write();
           },
         },
@@ -663,7 +664,7 @@ export default {
       scene(s) {
         const items = [
           recapItem(s, '• Congruence mod $n$ is an equivalence relation that respects $+$ and $\\times$: reduce whenever you like.', 120),
-          recapItem(s, '• Powers by cycles; $a$ is invertible mod $n$ iff $\\gcd(a, n) = 1$; $ax \\equiv b$ is solvable iff $\\gcd(a, n) \\mid b$; Fermat: $a^{p-1} \\equiv 1$.', 260),
+          recapItem(s, '• Powers by cycles; $a$ is invertible mod $n$ iff $\\gcd(a, n) = 1$; $ax \\equiv b$ is solvable iff $\\gcd(a, n) \\mid b$; Fermat: $a^{p-1} \\equiv 1 \\pmod p$ for a prime $p \\nmid a$.', 260),
           recapItem(s, 'Next: counting.', 420, C.blue),
         ];
         return { items };
@@ -674,7 +675,7 @@ export default {
           do: (s, o) => o.items[0].fadeIn({ shift: [-16, 0] }),
         },
         {
-          say: 'Big powers fall to cycles; a number is invertible mod $n${n} exactly when it is coprime to $n${n}; linear congruences need the gcd to divide the right side; and Fermat says $a^{p-1} \\equiv 1${a to the p minus one is congruent to one} mod a prime.',
+          say: 'Big powers fall to cycles; a number is invertible mod $n${n} exactly when it is coprime to $n${n}; linear congruences need the gcd to divide the right side; and Fermat says $a^{p-1} \\equiv 1${a to the p minus one is congruent to one} mod a prime $p${p} that does not divide $a${a}.',
           do: (s, o) => o.items[1].fadeIn({ shift: [-16, 0] }),
         },
         {

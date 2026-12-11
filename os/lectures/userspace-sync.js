@@ -292,7 +292,7 @@ export default {
       title: 'Producer–consumer design',
       say: 'Work it out.',
       prompt: 'You have a single-slot buffer shared by one producer and one consumer thread. Write pseudocode using one mutex and two condition variables (`not_full`, `not_empty`) so that neither thread busy-waits. Why is a `while` loop needed around each `cond_wait`?',
-      answer: { type: 'proof' },
+      answer: { type: 'proof', noun: 'answer' },
       hints: [
         'Keep a flag `full` next to the buffer. The producer waits on `not_full` while the slot is occupied.',
         'The consumer waits on `not_empty` while the slot is empty. Each side signals the other after changing `full`.',

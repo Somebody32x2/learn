@@ -19,7 +19,7 @@
  *   recap             four lines and what comes next
  */
 import { C } from '../../lectern/src/core/stage.js';
-import { TT, FF, tv, letter, evaluate, assignments, rowsWhere, differ, equivalent, tex, reduceSteps, ttCol, envTex, keyForms, partialValue, completions, substitute, varsOf, recapItem } from './_logic-lib.js';
+import { TT, FF, tv, letter, evaluate, assignments, rowsWhere, differ, equivalent, tex, reduceSteps, ttCol, tableTex, envTex, keyForms, partialValue, completions, substitute, varsOf, recapItem } from './_logic-lib.js';
 
 // ---------------------------------------------------------------- data (pure, computed)
 
@@ -34,15 +34,17 @@ const VACUOUS = rowsWhere((e) => !e.p, PQ);
 if (IMP_FALSE.join() !== '1' || !VACUOUS.every((i) => PROMISE[i].kept)) throw new Error('conditionals: conditional table changed');
 
 // try-only-if: "You can merge the pull request only if the checks pass."  m: you merge, c: the checks pass
+// (the converse and inverse are named only in beat 6, so these `why`s describe them without the names)
 const ONLY_IF_KEY = 'm -> c';
 const ONLY_IF_CHOICES = [
   { id: 'a', f: 'm -> c', why: '“Only if” introduces the conclusion. The sentence rules out exactly one thing: merging while the checks fail.' },
-  { id: 'b', f: 'c -> m', why: 'That is the converse. Passing checks are required for a merge; they do not force one.' },
+  { id: 'b', f: 'c -> m', why: 'That turns the arrow around. Passing checks are required for a merge; they do not force one.' },
   { id: 'c', f: 'm <-> c', why: '“Only if” is one direction. Nothing says that passing checks lead to a merge.' },
-  { id: 'd', f: '~m -> ~c', why: 'That is the inverse, which says the same as the converse: if you did not merge, the checks failed.' },
+  { id: 'd', f: '~m -> ~c', why: 'That says: if you did not merge, the checks failed. It is false when the checks pass and nobody merges, which the rule allows.' },
 ];
 const ONLY_IF_ANSWER = ONLY_IF_CHOICES.filter((c) => equivalent(c.f, ONLY_IF_KEY, ['m', 'c']));
 if (ONLY_IF_ANSWER.length !== 1) throw new Error('conditionals: try-only-if needs exactly one right choice');
+const ONLY_IF_TABLE = tableTex(['m', 'c'], [[tex(ONLY_IF_KEY), ONLY_IF_KEY]], { mark: (e) => (evaluate(ONLY_IF_KEY, e) ? null : 'red') });
 
 // unless: "The job retries unless it is cancelled."  r: the job retries, c: the job is cancelled
 const RC = ['r', 'c'];
@@ -57,6 +59,14 @@ const REL_NAMES = { conv: 'converse', inv: 'inverse', contra: 'contrapositive' }
 const EQUIV_REL = Object.keys(REL_NAMES).filter((k) => equivalent(REL[k], REL.orig, PQ));
 const CONV_DIFF = rowsWhere((e) => evaluate(REL.orig, e) !== evaluate(REL.conv, e), PQ);
 if (EQUIV_REL.join() !== 'contra' || !equivalent(REL.conv, REL.inv, PQ) || CONV_DIFF.length !== 2) throw new Error('conditionals: relatives changed');
+// the one row where each of the four is false (blanks-relatives solution)
+const FALSE_AT = Object.fromEntries(
+  Object.entries(REL).map(([k, f]) => {
+    const rows = assignments(PQ).filter((e) => !evaluate(f, e));
+    if (rows.length !== 1) throw new Error('conditionals: each relative is false in one row');
+    return [k, envTex(rows[0], PQ)];
+  }),
+);
 
 // symbol pieces for the converse-inverse-contrapositive beat (p blue, q red); `from` = where p, →, q land
 const P_ = '\\col{blue}{p}';
@@ -75,7 +85,9 @@ const SYM_X = 380;
 // biconditional
 const IFF = 'p <-> q';
 const IFF_TRUE = rowsWhere((e) => evaluate(IFF, e), PQ);
-if (!equivalent(IFF, '(p -> q) & (q -> p)', PQ) || !equivalent(IFF, '~(p ^ q)', PQ)) throw new Error('conditionals: biconditional identities');
+const IFF_BOTH = '(p -> q) & (q -> p)';
+const IFF_XOR = '~(p ^ q)';
+if (!equivalent(IFF, IFF_BOTH, PQ) || !equivalent(IFF, IFF_XOR, PQ)) throw new Error('conditionals: biconditional identities');
 
 // compound-eval: ¬p → q ∧ r at p = F, q = T, r = F
 const CE_F = '~p -> q & r';
@@ -100,18 +112,26 @@ function evalItem(env, fs) {
       'Substitute first. Then evaluate $\\neg$, then $\\land$, then $\\lor$, then $\\to$ and $\\leftrightarrow$; parentheses come before all of them.',
       'A conditional is false only as $\\mathrm{T} \\to \\mathrm{F}$. A biconditional is true when both sides have the same value.',
     ],
-    solution: [...fs.map((f, k) => `(${k + 1}) $${chain(f, env)}$`), `So the answer is **${key}**.`],
+    solution: [
+      `Substitute $${envTex(env, PQR)}$, then evaluate one operator at a time: parentheses first, then $\\neg$, $\\land$, $\\lor$, and last $\\to$ and $\\leftrightarrow$.`,
+      ...fs.map((f, k) => `(${k + 1}) $${tex(f)}$: $\\quad ${chain(f, env)}$`),
+      `So the answer is **${key}**.`,
+    ],
   };
 }
 const EVAL_BASE = { env: { p: true, q: false, r: true }, fs: ['p -> q & r', '~q -> ~p', '(q <-> r) -> p'] };
 
-// partial: three propositions with one known value each
+// partial: three propositions with one known value each; `work` = the formula once the known part is settled
 const PARTIAL_EX = [
-  { f: '(p & q) -> r', env: { p: false } },
-  { f: 'p -> q', env: { p: true } },
-  { f: '(p | q) & ~r', env: { r: true } },
+  { f: '(p & q) -> r', env: { p: false }, work: 'F -> r' },
+  { f: 'p -> q', env: { p: true }, work: null },
+  { f: '(p | q) & ~r', env: { r: true }, work: '(p | q) & F' },
 ].map((x) => ({ ...x, value: partialValue(x.f, x.env), sub: tex(substitute(x.f, x.env)), comps: completions(x.f, x.env) }));
 if (PARTIAL_EX.map((x) => x.value).join() !== 'true,,false') throw new Error('conditionals: partial examples changed');
+for (const x of PARTIAL_EX.filter((x) => x.work)) {
+  if (x.comps.some((c) => evaluate(x.work, c.rest) !== c.value) || partialValue(x.work, {}) !== x.value) throw new Error('conditionals: partial work line');
+}
+const PARTIAL_Y = [112, 250, 410]; // row 1 is taller: its two completion lines sit under it
 
 // workout-partial: T, F, or cannot be determined
 const PARTIAL_POOL = ['p -> q', '(p & q) -> r', 'p | (q -> r)', '(p -> q) & r', 'p <-> q', '~p -> (q & r)', '(p | q) -> r', 'p & (q <-> r)', '(p | q) & ~r', 'q -> (p | r)'];
@@ -133,7 +153,8 @@ function partialItem(f, env) {
     answer: { type: 'choice', value: verdictId(value) },
     solution: [
       `Substitute what is known: $${tex(substitute(f, env))}$.`,
-      `Try every way of filling in the rest: ${comps.map((c) => `$${envTex(c.rest, free)}$ gives $${tv(c.value)}$`).join('; ')}.`,
+      'Try every way of filling in the rest, and evaluate each one:',
+      comps.map((c) => `- $${envTex(c.rest, free)}$: $\\; ${chain(f, { ...env, ...c.rest })}$`).join('\n'),
       verdict,
     ],
   };
@@ -245,6 +266,7 @@ export default {
           left(s, '$q$: the conclusion', 560, 245),
           left(s, `F only at $${TT} \\to ${FF}$`, 560, 330, { color: C.red }),
           left(s, `hypothesis $${FF}$: always $${TT}$`, 560, 405, { color: C.green }),
+          left(s, '(“vacuously true”)', 560, 455, { color: C.green }),
         ];
         return { legend, t, notes };
       },
@@ -257,6 +279,7 @@ export default {
             await o.notes[0].fadeIn({ shift: [-12, 0] });
             await o.notes[1].fadeIn({ shift: [-12, 0] });
           },
+          hold: 2500,
         },
         {
           say: 'The column copies the promise: it is false only in the row where $p${p} is true and $q${q} is false.',
@@ -271,6 +294,7 @@ export default {
           do: async (s, o) => {
             await o.t.highlightRows(VACUOUS, 'green');
             await o.notes[3].fadeIn({ shift: [-12, 0] });
+            await o.notes[4].fadeIn({ shift: [-12, 0] });
           },
         },
       ],
@@ -345,7 +369,9 @@ export default {
       hint: 'Which situation does the rule forbid? A conditional is false in exactly that row.',
       solution: [
         'The rule forbids one situation: merging while the checks fail, that is $m$ true and $c$ false.',
-        `The conditional that is false exactly there is $${tex(ONLY_IF_KEY)}$. “$m$ only if $c$” always means $m \\to c$: passing checks are necessary for a merge.`,
+        `A conditional is false only when its hypothesis is true and its conclusion is false, so the hypothesis is $m$ and the conclusion is $c$. Check the four rows of $${tex(ONLY_IF_KEY)}$:`,
+        ONLY_IF_TABLE,
+        `It is false exactly in the forbidden row. “$m$ only if $c$” always means $m \\to c$: passing checks are necessary for a merge.`,
       ],
     },
 
@@ -358,7 +384,11 @@ export default {
         const legend = s.text('$r$: the job retries $\\qquad c$: the job is cancelled', { y: 135, size: 30, visible: false });
         const formula = s.tex(tex(UNLESS), { y: 205, size: 44, color: C.blue, visible: false });
         const t = s.truthTable({ x: 330, y: 410, size: 30, vars: RC, cols: [ttCol('nc', '~c'), ttCol('un', UNLESS), ttCol('or', UNLESS_OR)], visible: false });
-        const notes = [left(s, 'no promise if $c$', 610, 360, { color: C.green }), left(s, `$\\equiv ${tex(UNLESS_OR)}$`, 610, 440, { color: C.blue })];
+        const notes = [
+          left(s, 'no promise if $c$', 610, 360, { color: C.green }),
+          left(s, `$\\equiv ${tex(UNLESS_OR)}$`, 610, 440, { color: C.blue }),
+          left(s, '$\\equiv$: same in every row', 610, 492, { size: 28, color: C.muted }),
+        ];
         return { sentence, legend, formula, t, notes };
       },
       steps: [
@@ -379,6 +409,7 @@ export default {
             await o.t.fillColumn('un', { gap: 150 });
             await s.all(...CANCELLED.map((i) => o.t.highlightCell(i, 'un', 'green')), o.notes[0].fadeIn({ shift: [-12, 0] }));
           },
+          hold: 2500,
         },
         {
           say: 'Its column matches $r \\lor c${r or c}, so “p unless q” is the same as “p or q”. It does not claim that a cancelled job never retries.',
@@ -386,6 +417,7 @@ export default {
             await o.t.fillColumn('or', { gap: 150 });
             await s.all(o.t.highlightCol('un', 'blue'), o.t.highlightCol('or', 'blue'));
             await o.notes[1].fadeIn({ shift: [-12, 0] });
+            await o.notes[2].fadeIn();
           },
         },
       ],
@@ -446,22 +478,33 @@ export default {
         const same = s.tex(`${tex(REL.orig)} \\;\\equiv\\; ${tex(REL.contra)}`, { y: 410, size: 36, color: C.green, visible: false });
         const pair = s.tex(`${tex(REL.conv)} \\;\\equiv\\; ${tex(REL.inv)}`, { y: 470, size: 36, visible: false });
         const not = s.tex(`${tex(REL.orig)} \\;\\not\\equiv\\; ${tex(REL.conv)}`, { y: 530, size: 36, color: C.red, visible: false });
-        return { t, same, pair, not };
+        const eqNote = left(s, '$\\equiv$: same value in every row', 60, 470, { size: 28, color: C.muted, width: 200 });
+        return { t, same, pair, not, eqNote };
       },
       steps: [
         {
           say: 'Put all four in one table. The statement and its contrapositive have identical columns: they are equivalent.',
           do: async (s, o) => {
             await o.t.fadeIn();
+            // the relatives' names above their columns (measured once the headers are on stage)
+            o.names = Object.fromEntries(
+              ['orig', 'conv', 'inv', 'contra'].map((k) => {
+                const b = o.t.colBox(k, { visibleOnly: false });
+                return [k, s.text(k === 'orig' ? 'statement' : REL_NAMES[k], { x: b.cx, y: b.y - 24, size: 28, color: C.muted, visible: false })];
+              }),
+            );
+            await s.all(o.names.orig.fadeIn(), o.names.contra.fadeIn());
             await o.t.fillColumn('orig', { gap: 150 });
             await o.t.fillColumn('contra', { gap: 150 });
             await s.all(o.t.highlightCol('orig', 'green'), o.t.highlightCol('contra', 'green'));
-            await o.same.write();
+            await s.all(o.same.write(), o.eqNote.fadeIn());
           },
+          hold: 2500,
         },
         {
           say: 'The converse and the inverse match each other, but not the statement: they disagree in two rows.',
           do: async (s, o) => {
+            await s.all(o.names.conv.fadeIn(), o.names.inv.fadeIn());
             await o.t.fillColumn('conv', { gap: 150 });
             await o.t.fillColumn('inv', { gap: 150 });
             await s.all(...CONV_DIFF.flatMap((i) => [o.t.highlightCell(i, 'conv', 'yellow'), o.t.highlightCell(i, 'inv', 'yellow')]));
@@ -496,9 +539,10 @@ export default {
         ],
       ],
       solution: [
-        `Converse (swap): $${tex(REL.conv)}$, “if the login succeeds, the password is correct”.`,
-        `Inverse (negate both): $${tex(REL.inv)}$, “if the password is wrong, the login fails”.`,
-        `Contrapositive (swap and negate): $${tex(REL.contra)}$, “if the login fails, the password is wrong”. It is false only when $q$ is false and $p$ is true, the same row as the rule, so it is the equivalent one.`,
+        `The rule $${tex(REL.orig)}$ is false in one row only: $${FALSE_AT.orig}$. Each relative is again a conditional, false only where its hypothesis is true and its conclusion false.`,
+        `Converse (swap): $${tex(REL.conv)}$, “if the login succeeds, the password is correct”. False only at $${FALSE_AT.conv}$.`,
+        `Inverse (negate both): $${tex(REL.inv)}$, “if the password is wrong, the login fails”. False only at $${FALSE_AT.inv}$.`,
+        `Contrapositive (swap and negate): $${tex(REL.contra)}$, “if the login fails, the password is wrong”. False only at $${FALSE_AT.contra}$, the same row as the rule, so the two have the same value in every row: the contrapositive is the equivalent one.`,
       ],
     },
 
@@ -508,12 +552,18 @@ export default {
       title: 'If and only if',
       scene(s) {
         const legend = s.text('$p$: the account is active $\\qquad q$: the subscription is paid', { y: 55, size: 30, visible: false });
-        const t = s.truthTable({ x: 345, y: 245, size: 32, vars: PQ, cols: [ttCol('imp', IMP), ttCol('conv', REL.conv), ttCol('iff', IFF)], visible: false });
-        const notes = [left(s, '$\\mathrm{T}$: same value', 665, 190, { color: C.green }), left(s, `$\\equiv ${tex('~(p ^ q)')}$`, 665, 260)];
+        const t = s.truthTable({ x: 320, y: 245, size: 30, vars: PQ, cols: [ttCol('imp', IMP), ttCol('conv', REL.conv), ttCol('iff', IFF)], visible: false });
+        const notes = [
+          s.tex(`\\equiv ${tex(IFF_BOTH)}`, { x: 615, y: 165, size: 30, anchor: [0, 0.5], visible: false }),
+          left(s, '$\\mathrm{T}$: same value', 615, 222, { color: C.green }),
+          left(s, `$\\equiv ${tex(IFF_XOR)}$`, 615, 282),
+          left(s, '$\\oplus$: exclusive or', 615, 332, { size: 28, color: C.muted }),
+          left(s, '$\\equiv$: same in every row', 615, 370, { size: 28, color: C.muted }),
+        ];
         const ways = [
-          s.text('$p$ if and only if $q$ $\\quad$ ($p$ iff $q$)', { y: 420, size: 30, visible: false }),
-          s.text('$p$ is necessary and sufficient for $q$', { y: 470, size: 30, visible: false }),
-          s.text('if $p$ then $q$, and conversely', { y: 520, size: 30, visible: false }),
+          s.text('$p$ if and only if $q$ $\\quad$ ($p$ iff $q$)', { y: 432, size: 30, visible: false }),
+          s.text('$p$ is necessary and sufficient for $q$', { y: 480, size: 30, visible: false }),
+          s.text('if $p$ then $q$, and conversely', { y: 528, size: 30, visible: false }),
         ];
         return { legend, t, notes, ways };
       },
@@ -526,24 +576,28 @@ export default {
             await o.t.fillColumn('imp', { gap: 150 });
             await o.t.fillColumn('conv', { gap: 150 });
           },
+          hold: 2500,
         },
         {
           say: 'Both must hold, so the biconditional $p \\leftrightarrow q${p if and only if q} is true exactly when $p${p} and $q${q} have the same truth value.',
           do: async (s, o) => {
+            await o.notes[0].fadeIn({ shift: [-12, 0] });
             await o.t.fillColumn('iff');
             await o.t.highlightRows(IFF_TRUE, 'green');
-            await o.notes[0].fadeIn({ shift: [-12, 0] });
+            await o.notes[1].fadeIn({ shift: [-12, 0] });
           },
         },
         {
           say: 'That makes it the opposite of exclusive or. In English you will also meet “iff”, “necessary and sufficient”, and “if p then q, and conversely”.',
           do: async (s, o) => {
-            await o.notes[1].fadeIn({ shift: [-12, 0] });
+            await o.notes[2].fadeIn({ shift: [-12, 0] });
+            await s.all(o.notes[3].fadeIn(), o.notes[4].fadeIn());
             await s.stagger(
               o.ways.map((m) => () => m.fadeIn()),
               450,
             );
           },
+          hold: 2500,
         },
       ],
     },
@@ -574,6 +628,7 @@ export default {
             );
             await o.means.write();
           },
+          hold: 2500,
         },
         {
           say: 'Evaluate $\\neg p \\to q \\land r${not p implies q and r} with $p${p} false, $q${q} true, and $r${r} false. Substitute, and start with the negation.',
@@ -624,17 +679,18 @@ export default {
       title: 'When some values are unknown',
       scene(s) {
         const rows = PARTIAL_EX.map((x, k) => {
-          const y = 120 + 140 * k;
+          const y = PARTIAL_Y[k];
           const known = Object.keys(x.env);
           return {
             f: s.tex(tex(x.f), { x: 70, y, size: 40, anchor: [0, 0.5], visible: false }),
             known: left(s, `known: $${envTex(x.env, known)}$`, 70, y + 52, { color: C.muted }),
             sub: s.tex(x.sub, { x: 420, y, size: 40, anchor: [0, 0.5], visible: false }),
+            work: x.work && s.tex(`= ${tex(x.work)} = ${tv(x.value)}`, { x: 420, y: y + 52, size: 32, anchor: [0, 0.5], visible: false }),
             stamp: s.stamp(x.value === null ? 'unknown' : letter(x.value), { x: 822, y, color: x.value === null ? 'orange' : x.value ? 'green' : 'red', size: 32, rotate: -3 }),
           };
         });
         const free = varsOf(PARTIAL_EX[1].f).filter((v) => !(v in PARTIAL_EX[1].env));
-        const comps = left(s, PARTIAL_EX[1].comps.map((c) => `$${envTex(c.rest, free)}$: $${tv(c.value)}$`).join(' $\\quad$ '), 420, 120 + 140 + 52, { color: C.orange });
+        const comps = PARTIAL_EX[1].comps.map((c, i) => left(s, `$${envTex(c.rest, free)}$: $${tex(substitute(PARTIAL_EX[1].f, { ...PARTIAL_EX[1].env, ...c.rest }))} = ${tv(c.value)}$`, 420, PARTIAL_Y[1] + 52 + 44 * i, { color: C.orange }));
         const rule = s.text('All completions agree → the value is known.', { y: 540, size: 30, color: C.blue, visible: false });
         return { rows, comps, rule };
       },
@@ -645,6 +701,7 @@ export default {
             const r = o.rows[0];
             await s.all(r.f.write(), r.known.fadeIn());
             await r.sub.fadeIn({ shift: [-12, 0] });
+            await r.work.fadeIn({ shift: [-12, 0] });
             await r.stamp.slam();
           },
         },
@@ -654,9 +711,10 @@ export default {
             const r = o.rows[1];
             await s.all(r.f.write(), r.known.fadeIn());
             await r.sub.fadeIn({ shift: [-12, 0] });
-            await o.comps.fadeIn();
+            await s.stagger(o.comps.map((m) => () => m.fadeIn({ shift: [-12, 0] })), 500);
             await r.stamp.slam();
           },
+          hold: 2500,
         },
         {
           say: 'Last, $(p \\lor q) \\land \\neg r${p or q, and not r} with $r${r} true. Then $\\neg r${not r} is false, and anything and false is false.',
@@ -664,6 +722,7 @@ export default {
             const r = o.rows[2];
             await s.all(r.f.write(), r.known.fadeIn());
             await r.sub.fadeIn({ shift: [-12, 0] });
+            await r.work.fadeIn({ shift: [-12, 0] });
             await r.stamp.slam();
           },
         },
@@ -730,7 +789,7 @@ export default {
           recapItem(s, '• “$p$ only if $q$”, “$p$ is sufficient for $q$”, “$q$ is necessary for $p$”: all $p \\to q$. “$p$ unless $q$”: $\\neg q \\to p$.', 190),
           recapItem(s, '• The contrapositive $\\neg q \\to \\neg p$ is equivalent; the converse and inverse are not.', 290),
           recapItem(s, '• $p \\leftrightarrow q$: same truth value. Known values can settle a proposition early.', 380),
-          recapItem(s, 'Next: logical equivalence, tautologies and De Morgan’s laws.', 480, C.blue),
+          recapItem(s, 'Next: when two propositions have the same value in every row, and the laws that show it.', 480, C.blue),
         ];
         return { items };
       },

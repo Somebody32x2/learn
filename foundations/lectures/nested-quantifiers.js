@@ -147,8 +147,8 @@ export default {
         stEA.show();
         const stEA2 = s.stamp(existsForall(L2) ? 'T' : 'F', { x: 700, y: 455, color: C.green, size: 34 });
         const dep = s.text('$y$ may depend on $x$', { x: 700, y: 120, size: 30, color: C.teal, visible: false });
-        const imp = s.tex('\\exists y\\,\\forall x\\,L \\implies \\forall x\\,\\exists y\\,L', { x: 400, y: 505, size: 36, color: C.green, visible: false });
-        const conv = s.tex('\\forall x\\,\\exists y\\,L \\implies \\exists y\\,\\forall x\\,L', { x: 400, y: 553, size: 30, color: C.red, visible: false });
+        const imp = s.tex('\\exists y\\,\\forall x\\,L \\implies \\forall x\\,\\exists y\\,L', { x: 400, y: 492, size: 36, color: C.green, visible: false });
+        const conv = s.tex('\\forall x\\,\\exists y\\,L \\implies \\exists y\\,\\forall x\\,L', { x: 400, y: 540, size: 30, color: C.red, visible: false });
         return { g, added, fAE, fEA, stAE, stEA, stEA2, dep, imp, conv };
       },
       steps: [
@@ -162,9 +162,9 @@ export default {
           },
         },
         {
-          say: 'In for all $x${x} there exists $y${y}, the $y${y} is allowed to depend on $x${x}. Before we added checks, row a used column two, row b column one, row c column four.',
+          say: 'In for all $x${x} there exists $y${y}, the $y${y} is allowed to depend on $x${x}. Before we added checks, row a used column two, row b column one, row c column four and row d column two.',
           do: async (s, o) => {
-            await o.dep.fadeIn();
+            await s.all(o.col.fadeOut(), o.dep.fadeIn());
             o.picks = XS.map((x, i) => s.surround(cellBox(i, YS.indexOf(PICK[x])), { color: C.teal, pad: -4, visible: false }));
             await s.stagger(o.picks.map((r) => () => r.draw({ duration: 450 })), 350);
           },
@@ -214,8 +214,8 @@ export default {
           do: async (s, o) => {
             o.px = o.nl.point(4, { color: 'red', label: 'x' });
             await o.px;
-            const y0 = o.nl.y - 16;
-            o.arc = s.path(`M${o.X(4)} ${y0} Q480 ${y0 - 150} ${o.X(-4)} ${y0}`, { color: C.green, width: 3, dash: true, visible: false });
+            const y0 = o.nl.y - 64;
+            o.arc = s.path(`M${o.X(4)} ${y0} Q480 ${y0 - 110} ${o.X(-4)} ${y0}`, { color: C.green, width: 3, dash: true, visible: false });
             await o.arc.draw({ duration: 800 });
             o.py = o.nl.point(-4, { color: 'green', label: 'y' });
             await o.py;
@@ -232,7 +232,7 @@ export default {
         {
           say: 'Now swap the quantifiers. You must commit to $y${y} first, say minus four, and then the opponent picks $x = 1${x equals one}. One plus minus four is not zero, and the opponent always has such a reply. This statement is false.',
           do: async (s, o) => {
-            await o.f2.write({ duration: 900 });
+            await s.all(o.f2.write({ duration: 900 }), o.check1.fadeOut());
             await o.py.moveTo(-4);
             await o.px.moveTo(1);
             await o.check2.fadeIn();
@@ -359,7 +359,7 @@ export default {
         const pad = s.scratch({ x: 230, y: 90, w: 500, h: 300, title: 'scratch', size: 36, visible: false });
         const strip = s.tex('\\text{scratch: } y = (x - 3)/2', { y: 101, size: 30, color: C.muted, visible: false });
         const p = s.proof({ x: 480, y: 125, width: 860, size: 30, height: 395, visible: false });
-        const moral = s.text('The check makes it a proof; the solving is only how we found $y$.', { y: 548, size: 30, color: C.muted, visible: false });
+        const moral = s.text('Solving found $y$; the check is what proves it.', { y: 548, size: 30, color: C.muted, visible: false });
         return { thm, pad, strip, p, moral };
       },
       steps: [
@@ -389,8 +389,8 @@ export default {
           say: 'Now check it: $y${y} is a real number, and $2y + 3${two y plus three} works out to exactly $x${x}. The check is what makes it a proof; the solving is only how we found $y${y}.',
           do: async (s, o) => {
             await o.p.unhighlight(o.letY);
-            await o.p.add('Then $y \\in \\mathbb{R}$', { why: 'real arithmetic' });
-            await o.p.add('and $2y + 3 = (x - 3) + 3 = x$.', { why: 'algebra' });
+            await o.p.add('Then $y \\in \\mathbb{R}$, since $x - 3$ and $2$ are real.', { why: 'real arithmetic' });
+            await o.p.add('Also $2y + 3 = (x - 3) + 3 = x$.', { why: 'algebra' });
             await o.p.add('Therefore $2y + 3 = x$ for some $y \\in \\mathbb{R}$, and $x$ was arbitrary.', { kind: 'conclude', why: 'the theorem' });
             await o.p.qed();
             await o.moral.fadeIn();
@@ -408,12 +408,13 @@ export default {
         const line = (str, y, width) => s.text(str, { x: 60, y, size: 30, anchor: [0, 0.5], width, align: 'left', visible: false });
         const a1 = line(`Take $x = 3$: $3^2 - 2 \\cdot 3 + 1 = ${quad(3)} \\ge 0$.`, 145);
         const a2 = line(`For $x = 0, 1, 2$: values $${[0, 1, 2].map(quad).join(', ')}$, all $\\ge 0$.`, 255);
-        const a3 = line('Let $x \\in \\mathbb{R}$. Then $x^2 - 2x + 1 = (x - 1)^2 \\ge 0$, since squares of real numbers are $\\ge 0$.', 375, 680);
+        const a3 = line('Let $x \\in \\mathbb{R}$. Then $x^2 - 2x + 1 = (x - 1)^2 \\ge 0$,', 355);
+        const a3b = line('since squares of real numbers are $\\ge 0$.', 400);
         const s1 = s.stamp('one example', { x: 795, y: 145, color: C.red, size: 30 });
         const s2 = s.stamp('three cases', { x: 795, y: 255, color: C.red, size: 30 });
         const s3 = s.stamp('proof', { x: 795, y: 375, color: C.green, size: 30 });
-        const rule = s.text('A $\\forall$ variable is handed to you; an $\\exists$ variable is yours to choose.', { y: 510, size: 30, color: C.blue, weight: 600, visible: false });
-        return { claim, a1, a2, a3, s1, s2, s3, rule };
+        const rule = s.text('A $\\forall$ variable is handed to you; an $\\exists$ variable you choose.', { y: 510, size: 30, color: C.blue, weight: 600, visible: false });
+        return { claim, a1, a2, a3, a3b, s1, s2, s3, rule };
       },
       steps: [
         {
@@ -421,7 +422,7 @@ export default {
           do: async (s, o) => {
             await o.claim.write({ duration: 900 });
             await o.a1.fadeIn();
-            await s.strike(o.a1);
+            await o.a1.recolor(C.muted);
             await o.s1.slam();
           },
         },
@@ -429,15 +430,15 @@ export default {
           say: 'Checking three cases is better evidence, but it is still evidence, not proof. Infinitely many real numbers were never checked.',
           do: async (s, o) => {
             await o.a2.fadeIn();
-            await s.strike(o.a2);
+            await o.a2.recolor(C.muted);
             await o.s2.slam();
           },
         },
         {
           say: 'A proof lets $x${x} be any real number and argues for all of them at once: the expression is $(x - 1)^2${x minus one, squared}, and squares are never negative.',
           do: async (s, o) => {
-            await o.a3.fadeIn();
-            await o.a3.recolor(C.green);
+            await s.all(o.a3.fadeIn(), o.a3b.fadeIn());
+            await s.all(o.a3.recolor(C.green), o.a3b.recolor(C.green));
             await o.s3.slam();
           },
         },
@@ -545,10 +546,10 @@ export default {
         const bounded = s.symbols(B, { x: 610, y: 70, size, gap, visible: false });
         const moving = s.symbols(B, { x: 610, y: 70, size, gap, visible: false });
         const target = s.symbols(['\\forall M \\in \\mathbb{R}', '\\exists n \\in \\mathbb{N},', '\\lvert a_n \\rvert', '>', 'M'], { x: 610, y: 160, size, gap, visible: false });
-        const bL = s.text('bounded:', { x: 270, y: 70, size: 32, anchor: [1, 0.5], color: C.blue, weight: 600, visible: false });
-        const uL = s.text('unbounded:', { x: 270, y: 160, size: 32, anchor: [1, 0.5], color: C.red, weight: 600, visible: false });
+        const bL = s.text('bounded:', { x: 340, y: 70, size: 32, anchor: [1, 0.5], color: C.blue, weight: 600, visible: false });
+        const uL = s.text('unbounded:', { x: 340, y: 160, size: 32, anchor: [1, 0.5], color: C.red, weight: 600, visible: false });
         const nl = s.numberLine({ x: 480, y: 360, width: 760, range: [0, 9], size: 30, visible: false });
-        const rule = s.text('Given $M \\in \\mathbb{R}$, pick $n \\in \\mathbb{N}$ with $n > M$: then $\\lvert a_n \\rvert = n > M$.', { y: 470, size: 30, color: C.green, visible: false });
+        const rule = s.text('Given $M$, pick $n \\in \\mathbb{N}$ with $n > M$: then $\\lvert a_n \\rvert = n > M$.', { y: 470, size: 30, color: C.green, visible: false });
         const seqNote = s.tex('a_n = n', { x: 120, y: 280, size: 34, color: C.blue, visible: false });
         return { bounded, moving, target, bL, uL, nl, rule, seqNote };
       },

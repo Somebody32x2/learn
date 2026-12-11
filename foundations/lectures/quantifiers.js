@@ -85,10 +85,10 @@ export default {
       id: 'predicates',
       title: 'Sentences with holes',
       scene(s) {
-        const P = s.tex('P(x)\\colon\\ \\part{x}{x} > 3', { y: 70, size: 48, visible: false });
+        const P = s.tex('P(x)\\colon\\ \\part{x}{x}\\; > 3', { y: 70, size: 48, visible: false });
         const nl = s.numberLine({ x: 480, y: 300, width: 760, range: [-2, 8], size: 32, visible: false });
-        const yes = s.tex('P(5)\\colon\\ 5 > 3 \\ \\checkmark', { x: 260, y: 420, size: 36, color: C.green, visible: false });
-        const no = s.tex('P(1)\\colon\\ 1 > 3 \\ \\text{is false}', { x: 690, y: 420, size: 36, color: C.red, visible: false });
+        const yes = s.tex('P(5)\\colon\\ 5 > 3,\\ \\text{true}', { x: 260, y: 420, size: 36, color: C.green, visible: false });
+        const no = s.tex('P(1)\\colon\\ 1 > 3,\\ \\text{false}', { x: 690, y: 420, size: 36, color: C.red, visible: false });
         const dom = s.text('Domain: $\\mathbb{R}$, the values $x$ is allowed to take.', { y: 510, size: 30, color: C.blue, visible: false });
         const nat = s.tex('\\mathbb{N} = \\{1, 2, 3, \\dots\\}', { y: 420, size: 44, color: C.teal, visible: false });
         const natNote = s.text('In this course $0 \\notin \\mathbb{N}$. Write $\\mathbb{Z}_{\\ge 0}$ when you want $0$.', { y: 510, size: 30, color: C.muted, visible: false });
@@ -99,7 +99,8 @@ export default {
           say: 'A predicate is a sentence with a hole in it. $P(x)${P of x}: $x > 3${x is greater than three} is neither true nor false until we fill in the hole.',
           do: async (s, o) => {
             await o.P.write({ duration: 900 });
-            await s.ring([o.P, 'x'], { color: C.yellow, shape: 'box', pad: 3 });
+            o.xRing = s.ring([o.P, 'x'], { color: C.yellow, shape: 'box', pad: 2 });
+            await o.xRing;
             await o.nl.fadeIn({ shift: [0, 0] });
           },
         },
@@ -125,7 +126,7 @@ export default {
         {
           say: 'One convention to fix now: in this course, $\\mathbb{N} = \\{1, 2, 3, \\dots\\}${N, the natural numbers, is one, two, three, and so on}. Zero is not a natural number here.',
           do: async (s, o) => {
-            await s.all(o.p5.fadeOut(), o.p1.fadeOut(), o.ray.fadeOut(), o.yes.fadeOut(), o.no.fadeOut(), o.dom.fadeOut());
+            await s.all(o.P.fadeOut(), o.xRing.fadeOut(), o.p5.fadeOut(), o.p1.fadeOut(), o.ray.fadeOut(), o.yes.fadeOut(), o.no.fadeOut(), o.dom.fadeOut());
             o.zero = o.nl.point(0, { color: 'red', open: true });
             o.seq = o.nl.sequence((n) => n, 8, { color: 'teal', trail: false, gap: 140 });
             await s.all(o.zero, o.seq);
@@ -141,20 +142,20 @@ export default {
       id: 'universal',
       title: 'For all',
       scene(s) {
-        const stmt = s.tex('\\forall n \\in \\{1, 2, 3, 4\\},\\ n^2 \\le 16', { y: 58, size: 44, visible: false });
-        const pDef = s.tex('P(n)\\colon\\ n^2 \\le 16', { y: 113, size: 30, color: C.muted, visible: false });
+        const stmt = s.tex('\\forall n \\in \\{1, 2, 3, 4\\},\\ n^2 \\le 16', { y: 56, size: 44, visible: false });
+        const pDef = s.tex('P(n)\\colon\\ n^2 \\le 16', { y: 120, size: 30, color: C.muted, visible: false });
         const pieces = [];
         UNIV.forEach(({ n }, i) => {
           if (i) pieces.push('\\;\\land\\;');
           pieces.push(`P(${n})`);
         });
-        const row = s.symbols(pieces, { y: 170, size: 44, visible: false });
+        const row = s.symbols(pieces, { y: 178, size: 44, visible: false });
         const Ps = row.filter((_, i) => i % 2 === 0);
-        const checks = UNIV.map(({ sq, ok }, i) => s.tex(`${sq} ${ok ? '\\le' : '\\not\\le'} 16`, { x: Ps[i].box().cx, y: 232, size: 30, color: ok ? C.green : C.red, visible: false }));
+        const checks = UNIV.map(({ sq, ok }, i) => s.tex(`${sq} ${ok ? '\\le' : '\\not\\le'} 16`, { x: Ps[i].box().cx, y: 240, size: 30, color: ok ? C.green : C.red, visible: false }));
         const fstamp = s.stamp('F', { x: 870, y: 66, color: C.red, size: 36 });
         const inf = s.tex('\\forall x \\in \\mathbb{R},\\ x^2 \\ge 0', { y: 345, size: 44, visible: false });
-        const infRow = s.tex('Q(0.5) \\land Q(-3) \\land Q(\\pi) \\land Q(10^6) \\land \\cdots', { y: 420, size: 34, color: C.muted, visible: false });
-        const infNote = s.text('No list finishes: we need an argument for an **arbitrary** $x$.', { y: 500, size: 30, color: C.blue, visible: false });
+        const infRow = s.tex('0.5^2 \\ge 0 \\land (-3)^2 \\ge 0 \\land \\pi^2 \\ge 0 \\land \\cdots', { y: 420, size: 34, color: C.muted, visible: false });
+        const infNote = s.text('No list ends: argue for an **arbitrary** $x$.', { y: 500, size: 30, color: C.blue, visible: false });
         return { stmt, pDef, row, Ps, checks, fstamp, inf, infRow, infNote };
       },
       steps: [
@@ -168,7 +169,7 @@ export default {
           },
         },
         {
-          say: 'Over an infinite domain like the reals we can’t check every case. Call $x^2 \\ge 0${x squared is at least zero} Q of x: the list of instances never ends, so we need a proof that works for an arbitrary element.',
+          say: 'Over an infinite domain like the reals we can’t check every case. One half squared, minus three squared, pi squared: the list of instances never ends, so we need a proof that works for an arbitrary real number.',
           do: async (s, o) => {
             await o.inf.write({ duration: 900 });
             await o.infRow.fadeIn({ shift: [-20, 0] });
@@ -192,21 +193,21 @@ export default {
       id: 'existential',
       title: 'There exists',
       scene(s) {
-        const stmt = s.tex('\\exists n \\in \\mathbb{N},\\ n^2 = n + 6', { y: 58, size: 44, visible: false });
-        const pDef = s.tex('P(n)\\colon\\ n^2 = n + 6', { y: 113, size: 30, color: C.muted, visible: false });
+        const stmt = s.tex('\\exists n \\in \\mathbb{N},\\ n^2 = n + 6', { y: 56, size: 44, visible: false });
+        const pDef = s.tex('P(n)\\colon\\ n^2 = n + 6', { y: 120, size: 30, color: C.muted, visible: false });
         const pieces = [];
         EXIST.forEach(({ n }, i) => {
           if (i) pieces.push('\\;\\lor\\;');
           pieces.push(`P(${n})`);
         });
         pieces.push('\\;\\lor\\;', '\\cdots');
-        const row = s.symbols(pieces, { y: 170, size: 44, visible: false });
+        const row = s.symbols(pieces, { y: 178, size: 44, visible: false });
         const Ps = EXIST.map((_, i) => row[2 * i]);
-        const checks = EXIST.map(({ l, r, ok }, i) => s.tex(`${l} ${ok ? '=' : '\\ne'} ${r}`, { x: Ps[i].box().cx, y: 232, size: 30, color: ok ? C.green : C.red, visible: false }));
+        const checks = EXIST.map(({ l, r, ok }, i) => s.tex(`${l} ${ok ? '=' : '\\ne'} ${r}`, { x: Ps[i].box().cx, y: 240, size: 30, color: ok ? C.green : C.red, visible: false }));
         const wi = EXIST.findIndex((e) => e.ok);
         const wLabel = s.text('witness', { x: Ps[wi].box().cx, y: 300, size: 30, color: C.green, weight: 600, visible: false });
-        const proof = s.text(`**Proof.** Take $n = ${WITNESS}$, a natural number. Then $${WITNESS}^2 = ${WITNESS * WITNESS} = ${WITNESS} + 6$. $\\blacksquare$`, { y: 420, size: 32, width: 820, visible: false });
-        const note = s.text('One witness, named and checked: that is the whole proof.', { y: 500, size: 30, color: C.muted, visible: false });
+        const proof = s.text(`**Proof.** Take $n = ${WITNESS} \\in \\mathbb{N}$. Then $${WITNESS}^2 = ${WITNESS * WITNESS} = ${WITNESS} + 6$. $\\blacksquare$`, { y: 420, size: 32, width: 820, visible: false });
+        const note = s.text('A named, checked witness is the whole proof.', { y: 500, size: 30, color: C.muted, visible: false });
         return { stmt, pDef, row, Ps, checks, wi, wLabel, proof, note };
       },
       steps: [
@@ -327,10 +328,10 @@ export default {
         };
         o.n1 = s.text('“not all” = “at least one fails”', { x: 480, y: 122, size: 30, color: C.muted, visible: false });
         o.n2 = s.text('“none” = “all fail”', { x: 480, y: 242, size: 30, color: C.muted, visible: false });
-        o.ex = s.text('“Not every prime is odd” $\\equiv$ “Some prime is even”', { y: 318, size: 32, font: 'serif', visible: false });
+        o.ex = s.text('“Not every prime is odd” $\\equiv$ “Some prime is even”', { y: 318, size: 30, font: 'serif', visible: false });
         o.primes = [2, 3, 5, 7, 11, 13].filter(isPrime).map((p, i) => s.tex(String(p), { x: 300 + i * 72, y: 395, size: 40, visible: false }));
         o.ce = s.text('counterexample to “every prime is odd”', { x: 300, y: 450, size: 30, color: C.red, anchor: [0.2, 0.5], visible: false });
-        o.rule = s.text('Push $\\neg$ inward; flip each quantifier it passes.', { y: 535, size: 32, color: C.blue, weight: 600, visible: false });
+        o.rule = s.text('Push $\\neg$ inward; flip each quantifier it passes.', { y: 535, size: 30, color: C.blue, weight: 600, visible: false });
         return o;
       },
       steps: [
@@ -402,8 +403,8 @@ export default {
       scene(s) {
         const claim = s.tex('\\forall n \\in \\mathbb{N},\\ n^2 + n + 41 \\text{ is prime}', { y: 60, size: 40, visible: false });
         const stF = s.stamp('F', { x: 880, y: 60, color: C.red, size: 36 });
-        const hN = s.tex('n', { x: 225, y: 160, size: 34, anchor: [1, 0.5], color: C.muted, visible: false });
-        const hV = s.tex('n^2 + n + 41', { x: 225, y: 230, size: 32, anchor: [1, 0.5], color: C.muted, visible: false });
+        const hN = s.tex('n', { x: 240, y: 160, size: 34, anchor: [1, 0.5], color: C.muted, visible: false });
+        const hV = s.tex('n^2 + n + 41', { x: 240, y: 230, size: 32, anchor: [1, 0.5], color: C.muted, visible: false });
         const xs = [290, 380, 470, 560, 650];
         const cols = xs.map((x, i) => ({
           n: s.tex(String(i + 1), { x, y: 160, size: 34, visible: false }),
@@ -416,8 +417,8 @@ export default {
         };
         const allPrime = s.text(`$n = 1, 2, \\dots, ${FIRST_FAIL - 1}$: every value is prime`, { y: 310, size: 30, color: C.green, visible: false });
         const fact = s.tex(`${FAIL_VAL} = ${FAIL_ROOT} \\cdot ${FAIL_ROOT}`, { y: 390, size: 44, color: C.red, visible: false });
-        const m1 = s.text('To **disprove** “for all”: one counterexample, checked.', { y: 480, size: 30, color: C.red, visible: false });
-        const m2 = s.text('To **prove** one: an argument for an arbitrary $n$, never examples.', { y: 535, size: 30, color: C.blue, visible: false });
+        const m1 = s.text('**Disprove** “for all”: one checked counterexample.', { y: 480, size: 30, color: C.red, visible: false });
+        const m2 = s.text('**Prove** “for all”: argue for an arbitrary $n$.', { y: 535, size: 30, color: C.blue, visible: false });
         return { claim, stF, hN, hV, cols, dots, last, allPrime, fact, m1, m2 };
       },
       steps: [
@@ -430,7 +431,7 @@ export default {
           },
         },
         {
-          say: 'Keep going, and it stays prime all the way up to thirty nine. Thirty nine examples in a row, and the statement is still false.',
+          say: 'Keep going, and it stays prime all the way up to $n = 39${n equals thirty nine}. Thirty nine examples in a row, and still they prove nothing.',
           do: async (s, o) => {
             await o.dots.fadeIn();
             await o.allPrime.fadeIn();
@@ -457,20 +458,20 @@ export default {
       id: 'translation',
       title: 'From English to symbols',
       scene(s) {
-        const key = s.text('$S(x)$: $x$ is a student  ·  $L(x)$: $x$ has a laptop', { y: 49, size: 30, color: C.muted, visible: false });
+        const key = s.text('$S(x)$: $x$ is a student  ·  $L(x)$: $x$ has a laptop', { y: 52, size: 30, color: C.muted, visible: false });
         const row = (eng, tex, y, color = C.ink) => ({
-          eng: s.text(eng, { x: 60, y, size: 30, anchor: [0, 0.5], width: 420, align: 'left', color, visible: false }),
-          sym: s.tex(tex, { x: 710, y, size: 36, color, visible: false }),
+          eng: s.text(eng, { x: 50, y, size: 28, anchor: [0, 0.5], width: 500, align: 'left', color, visible: false }),
+          sym: s.tex(tex, { x: 735, y, size: 36, color, visible: false }),
         });
-        const all = row('“Every student has a laptop.”', '\\forall x\\,(S(x) \\part{op}{\\to} L(x))', 104);
-        const allTrap = row('✗ “Everything is a student with a laptop.”', '\\forall x\\,(S(x) \\part{op}{\\land} L(x))', 174, C.red);
-        const some = row('“Some student has a laptop.”', '\\exists x\\,(S(x) \\part{op}{\\land} L(x))', 252);
-        const someTrap = row('✗ True as soon as one non-student exists.', '\\exists x\\,(S(x) \\part{op}{\\to} L(x))', 328, C.red);
-        const none = row('“No student has a laptop.”', '\\forall x\\,(S(x) \\part{op}{\\to} \\neg L(x))', 404);
-        const noneEq = s.tex('\\equiv \\neg\\exists x\\,(S(x) \\land L(x))', { x: 710, y: 460, size: 30, color: C.muted, visible: false });
-        const short = s.text('Shorthand:', { x: 60, y: 530, size: 30, anchor: [0, 0.5], color: C.blue, weight: 600, visible: false });
-        const rA = s.tex('\\forall x \\in S,\\ L(x)', { x: 420, y: 530, size: 36, visible: false });
-        const rE = s.tex('\\exists x \\in S,\\ L(x)', { x: 710, y: 530, size: 36, visible: false });
+        const all = row('“Every student has a laptop.”', '\\forall x\\,(S(x)\\;\\part{op}{\\to}\\;L(x))', 104);
+        const allTrap = row('✗ “Everything is a student with a laptop.”', '\\forall x\\,(S(x)\\;\\part{op}{\\land}\\;L(x))', 174, C.red);
+        const some = row('“Some student has a laptop.”', '\\exists x\\,(S(x)\\;\\part{op}{\\land}\\;L(x))', 246);
+        const someTrap = row('✗ True as soon as one non-student exists.', '\\exists x\\,(S(x)\\;\\part{op}{\\to}\\;L(x))', 316, C.red);
+        const none = row('“No student has a laptop.”', '\\forall x\\,(S(x)\\;\\part{op}{\\to}\\;\\neg L(x))', 388);
+        const noneEq = s.tex('\\equiv \\neg\\exists x\\,(S(x) \\land L(x))', { x: 735, y: 438, size: 30, color: C.muted, visible: false });
+        const short = s.text('Shorthand ($S$ = students):', { x: 50, y: 518, size: 26, anchor: [0, 0.5], color: C.blue, weight: 600, visible: false });
+        const rA = s.tex('\\forall x \\in S,\\ L(x)', { x: 560, y: 518, size: 32, visible: false });
+        const rE = s.tex('\\exists x \\in S,\\ L(x)', { x: 820, y: 518, size: 32, visible: false });
         return { key, all, allTrap, some, someTrap, none, noneEq, short, rA, rE };
       },
       steps: [
@@ -568,10 +569,10 @@ export default {
         },
         {
           say: 'Then negate the conditional: it becomes $S(x) \\land \\neg L(x)${S of x and not L of x}. Some student lacks a laptop.',
-          do: (s, o) => o.p.add('\\equiv \\exists x\\,(S(x) \\land \\neg L(x))', { tex: true, why: 'negated $\\to$', kind: 'conclude' }),
+          do: (s, o) => o.p.add('\\equiv \\exists x\\,(S(x) \\land \\neg L(x))', { tex: true, why: 'negate $\\to$', kind: 'conclude' }),
         },
         {
-          say: 'With restricted quantifiers it is shorter. The domain stays exactly as it was; only the quantifier flips and the predicate is negated.',
+          say: 'With restricted quantifiers it is shorter; here $S${S} is the set of students. The domain stays exactly as it was; only the quantifier flips and the predicate is negated.',
           do: async (s, o) => {
             await o.short.write({ duration: 1100 });
             await s.all(s.ring([o.short, 'd1'], { color: C.yellow, shape: 'box', pad: 4 }), s.ring([o.short, 'd2'], { color: C.yellow, shape: 'box', pad: 4 }));
@@ -599,7 +600,7 @@ export default {
       hints: ['The negation is an existential statement. What does it ask you to produce?', 'Try the smallest positive multiple of $6$.'],
       solution: [
         'The negation is $\\exists n \\in \\mathbb{Z},\\ 6 \\mid n \\land 4 \\nmid n$.',
-        `**Proof.** Take $n = ${DISPROVE}$. Then $${DISPROVE} = 6 \\cdot ${DISPROVE / 6}$ with $${DISPROVE / 6} \\in \\mathbb{Z}$, so $6 \\mid ${DISPROVE}$. But $4 \\nmid ${DISPROVE}$, since $${DISPROVE}/4 = 3/2$ is not an integer. So $n = ${DISPROVE}$ is a counterexample, and the original statement is false. ∎`,
+        `**Proof.** Take $n = ${DISPROVE}$. Then $${DISPROVE} = 6 \\cdot ${DISPROVE / 6}$ with $${DISPROVE / 6} \\in \\mathbb{Z}$, so $6 \\mid ${DISPROVE}$. But $4 \\nmid ${DISPROVE}$, since $${DISPROVE}/4 = ${DISPROVE / 2}/2$ is not an integer. So $n = ${DISPROVE}$ is a counterexample. Therefore the statement “for every integer $n$, if $6 \\mid n$ then $4 \\mid n$” is false. ∎`,
       ],
       rubric: [
         'States the negation correctly: $\\exists$, with “and”, and the conclusion negated.',
@@ -630,7 +631,7 @@ export default {
       title: 'Recap',
       scene(s) {
         const items = [
-          recapItem(s, '• Predicates take values from a stated domain. $\\forall$ is a big “and”, $\\exists$ a big “or”.', 110),
+          recapItem(s, '• Variables take values from a stated domain. $\\forall$ is a big “and”, $\\exists$ a big “or”.', 110),
           recapItem(s, '• Prove $\\exists$ with a witness; disprove $\\forall$ with a counterexample.', 220),
           recapItem(s, '• Negate: push $\\neg$ inward, flip each quantifier. “All” pairs with $\\to$, “some” with $\\land$.', 330),
           recapItem(s, 'Next: several quantifiers at once, where order changes the meaning.', 460, C.blue),

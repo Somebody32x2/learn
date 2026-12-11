@@ -3,9 +3,11 @@
  * (Ctrl+V / ⌘V), dropped, or picked with the attach button (a phone offers its camera too). They show as thumbnails
  * with a remove button and go out with the next message.
  *
- *   const a = imageAttach(bridge, { label })   null when the bridge can't send images
+ *   const a = imageAttach(bridge, { label, draw })   null when the bridge can't send images
  *   a.button          the attach button (`label` beside the icon; '' = icon only)
- *   a.tray            the thumbnails and a line for what went wrong (hidden while empty)
+ *   a.drawButton      'Draw' (icon only), or null with `draw: false`: opens a sketch pad (interlude/paper.js, not
+ *                     kept) in the tray; 'Add the drawing' turns it into images among the attached ones
+ *   a.tray            the sketch pad, the thumbnails and a line for what went wrong (hidden while empty)
  *   a.listen(target)  paste and drop on `target` attach the images among them. A paste with a document's text as
  *                     well (Word or a spreadsheet also offer a picture of what was copied) goes in as text; text
  *                     that only names the image (its address or file path, which browsers and file managers add)
@@ -19,10 +21,12 @@
  *   a.destroy()
  */
 import { el, svg } from '../core/dom.js';
+import { paperPad } from '../interlude/paper.js';
 
 const PATHS = {
   attach: 'M15.5 7.5 8.6 14.4a1.9 1.9 0 0 0 2.7 2.7l7.4-7.4a3.8 3.8 0 0 0-5.4-5.4L5.9 11.7a5.7 5.7 0 0 0 8.1 8.1l5.5-5.5',
   remove: 'M8 8l8 8M16 8l-8 8',
+  draw: 'M4.5 19.5l1-4L16 5l3 3L8.5 18.5l-4 1zM13.5 7.5l3 3',
 };
 const icon = (name) => svg('svg', { class: 'ix-icon', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, svg('path', { d: PATHS[name] }));
 const ERROR_MS = 6000;
@@ -37,7 +41,7 @@ function pastedFiles(data) {
   return [...(data?.items ?? [])].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter(Boolean);
 }
 
-export function imageAttach(bridge, { label = '' } = {}) {
+export function imageAttach(bridge, { label = '', draw = true } = {}) {
   const images = bridge?.images;
   if (!images || typeof images.prepare !== 'function') return null;
   const max = images.max ?? 6;
@@ -45,7 +49,8 @@ export function imageAttach(bridge, { label = '' } = {}) {
   const button = el('button', { type: 'button', class: ['ix-btn', label ? 'ix-btn-ghost' : 'ix-btn-icon', 'tt-attach'], 'aria-label': 'Attach an image', title: 'Attach an image (or paste or drop one)' }, icon('attach'), label ? el('span', { text: label }) : null);
   const list = el('ul', { class: 'tt-thumbs', 'aria-label': 'Attached images' });
   const error = el('p', { class: 'tt-attach-error', role: 'alert', hidden: true });
-  const tray = el('div', { class: 'tt-attach-tray', hidden: true }, list, error, picker);
+  const sketchSlot = el('div', { class: 'tt-sketch', hidden: true });
+  const tray = el('div', { class: 'tt-attach-tray', hidden: true }, sketchSlot, list, error, picker);
   /** [{ li, image, ready }] in the order attached; `image` once prepared */
   const items = [];
   const listeners = new Set();
@@ -53,10 +58,42 @@ export function imageAttach(bridge, { label = '' } = {}) {
   let errorTimer = 0;
 
   const changed = () => {
-    tray.hidden = items.length === 0 && error.hidden;
+    tray.hidden = items.length === 0 && error.hidden && sketchSlot.hidden;
     button.disabled = items.length >= max;
+    if (drawButton) drawButton.disabled = items.length >= max;
     for (const fn of listeners) fn();
   };
+
+  // ---- the sketch pad ('Draw') ----
+  let sketch = null;
+  const drawButton = draw
+    ? el('button', { type: 'button', class: 'ix-btn ix-btn-icon tt-attach tt-draw', 'aria-label': 'Draw something for the tutor', title: 'Draw (a stylus, a finger or the mouse)', 'aria-expanded': 'false' }, icon('draw'))
+    : null;
+  function openSketch(open) {
+    if (open && !sketch) {
+      sketch = paperPad({ label: 'Drawing for the tutor' });
+      const addBtn = el('button', { type: 'button', class: 'ix-btn ix-btn-primary', onclick: () => addSketch() }, el('span', { text: 'Add the drawing' }));
+      const cancelBtn = el('button', { type: 'button', class: 'ix-btn ix-btn-quiet', onclick: () => openSketch(false) }, el('span', { text: 'Cancel' }));
+      sketchSlot.replaceChildren(sketch.node, el('div', { class: 'tt-sketch-actions' }, addBtn, cancelBtn));
+    } else if (!open && sketch) {
+      sketch.destroy();
+      sketch = null;
+      sketchSlot.replaceChildren();
+    }
+    sketchSlot.hidden = !open;
+    drawButton?.setAttribute('aria-expanded', String(open));
+    changed();
+  }
+  async function addSketch() {
+    if (!sketch?.hasInk) {
+      fail('Draw something first, or Cancel.');
+      return;
+    }
+    const { blobs } = await sketch.images({ max: Math.max(1, max - items.length) });
+    openSketch(false);
+    add(blobs);
+  }
+  drawButton?.addEventListener('click', () => openSketch(!sketch));
 
   function fail(text) {
     clearTimeout(errorTimer);
@@ -171,6 +208,7 @@ export function imageAttach(bridge, { label = '' } = {}) {
       for (const item of taken) remove(item);
       return out;
     },
+    drawButton,
     clear() {
       for (const item of [...items]) remove(item);
     },
@@ -181,6 +219,7 @@ export function imageAttach(bridge, { label = '' } = {}) {
     destroy() {
       clearTimeout(errorTimer);
       listeners.clear();
+      sketch?.destroy();
       for (const fn of cleanups) fn();
     },
   };

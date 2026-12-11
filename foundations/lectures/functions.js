@@ -45,14 +45,15 @@ export default {
       id: 'function-def',
       title: 'What a function is',
       scene(s) {
-        const f = s.mapDiagram({ x: 270, y: 320, gap: 280, domain: ['1', '2', '3'], codomain: ['a', 'b', 'c', 'd'], labels: ['A', 'B'], name: 'f', visible: false });
-        const t = (str, y, color) => s.text(str, { x: 700, y, size: 30, color, width: 420, visible: false });
-        const noOut = t('$3$ has no output: not a function', 68, C.red);
-        const yesOut = t('every input has an output', 68, C.green);
-        const twoOut = t('$1 \\mapsto a$ and $1 \\mapsto b$: not a function', 116, C.red);
-        const oneOut = t('exactly one output each', 116, C.green);
-        const fine = t('$a$ hit twice; $b$, $d$ unused: fine', 164, C.ink);
-        const card = s.defCard({ x: 700, y: 392, width: 420, body: 'A **function** $f\\colon A \\to B$ assigns to each $a \\in A$ exactly one $f(a) \\in B$. (Formally: a subset of $A \\times B$ containing exactly one pair $(a, b)$ for each $a \\in A$.)', visible: false });
+        const f = s.mapDiagram({ x: 250, y: 320, gap: 260, domain: ['1', '2', '3'], codomain: ['a', 'b', 'c', 'd'], labels: ['A', 'B'], name: 'f', visible: false });
+        // right column (x 490–890): two short lines each, so nothing wraps into the next row
+        const t = (str, y, color) => s.text(str, { x: 690, y, size: 30, color, visible: false });
+        const noOut = t('$3$ has no output:\nnot a function', 120, C.red);
+        const yesOut = t('every input\nhas an output', 120, C.green);
+        const twoOut = t('$1 \\mapsto a$ and $1 \\mapsto b$:\nnot a function', 230, C.red);
+        const oneOut = t('exactly one\noutput each', 230, C.green);
+        const fine = t('$a$ hit twice;\n$b$, $d$ never hit: fine', 340, C.ink);
+        const card = s.defCard({ x: 690, y: 320, width: 420, body: 'A **function** $f\\colon A \\to B$ assigns to each $a \\in A$ exactly one $f(a) \\in B$. (Formally: a set of pairs $(a, b)$ with $a \\in A$, $b \\in B$, exactly one for each $a$.)', visible: false });
         return { f, noOut, yesOut, twoOut, oneOut, fine, card };
       },
       steps: [
@@ -91,7 +92,10 @@ export default {
         },
         {
           say: 'So the definition: a function $f\\colon A \\to B${f from A to B} assigns to each $a${a} in $A${A} exactly one $f(a)${f of a} in $B${B}. Formally it is a subset of $A \\times B${A cross B} containing exactly one pair for each $a${a} in $A${A}.',
-          do: (s, o) => o.card.reveal(),
+          do: async (s, o) => {
+            await s.all(o.yesOut.fadeOut(), o.oneOut.fadeOut(), o.fine.fadeOut());
+            await o.card.reveal();
+          },
         },
       ],
     },
@@ -112,7 +116,7 @@ export default {
         const arrows = SAMPLES.map((x) => s.arrow(X(x), 236, X(sq(x)), 352, { color: C.blue, width: 3, visible: false }));
         const range = s.tex('\\operatorname{range} f = \\{\\, f(a) : a \\in \\mathbb{R} \\,\\} = [0, \\infty)', { x: 480, y: 470, size: 34, color: C.green, visible: false });
         const cover = s.rect(X(-3) - 40, 340, X(0) - 14 - (X(-3) - 40), 70, { color: C.bg, fill: C.bg, width: 1, visible: false });
-        const diff = s.text('same formula, different codomain: a different function', { x: 480, y: 540, size: 30, color: C.yellow, visible: false });
+        const diff = s.text('same formula, new codomain: a different function', { x: 480, y: 540, size: 30, color: C.yellow, visible: false });
         return { head, headG, dom, cod, X, domLab, codLab, codLabG, arrows, range, cover, diff };
       },
       steps: [
@@ -191,9 +195,9 @@ export default {
         const l2 = s.tex(String(v2), { x: 770, y: 355, size: 36, color: C.red, visible: false });
         const a1 = s.arrow(250, 278, 712, 220, { color: C.red, width: 3, visible: false });
         const a2 = s.arrow(250, 292, 712, 350, { color: C.red, width: 3, visible: false });
-        const c1 = s.tex(`f(${halfName.a}/${halfName.b}) = ${halfName.a} + ${halfName.b} = ${v1}`, { x: 480, y: 190, size: 32, visible: false });
-        const c2 = s.tex(`f(${twoName.a}/${twoName.b}) = ${twoName.a} + ${twoName.b} = ${v2}`, { x: 480, y: 380, size: 32, visible: false });
-        const bad = s.stamp('not well-defined', { x: 480, y: 500, color: 'red' });
+        const c1 = s.tex(`f(${halfName.a}/${halfName.b}) = ${halfName.a} + ${halfName.b} = ${v1}`, { x: 480, y: 128, size: 32, visible: false });
+        const c2 = s.tex(`f(${twoName.a}/${twoName.b}) = ${twoName.a} + ${twoName.b} = ${v2}`, { x: 560, y: 462, size: 32, visible: false });
+        const bad = s.stamp('not well-defined', { x: 215, y: 520, color: 'red' });
         const headG = s.tex('g\\colon \\mathbb{Q} \\to \\mathbb{Q},\\quad g(a/b) = 2a/b', { x: 480, y: 56, size: 38, visible: false });
         const chk1 = s.tex('\\text{If } \\tfrac{a}{b} = \\tfrac{c}{d}, \\text{ then}', { x: 480, y: 175, size: 38, color: C.blue, visible: false });
         const chk2 = s.tex('g(\\tfrac{a}{b}) = 2 \\cdot \\tfrac{a}{b} = 2 \\cdot \\tfrac{c}{d} = g(\\tfrac{c}{d})', { x: 480, y: 270, size: 40, color: C.green, visible: false });
@@ -244,9 +248,9 @@ export default {
       id: 'injective',
       title: 'One-to-one',
       scene(s) {
-        const card = s.defCard({ y: 68, size: 30, title: false, body: '$f$ is **injective** iff $\\forall a_1, a_2 \\in A,\\ \\part{h}{f(a_1) = f(a_2)} \\implies \\part{c}{a_1 = a_2}$', visible: false });
-        const same = s.tex('\\text{equivalently: } a_1 \\ne a_2 \\implies f(a_1) \\ne f(a_2)', { x: 480, y: 134, size: 30, color: C.muted, visible: false });
-        const f = s.mapDiagram({ x: 480, y: 340, gap: 300, domain: ['1', '2', '3'], codomain: ['a', 'b', 'c'], labels: ['A', 'B'], visible: false });
+        const card = s.defCard({ y: 72, size: 30, title: false, body: '$f$ is **injective** iff $\\forall a_1, a_2 \\in A,\\ \\part{h}{f(a_1) = f(a_2)} \\implies \\part{c}{a_1 = a_2}$', visible: false });
+        const same = s.tex('\\text{equivalently: } a_1 \\ne a_2 \\implies f(a_1) \\ne f(a_2)', { x: 480, y: 138, size: 30, color: C.muted, visible: false });
+        const f = s.mapDiagram({ x: 480, y: 352, gap: 300, domain: ['1', '2', '3'], codomain: ['a', 'b', 'c'], labels: ['A', 'B'], visible: false });
         const coll = s.text('$2 \\ne 3$ but both go to $b$: not injective', { x: 480, y: 535, size: 30, color: C.red, visible: false });
         const fx = s.tex('f\\colon \\mathbb{R} \\to \\mathbb{R},\\quad f(x) = 3x + 7', { x: 480, y: 182, size: 34, visible: false });
         const p = s.proof({ y: 212, width: 900, height: 295, size: 31, visible: false });
@@ -281,10 +285,10 @@ export default {
         {
           say: 'Let us prove $f(x) = 3x + 7${f of x equals three x plus seven} is injective. Take $a_1${a one} and $a_2${a two} with equal outputs. Then $3a_1 + 7 = 3a_2 + 7${three a one plus seven equals three a two plus seven}; subtract seven and divide by three, and the inputs are equal.',
           do: async (s, o) => {
-            await s.all(o.f.fadeOut(), o.coll.fadeOut());
+            await s.all(o.f.fadeOut(), o.coll.fadeOut(), o.same.fadeOut());
             await o.fx.write();
             o.p.show();
-            await o.p.add('**Proof.** Let $a_1, a_2 \\in \\mathbb{R}$, $f(a_1) = f(a_2)$.', { kind: 'assume', why: 'hypothesis' });
+            await o.p.add('**Proof.** Let $a_1, a_2 \\in \\mathbb{R}$ with $f(a_1) = f(a_2)$.', { kind: 'assume', why: 'hypothesis' });
             await o.p.add('Then $3a_1 + 7 = 3a_2 + 7$.', { why: 'def. of $f$' });
             await o.p.add('So $3a_1 = 3a_2$, hence $a_1 = a_2$.', { why: 'algebra' });
             await o.p.add('Therefore $f$ is injective.', { kind: 'conclude', why: 'def. of injective' });
@@ -303,12 +307,12 @@ export default {
       id: 'surjective',
       title: 'Onto',
       scene(s) {
-        const card = s.defCard({ y: 70, size: 32, title: false, tex: 'f \\text{ is \\textbf{surjective}} \\iff \\part{a}{\\forall b \\in B}\\ \\part{e}{\\exists a \\in A},\\ f(a) = b', visible: false });
+        const card = s.defCard({ y: 74, size: 32, title: false, tex: 'f \\text{ is \\textbf{surjective}} \\iff \\part{a}{\\forall b \\in B}\\ \\part{e}{\\exists a \\in A},\\ f(a) = b', visible: false });
         const f = s.mapDiagram({ x: 480, y: 320, gap: 300, domain: ['1', '2', '3'], codomain: ['a', 'b', 'c'], arrows: [[0, 0], [1, 1], [2, 1]], labels: ['A', 'B'], visible: false });
         const miss = s.text('nothing goes to $c$: not surjective', { x: 480, y: 530, size: 30, color: C.red, visible: false });
-        const pad = s.scratch({ x: 60, y: 128, w: 840, h: 200, visible: false });
-        const strip = s.tex('\\text{scratch: } 3a + 7 = b \\iff a = (b - 7)/3', { x: 480, y: 136, size: 30, color: C.muted, visible: false });
-        const p = s.proof({ y: 170, width: 900, height: 320, size: 31, visible: false });
+        const pad = s.scratch({ x: 60, y: 132, w: 840, h: 200, visible: false });
+        const strip = s.tex('\\text{scratch: } 3a + 7 = b \\iff a = (b - 7)/3', { x: 480, y: 142, size: 30, color: C.muted, visible: false });
+        const p = s.proof({ y: 176, width: 900, height: 320, size: 31, visible: false });
         const bad = s.tex(`g\\colon \\mathbb{Z} \\to \\mathbb{Z},\\ g(n) = 3n + 7{:}\\quad g(n) = 0 \\implies n = -7/3 \\notin \\mathbb{Z}`, { x: 480, y: 530, size: 30, color: C.red, visible: false });
         return { card, f, miss, pad, strip, p, bad };
       },
@@ -438,7 +442,7 @@ export default {
         const [x0, y0] = pl.toStage([-3, 0]);
         const [x1, y1] = pl.toStage([3, -2]);
         const shade = s.rect(x0, y0 + 2, x1 - x0, y1 - y0 - 2, { color: C.faint, fill: FILL.ink, width: 1, visible: false });
-        const row = (tex, y, color) => s.tex(tex, { x: 720, y, size: 32, color, visible: false });
+        const row = (tex, y, color) => s.tex(tex, { x: 690, y, size: 32, color, visible: false });
         const r1 = row('\\mathbb{R} \\to \\mathbb{R}{:}\\ \\text{neither}', 120, C.red);
         const r2 = row('[0, \\infty) \\to \\mathbb{R}{:}\\ \\text{injective}', 230, C.ink);
         const r3 = row('[0, \\infty) \\to [0, \\infty){:}\\ \\text{bijective}', 340, C.green);
@@ -505,7 +509,7 @@ export default {
       id: 'bijection-sizes',
       title: 'Bijections and sizes',
       scene(s) {
-        const opts = { gap: 165, spacing: 62, scale: 0.85, labels: ['A', 'B'], visible: false };
+        const opts = { gap: 200, spacing: 62, scale: 0.8, labels: ['A', 'B'], visible: false };
         const maps = [
           s.mapDiagram({ x: 175, y: 255, domain: ['1', '2'], codomain: ['a', 'b', 'c'], arrows: [[0, 0], [1, 2]], ...opts }),
           s.mapDiagram({ x: 480, y: 255, domain: ['1', '2', '3'], codomain: ['a', 'b'], arrows: [[0, 0], [1, 1], [2, 1]], ...opts }),
@@ -513,7 +517,7 @@ export default {
         ];
         const names = ['injective', 'surjective', 'bijective'].map((t, i) => s.text(t, { x: 175 + 305 * i, y: 70, size: 32, weight: 600, color: [C.blue, C.teal, C.green][i], visible: false }));
         const caps = ['\\lvert A \\rvert \\le \\lvert B \\rvert', '\\lvert A \\rvert \\ge \\lvert B \\rvert', '\\lvert A \\rvert = \\lvert B \\rvert'].map((t, i) => s.tex(t, { x: 175 + 305 * i, y: 410, size: 36, visible: false }));
-        const finite = s.text('same finite size: injective $\\iff$ surjective (pigeonhole, lecture 21)', { x: 480, y: 478, size: 30, visible: false });
+        const finite = s.text('finite, $\\lvert A \\rvert = \\lvert B \\rvert$: injective $\\iff$ surjective', { x: 480, y: 478, size: 30, visible: false });
         const inf = s.tex('n \\mapsto 2n \\text{ on } \\mathbb{N}{:}\\ \\text{injective, but misses every odd number}', { x: 480, y: 535, size: 30, color: C.red, visible: false });
         return { maps, names, caps, finite, inf };
       },
@@ -536,7 +540,7 @@ export default {
           },
         },
         {
-          say: 'So for finite sets of the same size, injective and surjective are the same condition. That is the pigeonhole principle, which we prove in lecture twenty-one.',
+          say: 'So for finite sets of the same size, injective and surjective are the same condition. That follows from the pigeonhole principle, which we prove in lecture twenty-one.',
           do: (s, o) => o.finite.fadeIn(),
         },
         {
@@ -554,9 +558,9 @@ export default {
         const wrong = (tex, y) => s.tex(tex, { x: 70, y, size: 32, anchor: [0, 0.5], visible: false });
         const fix = (str, y) => s.text(str, { x: 100, y, size: 30, anchor: [0, 0.5], width: 800, align: 'left', color: C.green, visible: false });
         const rows = [
-          { w: wrong('\\text{“Injective: if } a_1 = a_2 \\text{ then } f(a_1) = f(a_2).\\text{”}', 85), f: fix('true of every function. Injective runs the other way: $f(a_1) = f(a_2) \\implies a_1 = a_2$', 150) },
-          { w: wrong('\\text{“Surjective: let } a = (b - 7)/3. \\ \\blacksquare\\text{”}', 255), f: fix('name $a$, show $a \\in A$, and verify $f(a) = b$', 320) },
-          { w: wrong('\\text{“Not injective, because the formula has a square.”}', 425), f: fix(`give specific elements: on $\\mathbb{R}$, $f(-1) = ${sq(-1)} = f(1)$ with $-1 \\ne 1$. (On $[0, \\infty)$ the same formula is injective.)`, 495) },
+          { w: wrong('\\text{“Injective: if } a_1 = a_2 \\text{ then } f(a_1) = f(a_2).\\text{”}', 80), f: fix('true of every function. Injective is the converse:\n$f(a_1) = f(a_2) \\implies a_1 = a_2$', 150) },
+          { w: wrong('\\text{“Surjective: let } a = (b - 7)/3. \\ \\blacksquare\\text{”}', 255), f: fix('name $a$, show $a \\in A$, and verify $f(a) = b$', 318) },
+          { w: wrong('\\text{“Not injective, because the formula has a square.”}', 415), f: fix(`name two inputs: on $\\mathbb{R}$, $f(-1) = ${sq(-1)} = f(1)$ and $-1 \\ne 1$. On $[0, \\infty)$, $x^2$ is injective.`, 485) },
         ];
         return { rows };
       },
@@ -639,9 +643,9 @@ export default {
       title: 'Recap',
       scene(s) {
         const items = [
-          recapItem(s, '• A function gives each input exactly one output in the codomain; a rule on names must be well-defined.', 120),
-          recapItem(s, '• Injective: $f(a_1) = f(a_2) \\implies a_1 = a_2$. Surjective: fix $b$, find $a \\in A$, verify $f(a) = b$.', 250),
-          recapItem(s, 'Next: composing functions, inverses, images and preimages.', 380, C.blue),
+          recapItem(s, '• A function gives each input exactly one output in the codomain; a rule on names must be well-defined.', 130),
+          recapItem(s, '• Injective: $f(a_1) = f(a_2) \\implies a_1 = a_2$. Surjective: fix $b$, find $a \\in A$, verify $f(a) = b$.', 280),
+          recapItem(s, 'Next: composing functions, inverses, images and preimages.', 400, C.blue),
         ];
         return { items };
       },

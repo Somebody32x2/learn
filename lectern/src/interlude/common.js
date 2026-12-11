@@ -108,6 +108,7 @@ const PATHS = {
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
   dice: 'M5 5h14v14H5zM9 9h.01M15 15h.01M15 9h.01M9 15h.01',
+  pen: 'M4.5 19.5l1-4L16 5l3 3L8.5 18.5l-4 1zM13.5 7.5l3 3',
 };
 
 export function icon(name, cls = 'ix-icon') {
@@ -732,7 +733,7 @@ function lineInput(spec, { value, onChange, onSubmit, label = 'Your answer' }) {
     autocorrect: 'off',
     spellcheck: 'false',
     enterkeyhint: 'done',
-    placeholder: expr ? exprPlaceholder(spec) : numeric ? 'e.g. -3/4' : spec.type === 'set' ? 'e.g. 1, 2, 3' : 'Type your answer',
+    placeholder: spec.placeholder ?? (expr ? exprPlaceholder(spec) : numeric ? 'e.g. -3/4' : spec.type === 'set' ? 'e.g. 1, 2, 3' : 'Type your answer'),
     'aria-label': wantsExact(spec) ? `${label}, exact value` : label,
   });
   input.value = value ?? '';

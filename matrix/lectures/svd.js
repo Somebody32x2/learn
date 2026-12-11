@@ -177,21 +177,26 @@ export default {
       title: 'Every matrix turns a circle into an ellipse',
       scene(s) {
         const { p, circle } = mainPlane(s);
-        const aT = s.tex(`A = ${texMat(A)}`, { x: 170, y: 120, size: 40, visible: false });
-        const es = [[1, 0], [0, 1]].map((e) => p.vector(e, { color: C.muted, width: 4, visible: false }));
+        const aT = s.tex(`A = ${texMat(A)}`, { x: 205, y: 120, size: 40, visible: false });
+        const es = [[1, 0], [0, 1]].map((e) => p.vector(e, { color: C.orange, width: 4, visible: false }));
         const vs = [V1u, V2u].map((v, k) => p.vector(v, { color: C.purple, label: `\\mathbf{v}_${k + 1}`, labelSize: 32, visible: false }));
         const ra = rightAngle(p, P1.u.num, P2.u.num, 0.32, { color: C.green, transform: false, visible: false });
-        const sl = [
-          p.label([AV1[0] / 2, AV1[1] / 2], '\\sigma_1', { color: C.green, size: 32, offset: [16, 22], transform: false, visible: false }),
-          p.label([AV2[0] / 2, AV2[1] / 2], '\\sigma_2', { color: C.green, size: 32, offset: [-26, -10], transform: false, visible: false }),
-        ];
-        const perp = s.tex('A\\mathbf{v}_1 \\perp A\\mathbf{v}_2', { x: 190, y: 250, size: 32, color: C.purple, visible: false });
-        const sig = [P1, P2].map((q, k) => s.tex(`\\sigma_${k + 1} = \\|A\\mathbf{v}_${k + 1}\\| = ${q.sigmaTex}`, { x: 190, y: 370 + 70 * k, size: 34, color: C.green, visible: false }));
+        // σ labels 34/44 px off the middle of each image axis: σ₁ inside the right angle, σ₂ outside it
+        const off = (v, k) => {
+          const n = Math.hypot(v[0], v[1]);
+          const d = k === 1 ? 44 : 34;
+          return [(-d * v[1]) / n, (-d * v[0]) / n];
+        };
+        const sl = [AV1, AV2].map((v, k) =>
+          p.label([v[0] / 2, v[1] / 2], `\\sigma_${k + 1}`, { color: C.green, size: 32, offset: off(v, k), transform: false, visible: false }),
+        );
+        const perp = s.tex('A\\mathbf{v}_1 \\perp A\\mathbf{v}_2', { x: 205, y: 250, size: 32, color: C.purple, visible: false });
+        const sig = [P1, P2].map((q, k) => s.tex(`\\sigma_${k + 1} = \\|A\\mathbf{v}_${k + 1}\\| = ${q.sigmaTex}`, { x: 205, y: 370 + 70 * k, size: 34, color: C.green, visible: false }));
         return { p, circle, aT, es, vs, ra, sl, perp, sig };
       },
       steps: [
         {
-          say: 'Not every matrix has perpendicular eigenvectors, but every matrix does this: it turns the unit circle into an ellipse. Most perpendicular pairs come out crooked.',
+          say: 'Not every matrix has perpendicular eigenvectors, but every matrix does this: it turns the unit circle into an ellipse. Watch the two orange basis vectors: their images come out crooked, no longer perpendicular.',
           do: async (s, o) => {
             await s.all(o.aT.write(), o.p.draw({ duration: 900 }));
             await s.all(o.circle.draw(), o.es.map((e) => e.grow()));
@@ -223,7 +228,7 @@ export default {
       id: 'ata',
       title: 'Finding them: AᵀA',
       scene(s) {
-        const lx = 285;
+        const lx = 300;
         const chain = s.tex('\\|A\\mathbf{x}\\|^2 = \\mathbf{x}^T\\part{ata}{(A^TA)}\\mathbf{x}', { x: lx, y: 80, size: 32, visible: false });
         const ata = s.tex(`A^TA = ${texMat(MAIN.AtA)}`, { x: lx, y: 180, size: 34, visible: false });
         const eig = [P1, P2].map((q, k) => s.tex(`\\lambda_${k + 1} = ${t(q.lambda)},\\ \\mathbf{v}_${k + 1} = ${unitTex(nums(q.v), q.n2)}`, { x: lx, y: 280 + 92 * k, size: 32, color: C.purple, visible: false }));
@@ -293,10 +298,10 @@ export default {
         const avs = [AV1, AV2].map((v, k) => p.vector(v, { color: C.green, label: `A\\mathbf{v}_${k + 1}`, labelSize: 32, visible: false }));
         const ra = rightAngle(p, P1.u.num, P2.u.num, 0.32, { color: C.green, visible: false });
         const lx = 205;
-        const avT = [P1, P2].map((q, k) => s.tex(`A\\mathbf{v}_${k + 1} = ${q.sigmaTex}\\cdot ${unitTex(q.u.w, q.u.N)}`, { x: lx, y: 80 + 92 * k, size: 32, color: C.green, visible: false }));
-        const dotT = s.tex('A\\mathbf{v}_1 \\cdot A\\mathbf{v}_2 = 0', { x: lx, y: 255, size: 32, visible: false });
-        const uF = s.tex('\\mathbf{u}_i = \\frac{1}{\\sigma_i}A\\mathbf{v}_i\\ \\ (\\sigma_i > 0)', { x: lx, y: 345, size: 32, color: C.teal, visible: false });
-        const uT = s.group([P1, P2].map((q, k) => s.tex(`\\mathbf{u}_${k + 1} = ${unitTex(q.u.w, q.u.N)}`, { x: lx, y: 440 + 88 * k, size: 32, color: C.teal, visible: false })));
+        const avT = [P1, P2].map((q, k) => s.tex(`A\\mathbf{v}_${k + 1} = ${q.sigmaTex}\\cdot ${unitTex(q.u.w, q.u.N)}`, { x: lx, y: 85 + 87 * k, size: 30, color: C.green, visible: false }));
+        const dotT = s.tex('A\\mathbf{v}_1 \\cdot A\\mathbf{v}_2 = 0', { x: lx, y: 250, size: 32, visible: false });
+        const uF = s.tex('\\mathbf{u}_i = \\frac{1}{\\sigma_i}A\\mathbf{v}_i\\ (\\sigma_i > 0)', { x: lx, y: 335, size: 30, color: C.teal, visible: false });
+        const uT = s.group([P1, P2].map((q, k) => s.tex(`\\mathbf{u}_${k + 1} = ${unitTex(q.u.w, q.u.N)}`, { x: lx, y: 425 + 85 * k, size: 30, color: C.teal, visible: false })));
         return { p, circle, avs, ra, avT, dotT, uF, uT };
       },
       steps: [
@@ -309,7 +314,7 @@ export default {
           },
         },
         {
-          say: 'Divide each by its length and you get unit vectors, the left singular vectors $\\mathbf{u}_1${u one} and $\\mathbf{u}_2${u two}: a new orthonormal pair, turned away from the $\\mathbf{v}${v}\'s.',
+          say: 'Divide each by its length and you get unit vectors: the left singular vectors $\\mathbf{u}_1${u one} and $\\mathbf{u}_2${u two}. They are orthonormal too, but a different pair from $\\mathbf{v}_1${v one} and $\\mathbf{v}_2${v two}.',
           do: async (s, o) => {
             await o.uF.write();
             o.avs.forEach((v, k) => v.setLabel(`\\mathbf{u}_${k + 1}`));
@@ -325,7 +330,7 @@ export default {
       id: 'assemble',
       title: 'A = UΣVᵀ',
       scene(s) {
-        const p = s.plane({ x: 645, y: 300, width: 440, range: [-3.5, 3.5, -3, 3], names: ['x_1', 'x_2'], visible: false });
+        const p = s.plane({ x: 635, y: 300, width: 440, range: [-3.5, 3.5, -3, 3], names: ['x_1', 'x_2'], visible: false });
         const circle = p.polygon(circlePts(), { color: C.blue, visible: false });
         const vs = [V1u, V2u].map((v, k) => p.vector(v, { color: C.purple, label: `\\mathbf{v}_${k + 1}`, labelSize: 32, visible: false }));
         const lx = 205;
@@ -381,8 +386,8 @@ export default {
       choices: [
         { id: 'a', label: '$1$', why: `Singular values come from $A^TA = ${texMat(SH_AtA)}$, not from $A$.` },
         { id: 'b', label: '$2$', why: '$2$ is the trace of $A$, not a singular value.' },
-        { id: 'c', label: `$\\frac{1 + \\sqrt{5}}{2} \\approx ${PHI.toFixed(3)}$`, why: 'Right: it is the square root of the largest eigenvalue of $A^TA$.' },
-        { id: 'd', label: `$\\frac{3 + \\sqrt{5}}{2}$`, why: 'That is $\\lambda_1(A^TA)$ itself: take the square root.' },
+        { id: 'c', label: `$\\dfrac{1 + \\sqrt{5}}{2} \\approx ${PHI.toFixed(3)}$`, why: 'Right: it is the square root of the largest eigenvalue of $A^TA$.' },
+        { id: 'd', label: `$\\dfrac{3 + \\sqrt{5}}{2}$`, why: 'That is $\\lambda_1(A^TA)$ itself: take the square root.' },
       ],
       hint: 'Find the eigenvalues of $A^TA$, then take square roots.',
       solution: [
@@ -400,23 +405,25 @@ export default {
         const p = s.plane({ x: 650, y: 300, width: 440, range: [-3, 3, -2.5, 2.5], names: ['x_1', 'x_2'], visible: false });
         const circle = p.polygon(circlePts(), { color: C.blue, visible: false });
         const line = p.span([1, 0], { color: C.yellow, width: 3, dash: '8 6', transform: false, visible: false });
-        const e1 = p.vector([1, 0], { color: C.yellow, label: '\\mathbf{e}_1', labelSize: 32, visible: false });
+        const e1 = p.vector([1, 0], { color: C.yellow, visible: false });
+        // below-right of the tip: clear of the axis, the dashed fixed line and the ellipse (which stays left of x₁ = 1 there)
+        const e1L = p.label([1, 0], '\\mathbf{e}_1', { color: C.yellow, size: 32, anchor: [0, 0], offset: [8, 6], visible: false });
         const big = p.vector([SH_AV1[0], SH_AV1[1]], { color: C.green, label: '\\sigma_1\\mathbf{u}_1', labelSize: 32, transform: false, visible: false });
-        const lx = 205;
+        const lx = 215;
         const mT = s.tex(`A = ${texMat(SHEAR)}`, { x: lx, y: 95, size: 38, visible: false });
         const lam = s.tex(`\\lambda = ${t(SH_EIG[0].value)}`, { x: lx, y: 205, size: 38, color: C.yellow, visible: false });
-        const lamT = s.text('stretch of a fixed line', { x: lx, y: 258, size: 30, color: C.yellow, visible: false });
+        const lamT = s.text('stretch along $\\mathbf{e}_1$', { x: lx, y: 258, size: 30, color: C.yellow, visible: false });
         const sig = s.tex(`\\sigma_1 \\approx ${SH_S1.toFixed(3)}`, { x: lx, y: 360, size: 38, color: C.green, visible: false });
         const sigT = s.text('the longest stretch', { x: lx, y: 413, size: 30, color: C.green, visible: false });
         const same = s.text('They agree only for symmetric matrices with $\\lambda_i \\ge 0$.', { x: 480, y: 547, size: 30, visible: false });
-        return { p, circle, line, e1, big, mT, lam, lamT, sig, sigT, same };
+        return { p, circle, line, e1, e1L, big, mT, lam, lamT, sig, sigT, same };
       },
       steps: [
         {
-          say: 'Here\'s the trap: singular values are not eigenvalues. Eigenvalues measure the stretch along lines that stay put, and this shear has only one such line, stretched by $1${one}.',
+          say: 'Here\'s the trap: singular values are not eigenvalues. Eigenvalues measure the stretch along lines that stay put, and this shear has only one such line, the $x_1${x one}-axis, stretched by $1${one}.',
           do: async (s, o) => {
             await s.all(o.mT.write(), o.p.draw({ duration: 800 }));
-            await s.all(o.circle.draw(), o.line.draw(), o.e1.grow());
+            await s.all(o.circle.draw(), o.line.draw(), o.e1.grow(), o.e1L.draw());
             await o.p.applyMatrix(SHEAR.map(nums), { duration: 1800 });
             await s.all(o.lam.write(), o.lamT.fadeIn());
           },
@@ -440,7 +447,7 @@ export default {
       id: 'rectangular',
       title: 'Rectangular matrices',
       scene(s) {
-        const aT = s.tex(`A = ${texMat(R)}`, { x: 190, y: 70, size: 32, visible: false });
+        const aT = s.tex(`A = ${texMat(R)}`, { x: 190, y: 78, size: 30, visible: false });
         const eT = s.tex(`A^TA:\\ \\lambda = ${RECT.pairs.map((q) => t(q.lambda)).join(', ')}`, { x: 700, y: 70, size: 32, color: C.purple, visible: false });
         const sp = s.space({ x: 210, y: 300, size: 250, range: 1.4, visible: false });
         const gc = [
@@ -459,9 +466,9 @@ export default {
         const arrow = s.arrow(395, 300, 560, 300, { color: C.ink, visible: false });
         const aLab = s.tex('A', { x: 478, y: 270, size: 34, visible: false });
         const sig = s.tex(`\\Sigma = \\begin{bmatrix} ${R1.sigmaTex} & 0 & \\part{z1}{0} \\\\ 0 & ${R2.sigmaTex} & \\part{z2}{0} \\end{bmatrix}`, { x: 175, y: 505, size: 30, color: C.green, visible: false });
-        const shapeT = s.tex('A = \\underbrace{U}_{\\textstyle 2\\times 2}\\,\\underbrace{\\Sigma}_{\\textstyle 2\\times 3}\\,\\underbrace{V^T}_{\\textstyle 3\\times 3}', { x: 540, y: 512, size: 30, visible: false });
+        const shapeT = s.tex('A = \\underbrace{U}_{\\textstyle 2\\times 2}\\;\\;\\underbrace{\\Sigma}_{\\textstyle 2\\times 3}\\;\\;\\underbrace{V^T}_{\\textstyle 3\\times 3}', { x: 540, y: 512, size: 30, visible: false });
         const fill = p.polygon(circlePts().map(([c, d]) => [0, 1].map((k) => R1.sigma * c * R1.u.num[k] + R2.sigma * d * R2.u.num[k])), { color: C.green, width: 3.5, visible: false });
-        const thm = s.defCard({ kind: 'theorem', title: 'Theorem 10 (the singular value decomposition)', body: 'Let $A$ be $m \\times n$ with rank $r$. Then $A = U\\Sigma V^T$, where $U$ is an $m \\times m$ orthogonal matrix, $V$ is an $n \\times n$ orthogonal matrix, and the $m \\times n$ matrix $\\Sigma$ has $\\sigma_1 \\ge \\cdots \\ge \\sigma_r > 0$ on its diagonal and zeros everywhere else.', x: 480, y: 290, width: 820, size: 30, visible: false });
+        const thm = s.defCard({ kind: 'theorem', title: 'Theorem 10 (the singular value decomposition)', body: 'Let $A$ be $m \\times n$ with rank $r$. Then $A = U\\Sigma V^T$, where $U$ is an $m \\times m$ orthogonal matrix, $V$ is an $n \\times n$ orthogonal matrix, and the $m \\times n$ matrix $\\Sigma$ has $\\sigma_1 \\ge \\cdots \\ge \\sigma_r > 0$ on its diagonal and zeros everywhere else.', x: 480, y: 265, width: 820, size: 30, visible: false });
         const v3 = sp.vector(nums(R3.v).map((x) => x / Math.sqrt(R3.n2)), { color: C.yellow, label: '\\mathbf{v}_3', labelSize: 30, visible: false });
         const zero = p.point([0, 0], { color: C.yellow, r: 10, visible: false });
         const nul = s.tex('\\lambda_3 = 0:\\ A\\mathbf{v}_3 = \\mathbf{0}', { x: 735, y: 118, size: 30, color: C.yellow, visible: false });
@@ -497,7 +504,7 @@ export default {
         {
           say: 'Theorem 10 says this always works: every $m \\times n${m by n} matrix factors as $U\\Sigma V^T${U sigma V transpose}, with $U${U} and $V${V} orthogonal and the singular values on the diagonal of $\\Sigma${sigma}.',
           do: async (s, o) => {
-            await s.all([o.sp, ...o.sphere, o.p, ...o.flyers.map((f) => f.mob), o.arrow, o.aLab].map((m) => m.fadeOut()));
+            await s.all([o.aT, o.eT, o.nul, o.sp, ...o.sphere, o.p, ...o.flyers.map((f) => f.mob), o.arrow, o.aLab].map((m) => m.fadeOut()));
             await o.thm.reveal();
           },
         },
@@ -507,19 +514,20 @@ export default {
     // 9
     {
       id: 'rank-bases',
-      title: 'What the SVD tells you (Theorem 9)',
+      title: 'What the SVD tells you',
       scene(s) {
-        const sig = s.tex(`\\part{s1}{\\sigma_1 = ${R1.sigmaTex}},\\quad \\part{s2}{\\sigma_2 = ${R2.sigmaTex}},\\quad \\part{s3}{\\sigma_3 = 0}`, { x: 480, y: 65, size: 38, visible: false });
-        const L = 215, Rx = 670;
+        const sig = s.tex(`\\part{s1}{\\sigma_1 = ${R1.sigmaTex}},\\qquad \\part{s2}{\\sigma_2 = ${R2.sigmaTex}},\\qquad \\part{s3}{\\sigma_3 = 0}`, { x: 480, y: 72, size: 38, visible: false });
+        // left column ≈ 80–350, divider at 380, right column centred in 380–920 (the u-row is ≈ 465 px wide)
+        const L = 215, Rx = 650;
         const rows = [
-          ['\\begin{gathered} r = \\operatorname{rank} A \\\\ = \\#\\{\\sigma_i > 0\\} \\end{gathered}', '\\operatorname{rank} A = 2'],
+          ['\\begin{gathered} r = \\operatorname{rank} A \\\\ = \\#\\{\\sigma_i > 0\\} \\end{gathered}', `\\operatorname{rank} A = ${RECT.pairs.filter((q) => !q.lambda.zero).length}`],
           ['\\begin{gathered} \\text{basis of } \\operatorname{Col} A: \\\\ \\mathbf{u}_1, \\dots, \\mathbf{u}_r \\end{gathered}', `\\begin{gathered} \\mathbf{u}_1 = ${unitTex(R1.u.w, R1.u.N)},\\ \\mathbf{u}_2 = ${unitTex(R2.u.w, R2.u.N)} \\\\ \\operatorname{Col} A = \\mathbb{R}^2 \\end{gathered}`],
           ['\\begin{gathered} \\text{basis of } \\operatorname{Nul} A: \\\\ \\mathbf{v}_{r+1}, \\dots, \\mathbf{v}_n \\end{gathered}', `\\mathbf{v}_3 = ${unitTex(nums(R3.v), R3.n2)}`],
         ].map(([a, b], i) => [
           s.tex(a, { x: L, y: [165, 290, 425][i], size: 30, visible: false }),
           s.tex(b, { x: Rx, y: [165, 290, 425][i], size: i === 1 ? 30 : 32, color: [C.green, C.teal, C.yellow][i], visible: false }),
         ]);
-        const divider = s.line(430, 120, 430, 470, { color: C.line, width: 2, visible: false });
+        const divider = s.line(380, 120, 380, 470, { color: C.line, width: 2, visible: false });
         const chk = s.tex(`A\\begin{bmatrix} ${R3.v.map(t).join(' & ')} \\end{bmatrix}^T = \\begin{bmatrix} ${RV3_CHECK.map(t).join(' & ')} \\end{bmatrix}^T`, { x: 480, y: 530, size: 30, color: C.green, visible: false });
         return { sig, rows, divider, chk };
       },
@@ -610,7 +618,7 @@ export default {
         const circle = p.polygon(circlePts(), { color: C.blue });
         const vs = [V1u, V2u].map((v) => p.vector(v, { color: C.purple, width: 4 }));
         const left = s.tex('A = U\\Sigma V^T', { x: 175, y: 195, size: 42, visible: false });
-        const right = s.tex('\\sigma_1 \\ge \\sigma_2 \\ge \\cdots \\ge 0', { x: 772, y: 195, size: 30, color: C.green, visible: false });
+        const right = s.tex('\\sigma_1 \\ge \\cdots \\ge 0', { x: 780, y: 195, size: 30, color: C.green, visible: false });
         const xs = [130, 315, 490, 660, 830];
         const W = 140;
         const thumbs = [];

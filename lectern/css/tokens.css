@@ -213,6 +213,6 @@
   font-feature-settings: "calt" 0, "liga" 0;
 }
 
-/* Override KaTeX \texttt / \mathtt to use the code font too */
+/* Override KaTeX \texttt / \mathtt to use the code font too (not .mathrm: that is \mathrm and \operatorname) */
 .lx-stage .katex .mathtt,
 .lx-stage .katex .texttt { font-family: var(--code) !important; }

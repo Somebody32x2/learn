@@ -135,8 +135,8 @@ const NS_R = rref(NS_A).R;
 /** Beat 4: the three maps. */
 const MAPS = [
   { name: 'shear', M: [[1, 1], [0, 1]] },
-  { name: 'rotation by $90^\\circ$', M: [[0, -1], [1, 0]] },
-  { name: 'projection onto $x_1$', M: [[1, 0], [0, 0]] },
+  { name: 'rotation $90^\\circ$', M: [[0, -1], [1, 0]] },
+  { name: 'projection', M: [[1, 0], [0, 0]] },
 ];
 
 /** Beat 13: the inverse check A A^{-1} = I. */
@@ -144,13 +144,13 @@ const CHECK_TEX = `${texMat(INV_A)}${texMat(INV)} = ${texMat(identity(3))}`;
 
 // ---------------------------------------------------------------- scene helpers
 
-/** A concept-map node: text in a rounded box (row-reduction's `node`), plus an optional muted subtitle. */
-function node(s, str, x, y, { color = C.ink, sub, subWidth = 300 } = {}) {
+/** A concept-map node: text in a rounded box (row-reduction's `node`), plus an optional muted subtitle (top at `subY` if given, so a row of nodes shares one subtitle line). */
+function node(s, str, x, y, { color = C.ink, sub, subWidth = 300, subY } = {}) {
   const txt = s.text(str, { x, y, size: 30, weight: 600, visible: false });
   const t0 = txt.box();
   const b = { x: t0.x - 16, y: t0.y - 10, w: t0.w + 32, h: t0.h + 20 };
   const box = s.rect(b.x, b.y, b.w, b.h, { color, radius: 14, visible: false });
-  const subT = sub ? s.text(sub, { x, y: b.y + b.h + 12, size: 30, width: subWidth, color: C.muted, anchor: [0.5, 0], visible: false }) : null;
+  const subT = sub ? s.text(sub, { x, y: subY ?? b.y + b.h + 12, size: 30, width: subWidth, color: C.muted, anchor: [0.5, 0], visible: false }) : null;
   return {
     txt, box, b, subT,
     show: (o) => Promise.all([box.draw(o), txt.fadeIn({ shift: [0, 0], ...o }), subT?.fadeIn({ delay: 300, ...o })]),
@@ -175,9 +175,9 @@ export default {
       scene(s) {
         const rr = node(s, 'Row reduction', 480, 60);
         const pv = node(s, 'Pivot positions', 480, 165, { color: C.blue });
-        const cons = node(s, 'Consistent?', 180, 275, { sub: 'no pivot in the last column', subWidth: 240 });
-        const span = node(s, 'Spans $\\mathbb{R}^m$', 480, 275, { color: C.blue, sub: 'pivot in every row: onto' });
-        const ind = node(s, 'Independent', 775, 275, { color: C.red, sub: 'pivot in every column: one-to-one' });
+        const cons = node(s, 'Consistent?', 180, 275, { sub: 'no pivot in the\nlast column', subWidth: 280, subY: 320 });
+        const span = node(s, 'Spans $\\mathbb{R}^m$', 480, 275, { color: C.blue, sub: 'pivot in every\nrow: onto', subWidth: 260, subY: 320 });
+        const ind = node(s, 'Independent', 765, 275, { color: C.red, sub: 'pivot in every\ncolumn: one-to-one', subWidth: 300, subY: 320 });
         const sq = node(s, 'Square: invertible $\\iff \\det A \\neq 0$', 480, 490, { color: C.green });
         const down = (a, b, x1 = 480, x2 = x1) => s.arrow(x1, a.b.y + a.b.h + 4, x2, b.b.y - 6, { color: C.muted, visible: false });
         const a1 = down(rr, pv);
@@ -308,6 +308,7 @@ export default {
           const sq = p.polygon([[0, 0], [1, 0], [1, 1], [0, 1]], { color: C.yellow, visible: false });
           const { i, j } = p.basis({ visible: false });
           i.label?.hide();
+          j.label?.hide();
           const m = s.matrix(M, { x, y: 420, size: 32, visible: false });
           for (const r of [0, 1]) {
             m.cell(r, 0).style.color = C.green;
@@ -316,8 +317,8 @@ export default {
           const lab = s.text(name, { x, y: 70, size: 30, visible: false });
           return { p, sq, i, j, m, M, lab };
         });
-        const comp = s.tex('(AB)\\mathbf{x} = A(\\part{bx}{B\\mathbf{x}})', { x: 300, y: 540, size: 36, visible: false });
-        const order = s.text('right to left: $B$ first, then $A$', { x: 700, y: 540, size: 30, color: C.muted, visible: false });
+        const comp = s.tex('(AB)\\mathbf{x} = A(\\part{bx}{B\\mathbf{x}})', { x: 250, y: 540, size: 36, visible: false });
+        const order = s.text('right to left: $B$ first, then $A$', { x: 655, y: 540, size: 30, color: C.muted, visible: false });
         return { panels, comp, order };
       },
       steps: [
@@ -394,7 +395,7 @@ export default {
       solution: [
         `Row reduce $[A \\mid I] = ${texMat(INV_AUG, { augment: 3 })}$, one operation at a time:`,
         ...opLines(INV_RED.steps, 3),
-        `The left block is now $I$, so the right block is $A^{-1} = ${texMat(INV)}$. (After the forward phase, row 3 already read $[${INV_FWD.at(-1).after[2].map(t).join(',\\ ')}]$: integers, as $\\det A = ${t(INV_D)}$ promised.)`,
+        `The left block is now $I$, so the right block is $A^{-1} = ${texMat(INV)}$. (After the forward phase, row 3 already read $[${INV_FWD.at(-1).after[2].slice(0, 3).map(t).join(',\\ ')} \\mid ${INV_FWD.at(-1).after[2].slice(3).map(t).join(',\\ ')}]$: integers, as $\\det A = ${t(INV_D)}$ promised.)`,
         `Check: $${CHECK_TEX}$.`,
       ],
     },
@@ -454,14 +455,14 @@ export default {
         {
           say: 'Second, row reduce to a triangular matrix $U${U}, keeping track of swaps and scalings. Here two replacements and one swap, and the swap flips the sign.',
           do: async (s, o) => {
-            await s.all(o.m.clearHighlights(), o.m.clearPivots(), o.thumb.fadeIn(), o.thumbL.fadeIn());
+            await s.all(o.m.clearHighlights(), o.m.clearPivots(), o.thumb.fadeIn(), o.thumbL.fadeIn(), o.lab.fadeOut());
             for (const st of DM_FWD) await o.m.rowOp(st);
             await s.all(o.m.note(), o.lab.swap('U ='));
             await s.all([0, 1, 2].map((i) => o.m.pivot(i, i, { delay: i * 150 })));
           },
         },
         {
-          say: 'Third, the determinant of the triangular $U${U} is the product of its diagonal, and the one swap flips the sign: $\\det A = -(1)(4)(-5) = 20${det A equals minus one times four times minus five, which is twenty}. All three agree.',
+          say: 'Third, the determinant of the triangular $U${U} is the product of its diagonal, and the one swap flips the sign: $\\det A = -(1)(4)(-5) = 20${det A equals minus one times four times minus five, which is twenty}. Both routes give 20.',
           do: async (s, o) => {
             await o.tri.write();
             await o.ck.fadeIn({ shift: [0, 0] });
@@ -538,7 +539,7 @@ export default {
       answer: { type: 'choice', value: 'b' },
       choices: [
         { id: 'a', label: 'Only $\\mathbf{0}$', why: '3 unknowns and only 2 pivots leave a free variable.' },
-        { id: 'b', label: `A line through $\\mathbf{0}$, spanned by $(${NS_V.map(t).join(', ')})$`, why: 'Right: one free variable gives a line through the origin.' },
+        { id: 'b', label: 'A line through $\\mathbf{0}$', why: `Right: one free variable gives a line through the origin, spanned by $(${NS_V.map(t).join(', ')})$.` },
         { id: 'c', label: 'A plane through $\\mathbf{0}$', why: 'Only one free variable, so a line, not a plane.' },
         { id: 'd', label: 'A line not through $\\mathbf{0}$', why: 'Homogeneous solution sets always contain $\\mathbf{0}$.' },
       ],
@@ -583,7 +584,7 @@ export default {
       id: 'wo-col-nul',
       kind: 'workout',
       title: 'Work it out',
-      say: 'Grab paper. Find a basis for the null space, and while you\'re there, a basis for the column space and the rank. Like Lay\'s Example 3, there are two free variables, so you get one basis vector for each.',
+      say: 'Grab paper. Find a basis for the null space, and while you\'re there, a basis for the column space and the rank. Count the free variables: the null space gets one basis vector for each.',
       prompt: `Let $A = ${texMat(CN_A)}$. Find a basis for $\\operatorname{Nul} A$. (Then also give a basis for $\\operatorname{Col} A$ and $\\operatorname{rank} A$.)`,
       answer: { type: 'basis', value: CN_NUL.map((v) => v.map(String)) },
       hints: [
@@ -626,8 +627,8 @@ export default {
           'Read pivot positions from an echelon form',
           'Say which theorem you are using',
         ].map((str, k) => {
-          const txt = s.text(str, { x: 120, y: 95 + 68 * k, size: 32, anchor: [0, 0.5], visible: false });
-          const ck = s.tex('\\checkmark', { x: 80, y: 95 + 68 * k, size: 36, color: C.green, visible: false });
+          const txt = s.text(str, { x: 120, y: 150 + 72 * k, size: 32, anchor: [0, 0.5], visible: false });
+          const ck = s.tex('\\checkmark', { x: 80, y: 150 + 72 * k, size: 36, color: C.green, visible: false });
           return { txt, ck };
         });
         const check = s.tex(CHECK_TEX, { x: 480, y: 470, size: 30, visible: false });

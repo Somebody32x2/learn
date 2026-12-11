@@ -68,15 +68,24 @@ for (const { r } of ROUTES) assert(close(lineIntegral(F1, r, 0, 1), FTC1, 1e-7),
 assert(close(LOOP(0)[0], 0, 1e-12) && close(LOOP(Math.PI)[0], 1, 1e-12), 'the loop passes through A and B');
 const LOOP_W = lineIntegral(F1, LOOP, 0, TAU);
 assert(Math.abs(LOOP_W) < 1e-7, 'the loop gives 0');
-const LEVELS1 = [-1, 0, 1, 2, 3, 4];
+const LEVELS1 = [-1, 0, 1, 2, 3];
+/** x on the level curve f = c at height y (f is quadratic in x): the B label sits midway between levels 2 and 3. */
+const xOn = (c, y) => (-3 + Math.sqrt(9 + 4 * y * (y ** 3 + c))) / (2 * y);
+const B_LABEL = [xOn(2.5, 1.18), 1.18];
+assert(close(POT1(...B_LABEL), 2.5, 1e-9), 'B label midway between the contours 2 and 3');
+assert(Math.hypot(B_LABEL[0] - 0.5, B_LABEL[1] - 0.5) - LOOP_R > 0.1, 'B label clear of the loop');
 
 /** Beat 2: the cross-partial test on a gradient and on a field that isn't one. */
 const F2 = field(['x^2y', 'xy']);
 const NOT_TEST = GRID2.some(([x, y]) => !close(partial((...p) => F2(...p)[0], [x, y], 1), partial((...p) => F2(...p)[1], [x, y], 0), 1e-6));
 assert(NOT_TEST, 'x²y, xy fails the test');
+/** The cross partials written on stage in beat 2: F1 gives 2x and 2x, F2 gives x² and y. */
+const crossOk = (F, py, qx) => GRID2.every(([x, y]) => close(partial(F.cs[0], [x, y], 1), py(x, y), 1e-6) && close(partial(F.cs[1], [x, y], 0), qx(x, y), 1e-6));
+assert(crossOk(F1, (x) => 2 * x, (x) => 2 * x), 'F1 cross partials 2x, 2x');
+assert(crossOk(F2, (x) => x * x, (x, y) => y), 'F2 cross partials x², y');
 assert(GRID2.every((p) => Math.abs(curl2(F1, p)) < 1e-6), 'F1 passes the test');
 /** Paddle spots where F2's curl y − x² is clearly positive and negative. */
-const SPOTS2 = [[0, 1.1], [1.1, -0.6]];
+const SPOTS2 = [[0.7, 1.1], [1.1, -0.6]];
 assert(curl2(F2, SPOTS2[0]) > 0.5 && curl2(F2, SPOTS2[1]) < -0.5, 'paddles spin both ways');
 
 /** Beat 3: which field is conservative. */
@@ -84,7 +93,7 @@ const TRY_FIELDS = {
   a: field(['x^2y', 'xy']),
   b: field(['2xy + 3', 'x^2 + 4y']),
   c: field(['y', '-x']),
-  d: field(['x', 'xy']),
+  d: field(['x', 'x + y']),
 };
 const TRY_ANSWER = Object.keys(TRY_FIELDS).filter((k) => GRID2.every((p) => Math.abs(curl2(TRY_FIELDS[k], p)) < 1e-6));
 assert(TRY_ANSWER.length === 1 && TRY_ANSWER[0] === 'b', 'exactly choice b is conservative');
@@ -121,6 +130,12 @@ assert(GRID2.filter(([x, y]) => Math.hypot(x, y) > 0.3).every((p) => Math.abs(cu
 const UNIT = (t) => [Math.cos(t), Math.sin(t)];
 const VORTEX_W = lineIntegral(VORTEX, UNIT, 0, TAU);
 assert(close(VORTEX_W, TAU, 1e-9), 'vortex circulation 2π');
+/** Both cross partials of the vortex field are (y² − x²)/(x² + y²)², as beat 7 writes them out. */
+const VPART = (x, y) => (y * y - x * x) / (x * x + y * y) ** 2;
+assert(
+  GRID2.filter(([x, y]) => Math.hypot(x, y) > 0.3).every(([x, y]) => close(partial((...q) => VORTEX(...q)[1], [x, y], 0), VPART(x, y), 1e-5) && close(partial((...q) => VORTEX(...q)[0], [x, y], 1), VPART(x, y), 1e-5)),
+  'vortex Q_x = P_y = (y² − x²)/(x² + y²)²',
+);
 /** A circle that misses the hole (try-vortex) and the spots where the paddles sit. */
 const AWAY_C = [1.3, 0.8];
 const AWAY_R = 0.55;
@@ -163,6 +178,18 @@ function polyStr(terms, tex) {
 }
 const polyTex = (terms) => polyStr(terms, true);
 const polyText = (terms) => polyStr(terms, false);
+/** The polynomial with the point's coordinates substituted, term by term: 1^{2}\cdot 2 + 3\cdot 1 + 2\cdot 2^{2}. */
+function substTex(terms, p) {
+  return terms
+    .map((t, i) => {
+      const fs = t.e.map((a, j) => (a === 0 ? '' : `${p[j] < 0 ? `(${p[j]})` : p[j]}${a === 1 ? '' : `^{${a}}`}`)).filter(Boolean);
+      const abs = Math.abs(t.c);
+      const body = [...(abs === 1 && fs.length ? [] : [String(abs)]), ...fs].join('\\cdot ');
+      const sign = i === 0 ? (t.c < 0 ? '-' : '') : t.c < 0 ? ' - ' : ' + ';
+      return `${sign}${body}`;
+    })
+    .join('');
+}
 /** "a + g'(y)" without a leading "0 +". */
 const plusG = (terms, g) => (terms.length ? `${polyTex(terms)} + ${g}` : g);
 const paren = (n) => (n < 0 ? `(${n})` : String(n));
@@ -208,6 +235,7 @@ function potItem({ terms, A, B }) {
       `Integrate $P$ in $x$, holding the other variables fixed: $$f = \\int (${pTex})\\,dx = ${polyTex(X)} + g(${gArgs}).$$`,
       ...match,
       `So $f = ${polyTex(terms)}$. Check: $\\nabla f = ${Ftex} = \\vec F$.`,
+      `Evaluate $f$ at the endpoints: $f${pt(B)} = ${substTex(terms, B)} = ${fB}$ and $f${pt(A)} = ${A.every((a) => a === 0) ? '' : `${substTex(terms, A)} = `}${fA}$.`,
       `By the fundamental theorem, for every path from $${pt(A)}$ to $${pt(B)}$: $$\\int_C \\vec F\\cdot d\\vec r = f${pt(B)} - f${pt(A)} = ${fB} - ${paren(fA)} = ${val}.$$`,
     ],
   };
@@ -215,6 +243,9 @@ function potItem({ terms, A, B }) {
 
 const WO_TERMS = [{ c: 1, e: [2, 1, 0] }, { c: 3, e: [1, 0, 0] }, { c: 2, e: [0, 2, 0] }];
 const WO_POT = potItem({ terms: WO_TERMS, A: [0, 0], B: [1, 2] });
+/** Beat 6's potential xyz + y² as monomials, for the substitution line on stage. */
+const POT6_TERMS = [{ c: 1, e: [1, 1, 1] }, { c: 1, e: [0, 2, 0] }];
+assert(GRID3.every((p) => close(evalPoly(POT6_TERMS, p), POT6(...p))), 'POT6_TERMS is xyz + y²');
 assert(WO_POT.answer.value === String(W4) && W4 === 13, "wo-potential is PLAN's 13");
 assert(GRID2.every(([x, y]) => close(evalPoly(WO_TERMS, [x, y]), POT4(x, y))), 'workout f is beat 4\'s f');
 
@@ -250,7 +281,7 @@ const ftcPlane = (s, o) => s.plane({ range: [-0.35, 1.45, -0.35, 1.45], step: 0.
 /** The vortex plane: unit arrows (the field blows up at the hole) and the hole itself. */
 function vortexPlane(s, { x, y, width, names = ['x', 'y'], visible = false }) {
   const p = s.plane({ x, y, width, range: [-2.2, 2.2, -2.2, 2.2], labels: false, names, visible });
-  const arrows = p.vectorField(VORTEX, { step: 0.55, normalize: true, maxLen: 0.4, colorBy: null, color: C.blue, width: 2.5, visible });
+  const arrows = p.vectorField(VORTEX, { step: 0.55, normalize: true, maxLen: 0.4, center: true, colorBy: null, color: C.blue, width: 2.5, visible });
   const hole = p.disk([0, 0], 0.14, { open: true, color: C.red, visible });
   return { p, arrows, hole };
 }
@@ -274,8 +305,11 @@ export default {
       scene(s) {
         const p = ftcPlane(s, { x: 240, y: 315, width: 380, visible: false });
         const map = p.contours(POT1, LEVELS1, { labels: true, visible: false });
-        const pA = p.point(A1, { color: C.ink, label: 'A', visible: false });
-        const pB = p.point(B1, { color: C.ink, label: 'B', visible: false });
+        const pA = p.point(A1, { color: C.ink, visible: false });
+        const pB = p.point(B1, { color: C.ink, visible: false });
+        // A below-left, clear of the routes and the loop; B in the gap between the contours 2 and 3 above it
+        const lA = p.label(A1, 'A', { size: 34, anchor: 'below left', visible: false });
+        const lB = p.label(B_LABEL, 'B', { size: 34, visible: false });
         const card = s.defCard({ kind: 'theorem', title: 'Fundamental theorem', x: 692, y: 100, tex: '\\int_C \\nabla f\\cdot d\\vec r = f(B) - f(A)', visible: false });
         const hyp = s.text('C piecewise smooth, ∇f continuous near C', { x: 700, y: 212, size: 30, width: 420, color: C.muted, visible: false });
         // only the first walker names its arrows: the others end on top of it at B
@@ -285,27 +319,48 @@ export default {
         const walkers = ROUTES.map(({ r, color }, i) => walk(r, color, spots[i], [0, 1], i === 0));
         const loop = walk(LOOP, C.yellow, [815, 465], [0, TAU]);
         const fx = s.tex(`f = ${POT1.tex}`, { x: 700, y: 282, size: 30, color: C.muted, visible: false });
-        return { p, map, pA, pB, card, hyp, walkers, loop, fx };
+        // why the theorem holds: the chain rule along r(t), then the one-variable fundamental theorem
+        const drow = (t, y) => s.tex(t, { x: 470, y, size: 30, anchor: [0, 0.5], visible: false });
+        const deriv = [
+          drow('\\textstyle\\int_C \\nabla f\\cdot d\\vec r', 338),
+          drow("\\textstyle = \\int_a^b \\nabla f(\\vec r(t))\\cdot\\vec r\\,'(t)\\,dt", 392),
+          drow('\\textstyle = \\int_a^b \\dfrac{d}{dt}\\, f(\\vec r(t))\\,dt\\quad\\col{muted}{\\text{chain rule}}', 458),
+          drow('= f(\\vec r(b)) - f(\\vec r(a))', 526),
+        ];
+        const fab = s.tex(`f${pt(B1)} - f${pt(A1)} = ${texNum(POT1(...B1))} - ${texNum(POT1(...A1))} = \\col{green}{${texNum(FTC1)}}`, { x: 700, y: 282, size: 30, visible: false });
+        return { p, map, pA, pB, lA, lB, card, hyp, walkers, loop, fx, deriv, fab };
       },
       steps: [
         {
-          say: 'Here is the contour map of $f = 3x + x^2y - y^3${f equals three x plus x squared y minus y cubed}, and its gradient field. If $\\vec F${F} is a gradient, the work along a path is just how much $f${f} changes. It\'s the fundamental theorem of calculus, along a path.',
+          say: 'Here is the contour map of $f = 3x + x^2y - y^3${f equals three x plus x squared y minus y cubed}, with two points $A${A} and $B${B}. If $\\vec F${F} is the gradient of $f${f}, the work along a path is just how much $f${f} changes. It\'s the fundamental theorem of calculus, along a path.',
           do: async (s, o) => {
             await s.all(o.p.draw({ duration: 700 }), o.fx.fadeIn());
             await o.map.draw();
-            await s.all(o.pA.draw(), o.pB.draw());
+            await s.all(o.pA.draw(), o.pB.draw(), o.lA.draw(), o.lB.draw());
             await o.card.reveal();
             await o.hyp.fadeIn();
           },
+          hold: 2500,
+        },
+        {
+          say: 'Why is it true? Parametrize $C${C} by $\\vec r(t)${r of t}, from $t = a${t equals a} to $t = b${t equals b}. By the chain rule, $\\nabla f(\\vec r(t))\\cdot\\vec r\\,\'(t)${grad f at r of t, dot r prime of t} is the derivative of $f(\\vec r(t))${f of r of t}, so the ordinary fundamental theorem of calculus gives $f${f} at the end minus $f${f} at the start.',
+          do: async (s, o) => {
+            for (const d of o.deriv) await d.write({ duration: 900 });
+          },
+          hold: 3000,
         },
         {
           say: 'Walk from $A${A} to $B${B} along three different routes. The running totals wander differently, but every one of them ends at the same number: three, which is $f(B) - f(A)${f of B minus f of A}.',
           do: async (s, o) => {
+            await s.all(...o.deriv.map((d) => d.fadeOut()), o.hyp.fadeOut());
+            await o.fx.moveTo(700, 225);
             for (const w of o.walkers) {
               await w.draw({ duration: 900 });
               await w.go(1, { duration: 2200 });
             }
+            await o.fab.write();
           },
+          hold: 2500,
         },
         {
           say: 'And a closed loop starts and ends at the same point, so its total is $f(A) - f(A)${f of A minus f of A}: zero.',
@@ -323,17 +378,19 @@ export default {
       title: 'Is it a gradient?',
       scene(s) {
         const card = s.defCard({ kind: 'theorem', title: 'The test ($f$ with continuous second partials)', x: 480, y: 100, width: 880, tex: '\\vec F = \\langle P, Q\\rangle = \\nabla f \\;\\Rightarrow\\; P_y = f_{xy} = f_{yx} = Q_x', visible: false });
-        const row = (t, y) => s.tex(t, { x: 50, y, size: 34, anchor: [0, 0.5], visible: false });
-        const r1 = row(`\\vec F = ${F1.tex}`, 232);
-        const r1b = row('P_y = 2x = Q_x\\ \\ \\col{green}{\\checkmark}', 292);
-        const r2 = row(`\\vec F = ${F2.tex}`, 375);
-        const r2b = row('P_y = x^2 \\ne y = Q_x\\ \\ \\col{red}{\\times}', 435);
-        const r3 = s.tex('\\text{match, open, no holes} \\;\\Rightarrow\\; \\text{conservative}', { x: 50, y: 525, size: 30, anchor: [0, 0.5], color: C.green, visible: false });
-        const p = s.plane({ x: 745, y: 375, width: 310, range: [-1.6, 1.6, -1.6, 1.6], labels: false, names: ['x', 'y'], visible: false });
+        const row = (t, y) => s.tex(t, { x: 50, y, size: 32, anchor: [0, 0.5], visible: false });
+        const r1 = row(`\\vec F = ${F1.tex}`, 222);
+        const r1b = row(`P_y = (${F1.cs[0].tex})_y = 2x`, 274);
+        const r1c = row(`Q_x = (${F1.cs[1].tex})_x = 2x\\ \\ \\col{green}{\\checkmark}`, 326);
+        const r2 = row(`\\vec F = ${F2.tex}`, 392);
+        const r2b = row(`P_y = (${F2.cs[0].tex})_y = x^2`, 444);
+        const r2c = row(`Q_x = (${F2.cs[1].tex})_x = y \\ne x^2\\ \\ \\col{red}{\\times}`, 496);
+        const r3 = s.tex('\\text{match, open, no holes} \\;\\Rightarrow\\; \\text{conservative}', { x: 50, y: 550, size: 30, anchor: [0, 0.5], color: C.green, visible: false });
+        const p = s.plane({ x: 745, y: 360, width: 310, range: [-1.6, 1.6, -1.6, 1.6], labels: false, names: ['x', 'y'], visible: false });
         const arrows = p.vectorField(F1, { step: 0.4, maxLen: 0.34, visible: false });
         const wheels1 = SPOTS2.map((q) => p.paddle(q, F1, { size: 0.3, visible: false }));
         const wheels2 = SPOTS2.map((q) => p.paddle(q, F2, { size: 0.3, visible: false }));
-        return { card, r1, r1b, r2, r2b, r3, p, arrows, wheels1, wheels2 };
+        return { card, r1, r1b, r1c, r2, r2b, r2c, r3, p, arrows, wheels1, wheels2 };
       },
       steps: [
         {
@@ -343,9 +400,11 @@ export default {
             await s.all(o.p.draw({ duration: 700 }), o.r1.write());
             await o.arrows.draw();
             await o.r1b.write();
+            await o.r1c.write();
             await s.all(...o.wheels1.map((w) => w.fadeIn()));
             await s.all(...o.wheels1.map((w) => w.spin(1800)));
           },
+          hold: 2500,
         },
         {
           say: 'Now $\\langle x^2y, xy\\rangle${the field x squared y, x y}: $P_y${P sub y} is $x^2${x squared}, but $Q_x${Q sub x} is $y${y}. They don\'t match, so it\'s not a gradient. Stop there. Paddle wheels in this field turn: it circulates.',
@@ -353,15 +412,20 @@ export default {
             await s.all(...o.wheels1.map((w) => w.fadeOut()));
             await s.all(o.r2.write(), o.arrows.setField(F2, { duration: 1400 }));
             await o.r2b.write();
+            await o.r2c.write();
             await s.all(...o.wheels2.map((w) => w.fadeIn()));
             await s.all(...o.wheels2.map((w) => w.spin(3600)));
           },
+          hold: 2500,
         },
         {
           say: 'If $P${P} and $Q${Q} have continuous partials and they match on an open domain without holes, like the whole plane, the field is conservative. We\'ll see in a moment why the holes matter.',
           do: async (s, o) => {
             await o.r3.write();
-            await s.ring(o.r1b, { color: 'green' });
+            const b1 = o.r1b.box();
+            const b2 = o.r1c.box();
+            const x0 = Math.min(b1.x, b2.x);
+            await s.ring({ x: x0, y: b1.y, w: Math.max(b1.x + b1.w, b2.x + b2.w) - x0, h: b2.y + b2.h - b1.y }, { color: 'green', shape: 'box' });
           },
         },
       ],
@@ -379,7 +443,7 @@ export default {
       example: {
         values: { dim: '2', Fmode: 'field', F2: ['3 + 2x y', 'x^2 - 3y^2'], r2: ['t', 't^2'], T: ['0', '1'], segment: true, levels: true },
         steps: [
-          { note: '$\\vec F = \\langle 3 + 2xy, x^2 - 3y^2\\rangle$: $P_y = 2x = Q_x$, and the calculator finds $\\varphi = 3x + x^2y - y^3$. Along the parabola the work is $\\varphi(1, 1) - \\varphi(0, 0) = 3$, the same as along the straight segment.' },
+          { note: '$\\vec F = \\langle 3 + 2xy, x^2 - 3y^2\\rangle$: $P_y = 2x = Q_x$, and the calculator finds $\\varphi = 3x + x^2y - y^3$. Along the parabola the work is $\\varphi(1, 1) - \\varphi(0, 0) = 3 - 0 = 3$, the same as along the straight segment.' },
           { note: 'A wilder path between the same points: still $3$.', values: { r2: ['sin(pi t/2)', 't^3'] } },
         ],
       },
@@ -414,12 +478,12 @@ export default {
         { id: 'a', label: `$${TRY_FIELDS.a.tex}$`, why: '$P_y = x^2$ but $Q_x = y$: they differ, so it is not a gradient.' },
         { id: 'b', label: `$${TRY_FIELDS.b.tex}$`, why: 'Right: $P_y = 2x = Q_x$ on the whole plane, which has no holes. A potential is $x^2y + 3x + 2y^2$.' },
         { id: 'c', label: `$${TRY_FIELDS.c.tex}$`, why: '$P_y = 1$ but $Q_x = -1$: it rotates, and its circulation around a circle is not zero.' },
-        { id: 'd', label: `$${TRY_FIELDS.d.tex}$`, why: '$P_y = 0$ but $Q_x = y$. Comparing $P_x$ with $Q_y$ is the wrong test.' },
+        { id: 'd', label: `$${TRY_FIELDS.d.tex}$`, why: '$P_x = 1 = Q_y$, but that is the wrong pair. The test compares $P_y = 0$ with $Q_x = 1$, and they differ.' },
       ],
       hint: 'Compute $P_y$ (differentiate the first component in $y$) and $Q_x$ (the second in $x$) for each.',
       solution: [
         'Conservative on the whole plane means $P_y = Q_x$ everywhere (the plane has no holes, so the test is enough).',
-        '(a) $P_y = x^2$, $Q_x = y$. (b) $P_y = 2x$, $Q_x = 2x$. (c) $P_y = 1$, $Q_x = -1$. (d) $P_y = 0$, $Q_x = y$.',
+        '(a) $P_y = x^2$, $Q_x = y$. (b) $P_y = 2x$, $Q_x = 2x$. (c) $P_y = 1$, $Q_x = -1$. (d) $P_y = 0$, $Q_x = 1$ (the matching $P_x = Q_y$ is not the test).',
         'Only **(b)** passes. Indeed $\\nabla(x^2y + 3x + 2y^2) = \\langle 2xy + 3, x^2 + 4y\\rangle$.',
       ],
     },
@@ -429,10 +493,12 @@ export default {
       id: 'find-potential',
       title: 'Finding f',
       scene(s) {
-        const pad = s.scratch({ x: 40, y: 40, w: 520, h: 525, title: `$\\vec F = ${F4.tex}$`, visible: false });
-        const p = s.plane({ x: 755, y: 285, width: 290, range: [-0.5, 2.2, -0.5, 2.7], labels: false, names: ['x', 'y'], visible: false });
-        const arrows = p.vectorField(F4, { step: 0.45, maxLen: 0.36, visible: false });
-        const map = p.contours(POT4, [2, 5, 9, 13, 18], { labels: true, visible: false });
+        const pad = s.scratch({ x: 40, y: 40, w: 520, h: 525, title: `$P = ${F4.cs[0].tex},\\ \\ Q = ${F4.cs[1].tex}$`, visible: false });
+        const p = s.plane({ x: 755, y: 285, width: 290, range: [-0.5, 2.2, -0.5, 3.0], labels: false, names: ['x', 'y'], visible: false });
+        // no arrows on the y-axis column: they would sit on the axis and run into its name
+        const arrows = p.vectorField(F4, { step: 0.45, maxLen: 0.36, domain: [0.2, 2.2, -0.5, 3.0], visible: false });
+        // f = 13 meets x = 0 at y ≈ 2.55, below the y name; 18 would bend into that corner
+        const map = p.contours(POT4, [2, 5, 9, 13], { labels: true, visible: false });
         const w = p.walker(F4, (t) => [B4[0] * t, B4[1] * t], { t: [0, 1], Fscale: 0.05, tlen: 0.35, color: C.ink, curveColor: C.yellow, tColor: C.green, fLabel: null, tLabel: null, readout: { x: 755, y: 500 }, readoutSize: 30, plot: false, arrows: 1, visible: false });
         return { pad, p, arrows, map, w };
       },
@@ -445,6 +511,7 @@ export default {
             await o.pad.add(`f = \\int (${F4.cs[0].tex})\\,dx`, { tex: true });
             await o.pad.add(`= ${XPART4.tex} + \\col{yellow}{g(y)}`, { tex: true, color: 'blue' });
           },
+          hold: 2000,
         },
         {
           say: 'Now differentiate in $y${y} and match the second component, $Q${Q}. The $x^2${x squared} terms agree, which leaves $g\'(y) = 4y${g prime of y equals four y}, so $g = 2y^2${g equals two y squared}.',
@@ -453,6 +520,7 @@ export default {
             await o.pad.add(`g'(y) = 4 y \\;\\Rightarrow\\; g(y) = ${G4.tex}`, { tex: true, color: 'blue' });
             await o.pad.add(`f = ${POT4.tex}`, { tex: true, color: 'green' });
           },
+          hold: 2500,
         },
         {
           say: 'Check by taking the gradient: you get $\\vec F${F} back. And the contours of $f${f} cross the arrows at right angles, as level curves of a potential must.',
@@ -466,8 +534,10 @@ export default {
           do: async (s, o) => {
             await o.w.draw({ duration: 900 });
             await o.w.go(1, { duration: 2200 });
+            await o.pad.add(`f${pt(B4)} = ${WO_TERMS.map((t) => texNum(evalPoly([t], B4))).join(' + ')} = ${texNum(POT4(...B4))}`, { tex: true });
             await o.pad.add(`f${pt(B4)} - f${pt(A4)} = \\col{green}{${texNum(W4)}}`, { tex: true });
           },
+          hold: 2500,
         },
       ],
     },
@@ -496,13 +566,15 @@ export default {
       scene(s) {
         const row = (t, y, color) => s.tex(t, { x: 45, y, size: 30, anchor: [0, 0.5], color, visible: false });
         const rows = [
-          row(`\\vec F = ${F6.tex}`, 70),
-          row('\\nabla\\times\\vec F = \\langle x - x,\\ y - y,\\ z - z\\rangle = \\vec 0', 135),
-          row(`f = \\int ${F6.cs[0].tex}\\,dx = xyz + \\col{yellow}{g(y, z)}`, 215),
-          row(`f_y = xz + g_y = ${F6.cs[1].tex} \\Rightarrow g_y = 2y`, 280),
-          row(`f_z = xy + g_z = ${F6.cs[2].tex} \\Rightarrow g_z = 0`, 345),
-          row(`f = ${POT6.tex}`, 415, C.green),
-          row(`f${pt(B6)} - f(0,0,0) = ${XYZ6} + ${Y6} = \\col{green}{${texNum(W6)}}`, 500),
+          row(`\\vec F = \\langle P, Q, R\\rangle = ${F6.tex}`, 60),
+          row('\\nabla\\times\\vec F = \\langle R_y - Q_z,\\ P_z - R_x,\\ Q_x - P_y\\rangle', 112, C.muted),
+          row('\\phantom{\\nabla\\times\\vec F} = \\langle x - x,\\ y - y,\\ z - z\\rangle = \\vec 0', 162),
+          row(`f = \\int ${F6.cs[0].tex}\\,dx = xyz + \\col{yellow}{g(y, z)}`, 230),
+          row(`f_y = xz + g_y = ${F6.cs[1].tex} \\Rightarrow g_y = 2y`, 294),
+          row(`f_z = xy + g_z = ${F6.cs[2].tex} \\Rightarrow g_z = 0`, 349),
+          row(`g(y, z) = y^{2} \\;\\Rightarrow\\; f = ${POT6.tex}`, 404, C.green),
+          row(`f${pt(B6)} = ${substTex(POT6_TERMS, B6)} = ${XYZ6} + ${Y6}`, 464),
+          row(`f${pt(B6)} - f(0,0,0) = ${texNum(POT6(...B6))} - 0 = \\col{green}{${texNum(W6)}}`, 522),
         ];
         const sp = s.space3d({ x: 745, y: 320, size: 340, range: [[0, 1.4], [0, 2.4], [0, 3.4]], ticks: 1, floor: true, yaw: -35, pitch: 20, visible: false });
         const arrows = sp.field(F6, { grid: [3, 3, 3], bounds: [[0.1, 1.3], [0.2, 2.2], [0.3, 3.1]], scale: 0.09, visible: false });
@@ -518,16 +590,29 @@ export default {
             await s.all(o.sp.draw(), o.rows[0].write());
             await o.arrows.grow();
             await o.rows[1].write({ duration: 1200 });
+            await o.rows[2].write({ duration: 1200 });
+          },
+          hold: 2500,
+        },
+        {
+          say: 'Integrate the first component in $x${x}. Now the leftover can depend on both $y${y} and $z${z}: call it $g(y, z)${g of y and z}.',
+          do: async (s, o) => {
+            await o.rows[3].write();
           },
         },
         {
-          say: 'Integrate the first component in $x${x}. Now the leftover can depend on both $y${y} and $z${z}. Matching the second component gives $g_y = 2y${g sub y equals two y}; matching the third gives $g_z = 0${g sub z equals zero}. So $f = xyz + y^2${f equals x y z plus y squared}.',
+          say: 'Differentiate in $y${y} and match the second component: the $xz${x z} terms agree, so $g_y = 2y${g sub y equals two y}.',
           do: async (s, o) => {
-            await o.rows[2].write();
-            await o.rows[3].write();
             await o.rows[4].write();
-            await o.rows[5].write();
           },
+        },
+        {
+          say: 'Differentiate in $z${z} and match the third: $g_z = 0${g sub z equals zero}. So $g = y^2${g equals y squared}, and $f = xyz + y^2${f equals x y z plus y squared}.',
+          do: async (s, o) => {
+            await o.rows[5].write();
+            await o.rows[6].write();
+          },
+          hold: 2000,
         },
         {
           say: 'From the origin to $(1, 2, 3)${one, two, three} the work is $6 + 4${six plus four}: ten, along the straight path, the curved one, or any other.',
@@ -535,8 +620,9 @@ export default {
             await s.all(o.end.fadeIn(), o.endL.fadeIn(), o.arrows.fadeOut());
             await o.paths[0].trace({ duration: 1300 });
             await o.paths[1].trace({ duration: 1600 });
-            await o.rows[6].write();
-            await o.sp.orbit(50, 4200);
+            await o.rows[7].write();
+            await o.rows[8].write();
+            await o.sp.orbit(-25, 4200);
           },
         },
       ],
@@ -549,12 +635,31 @@ export default {
       scene(s) {
         const { p, arrows, hole } = vortexPlane(s, { x: 275, y: 290, width: 450 });
         const wheels = SPOTS7.map((q) => p.paddle(q, VORTEX, { size: 0.32, visible: false }));
-        const w = p.walker(VORTEX, UNIT, { t: [0, TAU], Fscale: 0.45, tlen: 0.45, color: C.ink, curveColor: C.orange, tColor: C.green, against: 't', readout: { x: 745, y: 160 }, readoutSize: 30, plot: { x: 745, y: 445, width: 320, height: 180 }, arrows: 3, visible: false });
+        // no name on the plot's vertical axis: it would sit on the graph at height 1; the readout above names F·r'
+        const w = p.walker(VORTEX, UNIT, { t: [0, TAU], Fscale: 0.45, tlen: 0.45, color: C.ink, curveColor: C.orange, tColor: C.green, fLabel: null, against: 't', readout: { x: 745, y: 160 }, readoutSize: 30, plot: { x: 745, y: 445, width: 320, height: 180, names: ['t', null] }, arrows: 3, visible: false });
         const def = s.tex(VORTEX_TEX, { x: 745, y: 75, size: 30, visible: false });
-        const curl = s.tex('Q_x - P_y = 0', { x: 745, y: 285, size: 32, visible: false });
+        // the cross partials, worked (quotient rule): both equal (y² − x²)/(x² + y²)²
+        const crow = (t, y, color) => s.tex(t, { x: 540, y, size: 30, anchor: [0, 0.5], color, visible: false });
+        const parts = [
+          crow('Q_x = \\frac{(x^2 + y^2) - 2x^2}{(x^2 + y^2)^2}', 165),
+          crow('\\phantom{Q_x} = \\frac{y^2 - x^2}{(x^2 + y^2)^2}', 255),
+          crow('P_y = \\frac{-(x^2 + y^2) + 2y^2}{(x^2 + y^2)^2}', 345),
+          crow('\\phantom{P_y} = \\frac{y^2 - x^2}{(x^2 + y^2)^2}', 435),
+        ];
+        const curl = s.tex('Q_x - P_y = 0', { x: 745, y: 522, size: 32, visible: false });
         const total = s.tex(`\\oint_C \\vec F\\cdot d\\vec r = ${texNum(VORTEX_W)} \\ne 0`, { x: 745, y: 285, size: 32, color: C.yellow, visible: false });
+        // the same 2π on paper, below the total once the walker's plot and readouts are gone
+        const circRow = (t, y, color) => s.tex(t, { x: 512, y, size: 30, anchor: [0, 0.5], color, visible: false });
+        const circ = [
+          circRow('\\vec r = \\langle \\cos t, \\sin t\\rangle', 240),
+          circRow("\\vec r\\,' = \\langle -\\sin t, \\cos t\\rangle", 290),
+          circRow('x^2 + y^2 = \\cos^2 t + \\sin^2 t', 340, C.muted),
+          circRow('\\vec F(\\vec r(t)) = \\langle -\\sin t, \\cos t\\rangle', 390),
+          circRow("\\vec F\\cdot\\vec r\\,' = \\sin^2 t + \\cos^2 t = 1", 440),
+          circRow(`\\textstyle\\oint_C \\vec F\\cdot d\\vec r = \\int_0^{2\\pi} 1\\,dt = \\col{green}{${texNum(VORTEX_W)}}`, 500),
+        ];
         const why = s.text('a hole: not simply connected', { x: 275, y: 548, size: 30, color: C.red, visible: false });
-        return { p, arrows, hole, wheels, w, def, curl, total, why };
+        return { p, arrows, hole, wheels, w, def, parts, curl, total, circ, why };
       },
       steps: [
         {
@@ -562,19 +667,30 @@ export default {
           do: async (s, o) => {
             await s.all(o.p.draw({ duration: 700 }), o.def.fadeIn());
             await s.all(o.arrows.draw(), o.hole.draw());
+            for (const r of o.parts) await r.write({ duration: 700 });
             await o.curl.write();
             await s.all(...o.wheels.map((w) => w.fadeIn()));
             await s.all(...o.wheels.map((w) => w.spin(2400)));
           },
+          hold: 3000,
         },
         {
           say: 'So it should be conservative. But walk once around the unit circle: the field pushes you along the whole way, $\\vec F\\cdot\\vec r\\,\'${F dot r prime} is one at every instant, and the work is two pi, not zero.',
           do: async (s, o) => {
-            await s.all(...o.wheels.map((w) => w.fadeOut()));
+            await s.all(...o.wheels.map((w) => w.fadeOut()), ...o.parts.map((r) => r.fadeOut()));
+            await o.curl.moveTo(745, 285);
             await o.w.draw({ duration: 1200 });
             await o.w.go(TAU, { duration: 4200 });
             await s.all(o.curl.fadeOut(), o.total.write());
           },
+        },
+        {
+          say: 'On paper: on the unit circle $x^2 + y^2 = 1${x squared plus y squared is one}, so $\\vec F(\\vec r(t))${F of r of t} is $\\langle -\\sin t, \\cos t\\rangle${the vector minus sine t, cosine t}, exactly $\\vec r\\,\'(t)${r prime of t}. Their dot product is $\\sin^2 t + \\cos^2 t = 1${sine squared t plus cosine squared t, which is one}, and integrating one from $0${zero} to $2\\pi${two pi} gives $2\\pi${two pi}.',
+          do: async (s, o) => {
+            await s.all(o.w.plot.fadeOut(), o.w.rd1.mob.fadeOut(), o.w.rd2.mob.fadeOut(), o.total.moveTo(745, 170));
+            for (const r of o.circ) await r.write({ duration: 800 });
+          },
+          hold: 3000,
         },
         {
           say: 'The catch is the hole at the origin. The test only works on a domain without holes, a simply connected one. A loop around this hole can\'t be shrunk to a point without leaving the domain.',
@@ -596,10 +712,11 @@ export default {
       prompt: 'Around a circle that does **not** enclose the origin (like the orange one), the vortex field\'s circulation $\\oint_C \\vec F\\cdot d\\vec r$ is:',
       figure(s) {
         const p = s.plane({ x: 480, y: 300, width: 640, range: [-0.8, 2.4, -0.8, 2.0], labels: false, names: null });
-        p.vectorField(VORTEX, { step: 0.4, normalize: true, maxLen: 0.3, colorBy: null, color: C.blue, width: 4, head: 16 });
+        // no arrows below the x-axis, so the hole's label has room there
+        p.vectorField(VORTEX, { step: 0.4, domain: [-0.8, 2.4, -0.2, 2.0], normalize: true, maxLen: 0.3, colorBy: null, color: C.blue, width: 4, head: 16 });
         p.disk([0, 0], 0.1, { open: true, color: C.red, width: 4 });
         p.parametric(AWAY, { t: [0, TAU], color: C.orange, width: 8, arrows: 2 });
-        p.label([0.05, -0.2], '\\text{hole}', { size: 56, color: C.red, anchor: 'below left' });
+        p.label([0.06, -0.1], '\\text{hole}', { size: 56, color: C.red, anchor: 'below right' });
       },
       answer: { type: 'choice', value: '0' },
       choices: [
@@ -625,17 +742,22 @@ export default {
           const r = s.rect(x - w / 2, y - 42, w, 84, { radius: 12, color, width: 3, visible: false });
           return s.group(r, t);
         };
-        const A = box('\\vec F = \\nabla f', 140, 120, 180);
-        const B = box('\\text{path independent}', 450, 120, 300);
-        const Cb = s.group(box('\\oint_C \\vec F\\cdot d\\vec r = 0', 790, 120, 240), s.text('for every loop C', { x: 790, y: 185, size: 30, color: C.muted, visible: false }));
-        const eq = [265, 635].map((x) => s.tex('\\Longleftrightarrow', { x, y: 120, size: 32, visible: false }));
-        const D = box('\\operatorname{curl}\\vec F = \\vec 0', 450, 330, 260, C.purple);
-        const down = s.arrow(410, 168, 410, 284, { color: C.ink, width: 3.5, visible: false });
-        const up = s.arrow(490, 284, 490, 168, { color: C.ink, width: 3.5, dash: true, visible: false });
-        const always = s.text('always', { x: 395, y: 226, size: 30, anchor: [1, 0.5], color: C.muted, visible: false });
-        const holes = s.text('if the domain has no holes', { x: 510, y: 226, size: 30, anchor: [0, 0.5], color: C.yellow, visible: false });
+        // box widths fit their text with ≥ 12 px padding; 85 px gaps hold the ⟺ arrows; the row is centered
+        const W = [160, 300, 235], GAP = 85;
+        const x0 = (960 - W[0] - W[1] - W[2] - 2 * GAP) / 2;
+        const cx = [x0 + W[0] / 2, x0 + W[0] + GAP + W[1] / 2, x0 + W[0] + W[1] + 2 * GAP + W[2] / 2];
+        const A = box('\\vec F = \\nabla f', cx[0], 120, W[0]);
+        const B = box('\\text{path independent}', cx[1], 120, W[1]);
+        const Cb = s.group(box('\\textstyle\\oint_C \\vec F\\cdot d\\vec r = 0', cx[2], 120, W[2]), s.text('for every loop C', { x: cx[2], y: 185, size: 30, color: C.muted, visible: false }));
+        const eq = [x0 + W[0] + GAP / 2, x0 + W[0] + W[1] + 1.5 * GAP].map((x) => s.tex('\\Longleftrightarrow', { x, y: 120, size: 32, visible: false }));
+        const D = box('\\operatorname{curl}\\vec F = \\vec 0', cx[1], 330, 260, C.purple);
+        const down = s.arrow(cx[1] - 40, 168, cx[1] - 40, 284, { color: C.ink, width: 3.5, visible: false });
+        const up = s.arrow(cx[1] + 40, 284, cx[1] + 40, 168, { color: C.ink, width: 3.5, dash: true, visible: false });
+        const always = s.text('always', { x: cx[1] - 55, y: 208, size: 30, anchor: [1, 0.5], color: C.muted, visible: false });
+        const ident = s.tex('\\nabla\\times(\\nabla f) = \\vec 0', { x: cx[1] - 55, y: 250, size: 28, anchor: [1, 0.5], color: C.muted, visible: false });
+        const holes = s.text('if the domain has no holes', { x: cx[1] + 55, y: 226, size: 30, anchor: [0, 0.5], color: C.yellow, visible: false });
         const card = s.defCard({ kind: 'note', title: 'Strategy for $\\int_C \\vec F\\cdot d\\vec r$', x: 480, y: 480, width: 880, body: '**Test first** ($P_y = Q_x$, or curl). **Conservative:** find $f$, answer $f(B) - f(A)$. **Not conservative:** parametrize and integrate.', visible: false });
-        return { A, B, Cb, eq, D, down, up, always, holes, card };
+        return { A, B, Cb, eq, D, down, up, always, ident, holes, card };
       },
       steps: [
         {
@@ -647,10 +769,10 @@ export default {
           },
         },
         {
-          say: 'A gradient always has zero curl, since mixed partials cancel. Going back up needs more: zero curl is guaranteed to give a gradient only when the domain has no holes.',
+          say: 'The fourth way, zero curl, always follows from the others: a gradient has zero curl, since its mixed partials agree. Going back up needs more: zero curl is guaranteed to give a gradient only when the domain has no holes.',
           do: async (s, o) => {
             await o.down.draw();
-            await s.all(o.always.fadeIn(), o.D.fadeIn());
+            await s.all(o.always.fadeIn(), o.ident.fadeIn(), o.D.fadeIn());
             await o.up.draw();
             await o.holes.fadeIn();
           },
@@ -671,12 +793,13 @@ export default {
       scene(s) {
         const row = (t, y, o = {}) => s.tex(t, { x: 60, y, size: 36, anchor: [0, 0.5], visible: false, ...o });
         const given = row(`\\vec F = ${F4.tex}`, 80);
-        const bad = row(`f = ${XPART4.tex} + \\part{c}{C}`, 165, { color: C.yellow });
-        const grad = row(`\\nabla f = ${WRONG4.tex}`, 250);
-        const miss = row(`\\ne ${'\\langle 2 x y + 3,\\ x^{2} + \\part{m}{4 y}\\rangle'}`, 320);
-        const good = row(`f = ${XPART4.tex} + \\col{yellow}{g(y)}`, 420);
-        const fix = row(`g'(y) = 4y \\;\\Rightarrow\\; f = ${POT4.tex}\\ \\ \\col{green}{\\checkmark}`, 495);
-        return { given, bad, grad, miss, good, fix };
+        const bad = row(`f = ${XPART4.tex} + \\;\\part{c}{C}`, 160, { color: C.yellow });
+        const grad = row(`\\nabla f = \\langle f_x, f_y\\rangle = ${WRONG4.tex}`, 240);
+        const miss = row(`\\ne ${'\\langle 2 x y + 3,\\ x^{2} + \\;\\part{m}{4 y}\\;\\rangle'}`, 310);
+        const good = row(`f = ${XPART4.tex} + \\col{yellow}{g(y)}`, 395);
+        const fy = row(`f_y = x^{2} + g'(y) = ${F4.cs[1].tex} \\;\\Rightarrow\\; g'(y) = 4y`, 460);
+        const fix = row(`g(y) = ${G4.tex} \\;\\Rightarrow\\; f = ${POT4.tex}\\ \\ \\col{green}{\\checkmark}`, 525);
+        return { given, bad, grad, miss, good, fy, fix };
       },
       steps: [
         {
@@ -700,8 +823,10 @@ export default {
           say: 'Write plus $g(y)${g of y}, a function of the variables you held fixed, and let the second component tell you what it is.',
           do: async (s, o) => {
             await o.good.write();
+            await o.fy.write();
             await o.fix.write();
           },
+          hold: 2500,
         },
       ],
     },

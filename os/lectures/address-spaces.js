@@ -1,16 +1,36 @@
 /**
  * Lecture · Address spaces and shared memory (os/PLAN.md).
  * Process address space layout, VMAs, mmap, COW, shared memory.
- * References: LKD 15, LPI 49–50; kernel 6.12.
+ * References: LKD 15, LPI 49, 54; kernel 6.12 on AArch64 (teaching convention: 4 KB pages; the Pi 5 kernel uses 16 KB pages, 47-bit VA).
  */
 import { C, FILL } from '../../lectern/src/core/stage.js';
 
 // ---------------------------------------------------------------- helpers
 
 const L = { anchor: [0, 0.5] };
+const R = { anchor: [1, 0.5] };
+const soft = (color, pct = 14) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 
-const recapItem = (s, str, y, color = C.ink) =>
-  s.text(str, { x: 80, y, size: 30, anchor: [0, 0.5], width: 820, align: 'left', color, visible: false });
+// Address-space layout, high addresses at the top (index 0) down to text at the bottom.
+const LAYOUT = [
+  { label: 'stack ↓',        color: C.red,    note: 'rw-, main thread' },
+  { label: 'free',           color: C.muted,  note: '' },
+  { label: 'mmap region ↓',  color: C.purple, note: 'libs, files, anon' },
+  { label: 'free',           color: C.muted,  note: '' },
+  { label: 'heap ↑',         color: C.green,  note: 'rw-, brk / malloc' },
+  { label: 'BSS',            color: C.orange, note: 'rw-, zero-filled' },
+  { label: 'data',           color: C.teal,   note: 'rw-, initialized' },
+  { label: 'text (code)',    color: C.blue,   note: 'r-x, machine code' },
+];
+
+// Five lines of a bash process's /proc/<pid>/maps on a Pi (39-bit VA: PIE binaries near 0x55…, mmap and stack near 0x7f…).
+const MAPS = [
+  { addr: '5581f40000-5582070000', perm: 'r-xp', path: '/usr/bin/bash',                        color: C.blue,   chip: 'text' },
+  { addr: '5582084000-558208e000', perm: 'rw-p', path: '/usr/bin/bash',                        color: C.teal,   chip: 'data' },
+  { addr: '55a3a1e000-55a3b62000', perm: 'rw-p', path: '[heap]',                               color: C.green,  chip: 'heap' },
+  { addr: '7f9e540000-7f9e6c8000', perm: 'r-xp', path: '/usr/lib/aarch64-linux-gnu/libc.so.6', color: C.purple, chip: 'libc' },
+  { addr: '7fe5c3d000-7fe5c5e000', perm: 'rw-p', path: '[stack]',                              color: C.red,    chip: 'stack' },
+];
 
 // ---------------------------------------------------------------- lecture
 
@@ -30,75 +50,62 @@ export default {
       id: 'address-layout',
       title: 'Address space layout',
       scene(s) {
-        // Vertical stack: bottom-to-top address space shown top-to-bottom on screen
-        const bx = 320; const bw = 320;
-        const regions = [
-          { label: 'text (code)',   color: C.blue,   note: 'r-x' },
-          { label: 'data',         color: C.teal,   note: 'rw-' },
-          { label: 'BSS',          color: C.orange,  note: 'rw- (zeroed)' },
-          { label: 'heap ↓',       color: C.green,  note: 'brk / malloc' },
-          { label: '…',            color: C.muted,  note: '' },
-          { label: 'mmap region ↑', color: C.purple, note: 'libs, files' },
-          { label: '…',            color: C.muted,  note: '' },
-          { label: 'stack ↓',      color: C.red,    note: 'grows down' },
-        ];
-        const rowH = 56;
-        const topY = 40;
-        const rects = regions.map((r, i) => {
+        const bx = 300; const bw = 300;
+        const rowH = 64; const topY = 40; const h = 58;
+        const rows = LAYOUT.map((r, i) => {
           const ry = topY + i * rowH;
-          const isSpacer = r.label === '…';
-          const rect = isSpacer
-            ? null
-            : s.rect(bx, ry, bw, rowH - 4, { color: r.color, radius: 6, fill: `color-mix(in srgb, ${r.color} 16%, transparent)`, visible: false });
-          const lbl = s.text(r.label, { x: bx + bw / 2, y: ry + (rowH - 4) / 2, size: isSpacer ? 20 : 24, color: r.color, visible: false });
-          const note = r.note ? s.text(r.note, { x: bx + bw + 20, y: ry + (rowH - 4) / 2, size: 20, color: C.muted, ...L, visible: false }) : null;
+          const cy = ry + h / 2;
+          const spacer = r.label === 'free';
+          const rect = spacer ? null : s.rect(bx, ry, bw, h, { color: r.color, radius: 6, fill: soft(r.color, 16), visible: false });
+          const lbl = s.text(spacer ? '· · ·  free  · · ·' : r.label, { x: bx + bw / 2, y: cy, size: 26, color: r.color, visible: false });
+          const note = r.note ? s.text(r.note, { x: bx + bw + 24, y: cy, size: 26, color: C.muted, ...L, visible: false }) : null;
           return { rect, lbl, note };
         });
 
-        const addrLow = s.text('0x0000…', { x: bx - 20, y: topY + 20, size: 18, color: C.muted, anchor: [1, 0.5], visible: false });
-        const addrHigh = s.text('0x7fff…', { x: bx - 20, y: topY + 7 * rowH + 20, size: 18, color: C.muted, anchor: [1, 0.5], visible: false });
-        const title = s.text('Virtual address space', { x: 480, y: 14, size: 34, color: C.ink, visible: false });
+        const addrHigh = s.text('high addresses', { x: 180, y: topY + h / 2, size: 26, color: C.muted, visible: false });
+        const addrLow = s.text('low addresses', { x: 180, y: topY + 7 * rowH + h / 2, size: 26, color: C.muted, visible: false });
+        const axis = s.arrow(180, topY + 7 * rowH, 180, topY + h + 14, { color: C.muted, width: 2.5, visible: false });
 
-        return { rects, addrLow, addrHigh, title };
+        return { rows, addrLow, addrHigh, axis };
       },
       steps: [
         {
-          say: 'Every process gets its own virtual address space — a private, contiguous range of addresses from zero up to a high limit. Let us walk through the layout from low addresses to high.',
+          say: 'Every process gets its own private virtual address space. Low addresses sit at the bottom of this picture, high addresses at the top. Let\'s fill it in from the bottom up.',
           do: async (s, o) => {
-            await o.title.fadeIn();
             await o.addrLow.fadeIn();
+            await o.axis.draw();
             await o.addrHigh.fadeIn();
           },
         },
         {
-          say: 'At the bottom sits the `text`{text} segment — the compiled machine code, mapped read-only and executable. Above it, the `data`{data} segment holds initialised global variables, and `BSS`{B-S-S} holds globals that start at zero.',
+          say: 'At the bottom sits the `text`{text} segment: the machine code, mapped read-only and executable. Above it, `data`{data} holds initialized globals, and `BSS`{B S S} holds globals that start at zero.',
           do: async (s, o) => {
-            for (let i = 0; i < 3; i++) {
-              const r = o.rects[i];
-              if (r.rect) await r.rect.draw();
-              await r.lbl.fadeIn();
-              if (r.note) await r.note.fadeIn();
+            for (const i of [7, 6, 5]) {
+              const r = o.rows[i];
+              await s.all(r.rect.draw(), r.lbl.fadeIn());
+              await r.note.fadeIn();
             }
           },
         },
         {
-          say: 'The heap grows upward from the end of BSS. `malloc`{malloc} and `brk`{brk} expand it. Much higher in the address space, the `mmap`{m-map} region grows downward — this is where shared libraries and memory-mapped files land.',
+          say: 'The heap starts above BSS, at a random offset under ASLR, and grows up as `malloc`{malloc} calls `brk`{break}. Much higher, the `mmap`{m map} region grows down: shared libraries, mapped files and large anonymous allocations land here.',
           do: async (s, o) => {
-            for (const i of [3, 4, 5, 6]) {
-              const r = o.rects[i];
-              if (r.rect) await r.rect.draw();
-              await r.lbl.fadeIn();
-              if (r.note) await r.note.fadeIn();
-            }
+            const heap = o.rows[4];
+            await s.all(heap.rect.draw(), heap.lbl.fadeIn());
+            await heap.note.fadeIn();
+            await o.rows[3].lbl.fadeIn();
+            const mm = o.rows[2];
+            await s.all(mm.rect.draw(), mm.lbl.fadeIn());
+            await mm.note.fadeIn();
           },
         },
         {
-          say: 'At the very top is the stack, growing downward. Each thread gets its own stack. Between the heap, the mmap region, and the stack lies free virtual space — the kernel can place new mappings anywhere in the gaps.',
+          say: 'At the top is the main thread\'s stack, growing down. Other threads get their stacks from the mmap region. The free gaps in between are unmapped: touching them is a segfault, but they leave room for new mappings.',
           do: async (s, o) => {
-            const r = o.rects[7];
-            if (r.rect) await r.rect.draw();
-            await r.lbl.fadeIn();
-            if (r.note) await r.note.fadeIn();
+            const st = o.rows[0];
+            await s.all(st.rect.draw(), st.lbl.fadeIn());
+            await st.note.fadeIn();
+            await o.rows[1].lbl.fadeIn();
           },
         },
       ],
@@ -109,48 +116,73 @@ export default {
       id: 'vma-list',
       title: 'VMAs and /proc/self/maps',
       scene(s) {
-        const title = s.text('Virtual Memory Areas (VMAs)', { x: 480, y: 30, size: 34, color: C.ink, visible: false });
-
-        const mapLines = [
-          { addr: '00400000-00452000', perm: 'r-xp', path: '/usr/bin/bash',   color: C.blue },
-          { addr: '00651000-00652000', perm: 'rw-p', path: '/usr/bin/bash',   color: C.teal },
-          { addr: '01a00000-01b40000', perm: 'rw-p', path: '[heap]',          color: C.green },
-          { addr: '7f8a0000-7f8c0000', perm: 'r-xp', path: '/lib/libc.so.6', color: C.purple },
-          { addr: '7ffdf000-7fff0000', perm: 'rw-p', path: '[stack]',         color: C.red },
+        const colX = { addr: 50, perm: 345, path: 440 };
+        const heads = [
+          s.text('start–end address', { x: colX.addr, y: 60, size: 26, color: C.muted, ...L, visible: false }),
+          s.text('perms', { x: colX.perm, y: 60, size: 26, color: C.muted, ...L, visible: false }),
+          s.text('backed by', { x: colX.path, y: 60, size: 26, color: C.muted, ...L, visible: false }),
         ];
-        const rows = mapLines.map((m, i) => {
-          const y = 90 + i * 50;
-          const t = s.text(`${m.addr} ${m.perm} ${m.path}`, { font: 'mono', x: 480, y, size: 20, color: m.color, visible: false });
-          return t;
+        const rows = MAPS.map((m, i) => {
+          const y = 106 + i * 44;
+          const opts = { font: 'mono', y, size: 22, color: m.color, ...L, visible: false };
+          return s.group(
+            s.text(m.addr, { ...opts, x: colX.addr }),
+            s.text(m.perm, { ...opts, x: colX.perm }),
+            s.text(m.path, { ...opts, x: colX.path }),
+          );
         });
 
-        const note = s.text('Each VMA is a contiguous region\nwith the same permissions.\nThe kernel stores them in a\nmaple tree (since 6.1).', {
-          x: 50, y: 400, size: 24, width: 300, color: C.muted, ...L, visible: false,
+        const def = s.text('A **VMA** is one contiguous range of pages with the same permissions and the same backing.', {
+          x: 480, y: 350, size: 26, width: 820, color: C.ink, visible: false,
+        });
+        const flags = s.text('r w x = read, write, execute  ·  p = private (copy-on-write)  ·  s = shared', {
+          x: 480, y: 440, size: 26, width: 860, color: C.muted, visible: false,
         });
 
-        const mapleLabel = s.text('maple tree', { font: 'mono', x: 700, y: 420, size: 28, color: C.orange, visible: false });
-        const mapleNote = s.text('O(log n) lookup by address\nreplaces the old red-black tree', {
-          x: 580, y: 460, size: 20, width: 300, color: C.muted, ...L, visible: false,
+        // Maple tree sketch: one node over two leaves that hold the VMAs above.
+        const root = s.rect(210, 340, 240, 60, { color: C.ink, radius: 8, visible: false });
+        const rootLbl = s.text('maple tree node', { x: 330, y: 370, size: 26, color: C.ink, visible: false });
+        const leafL = s.rect(50, 455, 320, 80, { color: C.muted, radius: 8, visible: false });
+        const leafR = s.rect(390, 455, 220, 80, { color: C.muted, radius: 8, visible: false });
+        const chips = MAPS.map((m, i) => {
+          const x = i < 3 ? 65 + i * 100 : 405 + (i - 3) * 100;
+          return s.group(
+            s.rect(x, 467, 90, 56, { color: m.color, radius: 6, fill: soft(m.color, 16), width: 2, visible: false }),
+            s.text(m.chip, { x: x + 45, y: 495, size: 26, color: m.color, visible: false }),
+          );
+        });
+        const edgeL = s.line(330, 400, 210, 455, { color: C.muted, width: 2, visible: false });
+        const edgeR = s.line(330, 400, 500, 455, { color: C.muted, width: 2, visible: false });
+        const mapleNote = s.text('Finds the VMA for an address in $O(\\log n)$. Replaced the red-black tree in Linux 6.1.', {
+          x: 640, y: 470, size: 26, width: 270, align: 'left', color: C.muted, ...L, visible: false,
         });
 
-        return { title, rows, note, mapleLabel, mapleNote };
+        return { heads, rows, def, flags, root, rootLbl, leafL, leafR, chips, edgeL, edgeR, mapleNote };
       },
       steps: [
         {
-          say: 'The kernel does not track every page individually. Instead it groups contiguous pages with the same permissions into a Virtual Memory Area, or VMA. You can see them all in `/proc/self/maps`{slash proc self maps}.',
+          say: 'The kernel doesn\'t track a process\'s memory page by page. It groups contiguous pages with the same permissions and the same backing into a Virtual Memory Area, a VMA. Here are five of them, from a bash process\'s `/proc/<pid>/maps`{proc P I D maps}.',
           do: async (s, o) => {
-            await o.title.fadeIn();
             for (const row of o.rows) await row.fadeIn({ shift: [-10, 0] });
+            await o.def.fadeIn();
           },
         },
         {
-          say: 'Each line shows a start and end address, the permissions — read, write, execute, private or shared — and what backs the mapping: a file, the heap, or the stack.',
-          do: (s, o) => o.note.fadeIn(),
+          say: 'Read each line left to right: the start and end address, the permissions, and what backs the mapping. The fourth letter says private, `p`{P}, which means copy-on-write, or shared, `s`{S}. The backing is a file, or a label like heap or stack.',
+          do: async (s, o) => {
+            await s.all(...o.heads.map((h) => h.fadeIn()));
+            o.ring = await s.ring({ x: 339, y: 86, w: 66, h: 216 }, { shape: 'box', color: C.yellow });
+            await o.flags.fadeIn();
+          },
         },
         {
-          say: 'Since kernel 6.1, VMAs live in a maple tree — an RCU-safe B-tree variant that replaced the old red-black tree. It gives $O(\\log n)${O of log n} lookup by address and better cache behaviour.',
+          say: 'Where do the VMAs live? Since Linux 6.1, in a maple tree: an RCU-safe B-tree for address ranges that replaced the old red-black tree. Finding the VMA for an address takes $O(\\log n)${O of log n} steps.',
           do: async (s, o) => {
-            await o.mapleLabel.fadeIn();
+            await s.all(o.def.fadeOut(), o.flags.fadeOut(), o.ring.fadeOut());
+            await s.all(o.root.draw(), o.rootLbl.fadeIn());
+            await s.all(o.edgeL.fadeIn({ shift: [0, 0] }), o.edgeR.fadeIn({ shift: [0, 0] }));
+            await s.all(o.leafL.draw(), o.leafR.draw());
+            await s.stagger(o.chips.map((c) => () => c.fadeIn()), 150);
             await o.mapleNote.fadeIn();
           },
         },
@@ -164,45 +196,54 @@ export default {
       scene(s) {
         const code = s.code(
           'int fd = open("data.bin", O_RDONLY);\nvoid *p = mmap(NULL, 4096,\n    PROT_READ, MAP_PRIVATE, fd, 0);\nprintf("%d\\n", *(int *)p);\nmunmap(p, 4096);',
-          { lang: 'c', x: 480, y: 100, size: 20, anchor: [0.5, 0], visible: false },
+          { lang: 'c', x: 480, y: 40, size: 22, anchor: [0.5, 0], visible: false },
         );
 
         // Diagram: VMA → page cache → disk
-        const vmaBox = s.rect(80, 320, 200, 70, { color: C.blue, radius: 8, fill: FILL.blue, visible: false });
-        const vmaLbl = s.text('VMA', { x: 180, y: 355, size: 26, color: C.blue, visible: false });
+        const by = 270; const bh = 70; const cy = by + bh / 2;
+        const vmaBox = s.rect(80, by, 200, bh, { color: C.blue, radius: 8, fill: FILL.blue, visible: false });
+        const vmaLbl = s.text('VMA', { x: 180, y: cy, size: 26, color: C.blue, visible: false });
 
-        const cacheBox = s.rect(380, 320, 200, 70, { color: C.green, radius: 8, fill: FILL.green, visible: false });
-        const cacheLbl = s.text('page cache', { x: 480, y: 355, size: 26, color: C.green, visible: false });
+        const cacheBox = s.rect(380, by, 200, bh, { color: C.green, radius: 8, fill: FILL.green, visible: false });
+        const cacheLbl = s.text('page cache', { x: 480, y: cy, size: 26, color: C.green, visible: false });
 
-        const diskBox = s.rect(680, 320, 200, 70, { color: C.muted, radius: 8, fill: `color-mix(in srgb, ${C.muted} 12%, transparent)`, visible: false });
-        const diskLbl = s.text('disk', { x: 780, y: 355, size: 26, color: C.muted, visible: false });
+        const diskBox = s.rect(680, by, 200, bh, { color: C.muted, radius: 8, fill: soft(C.muted, 12), visible: false });
+        const diskLbl = s.text('disk', { x: 780, y: cy, size: 26, color: C.muted, visible: false });
 
-        const arr1 = s.arrow(280, 355, 380, 355, { color: C.yellow, width: 2.5, visible: false });
-        const arr2 = s.arrow(580, 355, 680, 355, { color: C.muted, width: 2.5, visible: false });
+        const arr1 = s.arrow(280, cy, 380, cy, { color: C.blue, width: 2.5, visible: false });
+        const arr2 = s.arrow(580, cy, 680, cy, { color: C.muted, width: 2.5, visible: false });
+        const lazy = s.text('nothing loaded yet', { x: 480, y: by + bh + 34, size: 26, color: C.muted, visible: false });
 
-        const faultNote = s.text('First access triggers a\npage fault → kernel loads\nthe page from disk into\nthe page cache.', {
-          x: 200, y: 440, size: 22, width: 300, color: C.muted, ...L, visible: false,
+        const faultNote = s.text('First touch of a page → page fault → the kernel maps the page from the page cache, reading it from disk if needed.', {
+          x: 480, y: 470, size: 26, width: 760, color: C.ink, visible: false,
         });
 
-        return { code, vmaBox, vmaLbl, cacheBox, cacheLbl, diskBox, diskLbl, arr1, arr2, faultNote };
+        return { code, vmaBox, vmaLbl, cacheBox, cacheLbl, diskBox, diskLbl, arr1, arr2, lazy, faultNote };
       },
       steps: [
         {
-          say: '`mmap`{m-map} maps a file directly into your address space. No `read`{read} call needed — you just dereference a pointer.',
+          say: '`mmap`{m map} maps a file straight into your address space. No `read`{read} call: you just dereference the pointer it returns.',
           do: (s, o) => o.code.fadeIn(),
         },
         {
-          say: 'The kernel creates a VMA pointing at the file. It does not load anything yet. The pages are backed by the page cache, which may already hold them from a previous `read`{read}.',
+          say: 'The call itself only creates a VMA that points at the file. Nothing is loaded yet. The file\'s pages come through the page cache, which may already hold them from an earlier `read`{read}.',
           do: async (s, o) => {
+            o.code.highlightLines([2, 3]);
             await s.all(o.vmaBox.draw(), o.vmaLbl.fadeIn());
+            await o.arr1.draw();
             await s.all(o.cacheBox.draw(), o.cacheLbl.fadeIn());
+            await o.arr2.draw();
             await s.all(o.diskBox.draw(), o.diskLbl.fadeIn());
-            await s.all(o.arr1.draw(), o.arr2.draw());
+            await o.lazy.fadeIn();
           },
         },
         {
-          say: 'The first time you touch a mapped page, a page fault fires. The kernel finds the VMA, sees it is file-backed, and loads the page from disk — or finds it already in cache. Then your read completes transparently.',
-          do: (s, o) => o.faultNote.fadeIn(),
+          say: 'The first dereference touches the page, and a page fault fires. The kernel finds the VMA, sees it is file-backed, takes the page from the page cache, reading it from disk if it isn\'t there, and maps it. Your read then completes as if nothing happened.',
+          do: async (s, o) => {
+            o.code.highlightLines([4]);
+            await o.lazy.fadeOut();
+            await s.all(o.arr2.flash({ color: C.yellow }), o.faultNote.fadeIn());
+          },
         },
       ],
     },
@@ -211,21 +252,21 @@ export default {
     {
       id: 'try-mmap',
       kind: 'try',
-      title: 'Page fault on first read',
-    say: 'Your turn.',
-      prompt: 'You call `mmap()` on a 1 MB file but never touch the memory. How many page faults occur?',
+      title: 'How many page faults?',
+      say: 'Your turn.',
+      prompt: 'You call `mmap()` on a 1 MB file (no `MAP_POPULATE`), with 4 KB pages, but never touch the memory. How many page faults occur?',
       answer: { type: 'choice', value: 'Z' },
       choices: [
-        { id: 'A', label: '256 (one per page)', why: 'The pages are only faulted in when accessed. No access means no faults.' },
-        { id: 'Z', label: '0',                   why: 'Correct. mmap sets up the VMA but loads no pages until the first access.' },
-        { id: 'O', label: '1 (for the VMA)',      why: 'Creating a VMA is not a page fault. Page faults happen on access.' },
-        { id: 'F', label: '1 MB / PAGE_SIZE rounded up', why: 'That would be the count if you read every page, not if you read none.' },
+        { id: 'A', label: '256 (one per 4 KB page)', why: '256 is the most you could get by touching every page. Pages are faulted in only when accessed, so no access means no faults.' },
+        { id: 'Z', label: '0', why: 'Right. `mmap` only creates the VMA; no page is loaded and no PTE is filled until the first access.' },
+        { id: 'O', label: '1 (for creating the VMA)', why: 'Creating a VMA is bookkeeping inside the `mmap` system call, not a page fault. Faults happen only on access.' },
+        { id: 'F', label: '256 if the file is not cached, 0 if it is', why: 'Whether the page cache holds the file changes how expensive a fault is, not whether one happens. With no access there is no fault either way.' },
       ],
-      hint: '`mmap` is lazy. Think about what actually triggers a page fault.',
+      hint: '`mmap` is lazy. What actually makes the CPU raise a page fault?',
       solution: [
-        '`mmap()` creates a VMA — a bookkeeping entry — but does not populate any page table entries.',
-        'Page faults happen only when the CPU accesses an address whose PTE is absent or invalid.',
-        'No access, no faults. The answer is **0**.',
+        '`mmap()` creates a VMA, a bookkeeping entry, but fills in no page table entries.',
+        'A page fault happens only when the CPU accesses an address whose PTE is missing or forbids the access.',
+        'No access, no faults: the answer is **0**. (Passing `MAP_POPULATE` would prefault the pages during the call instead.)',
       ],
     },
 
@@ -236,103 +277,110 @@ export default {
       scene(s) {
         const code = s.code(
           'void *p = mmap(NULL, 4096,\n    PROT_READ | PROT_WRITE,\n    MAP_PRIVATE | MAP_ANONYMOUS,\n    -1, 0);\nmemset(p, 0x42, 4096);',
-          { lang: 'c', x: 480, y: 80, size: 20, anchor: [0.5, 0], visible: false },
+          { lang: 'c', x: 480, y: 40, size: 22, anchor: [0.5, 0], visible: false },
         );
 
-        const zeroPage = s.rect(140, 320, 180, 60, { color: C.muted, radius: 8, fill: `color-mix(in srgb, ${C.muted} 12%, transparent)`, visible: false });
-        const zeroLbl = s.text('zero page (shared)', { x: 230, y: 350, size: 20, color: C.muted, visible: false });
+        const by = 290; const bh = 70; const cy = by + bh / 2;
+        const zeroPage = s.rect(100, by, 260, bh, { color: C.muted, radius: 8, fill: soft(C.muted, 12), visible: false });
+        const zeroLbl = s.text('zero page (R/O)', { x: 230, y: cy, size: 26, color: C.muted, visible: false });
+        const readLbl = s.text('on first read', { x: 230, y: by - 30, size: 26, color: C.muted, visible: false });
 
-        const cowArrow = s.arrow(320, 350, 460, 350, { color: C.yellow, width: 2.5, dash: true, visible: false });
+        const cowArrow = s.arrow(360, cy, 590, cy, { color: C.yellow, width: 2.5, dash: true, visible: false });
+        const writeLbl = s.text('first write', { x: 475, y: cy - 28, size: 26, color: C.yellow, visible: false });
 
-        const realPage = s.rect(460, 320, 180, 60, { color: C.green, radius: 8, fill: FILL.green, visible: false });
-        const realLbl = s.text('private copy', { x: 550, y: 350, size: 20, color: C.green, visible: false });
+        const realPage = s.rect(590, by, 280, bh, { color: C.green, radius: 8, fill: FILL.green, visible: false });
+        const realLbl = s.text('private page (R/W)', { x: 730, y: cy, size: 26, color: C.green, visible: false });
 
-        const writeLabel = s.text('first write → COW', { x: 390, y: 300, size: 20, color: C.yellow, visible: false });
-
-        const note = s.text('glibc malloc uses anonymous mmap\nfor allocations ≥ 128 KB (by default).', {
-          x: 100, y: 450, size: 24, width: 400, color: C.muted, ...L, visible: false,
+        const note = s.text('glibc `malloc`: blocks of 128 KB or more (the default threshold) get their own anonymous mmap; smaller ones come from the heap.', {
+          x: 480, y: 475, size: 26, width: 800, color: C.ink, visible: false,
         });
 
-        return { code, zeroPage, zeroLbl, cowArrow, realPage, realLbl, writeLabel, note };
+        return { code, zeroPage, zeroLbl, readLbl, cowArrow, writeLbl, realPage, realLbl, note };
       },
       steps: [
         {
-          say: 'An anonymous mapping has no file behind it — just zero-filled memory. Pass `MAP_ANONYMOUS`{map anonymous} and `fd`{fd} of minus one.',
-          do: (s, o) => o.code.fadeIn(),
+          say: 'An anonymous mapping has no file behind it, just memory that starts out zero-filled. You ask for one with `MAP_ANONYMOUS`{map anonymous} and an `fd`{F D} of minus one.',
+          do: (s, o) => {
+            o.code.highlightLines([3, 4]);
+            return o.code.fadeIn();
+          },
         },
         {
-          say: 'Initially, every page in the mapping points at a single shared zero page. Only when you write does the kernel allocate a real page and copy — classic copy-on-write.',
+          say: 'Until you touch a page, it has no PTE at all. Read it first, and the kernel maps one shared zero page, read-only. The first write faults, and the kernel gives you a private zeroed page of your own: copy-on-write from the zero page.',
           do: async (s, o) => {
-            await s.all(o.zeroPage.draw(), o.zeroLbl.fadeIn());
-            await s.all(o.cowArrow.draw(), o.writeLabel.fadeIn());
+            o.code.clearHighlights();
+            await s.all(o.zeroPage.draw(), o.zeroLbl.fadeIn(), o.readLbl.fadeIn());
+            await s.all(o.cowArrow.draw(), o.writeLbl.fadeIn());
             await s.all(o.realPage.draw(), o.realLbl.fadeIn());
           },
         },
         {
-          say: '`glibc`{glibc} uses anonymous `mmap`{m-map} for large allocations — anything 128 kilobytes or above by default. Smaller allocations come from the heap via `brk`{brk}.',
+          say: '`glibc`{glib C} uses anonymous `mmap`{m map} for large blocks: 128 kilobytes or more with the default threshold. Smaller blocks come from the heap.',
           do: (s, o) => o.note.fadeIn(),
         },
       ],
     },
 
-    // ------------------------------------------------------------ 6 — interlude scene
+    // ------------------------------------------------------------ 6
     {
       id: 'cow-detail',
       title: 'Copy-on-write in detail',
       scene(s) {
-        // Two PTEs pointing to same physical page, then diverge on write
-        const px = 100; const cx = 620; const physX = 360;
-        const topY = 60;
+        const boxW = 250; const boxH = 100; const boxY = 50;
+        const ax = 70; const bx = 640;
+        const aBox = s.rect(ax, boxY, boxW, boxH, { color: C.blue, radius: 8, fill: FILL.blue, visible: false });
+        const aName = s.text('Process A', { x: ax + boxW / 2, y: boxY + 32, size: 28, color: C.blue, visible: false });
+        const aPte = s.text('PTE: read-only', { x: ax + boxW / 2, y: boxY + 70, size: 26, color: C.ink, visible: false });
+        const bBox = s.rect(bx, boxY, boxW, boxH, { color: C.red, radius: 8, fill: soft(C.red), visible: false });
+        const bName = s.text('Process B', { x: bx + boxW / 2, y: boxY + 32, size: 28, color: C.red, visible: false });
+        const bPte = s.text('PTE: read-only', { x: bx + boxW / 2, y: boxY + 70, size: 26, color: C.ink, visible: false });
+        const bPteRw = s.text('PTE: read-write', { x: bx + boxW / 2, y: boxY + 70, size: 26, color: C.green, visible: false });
 
-        const pHdr = s.text('Process A PTE', { font: 'mono', x: px + 80, y: topY, size: 26, color: C.blue, visible: false });
-        const cHdr = s.text('Process B PTE', { font: 'mono', x: cx + 80, y: topY, size: 26, color: C.red, visible: false });
+        // The shared physical page
+        const sharedPage = s.rect(370, 210, 220, 70, { color: C.green, radius: 8, fill: FILL.green, visible: false });
+        const sharedLbl = s.text('physical page', { x: 480, y: 245, size: 26, color: C.green, visible: false });
+        const refCount = s.text('refcount = 2', { x: 480, y: 310, size: 26, color: C.ink, visible: false });
+        const refCount1 = s.text('refcount = 1', { x: 480, y: 310, size: 26, color: C.ink, visible: false });
 
-        // Shared physical page
-        const sharedPage = s.rect(physX, 110, 160, 70, { color: C.green, radius: 8, fill: FILL.green, visible: false });
-        const sharedLbl = s.text('page (R/O)', { x: physX + 80, y: 145, size: 22, color: C.green, visible: false });
-        const refCount = s.text('refcount = 2', { x: physX + 80, y: 200, size: 20, color: C.muted, visible: false });
+        const arrA = s.arrow(230, 150, 370, 235, { color: C.blue, width: 2.5, visible: false });
+        const arrB = s.arrow(680, 150, 590, 235, { color: C.red, width: 2.5, visible: false });
 
-        const arrA = s.arrow(px + 160, 100, physX, 130, { color: C.blue, width: 2.5, visible: false });
-        const arrB = s.arrow(cx, 100, physX + 160, 130, { color: C.red, width: 2.5, visible: false });
+        const fault = s.stamp('write fault!', { x: 785, y: 215, color: 'yellow', size: 28 });
 
-        // After COW: two separate pages
-        const newPageA = s.rect(100, 350, 160, 70, { color: C.blue, radius: 8, fill: FILL.blue, visible: false });
-        const newLblA = s.text('page (R/W)', { x: 180, y: 385, size: 22, color: C.blue, visible: false });
+        // After COW: B gets its own copy; A keeps the original
+        const copyPage = s.rect(655, 400, 220, 70, { color: C.red, radius: 8, fill: soft(C.red), visible: false });
+        const copyLbl = s.text('B\'s copy', { x: 765, y: 435, size: 26, color: C.red, visible: false });
+        const arrB2 = s.arrow(765, 150, 765, 400, { color: C.red, width: 2.5, visible: false });
+        const copyArr = s.arrow(560, 280, 655, 425, { color: C.muted, width: 2.5, dash: true, visible: false });
+        const copyTxt = s.text('copy 4 KB', { x: 595, y: 385, size: 26, color: C.muted, ...R, visible: false });
+        const pageNote = s.text('This course uses 4 KB pages (the Pi 5 kernel defaults to 16 KB)', { x: 480, y: 540, size: 24, color: C.muted, visible: false });
 
-        const newPageB = s.rect(620, 350, 160, 70, { color: C.red, radius: 8, fill: `color-mix(in srgb, ${C.red} 14%, transparent)`, visible: false });
-        const newLblB = s.text('page (R/W)', { x: 700, y: 385, size: 22, color: C.red, visible: false });
-
-        const faultBang = s.text('write fault!', { x: 480, y: 290, size: 28, color: C.yellow, visible: false });
-
-        const arrA2 = s.arrow(180, 300, 180, 350, { color: C.blue, width: 2.5, dash: true, visible: false });
-        const arrB2 = s.arrow(700, 300, 700, 350, { color: C.red, width: 2.5, dash: true, visible: false });
-
-        return { pHdr, cHdr, sharedPage, sharedLbl, refCount, arrA, arrB, newPageA, newLblA, newPageB, newLblB, faultBang, arrA2, arrB2 };
+        return { pageNote, aBox, aName, aPte, bBox, bName, bPte, bPteRw, sharedPage, sharedLbl, refCount, refCount1, arrA, arrB, fault, copyPage, copyLbl, arrB2, copyArr, copyTxt };
       },
       steps: [
         {
-          say: 'After `fork`{fork}, both processes share every physical page. The kernel marks all PTEs read-only, even for pages that were writable.',
+          say: 'After `fork`{fork}, parent and child share every physical page. For private writable memory, the kernel marks both processes\' PTEs read-only, so the page has two users: refcount two.',
           do: async (s, o) => {
-            await s.all(o.pHdr.fadeIn(), o.cHdr.fadeIn());
+            await s.all(o.aBox.draw(), o.aName.fadeIn(), o.bBox.draw(), o.bName.fadeIn());
             await s.all(o.sharedPage.draw(), o.sharedLbl.fadeIn());
-            await o.refCount.fadeIn();
             await s.all(o.arrA.draw(), o.arrB.draw());
+            await s.all(o.aPte.fadeIn(), o.bPte.fadeIn(), o.refCount.fadeIn());
           },
         },
         {
-          say: 'When either process writes, the CPU raises a page fault because the PTE says read-only. The kernel checks the refcount — it is two, so this is a COW page.',
-          do: (s, o) => o.faultBang.fadeIn(),
+          say: 'Now process B writes. Its PTE says read-only, so the CPU raises a page fault. The VMA says the memory is writable, and that mismatch tells the kernel this is copy-on-write. The page has two users, so the kernel can\'t simply hand it to B.',
+          do: async (s, o) => {
+            await o.fault.slam();
+            await o.bPte.flash({ color: C.yellow });
+          },
         },
         {
-          say: 'The kernel allocates a new page, copies the contents, and gives the writer a private read-write copy. The other process keeps the original. The refcount drops to one, and that PTE becomes writable too.',
+          say: 'So it allocates a new page, copies the four kilobytes (we use 4 KB pages; the Pi 5 kernel uses 16 KB), and points B\'s PTE at the copy, now read-write. A keeps the original, whose refcount drops to one. If A writes later, the kernel sees A is the only user and just makes A\'s PTE writable, with no copy.',
           do: async (s, o) => {
-            await o.sharedPage.fadeOut();
-            await o.sharedLbl.fadeOut();
-            await o.refCount.fadeOut();
-            await o.arrA.fadeOut();
-            await o.arrB.fadeOut();
-            await s.all(o.newPageA.draw(), o.newLblA.fadeIn(), o.arrA2.draw());
-            await s.all(o.newPageB.draw(), o.newLblB.fadeIn(), o.arrB2.draw());
+            await s.all(o.fault.fadeOut(), o.arrB.fadeOut());
+            await s.all(o.copyPage.draw(), o.copyLbl.fadeIn(), o.copyArr.draw(), o.copyTxt.fadeIn(), o.pageNote.fadeIn());
+            await o.arrB2.draw();
+            await s.all(o.bPte.fadeOut(), o.bPteRw.fadeIn(), o.refCount.fadeOut(), o.refCount1.fadeIn());
           },
         },
       ],
@@ -343,27 +391,27 @@ export default {
       id: 'blanks-mmap',
       kind: 'blanks',
       title: 'mmap flags',
-    say: 'Fill in the blanks.',
-      prompt: 'Fill in the blanks about mmap.',
+      say: 'Fill in the blanks.',
+      prompt: 'Fill in the blanks about the `mmap` flags.',
       lines: [
         [{ tex: '\\texttt{MAP\\_PRIVATE}\\text{ gives you a }\\blank{priv}\\text{ copy (writes are }\\blank{vis}\\text{).}',
           blanks: {
-            priv: { answer: { type: 'text', accept: ['COW', 'copy-on-write', 'private'] }, width: 4, hint: 'What mechanism avoids immediate copying?' },
-            vis:  { answer: { type: 'text', accept: ['not shared', 'private', 'invisible to others', 'not visible'] }, width: 5, hint: 'Can other processes see your writes?' },
+            priv: { answer: { type: 'text', accept: ['COW', 'copy-on-write', 'copy on write', 'private'] }, width: 4, hint: 'Which mechanism delays the copy until a write?' },
+            vis: { answer: { type: 'text', accept: ['not shared', 'unshared', 'private', 'invisible to others', 'not visible', 'not visible to others'] }, width: 5, hint: 'Can other processes, or the file, see your writes?' },
           } }],
         [{ tex: '\\texttt{MAP\\_SHARED}\\text{ makes writes visible to }\\blank{who}\\text{.}',
           blanks: {
-            who: { answer: { type: 'text', accept: ['other processes', 'all mappers', 'everyone', 'other processes mapping the same file'] }, width: 6, hint: 'Who else maps the same object?' },
+            who: { answer: { type: 'text', accept: ['other processes', 'others', 'all mappers', 'everyone', 'other mappers', 'other processes mapping it', 'other processes mapping the same file', 'other processes mapping the same object'] }, width: 6, hint: 'Who else maps the same object?' },
           } }],
         [{ tex: '\\texttt{MAP\\_ANONYMOUS}\\text{ maps memory not backed by any }\\blank{back}\\text{.}',
           blanks: {
-            back: { answer: { type: 'text', accept: ['file', 'file on disk', 'backing file'] }, width: 3, hint: 'What does a normal mmap need that this one skips?' },
+            back: { answer: { type: 'text', accept: ['file', 'file on disk', 'backing file'] }, width: 3, hint: 'What does a normal `mmap` take an `fd` for?' },
           } }],
       ],
       solution: [
-        '`MAP_PRIVATE` gives a **copy-on-write** copy. Writes are private — not visible to other processes.',
-        '`MAP_SHARED` makes writes visible to **all processes** that map the same underlying object.',
-        '`MAP_ANONYMOUS` maps memory not backed by any **file**. It starts zero-filled.',
+        '`MAP_PRIVATE` gives a **copy-on-write** copy. Your writes stay private: other processes and the file never see them.',
+        '`MAP_SHARED` makes writes visible to **other processes** that map the same object (and, for a file, they reach the file).',
+        '`MAP_ANONYMOUS` maps memory not backed by any **file**. It starts zero-filled, and `fd` is passed as −1.',
       ],
     },
 
@@ -372,45 +420,56 @@ export default {
       id: 'shared-mem',
       title: 'Shared memory: shm_open + mmap',
       scene(s) {
+        const aHdr = s.text('Process A', { x: 240, y: 52, size: 26, color: C.blue, visible: false });
         const code = s.code(
-          '// Process A\nint fd = shm_open("/myshm",\n    O_CREAT | O_RDWR, 0600);\nftruncate(fd, 4096);\nvoid *p = mmap(NULL, 4096,\n    PROT_READ | PROT_WRITE,\n    MAP_SHARED, fd, 0);\nstrcpy(p, "hello from A");',
-          { lang: 'c', x: 260, y: 60, size: 18, anchor: [0.5, 0], visible: false },
+          'int fd = shm_open("/myshm",\n    O_CREAT | O_RDWR, 0600);\nftruncate(fd, 4096);\nvoid *p = mmap(NULL, 4096,\n    PROT_READ | PROT_WRITE,\n    MAP_SHARED, fd, 0);\nstrcpy(p, "hello from A");',
+          { lang: 'c', x: 240, y: 78, size: 22, anchor: [0.5, 0], visible: false },
         );
 
+        const bHdr = s.text('Process B', { x: 725, y: 52, size: 26, color: C.red, visible: false });
         const code2 = s.code(
-          '// Process B\nint fd = shm_open("/myshm",\n    O_RDWR, 0);\nvoid *p = mmap(NULL, 4096,\n    PROT_READ | PROT_WRITE,\n    MAP_SHARED, fd, 0);\nprintf("%s\\n", (char *)p);\n// prints: hello from A',
-          { lang: 'c', x: 700, y: 60, size: 18, anchor: [0.5, 0], visible: false },
+          'int fd = shm_open("/myshm",\n    O_RDWR, 0);\nvoid *p = mmap(NULL, 4096,\n    PROT_READ | PROT_WRITE,\n    MAP_SHARED, fd, 0);\nprintf("%s\\n", (char *)p);\n// prints: hello from A',
+          { lang: 'c', x: 725, y: 78, size: 22, anchor: [0.5, 0], visible: false },
         );
 
-        // Shared page in the middle
-        const sharedBox = s.rect(360, 400, 240, 70, { color: C.green, radius: 10, fill: FILL.green, visible: false });
-        const sharedLbl = s.text('shared physical page', { x: 480, y: 435, size: 24, color: C.green, visible: false });
+        // The shared page below both listings
+        const sharedBox = s.rect(300, 396, 360, 94, { color: C.green, radius: 10, fill: FILL.green, visible: false });
+        const sharedLbl = s.text('shared physical page', { x: 480, y: 426, size: 26, color: C.green, visible: false });
+        const shmPath = s.text('/dev/shm/myshm', { font: 'mono', x: 480, y: 462, size: 24, color: C.ink, visible: false });
 
-        const arrA = s.arrow(260, 380, 400, 400, { color: C.blue, width: 2.5, visible: false });
-        const arrB = s.arrow(700, 380, 560, 400, { color: C.red, width: 2.5, visible: false });
+        const arrA = s.arrow(240, 330, 360, 396, { color: C.blue, width: 2.5, visible: false });
+        const arrB = s.arrow(725, 330, 600, 396, { color: C.red, width: 2.5, visible: false });
 
-        const aLbl = s.text('Process A', { x: 260, y: 370, size: 22, color: C.blue, visible: false });
-        const bLbl = s.text('Process B', { x: 700, y: 370, size: 22, color: C.red, visible: false });
+        const note = s.text('One page, two writers: you add the locking (semaphores, atomics).', {
+          x: 480, y: 535, size: 26, color: C.ink, visible: false,
+        });
 
-        return { code, code2, sharedBox, sharedLbl, arrA, arrB, aLbl, bLbl };
+        return { aHdr, code, bHdr, code2, sharedBox, sharedLbl, shmPath, arrA, arrB, note };
       },
       steps: [
         {
-          say: '`shm_open`{shm open} creates a named shared memory object in `/dev/shm`{dev shm}. Process A creates it, sets its size with `ftruncate`{f truncate}, and maps it with `MAP_SHARED`{map shared}.',
-          do: (s, o) => o.code.fadeIn(),
-        },
-        {
-          say: 'Process B opens the same name and maps the same object. Both processes\' PTEs now point to the same physical pages. A write from one side is immediately visible to the other — no copying.',
+          say: '`shm_open`{S H M open} creates a named shared memory object, a file in `/dev/shm`{dev S H M}. Process A creates it, sets its size with `ftruncate`{F truncate}, and maps it with `MAP_SHARED`{map shared}.',
           do: async (s, o) => {
-            await o.code2.fadeIn();
-            await s.all(o.aLbl.fadeIn(), o.bLbl.fadeIn());
+            await s.all(o.aHdr.fadeIn(), o.code.fadeIn());
+            await s.all(o.sharedBox.draw(), o.sharedLbl.fadeIn(), o.shmPath.fadeIn());
+            await o.arrA.draw();
           },
         },
         {
-          say: 'The underlying mechanism is the same `mmap`{m-map} we already know, just with `MAP_SHARED`{map shared}. The kernel ensures both VMAs point to the same page cache pages. You still need your own synchronisation — semaphores, atomics — to avoid races.',
+          say: 'Process B opens the same name and maps it the same way. Now both processes\' PTEs point at the same physical page, so what A writes, B reads immediately, with no copying.',
           do: async (s, o) => {
-            await s.all(o.sharedBox.draw(), o.sharedLbl.fadeIn());
-            await s.all(o.arrA.draw(), o.arrB.draw());
+            await s.all(o.bHdr.fadeIn(), o.code2.fadeIn());
+            await o.arrB.draw();
+            o.code.highlightLines([7]);
+            o.code2.highlightLines([6]);
+          },
+        },
+        {
+          say: 'Under the hood it\'s the same `mmap`{m map} you already know, with `MAP_SHARED`{map shared}: both VMAs map the same pages of that file. The kernel adds no locking, so you synchronize with semaphores or atomics yourself.',
+          do: async (s, o) => {
+            o.code.clearHighlights();
+            o.code2.clearHighlights();
+            await o.note.fadeIn();
           },
         },
       ],
@@ -421,35 +480,39 @@ export default {
       id: 'page-fault-path',
       title: 'The page fault path',
       scene(s) {
+        const bx = 150; const bw = 400; const bh = 60;
         const steps = [
-          { label: 'CPU raises fault',      color: C.yellow, y: 50 },
-          { label: 'do_page_fault()',        color: C.red,    y: 120 },
-          { label: 'find VMA (maple tree)',  color: C.orange, y: 190 },
-          { label: 'check permissions',      color: C.purple, y: 260 },
-          { label: 'allocate page / read',   color: C.green,  y: 330 },
-          { label: 'install PTE, return',    color: C.blue,   y: 400 },
-        ];
+          { label: 'CPU raises data abort',     color: C.blue },
+          { label: 'do_page_fault()',           color: C.red, mono: true },
+          { label: 'find VMA (maple tree)',     color: C.red },
+          { label: 'check permissions',         color: C.red },
+          { label: 'allocate page / read file', color: C.red },
+          { label: 'install PTE, return',       color: C.green },
+        ].map((st, i) => ({ ...st, y: 40 + i * 84 }));
 
         const boxes = steps.map((st) => {
-          const bx = 280; const bw = 400; const bh = 50;
-          const r = s.rect(bx, st.y, bw, bh, { color: st.color, radius: 8, fill: `color-mix(in srgb, ${st.color} 14%, transparent)`, visible: false });
-          const t = s.text(st.label, { x: bx + bw / 2, y: st.y + bh / 2, size: 24, color: st.color, visible: false });
+          const r = s.rect(bx, st.y, bw, bh, { color: st.color, radius: 8, fill: soft(st.color), visible: false });
+          const t = s.text(st.label, { x: bx + bw / 2, y: st.y + bh / 2, size: 26, color: st.color, font: st.mono ? 'mono' : 'sans', visible: false });
           return { r, t };
         });
 
-        const arrows = steps.slice(0, -1).map((st, i) => {
-          const next = steps[i + 1];
-          return s.arrow(480, st.y + 50, 480, next.y, { color: C.muted, width: 2, visible: false });
-        });
+        const arrows = steps.slice(0, -1).map((st, i) => s.arrow(bx + bw / 2, st.y + bh, bx + bw / 2, steps[i + 1].y, { color: C.muted, width: 2, visible: false }));
 
-        const noVma = s.text('no VMA → SIGSEGV', { x: 750, y: 205, size: 20, color: C.red, ...L, visible: false });
-        const badPerm = s.text('bad perms → SIGSEGV', { x: 750, y: 275, size: 20, color: C.red, ...L, visible: false });
+        const side = (i, str) => {
+          const y = steps[i].y + bh / 2;
+          return {
+            arrow: s.arrow(bx + bw, y, bx + bw + 56, y, { color: C.yellow, width: 2, visible: false }),
+            text: s.text(str, { x: bx + bw + 68, y, size: 26, color: C.yellow, ...L, visible: false }),
+          };
+        };
+        const noVma = side(2, 'no VMA → SIGSEGV');
+        const badPerm = side(3, 'bad perms → SIGSEGV');
 
         return { boxes, arrows, noVma, badPerm };
       },
       steps: [
         {
-          say: 'When the CPU cannot translate an address, it raises a page fault. On ARM this is a data abort. The kernel\'s `do_page_fault`{do page fault} handler takes over.',
+          say: 'When a translation fails, or the access breaks the PTE\'s permissions, the CPU raises a fault. On AArch64 that\'s a data abort, or an instruction abort for a code fetch. The kernel routes it to `do_page_fault`{do page fault}.',
           do: async (s, o) => {
             await s.all(o.boxes[0].r.draw(), o.boxes[0].t.fadeIn());
             await o.arrows[0].draw();
@@ -457,18 +520,18 @@ export default {
           },
         },
         {
-          say: 'First, the kernel searches the maple tree for a VMA covering that address. No match? That is a segfault — `SIGSEGV`{sig-segv}. If a VMA exists, the kernel checks permissions. Writing to a read-only mapping? Also a segfault.',
+          say: 'First the kernel looks up the faulting address in the maple tree. No VMA covers it? That\'s a segfault, `SIGSEGV`{sig seg V}. If a VMA exists, the kernel checks its permissions: a write to a read-only mapping is also `SIGSEGV`{sig seg V}.',
           do: async (s, o) => {
             await o.arrows[1].draw();
             await s.all(o.boxes[2].r.draw(), o.boxes[2].t.fadeIn());
-            await o.noVma.fadeIn();
+            await s.all(o.noVma.arrow.draw(), o.noVma.text.fadeIn());
             await o.arrows[2].draw();
             await s.all(o.boxes[3].r.draw(), o.boxes[3].t.fadeIn());
-            await o.badPerm.fadeIn();
+            await s.all(o.badPerm.arrow.draw(), o.badPerm.text.fadeIn());
           },
         },
         {
-          say: 'If everything checks out, the kernel allocates a physical page — or reads it from disk for a file mapping — installs the PTE, and returns to userspace. The faulting instruction reruns and succeeds.',
+          say: 'If the access is allowed, the kernel gets the page: a fresh zeroed page for anonymous memory, a page from the page cache for a file, or a copy for copy-on-write. It installs the PTE and returns to user space, where the faulting instruction runs again and succeeds.',
           do: async (s, o) => {
             await o.arrows[3].draw();
             await s.all(o.boxes[4].r.draw(), o.boxes[4].t.fadeIn());
@@ -484,24 +547,24 @@ export default {
       id: 'workout-maps',
       kind: 'workout',
       title: 'Work it out: reading /proc/self/maps',
-    say: 'Work it out.',
-      prompt: 'A process runs:\n```\nvoid *a = mmap(NULL, 8192, PROT_READ, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);\nvoid *b = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);\n```\nThen you check `/proc/<pid>/maps`. Describe the two new VMAs you expect to see: their size, permissions, and sharing flags. If the process forks and the child writes to `b`, does the parent see the change?',
-      answer: { type: 'text', accept: ['yes, parent sees the write', 'yes', 'parent sees the change'] },
+      say: 'Work it out.',
+      prompt: 'A process runs:\n```\nvoid *a = mmap(NULL, 8192, PROT_READ, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);\nvoid *b = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);\n```\nPages are 4 KB. In your work, describe the two new VMAs you expect in `/proc/<pid>/maps`: their size in pages, their permission string, and what the last letter means. Then the process forks and the child writes to `b`. Does the parent see the change? Answer **yes** or **no**.',
+      answer: { type: 'text', accept: ['yes', 'yes, the parent sees it', 'yes, parent sees the write', 'parent sees the change'] },
       hints: [
-        'MAP_PRIVATE means a copy-on-write mapping (p flag). MAP_SHARED means an s flag.',
-        '8192 bytes = 2 pages. 4096 = 1 page. Check the permission strings.',
-        'MAP_SHARED means the physical pages are truly shared between parent and child after fork.',
+        'The permission string has four letters: r, w, x, then `p` for MAP_PRIVATE or `s` for MAP_SHARED.',
+        '8192 bytes is 2 pages; 4096 bytes is 1 page.',
+        'A MAP_SHARED mapping stays shared across `fork`: parent and child map the same physical page.',
       ],
       solution: [
-        'VMA for `a`: 2 pages, permissions `r--p` (read-only, private). The `p` means MAP_PRIVATE.',
-        'VMA for `b`: 1 page, permissions `rw-s` (read-write, shared). The `s` means MAP_SHARED.',
-        'After fork, `b` is MAP_SHARED, so parent and child share the same physical page. The child\'s write to `b` is **visible to the parent**.',
-        'If the child wrote to `a` instead, COW would kick in (but it would SIGSEGV first because `a` is PROT_READ only).',
+        'VMA for `a`: 2 pages, permissions `r--p` (read-only, private), no path since it is anonymous.',
+        'VMA for `b`: 1 page, permissions `rw-s` (read-write, shared). A shared anonymous mapping is backed by an internal shmem file, so its path shows as `/dev/zero (deleted)`.',
+        'After `fork`, `b` is still MAP_SHARED, so parent and child map the same physical page with no copy-on-write. The child\'s write is **visible to the parent**: the answer is **yes**.',
+        'A write to `a` would not trigger copy-on-write at all: the VMA is read-only, so it raises `SIGSEGV`.',
       ],
       rubric: [
-        { points: 2, test: 'Correctly identifies both VMA permission strings' },
-        { points: 2, test: 'Explains that MAP_SHARED survives fork and writes are visible' },
-        { points: 1, test: 'Notes that writing to the PROT_READ mapping would fault' },
+        { points: 2, test: 'Gives both VMAs: 2 pages `r--p` and 1 page `rw-s`' },
+        { points: 2, test: 'Explains that MAP_SHARED stays shared after fork, so the parent sees the write' },
+        { points: 1, test: 'Notes that writing to the PROT_READ mapping raises SIGSEGV' },
       ],
     },
 
@@ -510,13 +573,13 @@ export default {
       id: 'explain-cow',
       kind: 'explain',
       title: 'Explain: why copy-on-write?',
-    say: 'Explain it back.',
-      prompt: 'Why does Linux use copy-on-write for fork() instead of copying every page immediately? What would go wrong without it?',
+      say: 'Explain it back.',
+      prompt: 'Why does Linux use copy-on-write for `fork()` instead of copying every page immediately? What would go wrong without it?',
       points: [
-        'Without COW, `fork()` would have to duplicate every physical page of the parent\'s address space. For a process using 500 MB of RAM, that is 500 MB of allocation and copying — hundreds of milliseconds.',
-        'Most of the time, `fork()` is followed by `exec()`, which throws away the entire address space. Copying was wasted work.',
-        'COW makes `fork()` nearly instant: the kernel just duplicates the page table entries and marks them read-only. Physical pages are shared until actually modified.',
-        'The tradeoff is a small cost per subsequent write — one page fault to copy 4 KB. But in practice, most pages (code, shared libraries, read-only data) are never written, so they stay shared forever.',
+        'Without COW, `fork()` would have to allocate and copy every private page of the parent. For a process using 500 MB with 4 KB pages, that is about 128,000 pages: tens to hundreds of milliseconds, and twice the memory.',
+        'Most of the time `fork()` is followed by `exec()`, which throws the whole address space away, so the copy would be wasted work.',
+        'COW makes `fork()` cheap: the kernel copies the page tables, marks private writable pages read-only in both processes, and shares the physical pages until one side writes.',
+        'The tradeoff is one page fault and one 4 KB copy per page that actually gets written. Most pages (code, shared libraries, read-only data) are never written, so they stay shared.',
       ],
     },
   ],

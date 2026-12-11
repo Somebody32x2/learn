@@ -67,7 +67,7 @@ export default {
         const size = s.tex('1 \\times 1', { x: x0 + 1.5 * G, y: y0 + 60, size: 34, color: C.muted, visible: false });
         const lab = s.tex('\\part{n}{7} = 2 \\cdot 4 - 1 \\text{ new dots}', { x: x0 + 1.5 * G, y: y0 - 4 * G - 30, size: 32, color: C.yellow, visible: false });
         const gen = s.tex('k^2 + \\part{L}{(2k + 1)} = (k + 1)^2', { x: 690, y: 530, size: 38, visible: false });
-        const idea = s.text('Each step adds one layer. Induction turns that into a proof.', { x: 480, y: 540, size: 32, color: C.green, visible: false });
+        const idea = s.text('Induction turns “add a layer” into a proof.', { x: 480, y: 540, size: 32, color: C.green, visible: false });
         return { rows, layers, size, lab, gen, idea };
       },
       steps: [
@@ -115,10 +115,10 @@ export default {
         const pitch = 60, left = -390; // span = 11·60 + 20 + 100 = 780
         const cx = (i) => 500 + left + 20 + i * pitch - 10;
         const base = s.text('$P(1)$: the base case', { x: cx(0) - 26, y: 135, size: 30, color: C.green, anchor: [0, 0.5], visible: false });
-        const link = s.arrow(cx(5) + 4, 165, cx(6) - 4, 165, { color: C.yellow, width: 4, visible: false });
-        const linkLab = s.tex('P(k) \\implies P(k + 1)', { x: (cx(5) + cx(6)) / 2, y: 76, size: 32, color: C.yellow, visible: false });
+        const link = s.arrow(cx(7) + 4, 165, cx(8) - 4, 165, { color: C.yellow, width: 4, visible: false });
+        const linkLab = s.tex('P(k) \\implies P(k + 1)', { x: (cx(7) + cx(8)) / 2, y: 128, size: 32, color: C.yellow, visible: false });
         const note = s.text('domino $n$ stands for the statement $P(n)$', { x: 480, y: 400, size: 30, color: C.muted, visible: false });
-        const card = s.defCard({ y: 470, width: 880, title: 'Principle of induction', tex: '\\text{If } \\part{b}{P(1)} \\text{ and } \\part{st}{\\forall k \\in \\mathbb{N}\\,(P(k) \\to P(k + 1))}, \\text{ then } \\forall n \\in \\mathbb{N},\\ P(n).', size: 30, visible: false });
+        const card = s.defCard({ y: 470, width: 880, title: 'Principle of induction', tex: '\\text{If } \\part{b}{P(1)} \\text{ and } \\part{st}{\\forall k \\in \\mathbb{N}\\,(P(k) \\to P(k + 1))}, \\allowbreak\\text{ then } {\\forall n \\in \\mathbb{N},\\ P(n)}.', size: 30, visible: false });
         return { d, base, link, linkLab, note, card };
       },
       steps: [
@@ -133,7 +133,7 @@ export default {
         {
           say: 'Now make sure that every domino, whichever one it is, knocks over the next. That is the inductive step: for every $k${k}, $P(k)${P of k} implies $P(k + 1)${P of k plus one}.',
           do: async (s, o) => {
-            await s.all(o.d.highlight(5, 'yellow'), o.d.highlight(6, 'yellow'));
+            await s.all(o.d.highlight(7, 'yellow'), o.d.highlight(8, 'yellow'));
             await s.all(o.link.draw({ duration: 500 }), o.linkLab.fadeIn());
           },
         },
@@ -154,7 +154,7 @@ export default {
       id: 'template',
       title: 'The template',
       scene(s) {
-        const p = s.proof({ y: 40, width: 900, height: 530, size: 30, whyWidth: 150 });
+        const p = s.proof({ y: 40, width: 900, height: 530, size: 30, whyWidth: 175 });
         return { p };
       },
       steps: [
@@ -195,8 +195,8 @@ export default {
       id: 'sum-proof',
       title: 'Gauss’s sum',
       scene(s) {
-        const thm = s.text('**Theorem.** For every $n \\in \\mathbb{N}$, $1 + 2 + \\cdots + n = n(n + 1)/2$.', { y: 46, size: 30, visible: false });
-        const p = s.proof({ y: 76, width: 880, height: 498, size: 30, whyWidth: 160 });
+        const thm = s.text('**Theorem.** For all $n \\in \\mathbb{N}$, $1 + 2 + \\cdots + n = n(n + 1)/2$.', { y: 50, size: 30, visible: false });
+        const p = s.proof({ y: 84, width: 880, height: 486, size: 30, whyWidth: 190 });
         return { thm, p };
       },
       steps: [
@@ -204,7 +204,7 @@ export default {
           say: 'Let’s prove that the first $n${n} numbers add up to $n(n + 1)/2${n times n plus one, over two}. Base case: when $n = 1${n equals one}, the left side is one, and the right side is one times two over two, also one.',
           do: async (s, o) => {
             await o.thm.fadeIn();
-            await o.p.add('**Proof.** By induction on $n$. Base case: $1 = 1 \\cdot 2/2$.', { why: '$n = 1$' });
+            await o.p.add('**Proof.** By induction on $n$. Base: $1 = 1 \\cdot 2/2$.', { why: '$n = 1$' });
           },
         },
         {
@@ -220,7 +220,7 @@ export default {
         {
           say: 'Split off the last term, so that what remains is exactly the sum the hypothesis talks about. Replace it by $k(k + 1)/2${k times k plus one, over two}, and say “by the IH”.',
           do: async (s, o) => {
-            o.split = o.p.add('$\\sum_{i=1}^{k+1} i = \\col{blue}{\\sum_{i=1}^{k} i} + (k + 1)$', { why: 'split off $k + 1$', tex: false });
+            o.split = o.p.add('$\\sum_{i=1}^{k+1} i = \\col{blue}{\\sum_{i=1}^{k} i} + (k + 1)$', { why: 'split the sum', tex: false });
             await o.split;
             o.use = o.p.add('$= k(k + 1)/2 + (k + 1)$', { why: 'by the IH', tex: false, indent: 3 });
             await o.use;
@@ -245,7 +245,7 @@ export default {
       id: 'fill-odd-sum',
       kind: 'blanks',
       title: 'The odd-number sum',
-      say: 'Your turn: fill in the inductive step for the sum of the first n odd numbers.',
+      say: 'Your turn: fill in the inductive step for the sum of the first $n${n} odd numbers.',
       prompt: 'Inductive step for $\\sum_{i=1}^{n} (2i - 1) = n^2$. Assume $\\sum_{i=1}^{k} (2i - 1) = k^2$ (the IH).',
       lines: [
         ['\\sum_{i=1}^{k+1}(2i - 1) = ', { id: 'ih', chips: ['k^2', '(k + 1)^2', '2k - 1'], answer: 'k^2', hint: 'The first $k$ terms add up to what the IH says.' }, '{} + (2(k + 1) - 1) \\quad \\text{by the IH}'],
@@ -277,18 +277,18 @@ export default {
         });
         const r5 = rows[4].y, r7 = rows[6].y;
         const br = s.brace(410, r5 - 26, 410, r7 + 26, { side: 'right', color: C.green, visible: false });
-        const claim = s.text('**Claim.** $2^n > n^2$ for all $n \\ge 5$.', { x: 700, y: 62, size: 32, visible: false });
-        const hyp = s.text('Let $k \\ge 5$; suppose $2^k > k^2$.', { x: 700, y: 122, size: 30, color: C.blue, visible: false });
-        const LX = 480;
+        const claim = s.text('**Claim.** $2^n > n^2$ for all $n \\ge 5$.', { x: 470, y: 62, size: 30, anchor: [0, 0.5], visible: false });
+        const hyp = s.text('Let $k \\ge 5$; suppose $2^k > k^2$.', { x: 470, y: 122, size: 30, anchor: [0, 0.5], color: C.blue, visible: false });
+        const LX = 455;
         const L1 = s.tex('2^{k+1} = 2 \\cdot 2^k', { x: LX, y: 182, size: 36, anchor: [0, 0.5], visible: false });
         const L2 = s.tex('\\phantom{2^{k+1}} > 2k^2', { x: LX, y: 240, size: 36, anchor: [0, 0.5], visible: false });
         const L3 = s.tex('\\phantom{2^{k+1}} \\ge (k + 1)^2', { x: LX, y: 298, size: 36, anchor: [0, 0.5], visible: false });
-        const w2 = s.text('by the IH', { x: 840, y: 240, size: 30, color: C.blue, visible: false });
-        const w3 = s.text('why?', { x: 840, y: 298, size: 30, color: C.yellow, visible: false });
-        const w3b = s.text('$k \\ge 5$', { x: 840, y: 298, size: 30, color: C.green, visible: false });
+        const w2 = s.text('by the IH', { x: 785, y: 240, size: 30, anchor: [0, 0.5], color: C.blue, visible: false });
+        const w3 = s.text('why?', { x: 785, y: 298, size: 30, anchor: [0, 0.5], color: C.yellow, visible: false });
+        const w3b = s.text('$k \\ge 5$', { x: 785, y: 298, size: 30, anchor: [0, 0.5], color: C.green, visible: false });
         const ex1 = s.tex('2k^2 - (k + 1)^2 = (k - 1)^2 - 2', { x: 680, y: 358, size: 30, color: C.yellow, visible: false });
-        const ex2 = s.tex('> 0 \\text{ once } k \\ge 3 \\ \\ (\\part{k}{k \\ge 5})', { x: 680, y: 408, size: 30, color: C.yellow, visible: false });
-        const fin = s.text('Hence $2^{k+1} > (k + 1)^2$: by induction, $2^n > n^2$ for $n \\ge 5$. ∎', { x: 680, y: 500, size: 30, width: 470, color: C.green, visible: false });
+        const ex2 = s.tex('> 0 \\text{ once } k \\ge 3 \\ \\ \\part{k}{(k \\ge 5)}', { x: 680, y: 408, size: 30, color: C.yellow, visible: false });
+        const fin = s.text('Hence $2^{k+1} > (k + 1)^2$: by induction, $2^n > n^2$ for $n \\ge 5$. ∎', { x: 680, y: 500, size: 30, width: 440, color: C.green, visible: false });
         return { head, rule, rows, br, claim, hyp, L1, L2, L3, w2, w3, w3b, ex1, ex2, fin };
       },
       steps: [
@@ -346,19 +346,19 @@ export default {
       scene(s) {
         const claim = s.text('**Claim.** For all $n \\in \\mathbb{N}$, $3 \\mid 4^n - 1$.', { y: 52, size: 32, visible: false });
         const base = s.text(`**Base case.** $4^1 - 1 = ${BASE_DIV}$, and $3 \\mid ${BASE_DIV}$.`, { x: 480, y: 110, size: 30, visible: false });
-        const ih = s.tex('\\text{IH: for some } k \\in \\mathbb{N},\\ \\part{old}{4^k - 1} = \\part{w}{3m} \\text{ with } m \\in \\mathbb{Z}', { x: 480, y: 175, size: 34, color: C.blue, visible: false });
+        const ih = s.tex('\\text{IH: } 3 \\mid 4^k - 1 \\ (k \\in \\mathbb{N}), \\text{ so } \\part{old}{4^k - 1} = \\part{w}{3m} \\text{ for some } m \\in \\mathbb{Z}', { x: 480, y: 175, size: 32, color: C.blue, visible: false });
         const X = 200;
-        const A = s.tex('4^{k+1} - 1 = 4 \\cdot 4^k - 1', { x: X, y: 250, size: 38, anchor: [0, 0.5], visible: false });
-        const B = s.tex('\\phantom{4^{k+1} - 1} = 4(\\part{old}{4^k - 1}) + 3', { x: X, y: 315, size: 38, anchor: [0, 0.5], visible: false });
-        const Cc = s.tex('\\phantom{4^{k+1} - 1} = 4(\\part{w}{3m}) + 3', { x: X, y: 380, size: 38, anchor: [0, 0.5], visible: false });
-        const D = s.tex('\\phantom{4^{k+1} - 1} = 3(\\part{q}{4m + 1})', { x: X, y: 445, size: 38, anchor: [0, 0.5], visible: false });
+        const A = s.tex('4^{k+1} - 1 = 4 \\cdot 4^k - 1', { x: X, y: 245, size: 38, anchor: [0, 0.5], visible: false });
+        const B = s.tex('\\phantom{4^{k+1} - 1} = 4(\\part{old}{4^k - 1}) + 3', { x: X, y: 305, size: 38, anchor: [0, 0.5], visible: false });
+        const Cc = s.tex('\\phantom{4^{k+1} - 1} = 4(\\part{w}{3m}) + 3', { x: X, y: 365, size: 38, anchor: [0, 0.5], visible: false });
+        const D = s.tex('\\phantom{4^{k+1} - 1} = 3(\\part{q}{4m + 1})', { x: X, y: 425, size: 38, anchor: [0, 0.5], visible: false });
         const fly = s.tex('3m', { size: 34, color: C.yellow, visible: false });
-        const fin = s.text('$4m + 1 \\in \\mathbb{Z}$, so $3 \\mid 4^{k+1} - 1$. By induction, $3 \\mid 4^n - 1$ for all $n \\in \\mathbb{N}$. ∎', { x: 480, y: 530, size: 30, width: 820, color: C.green, visible: false });
+        const fin = s.text('$4m + 1 \\in \\mathbb{Z}$, so $3 \\mid 4^{k+1} - 1$. By induction, $3 \\mid 4^n - 1$ for all $n \\in \\mathbb{N}$. ∎', { x: 480, y: 515, size: 30, width: 820, color: C.green, visible: false });
         return { claim, base, ih, A, B, Cc, D, fly, fin };
       },
       steps: [
         {
-          say: 'Claim: three divides $4^n - 1${four to the n, minus one} for every $n${n}. The base case is $4 - 1 = 3${four minus one, which is three}. For the step, rewrite the $k + 1${k plus one} expression so that the $k${k} expression appears inside it.',
+          say: 'Claim: three divides $4^n - 1${four to the n, minus one} for every $n${n}. The base case is $4 - 1 = 3${four minus one, which is three}. For the step, take one $k${k} with three dividing $4^k - 1${four to the k, minus one}, and rewrite the $k + 1${k plus one} expression so that the $k${k} expression appears inside it.',
           do: async (s, o) => {
             await o.claim.fadeIn();
             await o.base.fadeIn();
@@ -398,21 +398,21 @@ export default {
       id: 'horses',
       title: 'All horses are the same color?',
       scene(s) {
-        const say = s.text('“Proof” of $P(k) \\Rightarrow P(k + 1)$: each group of $k$ horses is one color, and the groups overlap.', { y: 70, size: 30, width: 860, visible: false });
-        const X = [255, 345, 435, 525, 615, 705];
-        const Y = 236;
+        const say = s.text('“Proof” of $P(k) \\implies P(k + 1)$: each group of $k$ horses is one color, and the groups overlap.', { y: 72, size: 30, width: 860, visible: false });
+        const X = [190, 280, 370, 460, 550, 640];
+        const Y = 238;
         const horses = X.map((x) => s.dot(x, Y, { r: 17, color: C.muted, visible: false }));
         const b1 = s.brace(X[0] - 22, Y - 34, X[4] + 22, Y - 34, { side: 'above', label: '\\text{first } k', size: 30, color: C.blue, visible: false });
         const b2 = s.brace(X[1] - 22, Y + 34, X[5] + 22, Y + 34, { side: 'below', label: '\\text{last } k', size: 30, color: C.teal, visible: false });
-        const kk = s.text('$k + 1$ horses', { x: 840, y: Y, size: 30, color: C.muted, visible: false });
-        const Y2 = 440, X2 = [420, 540];
+        const kk = s.text('$k + 1$ horses', { x: 790, y: Y, size: 30, color: C.muted, visible: false });
+        const Y2 = 450, X2 = [330, 450];
         const two = [s.dot(X2[0], Y2, { r: 17, color: C.blue, visible: false }), s.dot(X2[1], Y2, { r: 17, color: C.orange, visible: false })];
         const c1 = s.brace(X2[0] - 24, Y2 - 34, X2[0] + 24, Y2 - 34, { side: 'above', label: '\\text{first } 1', size: 30, color: C.blue, visible: false });
         const c2 = s.brace(X2[1] - 24, Y2 + 34, X2[1] + 24, Y2 + 34, { side: 'below', label: '\\text{last } 1', size: 30, color: C.teal, visible: false });
         const gap = s.rect(X2[0] + 26, Y2 - 30, X2[1] - X2[0] - 52, 60, { color: C.red, fill: FILL.red, dash: '8 6', width: 3, radius: 10, visible: false });
-        const k2 = s.text('$k + 1 = 2$', { x: 200, y: Y2, size: 32, color: C.red, visible: false });
-        const none = s.text('no horse in both groups', { x: 770, y: Y2, size: 30, color: C.red, visible: false });
-        const st = s.stamp('breaks at $k = 1$', { x: 770, y: Y2 + 75, size: 30 });
+        const k2 = s.text('$k + 1 = 2$', { x: 160, y: Y2, size: 32, color: C.red, visible: false });
+        const none = s.text('no horse in both groups', { x: 720, y: Y2, size: 30, color: C.red, visible: false });
+        const st = s.stamp('breaks at $k = 1$', { x: 720, y: Y2 + 75, size: 30 });
         return { say, X, Y, horses, b1, b2, kk, two, c1, c2, gap, k2, none, st };
       },
       steps: [
@@ -428,7 +428,7 @@ export default {
         {
           say: 'Look closely at the overlap argument. It needs at least one horse that belongs to both groups, to pass the color from one group to the other.',
           do: async (s, o) => {
-            await s.ring(s.group(...o.horses.slice(1, 5)), { color: 'yellow', shape: 'box', pad: 12 });
+            await s.ring(s.group(...o.horses.slice(1, 5)), { color: 'yellow', shape: 'box', pad: 8 });
             await s.all(...o.horses.slice(1, 5).map((h) => h.flash({ color: C.yellow })));
           },
         },
@@ -454,7 +454,7 @@ export default {
       answer: { type: 'choice', value: 'b' },
       choices: [
         { id: 'a', label: 'The base case is false.', why: 'One horse does have one color: $P(1)$ is true.' },
-        { id: 'b', label: 'The step from $k = 1$ to $k = 2$: the two groups don’t overlap.', why: 'Right. The overlap argument needs a horse in both groups, and with two horses there is none, so $P(1) \\Rightarrow P(2)$ is never proved.' },
+        { id: 'b', label: 'The step from $k = 1$ to $k = 2$: the two groups don’t overlap.', why: 'Right. The overlap argument needs a horse in both groups, and with two horses there is none, so $P(1) \\implies P(2)$ is never proved.' },
         { id: 'c', label: 'Induction doesn’t apply to horses.', why: 'Induction applies to any statement $P(n)$ indexed by $n \\in \\mathbb{N}$.' },
         { id: 'd', label: 'The IH assumes the conclusion.', why: 'Assuming $P(k)$ for one $k$ to prove $P(k + 1)$ is exactly what the inductive step is allowed to do.' },
       ],
@@ -470,9 +470,9 @@ export default {
       id: 'why-works',
       title: 'Why induction works',
       scene(s) {
-        const card = s.defCard({ y: 67, width: 860, title: false, body: '**Well-ordering.** Every nonempty subset of $\\mathbb{N}$ has a least element.', size: 30, visible: false });
+        const card = s.defCard({ y: 66, width: 900, title: false, body: '**Well-ordering.** Every nonempty set $S \\subseteq \\mathbb{N}$ has a least element.', size: 28, visible: false });
         const nl = s.numberLine({ x: 480, y: 150, width: 760, range: [0, 11], ticks: 1, labels: (v) => (v >= 1 && v <= 10 ? String(v) : null), size: 30, visible: false });
-        const p = s.proof({ y: 212, width: 880, height: 362, size: 30, whyWidth: 250 });
+        const p = s.proof({ y: 212, width: 880, height: 356, size: 30, whyWidth: 210 });
         const x = (v) => 480 + nl.toX(v);
         const arc = s.arrow(x(6), 115, x(7) - 6, 115, { color: C.yellow, width: 4, visible: false });
         return { card, nl, p, x, arc };
@@ -491,7 +491,7 @@ export default {
             await o.p.add('**Proof.** Assume $P(1)$ and the step.', { kind: 'assume', why: 'hypotheses' });
             await o.p.add('Suppose $S = \\{n \\in \\mathbb{N} : \\neg P(n)\\} \\ne \\varnothing$.', { why: 'assume not' });
             await o.p.add('Let $m = \\min S$.', { why: 'well-ordering' });
-            o.ringM = s.ring({ x: o.x(7) - 20, y: 125, w: 40, h: 50 }, { color: 'yellow', shape: 'box', pad: 2 });
+            o.ringM = s.ring({ x: o.x(7) - 18, y: 129, w: 36, h: 38 }, { color: 'yellow', shape: 'box', pad: 2 });
             await o.ringM;
           },
         },
@@ -500,7 +500,7 @@ export default {
           do: async (s, o) => {
             o.good = [1, 2, 3, 4, 5, 6].map((v) => o.nl.point(v, { color: 'green' }));
             await Promise.all(o.good);
-            await o.p.add('$m \\ne 1$, so $m - 1 \\in \\mathbb{N}$ and $P(m - 1)$.', { why: 'base case; $m$ least' });
+            await o.p.add('$m \\ne 1$, so $m - 1 \\in \\mathbb{N}$ and $P(m - 1)$.', { why: '$P(1)$; $m$ least' });
             await o.arc.draw({ duration: 500 });
             await o.p.add('By the step, $P(m)$; but $m \\in S$.', { kind: 'contradiction', why: 'step' });
             await o.p.qed();
@@ -577,9 +577,9 @@ export default {
       kind: 'explain',
       title: 'Explain it back',
       say: 'Before we wrap up, explain in your own words why induction is not circular.',
-      prompt: 'Why do $P(1)$ and “$P(k) \\Rightarrow P(k + 1)$ for every $k$” prove $P(n)$ for every $n$? Isn’t assuming $P(k)$ circular?',
+      prompt: 'Why do $P(1)$ and “$P(k) \\implies P(k + 1)$ for every $k$” prove $P(n)$ for every $n$? Isn’t assuming $P(k)$ circular?',
       points: [
-        'The step proves an implication $P(k) \\Rightarrow P(k + 1)$, not $P(k)$ itself.',
+        'The step proves an implication $P(k) \\implies P(k + 1)$, not $P(k)$ itself.',
         'Chaining the implications from $P(1)$ reaches any $n$ in finitely many steps.',
         'Formally, a least counterexample would contradict the step (well-ordering).',
         'The step must hold for every $k$ from the base case on; the horse “proof” breaks at $k = 1$.',

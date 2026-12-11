@@ -6,7 +6,7 @@
  */
 import { C } from '../../lectern/src/core/stage.js';
 import { F } from '../../lectern/src/core/frac.js';
-import { integrate2, jacobian, bisect, texNum } from '../../lectern/src/core/calc.js';
+import { integrate, integrate2, jacobian, bisect, texNum } from '../../lectern/src/core/calc.js';
 import { compile } from '../../lectern/src/core/expr.js';
 
 // ---------------------------------------------------------------- checks
@@ -61,6 +61,12 @@ keyed('32/3', EX1_WRONG, 'the upside-down Jacobian');
 assert(close(EX1_WRONG / EX1, 4), 'off by a factor of four');
 const AREA_R1 = sumOver(() => 1, PAR); // 2
 const AREA_S1 = 4;
+assert(jacobian(S1, [0.4, 0.7]).flat().every((x, i) => close(x, [1, 1, 1, -1][i])), 'the entries of D(u, v)');
+// beat 3, evaluated: inner ∫ u²/2 du = 4/3 (the antiderivative u³/6), then v over [0, 2] doubles it
+const EX1_INNER = integrate((u) => u * u * J1, 0, 2);
+assert(close(2 ** 3 / (3 * Math.abs(J_INV1)), EX1_INNER) && close(2 * EX1_INNER, EX1_UV), 'cov example, inner then outer');
+const EX1_WRONG_INNER = integrate((u) => u * u * Math.abs(J_INV1), 0, 2); // 16/3
+assert(close(2 * EX1_WRONG_INNER, EX1_WRONG), 'the upside-down Jacobian, inner then outer');
 
 /** Beat 4: x = u + v, y = u − v. */
 const T4 = (u, v) => [u + v, u - v];
@@ -80,6 +86,9 @@ const SQ6 = [{ x: [0, 1], y: [(x) => 1 - x, (x) => x + 1] }, { x: [1, 2], y: [(x
 const FC = sumOver((x, y) => x + y, SQ6);
 assert(close(integrate2((u) => u * J1, 1, 3, -1, 1), FC), 'fill-cov by both routes');
 keyed('4', FC, 'fill-cov');
+const FC_U = integrate((u) => u, 1, 3); // 4
+const FC_INNER = FC_U * J1; // 2, then v over [−1, 1] doubles it
+assert(close(FC_U, 4) && close(2 * FC_INNER, FC), 'fill-cov, inner then outer');
 
 /** Beats 2, 7: u = xy, v = y/x on 1 ≤ xy ≤ 4, 1 ≤ y/x ≤ 2; T2 is its inverse. */
 const T2 = (u, v) => [Math.sqrt(u / v), Math.sqrt(u * v)];
@@ -91,6 +100,15 @@ for (const [x, y] of [[1.2, 1.5], [1.5, 2.6]]) assert(close(J_INV2(x, y), (2 * y
 for (const [u, v] of [[1.5, 1.2], [3.1, 1.8]]) assert(close(absJ(T2, [u, v]), 1 / (2 * v)), '|det DT| = 1/(2v)');
 const AREA2 = integrate2((u, v) => 1 / (2 * v), ...U2, ...V2);
 keyed('(3/2)ln(2)', AREA2, 'hyperbola region area');
+const AREA2_INNER = integrate((v) => 1 / (2 * v), ...V2); // (ln 2)/2
+assert(close(AREA2_INNER, Math.LN2 / 2) && close((U2[1] - U2[0]) * AREA2_INNER, AREA2), 'hyperbola area, inner then outer');
+/** DT for T2 by hand (beat 2): x_u = 1/(2√(uv)), x_v = −√u/(2v√v), y_u = √v/(2√u), y_v = √u/(2√v). */
+const DT2 = (u, v) => [[1 / (2 * Math.sqrt(u * v)), -Math.sqrt(u) / (2 * v * Math.sqrt(v))], [Math.sqrt(v) / (2 * Math.sqrt(u)), Math.sqrt(u) / (2 * Math.sqrt(v))]];
+for (const [u, v] of [[1.5, 1.2], [3.1, 1.8], [2.2, 1.3]]) {
+  const D = DT2(u, v);
+  assert(jacobian(T2, [u, v]).every((row, i) => row.every((x, j) => close(x, D[i][j], 1e-5))), 'T2 partials by hand');
+  assert(close(D[0][0] * D[1][1], 1 / (4 * v)) && close(D[0][1] * D[1][0], -1 / (4 * v)), 'x_u y_v = 1/(4v), x_v y_u = −1/(4v)');
+}
 {
   // the region directly in x and y: corners where the lines meet the hyperbolas
   const xa = bisect((x) => x * 2 * x - 1, 0.1, 1), xb = bisect((x) => x * x - 1, 0.5, 2), xc = bisect((x) => x * 2 * x - 4, 1, 2), xd = bisect((x) => x * x - 4, 1, 3);
@@ -110,6 +128,10 @@ const TRI9 = integrate2((x, y) => x + y, 0, 4, 0, (x) => 4 - x);
 const TRI9_UV = integrate2((u, v) => 2 * u * J4, 0, 2, (u) => -u, (u) => u);
 assert(close(TRI9, TRI9_UV), 'try-cov-region both ways');
 keyed('64/3', TRI9, 'try-cov-region value');
+for (const u of [0.4, 1.3]) assert(close(integrate(() => 2 * u * J4, -u, u), 8 * u * u), 'try-cov-region inner 8u²');
+assert(close(integrate((u) => 8 * u * u, 0, 2), TRI9), 'try-cov-region outer');
+for (const x of [0.5, 1.7, 3.2]) assert(close(integrate((y) => x + y, 0, 4 - x), (16 - x * x) / 2), 'try-cov-region direct inner');
+assert(close(integrate((x) => (16 - x * x) / 2, 0, 4), TRI9), 'try-cov-region direct outer');
 
 /** Beat 10: the cylindrical and spherical Jacobians. */
 const CYL = (r, t, z) => [r * Math.cos(t), r * Math.sin(t), z];
@@ -151,7 +173,7 @@ function jacItem({ a, b, c, d }) {
   const m11 = polyTex([[a.mul(2), 'u']]), m12 = polyTex([[b.mul(2), 'v']]), m21 = polyTex([[c, '']]), m22 = polyTex([[d.mul(2), 'v']]);
   const detTex = polyTex([[A, 'uv'], [B, 'v']]);
   return {
-    prompt: `For $T(u,v) = \\left(${xTex},\\ ${yTex}\\right)$, compute the derivative matrix $DT$ and the Jacobian determinant $\\det DT = \\dfrac{\\partial(x,y)}{\\partial(u,v)}$. Enter the determinant, an expression in $u$ and $v$.`,
+    prompt: `For $T(u,v) = \\left(${xTex},\\ ${yTex}\\right)$, compute the derivative matrix $DT$ and the Jacobian determinant $\\det DT = \\partial(x,y)/\\partial(u,v)$. Enter the determinant, an expression in $u$ and $v$.`,
     answer: { type: 'expr', value: key, vars: ['u', 'v'] },
     hints: [
       `The rows of $DT$ are the gradients of $x$ and $y$: $DT = \\begin{bmatrix} x_u & x_v \\\\ y_u & y_v \\end{bmatrix} = \\begin{bmatrix} ${m11} & ${m12} \\\\ ${m21} & ${m22} \\end{bmatrix}$.`,
@@ -159,7 +181,8 @@ function jacItem({ a, b, c, d }) {
     ],
     solution: [
       `With $x = ${xTex}$ and $y = ${yTex}$: $x_u = ${m11}$, $x_v = ${m12}$, $y_u = ${m21}$, $y_v = ${m22}$.`,
-      `$$DT = \\begin{bmatrix} ${m11} & ${m12} \\\\ ${m21} & ${m22} \\end{bmatrix},\\qquad \\det DT = (${m11})(${m22}) - (${m12})(${m21}) = ${detTex}.$$`,
+      `$$DT = \\begin{bmatrix} ${m11} & ${m12} \\\\ ${m21} & ${m22} \\end{bmatrix}$$`,
+      `$$\\det DT = x_u y_v - x_v y_u = (${m11})(${m22}) - (${m12})(${m21}) = ${polyTex([[a.mul(d).mul(4), 'uv']])} - \\left(${polyTex([[b.mul(c).mul(2), 'v']])}\\right) = ${detTex}.$$`,
       `In a change of variables the area factor is the absolute value $\\left|${detTex}\\right|$.`,
     ],
   };
@@ -180,6 +203,13 @@ function gridLines(p, T, [u0, u1], [v0, v1], { nu = 3, nv = 3, visible = false }
     ...vs.map((v) => p.parametric((t) => id(t, v), { t: [u0, u1], color: C.teal, width: 2.5, visible })),
   ];
 }
+/** The four sides of T([u0, u1] × [v0, v1]): u = const in orange, v = const in teal (the region's boundary, coloured). */
+function sideLines(p, T, [u0, u1], [v0, v1], { visible = false } = {}) {
+  return [
+    ...[u0, u1].map((u) => p.parametric((t) => T(u, t), { t: [v0, v1], color: C.orange, width: 4, visible })),
+    ...[v0, v1].map((v) => p.parametric((t) => T(t, v), { t: [u0, u1], color: C.teal, width: 4, visible })),
+  ];
+}
 const drawAll = (s, objs, opts) => s.all(...objs.map((o) => o.draw(opts)));
 
 // ---------------------------------------------------------------- the lecture
@@ -198,29 +228,24 @@ export default {
       id: 'warp',
       title: 'Straightening a region',
       scene(s) {
-        const xy = s.plane({ x: 250, y: 280, width: 380, range: [-0.6, 2.6, -1.5, 1.6], labels: false, names: ['x', 'y'], visible: false });
+        const xy = s.plane({ x: 250, y: 262, width: 360, range: [-0.6, 2.6, -1.5, 1.6], labels: false, names: ['x', 'y'], visible: false });
         const R = xy.tile([0, 0], [2, 2], { map: T1, color: C.blue, n: 4, visible: false });
-        const sides = [
-          ['x + y = 0', [0.5, -0.5], 'below left', C.orange],
-          ['x + y = 2', [1.5, 0.5], 'above right', C.orange],
-          ['x - y = 0', [0.5, 0.5], 'above left', C.teal],
-          ['x - y = 2', [1.5, -0.5], 'below right', C.teal],
-        ].map(([t, at, anchor, color]) => xy.label(at, t, { size: 30, color, anchor, visible: false }));
-        const uv = s.plane({ x: 720, y: 280, width: 330, range: [-0.5, 2.6, -1.4, 2.6], labels: false, names: ['u', 'v'], visible: false });
+        const sides = sideLines(xy, T1, [0, 2], [0, 2]);
+        const uv = s.plane({ x: 720, y: 255, width: 300, range: [-0.5, 2.6, -1.4, 2.6], labels: false, names: ['u', 'v'], visible: false });
         const Rc = uv.tile([0, 0], [2, 2], { map: T1, color: C.blue, n: 4, visible: false });
         const lines = gridLines(uv, T1, [0, 2], [0, 2]);
-        const capL = s.tex('R\\ \\text{in the } xy\\text{-plane}', { x: 250, y: 545, size: 30, visible: false });
-        const capR = s.tex('S = [0,2]\\times[0,2]', { x: 720, y: 545, size: 30, visible: false });
-        const uvDef = s.tex('\\col{orange}{u = x + y},\\ \\ \\col{teal}{v = x - y}', { x: 390, y: 55, size: 30, visible: false });
+        const capL = s.tex('\\begin{aligned} R:\\ &\\col{orange}{0 \\le x + y \\le 2}\\\\ &\\col{teal}{0 \\le x - y \\le 2}\\end{aligned}', { x: 250, y: 505, size: 30, visible: false });
+        const capR = s.tex('\\begin{aligned} S:\\ &\\col{orange}{0 \\le u \\le 2}\\\\ &\\col{teal}{0 \\le v \\le 2}\\end{aligned}', { x: 720, y: 505, size: 30, visible: false });
+        const uvDef = s.tex('\\col{orange}{u = x + y},\\ \\ \\col{teal}{v = x - y}', { x: 250, y: 52, size: 30, visible: false });
         return { xy, R, sides, uv, Rc, lines, capL, capR, uvDef };
       },
       steps: [
         {
-          say: 'Here\'s a parallelogram. In $x${x} and $y${y} it\'s awkward: its corners would split it into two pieces for either order of integration. But look at its sides. Two of them are lines where $x + y${x plus y} is constant, and two are lines where $x - y${x minus y} is constant.',
+          say: 'Here\'s a parallelogram. In $x${x} and $y${y} it\'s awkward: its corners would split it into two pieces for either order of integration. But look at its sides. The two orange ones are lines where $x + y${x plus y} is constant, and the two teal ones are lines where $x - y${x minus y} is constant.',
           do: async (s, o) => {
             await o.xy.draw({ duration: 700 });
             await o.R.draw();
-            await s.stagger(o.sides.map((l) => () => l.fadeIn()), 350);
+            await drawAll(s, o.sides, { duration: 700 });
             await o.capL.fadeIn();
           },
         },
@@ -253,7 +278,7 @@ export default {
         const uvLines = gridLines(uv, null, U2, V2, { nu: 2, nv: 1 });
         const t0 = uv.tile(TILE0, TILES[0], { color: C.yellow, visible: false });
         const t1 = uv.tile(TILE0, TILES[1], { color: C.yellow, visible: false });
-        const xy = s.plane({ x: 735, y: 290, width: 330, range: [-0.2, 2.4, -0.2, 3.1], labels: false, names: ['x', 'y'], visible: false });
+        const xy = s.plane({ x: 735, y: 270, width: 300, range: [-0.2, 2.4, -0.2, 3.1], labels: false, names: ['x', 'y'], visible: false });
         const R = xy.tile([U2[0], V2[0]], [U2[1] - U2[0], V2[1] - V2[0]], { map: T2, color: C.blue, n: 40, visible: false });
         const xyLines = gridLines(xy, T2, U2, V2, { nu: 2, nv: 1 });
         const i0 = xy.tile(TILE0, TILES[0], { map: T2, color: C.yellow, visible: false });
@@ -264,8 +289,11 @@ export default {
         const r1 = s.tex(`\\text{smaller tile: } \\approx ${texNum(+RATIO[1].toFixed(3))}`, { x: 250, y: 520, size: 30, visible: false });
         const card = s.defCard({ kind: 'definition', title: 'The Jacobian', x: 250, y: 450, width: 440, size: 30,
           tex: '\\dfrac{\\partial(x,y)}{\\partial(u,v)} = \\det\\begin{bmatrix} x_u & x_v \\\\ y_u & y_v \\end{bmatrix}', visible: false });
-        const jv = s.tex(`|\\det DT| = \\frac{1}{2v} = ${texNum(+J_AT.toFixed(3))}`, { x: 735, y: 540, size: 30, color: C.purple, visible: false });
-        return { uv, S, uvLines, t0, t1, xy, R, xyLines, i0, i1, par, map, r0, r1, card, jv };
+        const jv = s.tex(`|\\det DT| = \\frac{1}{2v} \\approx ${texNum(+J_AT.toFixed(3))}`, { x: 720, y: 515, size: 30, color: C.purple, visible: false });
+        const pw = s.tex('x = u^{1/2}v^{-1/2},\\ \\ y = u^{1/2}v^{1/2}', { x: 480, y: 275, size: 30, visible: false });
+        const dt = s.tex('DT = \\frac12\\begin{bmatrix} u^{-1/2}v^{-1/2} & -u^{1/2}v^{-3/2} \\\\ u^{-1/2}v^{1/2} & u^{1/2}v^{-1/2} \\end{bmatrix}', { x: 480, y: 370, size: 30, visible: false });
+        const det = s.tex('\\det DT = x_u y_v - x_v y_u = \\frac{1}{4v} - \\left(-\\frac{1}{4v}\\right) = \\col{purple}{\\frac{1}{2v}}', { x: 480, y: 485, size: 30, visible: false });
+        return { uv, S, uvLines, t0, t1, xy, R, xyLines, i0, i1, par, map, r0, r1, card, jv, pw, dt, det };
       },
       steps: [
         {
@@ -279,20 +307,42 @@ export default {
           },
         },
         {
-          say: 'Up close, the patch is nearly a parallelogram. Its sides are the partial derivatives times the step sizes: $T_u\\,du${T sub u d u} and $T_v\\,dv${T sub v d v}. Its area is the size of a two by two determinant, times $du\\,dv${d u d v}.',
+          say: 'Up close, the patch is nearly a parallelogram, with sides $T_u\\,du${T sub u d u} and $T_v\\,dv${T sub v d v}: the partial derivatives times the step sizes.',
           do: async (s, o) => {
             await o.par.draw();
+          },
+        },
+        {
+          say: 'Divide the patch\'s area by $du\\,dv${d u d v}, then shrink the rectangle: the ratio closes in on the size of a two by two determinant, here $\\frac{1}{2v}${one over two v}.',
+          do: async (s, o) => {
             await o.r0.write();
             await s.all(o.t0.animate({ opacity: 0.35 }), o.i0.animate({ opacity: 0.35 }), o.t1.draw(), o.i1.draw());
             await o.r1.write();
             await o.jv.write();
           },
+          hold: 2500,
         },
         {
           say: 'That determinant is the Jacobian of $x${x} and $y${y} with respect to $u${u} and $v${v}. Its absolute value is the area-stretch factor: how much a tiny bit of area grows or shrinks under the map.',
           do: async (s, o) => {
             await s.all(o.r0.fadeOut(), o.r1.fadeOut(), o.map.fadeOut());
             await o.card.reveal();
+          },
+          hold: 2500,
+        },
+        {
+          say: 'Let\'s compute it for this map. Write $x${x} as $u^{1/2}v^{-1/2}${u to the one half times v to the minus one half} and $y${y} as $u^{1/2}v^{1/2}${u to the one half times v to the one half}, then take the four partial derivatives. They fill $DT${D T}, the derivative matrix: one row for $x${x}, one for $y${y}.',
+          do: async (s, o) => {
+            await s.all(o.uv.fadeOut(), o.xy.fadeOut(), o.jv.fadeOut(), o.card.moveTo(480, 140));
+            await o.pw.write();
+            await o.dt.write({ duration: 1600 });
+          },
+          hold: 3000,
+        },
+        {
+          say: 'Diagonal product minus off-diagonal product: $\\frac{1}{4v}${one over four v}, minus negative $\\frac{1}{4v}${one over four v}. That\'s $\\frac{1}{2v}${one over two v}, exactly what the shrinking tiles were closing in on.',
+          do: async (s, o) => {
+            await o.det.write({ duration: 1300 });
           },
         },
       ],
@@ -303,12 +353,12 @@ export default {
       id: 'cov-formula',
       title: 'The formula and the example',
       scene(s) {
-        const card = s.defCard({ kind: 'theorem', title: 'Change of variables', x: 480, y: 92, width: 880, size: 30,
+        const card = s.defCard({ kind: 'theorem', title: 'Change of variables', x: 480, y: 100, width: 880, size: 30,
           tex: '\\iint_R f(x,y)\\,dA = \\iint_S f\\big(T(u,v)\\big)\\,|\\det DT|\\,du\\,dv', visible: false });
-        const pad = s.scratch({ x: 40, y: 165, w: 570, h: 405, title: '$u = x + y$, $v = x - y$', visible: false });
-        const uv = s.plane({ x: 790, y: 360, width: 250, range: [-0.4, 2.5, -0.4, 2.5], labels: false, names: ['u', 'v'], visible: false });
+        const pad = s.scratch({ x: 40, y: 175, w: 610, h: 395, title: 'Example: $\\iint_R (x+y)^2\\,dA$', visible: false });
+        const uv = s.plane({ x: 790, y: 345, width: 230, range: [-0.4, 2.5, -0.4, 2.5], labels: false, names: ['u', 'v'], visible: false });
         const S = uv.region({ x: [0, 2], y: [0, 2] }, { color: C.blue, visible: false });
-        const lab = s.tex('S:\\ 0 \\le u, v \\le 2', { x: 790, y: 530, size: 30, visible: false });
+        const lab = s.tex('S:\\ 0 \\le u, v \\le 2', { x: 790, y: 512, size: 30, visible: false });
         return { card, pad, uv, S, lab };
       },
       steps: [
@@ -316,24 +366,48 @@ export default {
           say: 'Here\'s the theorem. To change variables you translate three things: the integrand, written in $u${u} and $v${v}; the region, which becomes $S${S}; and $dA${d A}, which becomes the Jacobian factor times $du\\,dv${d u d v}.',
           do: async (s, o) => {
             await o.card.reveal();
+          },
+          hold: 2500,
+        },
+        {
+          say: 'Try it on the parallelogram from the start, with the integrand $(x + y)^2${x plus y, squared}. The integrand becomes $u^2${u squared}. The region\'s inequalities become $u${u} and $v${v} each from zero to two: the square $S${S}.',
+          do: async (s, o) => {
             await o.pad.reveal();
+            await o.pad.add('u = x + y,\\ \\ v = x - y', { tex: true });
             await o.pad.add('(x + y)^2 = u^2', { tex: true, color: 'blue' });
+            await o.pad.add('0 \\le x + y \\le 2\\ \\Rightarrow\\ 0 \\le u \\le 2', { tex: true, color: 'blue' });
+            await o.pad.add('0 \\le x - y \\le 2\\ \\Rightarrow\\ 0 \\le v \\le 2', { tex: true, color: 'blue' });
             await o.uv.draw({ duration: 600 });
             await s.all(o.S.draw(), o.lab.fadeIn());
           },
+          hold: 2500,
         },
         {
           say: 'Here we\'re given $u${u} and $v${v} in terms of $x${x} and $y${y}, not the other way round. So take the Jacobian of the inverse map, minus two, and flip it: one half.',
           do: async (s, o) => {
-            await o.pad.add(dfrac(`\\frac{\\partial(u,v)}{\\partial(x,y)} = \\det\\begin{bmatrix}1&1\\\\1&-1\\end{bmatrix} = ${J_INV1}`), { tex: true });
+            await s.all(o.pad.clear(), o.pad.retitle('$u = x + y$, $v = x - y$; want $|\\det DT| = |\\partial(x,y)/\\partial(u,v)|$'));
+            await o.pad.add(dfrac('\\frac{\\partial(u,v)}{\\partial(x,y)} = \\det\\begin{bmatrix}1&1\\\\1&-1\\end{bmatrix}'), { tex: true });
+            await o.pad.add(`= (1)(-1) - (1)(1) = ${J_INV1}`, { tex: true, indent: 1 });
             await o.pad.add(dfrac(`\\Rightarrow\\ \\left|\\frac{\\partial(x,y)}{\\partial(u,v)}\\right| = \\frac{1}{|${J_INV1}|} = ${texNum(J1)}`), { tex: true, color: 'yellow' });
           },
+          hold: 2500,
         },
         {
-          say: 'Now the integral is over a square: $u^2${u squared} times one half, $u${u} and $v${v} from zero to two. Eight thirds.',
+          say: 'Now set up the integral over the square: $u^2${u squared} times one half, with $u${u} and $v${v} each from zero to two.',
           do: async (s, o) => {
-            await o.pad.add(dfrac(`\\int_0^2\\!\\!\\int_0^2 u^2\\cdot ${texNum(J1)}\\,du\\,dv = \\col{green}{${texNum(EX1_UV)}}`), { tex: true });
+            await s.all(o.pad.clear(), o.pad.retitle('$|\\det DT| = 1/2$, $S$: $0 \\le u, v \\le 2$'));
+            await o.pad.add('\\iint_R (x+y)^2\\,dA', { tex: true });
+            await o.pad.add(dfrac(`= \\int_0^2\\!\\!\\int_0^2 u^2\\cdot ${texNum(J1)}\\,du\\,dv`), { tex: true, indent: 1 });
           },
+          hold: 2000,
+        },
+        {
+          say: 'Inside, $\\frac{u^2}{2}${u squared over two} integrates to $\\frac{u^3}{6}${u cubed over six}: four thirds from zero to two. Outside, $v${v} runs over an interval of length two, so the answer is eight thirds.',
+          do: async (s, o) => {
+            await o.pad.add(dfrac(`\\int_0^2 \\frac{u^2}{2}\\,du = \\Big[\\frac{u^3}{6}\\Big]_0^2 = ${texNum(EX1_INNER)}`), { tex: true });
+            await o.pad.add(dfrac(`\\int_0^2 ${texNum(EX1_INNER)}\\,dv = \\col{green}{${texNum(EX1_UV)}}`), { tex: true });
+          },
+          hold: 3000,
         },
       ],
     },
@@ -346,20 +420,20 @@ export default {
       say: 'Your turn: one determinant, then its absolute value.',
       prompt: 'For $x = u + v$, $y = u - v$, find the area factor $\\left|\\dfrac{\\partial(x,y)}{\\partial(u,v)}\\right|$.',
       figure(s) {
-        const uv = s.plane({ x: 230, y: 300, width: 330, range: [-0.6, 1.8, -1.4, 1.8], labels: false, names: ['u', 'v'] });
+        const uv = s.plane({ x: 215, y: 300, width: 300, range: [-0.6, 1.8, -1.4, 1.8], labels: false, names: ['u', 'v'] });
         uv.tile([0, 0], [1, 1], { color: C.orange });
         uv.label([0.5, 0.5], '1', { size: 54, color: C.orange });
-        const xy = s.plane({ x: 690, y: 300, width: 420, range: [-0.6, 2.6, -1.4, 1.8], labels: false, names: ['x', 'y'] });
+        const xy = s.plane({ x: 700, y: 300, width: 400, range: [-0.6, 2.6, -1.4, 1.8], labels: false, names: ['x', 'y'] });
         xy.tile([0, 0], [1, 1], { map: T4, color: C.blue, n: 4 });
-        xy.label([1, 0], '?', { size: 60, color: C.blue });
-        s.tex('\\longrightarrow', { x: 445, y: 300, size: 60 });
+        xy.label(T4(0.5, 0.5), '?', { size: 60, color: C.blue });
+        s.tex('\\longrightarrow', { x: 432, y: uv.toStage([0, 0.5])[1], size: 60 });
       },
       answer: { type: 'number', value: keyed('2', J4, 'try key') },
       hint: '$DT = \\begin{bmatrix}x_u & x_v\\\\ y_u & y_v\\end{bmatrix} = \\begin{bmatrix}1&1\\\\1&-1\\end{bmatrix}$.',
       solution: [
         '$\\dfrac{\\partial(x,y)}{\\partial(u,v)} = \\det\\begin{bmatrix}1&1\\\\1&-1\\end{bmatrix} = (1)(-1) - (1)(1) = -2$.',
-        `The area factor is its absolute value: $${texNum(J4)}$. The unit square goes to the parallelogram with corners $(0,0)$, $(1,1)$, $(2,0)$, $(1,-1)$, whose area is $${texNum(J4)}$.`,
-        'Compare beat 3: there $u = x + y$, $v = x - y$, the inverse map, and the factor was $\\frac12$, the reciprocal.',
+        `The area factor is its absolute value: $${texNum(J4)}$. The unit square goes to the parallelogram with corners ${[[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => `$(${T4(u, v).join(', ')})$`).join(', ')}, whose area is $${texNum(J4)}$.`,
+        'Compare the worked example: there $u = x + y$, $v = x - y$ was the inverse of this map, and the factor was $\\frac12$, the reciprocal.',
       ],
     },
 
@@ -370,13 +444,14 @@ export default {
       scene(s) {
         const p = s.plane({ x: 705, y: 300, width: 420, range: [-3.6, 3.6, -2.7, 2.7], labels: false, names: null, visible: false });
         const D = p.region({ theta: [0, 2 * Math.PI], r: [1] }, { color: C.blue, visible: false });
-        const r0 = s.tex('u^2 + v^2 \\le 1:\\ \\text{area } \\pi', { ...L, y: 90, size: 32, visible: false });
-        const r1 = s.tex(`x = au,\\ \\ y = bv`, { ...L, y: 175, size: 30, visible: false });
-        const r2 = s.tex('\\frac{\\partial(x,y)}{\\partial(u,v)} = \\det\\begin{bmatrix}a&0\\\\0&b\\end{bmatrix} = ab', { ...L, y: 290, size: 30, visible: false });
-        const r3 = s.tex(`\\text{Area} = \\iint_D ab\\,du\\,dv = \\col{green}{\\pi ab}`, { ...L, y: 410, size: 30, visible: false });
-        const r4 = s.tex(`a = ${EA},\\ b = ${EB}:\\ \\ ${texNum(ELL)}`, { ...L, y: 505, size: 30, visible: false });
+        const r0 = s.tex('D:\\ u^2 + v^2 \\le 1,\\ \\ \\text{area } \\pi', { ...L, y: 90, size: 32, visible: false });
+        const r1 = s.tex(`x = au,\\ \\ y = bv`, { ...L, y: 165, size: 30, visible: false });
+        const r2 = s.tex('\\frac{\\partial(x,y)}{\\partial(u,v)} = \\det\\begin{bmatrix}a&0\\\\0&b\\end{bmatrix} = ab', { ...L, y: 260, size: 30, visible: false });
+        const r3 = s.tex('\\text{Area} = \\iint_D ab\\,du\\,dv', { ...L, y: 365, size: 30, visible: false });
+        const r3b = s.tex('= ab\\cdot(\\text{area of } D) = \\col{green}{\\pi ab}', { ...L, y: 435, size: 30, visible: false });
+        const r4 = s.tex(`a = ${EA},\\ b = ${EB}:\\ \\ \\pi\\cdot ${EA}\\cdot ${EB} = ${texNum(ELL)}`, { ...L, y: 505, size: 30, visible: false });
         const cap = s.tex(`a = ${EA},\\ \\ b = ${EB}`, { x: 705, y: 520, size: 30, color: C.muted, visible: false });
-        return { p, D, r0, r1, r2, r3, r4, cap };
+        return { p, D, r0, r1, r2, r3, r3b, r4, cap };
       },
       steps: [
         {
@@ -385,12 +460,12 @@ export default {
             await o.p.draw({ duration: 700 });
             await s.all(o.D.draw(), o.r0.write());
             await s.all(o.r1.write(), o.cap.fadeIn());
-            await o.p.applyMap(TE, { duration: 2600 });
           },
         },
         {
           say: 'The disk becomes the ellipse, and every grid square becomes an $a${a} by $b${b} rectangle. The Jacobian is $ab${a b} everywhere, so areas get multiplied by $ab${a b}.',
           do: async (s, o) => {
+            await o.p.applyMap(TE, { duration: 2600 });
             await o.r2.write({ duration: 1300 });
           },
         },
@@ -398,6 +473,7 @@ export default {
           say: 'So the area of the ellipse is $\\pi ab${pi a b}. With three and two, six $\\pi${pi}.',
           do: async (s, o) => {
             await o.r3.write();
+            await o.r3b.write();
             await o.r4.write();
           },
         },
@@ -412,18 +488,21 @@ export default {
       say: 'Same substitution as before. What\'s the factor, and what\'s the integral?',
       prompt: 'Let $R$ be the region $1 \\le x + y \\le 3$, $-1 \\le x - y \\le 1$. With $u = x + y$, $v = x - y$, finish the change of variables.',
       figure(s) {
-        const p = s.plane({ x: 480, y: 300, width: 500, range: [-0.6, 2.6, -0.6, 2.6], labels: false, names: ['x', 'y'] });
+        const p = s.plane({ x: 250, y: 300, width: 400, range: [-0.6, 2.6, -0.6, 2.6], labels: false, names: ['x', 'y'] });
         p.tile([1, -1], [2, 2], { map: T1, color: C.blue, n: 4 });
-        p.label([0.5, 0.5], 'x + y = 1', { size: 48, color: C.orange, anchor: 'below left' });
-        p.label([1.5, 1.5], 'x + y = 3', { size: 48, color: C.orange, anchor: 'above right' });
+        sideLines(p, T1, [1, 3], [-1, 1], { visible: true });
+        s.tex('\\col{orange}{1 \\le x + y \\le 3}', { x: 690, y: 250, size: 48 });
+        s.tex('\\col{teal}{-1 \\le x - y \\le 1}', { x: 690, y: 350, size: 48 });
       },
       lines: [
-        [{ tex: 'dA = \\blank{J}\\,du\\,dv', blanks: { J: { answer: { type: 'number', value: '1/2' }, width: 2.4, hint: '$\\frac{\\partial(u,v)}{\\partial(x,y)} = -2$. Which way round does the formula need it?' } } }],
+        [{ tex: 'dA = \\blank{J}\\,du\\,dv', blanks: { J: { answer: { type: 'number', value: keyed('1/2', J1, 'fill factor key') }, width: 2.4, hint: '$\\frac{\\partial(u,v)}{\\partial(x,y)} = -2$. Which way round does the formula need it?' } } }],
         [{ tex: '\\iint_R (x + y)\\,dA = \\blank{val}', blanks: { val: { answer: { type: 'number', value: keyed('4', FC, 'fill key') }, width: 2.2, hint: 'The integral is $\\int_{-1}^{1}\\!\\int_1^3 u\\cdot(\\text{factor})\\,du\\,dv$; $\\int_1^3 u\\,du = 4$, and $v$ runs over an interval of length $2$.' } } }],
       ],
       solution: [
-        `$\\frac{\\partial(u,v)}{\\partial(x,y)} = \\det\\begin{bmatrix}1&1\\\\1&-1\\end{bmatrix} = -2$, so $\\left|\\frac{\\partial(x,y)}{\\partial(u,v)}\\right| = \\frac{1}{2}$.`,
-        `$\\int_{-1}^{1}\\!\\int_1^3 \\frac{u}{2}\\,du\\,dv = \\frac12\\cdot 4\\cdot 2 = ${texNum(FC)}$.`,
+        `The integrand is $x + y = u$. The region: $1 \\le x + y \\le 3$ is $1 \\le u \\le 3$, and $-1 \\le x - y \\le 1$ is $-1 \\le v \\le 1$.`,
+        `$\\frac{\\partial(u,v)}{\\partial(x,y)} = \\det\\begin{bmatrix}1&1\\\\1&-1\\end{bmatrix} = (1)(-1) - (1)(1) = -2$, so $\\left|\\frac{\\partial(x,y)}{\\partial(u,v)}\\right| = \\frac{1}{|-2|} = \\frac{1}{2}$ and $dA = \\frac12\\,du\\,dv$.`,
+        `$$\\iint_R (x + y)\\,dA = \\int_{-1}^{1}\\!\\int_1^3 u\\cdot\\frac12\\,du\\,dv.$$`,
+        `Inner: $\\int_1^3 \\frac{u}{2}\\,du = \\Big[\\frac{u^2}{4}\\Big]_1^3 = \\frac94 - \\frac14 = ${texNum(FC_INNER)}$. Outer: $\\int_{-1}^{1} ${texNum(FC_INNER)}\\,dv = ${texNum(FC)}$.`,
       ],
     },
 
@@ -432,21 +511,25 @@ export default {
       id: 'nonlinear',
       title: 'A curved region',
       scene(s) {
-        const xy = s.plane({ x: 225, y: 215, width: 250, range: [-0.2, 2.4, -0.2, 3.1], labels: false, names: ['x', 'y'], visible: false });
+        const xy = s.plane({ x: 232, y: 214, width: 300, range: [-0.15, 2.85, -0.1, 3.3], grid: false, labels: false, names: ['x', 'y'], visible: false });
         const R = xy.tile([U2[0], V2[0]], [U2[1] - U2[0], V2[1] - V2[0]], { map: T2, color: C.blue, n: 40, visible: false });
+        const sides = sideLines(xy, T2, U2, V2);
+        // Each label sits beside its own side, clear of the region, the other sides and the axes.
         const labs = [
-          ['xy = 1', [0.85, 1.2], 'left', C.orange],
-          ['xy = 4', [1.65, 2.4], 'right', C.orange],
-          ['y = x', [1.6, 1.6], 'below right', C.teal],
-          ['y = 2x', [0.95, 1.9], 'above left', C.teal],
-        ].map(([t, at, anchor, color]) => xy.label(at, t, { size: 30, color, anchor, visible: false }));
-        const uv = s.plane({ x: 690, y: 215, width: 400, range: [-0.3, 4.6, -0.3, 3.1], labels: false, names: ['u', 'v'], visible: false });
+          ['xy = 1', T2(U2[0], V2[0]), [0.8, 0], C.orange, [0, 10]],
+          ['xy = 4', T2(U2[1], 1.35), 'above right', C.orange],
+          ['y = x', T2(2.25, V2[0]), 'below right', C.teal],
+          ['y = 2x', T2(U2[1], V2[1]), 'above', C.teal, [-30, 0]],
+        ].map(([t, at, anchor, color, offset]) => xy.label(at, t, { size: 30, color, anchor, offset, visible: false }));
+        const uv = s.plane({ x: 690, y: 205, width: 400, range: [-0.3, 4.6, -0.3, 3.1], labels: false, names: ['u', 'v'], visible: false });
         const Rc = uv.tile([U2[0], V2[0]], [U2[1] - U2[0], V2[1] - V2[0]], { map: T2, color: C.blue, n: 40, visible: false });
         const lines = gridLines(uv, T2, U2, V2, { nu: 2, nv: 1 });
-        const def = s.tex('\\col{orange}{u = xy},\\ \\ \\col{teal}{v = y/x}:\\ \\ 1 \\le u \\le 4,\\ 1 \\le v \\le 2', { x: 480, y: 420, size: 30, visible: false });
-        const ja = s.tex(dfrac('\\frac{\\partial(u,v)}{\\partial(x,y)} = \\det\\begin{bmatrix} y & x\\\\ -y/x^2 & 1/x\\end{bmatrix} = \\frac{2y}{x} = 2v'), { x: 480, y: 420, size: 30, visible: false });
-        const area = s.tex(`\\text{Area} = \\int_1^4\\!\\!\\int_1^2 \\frac{1}{2v}\\,dv\\,du = \\col{green}{\\frac{3}{2}\\ln 2}`, { x: 480, y: 518, size: 30, visible: false });
-        return { xy, R, labs, uv, Rc, lines, def, ja, area };
+        const def = s.tex('\\col{orange}{u = xy},\\ \\ \\col{teal}{v = y/x}:\\ \\ 1 \\le u \\le 4,\\ 1 \\le v \\le 2', { x: 480, y: 436, size: 30, visible: false });
+        const ja = s.tex(dfrac('\\frac{\\partial(u,v)}{\\partial(x,y)} = \\det\\begin{bmatrix} y & x\\\\ -y/x^2 & 1/x\\end{bmatrix} = \\frac{y}{x} + \\frac{y}{x} = \\frac{2y}{x} = 2v'), { x: 480, y: 436, size: 30, visible: false });
+        const flip = s.tex('\\Rightarrow\\ dA = \\frac{1}{2v}\\,du\\,dv', { x: 480, y: 527, size: 30, color: C.yellow, visible: false });
+        const area = s.tex('\\text{Area} = \\iint_R 1\\,dA = \\int_1^4\\!\\!\\int_1^2 \\frac{1}{2v}\\,dv\\,du', { x: 480, y: 527, size: 30, visible: false });
+        const evalA = s.tex('\\int_1^2 \\frac{dv}{2v} = \\frac{\\ln 2}{2},\\quad \\text{Area} = 3\\cdot\\frac{\\ln 2}{2} = \\col{green}{\\frac{3}{2}\\ln 2}', { x: 480, y: 527, size: 30, visible: false });
+        return { xy, R, sides, labs, uv, Rc, lines, def, ja, flip, area, evalA };
       },
       steps: [
         {
@@ -454,6 +537,7 @@ export default {
           do: async (s, o) => {
             await o.xy.draw({ duration: 600 });
             await o.R.draw();
+            await drawAll(s, o.sides, { duration: 700 });
             await s.stagger(o.labs.map((l) => () => l.fadeIn()), 300);
             await o.def.write();
           },
@@ -472,13 +556,25 @@ export default {
           do: async (s, o) => {
             await o.def.fadeOut();
             await o.ja.write({ duration: 1500 });
+            await o.flip.write();
           },
+          hold: 2500,
         },
         {
-          say: 'The area is the integral of one over two $v${v} over the rectangle: three halves times the log of two.',
+          say: 'Set up the area over the rectangle: integrate one over two $v${v}, with $v${v} from one to two inside and $u${u} from one to four outside.',
           do: async (s, o) => {
+            await s.all(o.ja.fadeOut(), o.flip.moveTo(480, 436));
             await o.area.write({ duration: 1300 });
           },
+          hold: 2000,
+        },
+        {
+          say: 'Inside, one over two $v${v} integrates to half the log of $v${v}: half of log two. Outside, $u${u} runs over an interval of length three, so the area is three halves times the log of two.',
+          do: async (s, o) => {
+            await s.all(o.flip.fadeOut(), o.area.moveTo(480, 436));
+            await o.evalA.write({ duration: 1600 });
+          },
+          hold: 3000,
         },
       ],
     },
@@ -490,30 +586,38 @@ export default {
       scene(s) {
         const wrong = s.tex(dfrac(`\\int_0^2\\!\\!\\int_0^2 u^2\\cdot \\part{j}{${Math.abs(J_INV1)}}\\,du\\,dv = ${texNum(EX1_WRONG)}`), { x: 255, y: 110, size: 32, color: C.yellow, visible: false });
         const right = s.tex(dfrac(`\\int_0^2\\!\\!\\int_0^2 u^2\\cdot ${texNum(J1)}\\,du\\,dv = \\col{green}{${texNum(EX1_UV)}}`), { x: 255, y: 260, size: 32, visible: false });
+        const was = s.tex(dfrac(`\\text{from before: } \\frac{\\partial(u,v)}{\\partial(x,y)} = ${J_INV1}`), { x: 740, y: 110, size: 28, color: C.muted, visible: false });
         const factor = s.tex(`\\text{off by a factor of } ${texNum(EX1_WRONG / EX1_UV)}`, { x: 250, y: 360, size: 30, color: C.muted, visible: false });
         const rule = s.tex(dfrac('\\left|\\frac{\\partial(x,y)}{\\partial(u,v)}\\right| = \\frac{1}{\\left|\\frac{\\partial(u,v)}{\\partial(x,y)}\\right|}'), { x: 250, y: 475, size: 32, visible: false });
-        const uv = s.plane({ x: 605, y: 300, width: 220, range: [-0.4, 2.5, -1.3, 2.5], labels: false, names: ['u', 'v'], visible: false });
+        const uv = s.plane({ x: 590, y: 290, width: 190, range: [-0.4, 2.5, -0.4, 2.8], labels: false, names: ['u', 'v'], visible: false });
         const Sq = uv.region({ x: [0, 2], y: [0, 2] }, { color: C.blue, visible: false });
-        const xy = s.plane({ x: 822, y: 300, width: 190, range: [-0.4, 2.4, -1.3, 2.5], labels: false, names: ['x', 'y'], visible: false });
+        const xy = s.plane({ x: 810, y: 290, width: 190, range: [-0.4, 2.4, -1.3, 1.3], labels: false, names: ['x', 'y'], visible: false });
         const R = xy.tile([0, 0], [2, 2], { map: T1, color: C.blue, n: 4, visible: false });
-        const aS = s.tex(`\\text{area } ${AREA_S1}`, { x: 605, y: 535, size: 30, visible: false });
-        const aR = s.tex(`\\text{area } ${texNum(AREA_R1)}`, { x: 822, y: 535, size: 30, visible: false });
-        return { wrong, right, factor, rule, uv, Sq, xy, R, aS, aR };
+        const aS = s.tex(`S:\\ \\text{area } ${AREA_S1}`, { x: 590, y: 440, size: 30, visible: false });
+        const aR = s.tex(`R:\\ \\text{area } ${texNum(AREA_R1)}`, { x: 810, y: 440, size: 30, visible: false });
+        return { wrong, right, was, factor, rule, uv, Sq, xy, R, aS, aR };
       },
       steps: [
         {
           say: 'Here\'s the trap: using the Jacobian of $u${u} and $v${v} with respect to $x${x} and $y${y}, the minus two you computed first, and putting its absolute value, two, straight into the formula. You get thirty-two thirds.',
           do: async (s, o) => {
+            await o.was.fadeIn();
             await o.wrong.write({ duration: 1400 });
             await s.ring([o.wrong, 'j'], { color: 'red' });
             await s.strike(o.wrong, { color: 'red' });
           },
+          hold: 2000,
         },
         {
-          say: 'Check it with areas. The square $S${S} has area four, the parallelogram $R${R} has area two: the map halves areas. So the factor must be one half, the reciprocal. The wrong version is four times too big.',
+          say: 'Check it with areas. The square $S${S} has area four, the parallelogram $R${R} has area two: the map halves areas.',
           do: async (s, o) => {
             await s.all(o.uv.draw({ duration: 600 }), o.xy.draw({ duration: 600 }));
             await s.all(o.Sq.draw(), o.R.draw(), o.aS.fadeIn(), o.aR.fadeIn());
+          },
+        },
+        {
+          say: 'So the factor must be one half, the reciprocal, and the integral is eight thirds. The wrong version is four times too big.',
+          do: async (s, o) => {
             await o.right.write({ duration: 1300 });
             await o.factor.fadeIn();
             await o.rule.write();
@@ -530,10 +634,10 @@ export default {
       say: 'Your turn: translate the region. Each side of the triangle becomes one inequality.',
       prompt: 'With $x = u + v$, $y = u - v$, what does the triangle $x \\ge 0$, $y \\ge 0$, $x + y \\le 4$ become in the $uv$-plane?',
       figure(s) {
-        const p = s.plane({ x: 480, y: 300, width: 560, height: 520, range: [-0.6, 6.2, -0.6, 5.6], labels: false, names: ['x', 'y'] });
+        const p = s.plane({ x: 320, y: 300, width: 540, range: [-0.8, 6.0, -1.1, 5.4], grid: false, labels: false, names: ['x', 'y'] });
         p.region({ x: [0, 4], y: [0, (x) => 4 - x] }, { color: C.blue });
-        p.label([4, 0], '(4, 0)', { size: 48, anchor: 'above right' });
-        p.label([0, 4], '(0, 4)', { size: 48, anchor: 'right', offset: [10, 0] });
+        p.label([4, 0], '(4, 0)', { size: 48, anchor: 'below' });
+        p.label([0, 4], '(0, 4)', { size: 48, anchor: 'right', offset: [14, -6] });
       },
       answer: { type: 'choice', value: 'a' },
       choices: [
@@ -545,7 +649,10 @@ export default {
       hint: 'Substitute: $x + y = 2u$, $x = u + v$, $y = u - v$.',
       solution: [
         'Each boundary in turn: $x + y \\le 4$ becomes $2u \\le 4$, so $u \\le 2$. $x \\ge 0$ becomes $u + v \\ge 0$, so $v \\ge -u$. $y \\ge 0$ becomes $u - v \\ge 0$, so $v \\le u$. Together: $0 \\le u \\le 2$, $-u \\le v \\le u$, a triangle in the $uv$-plane.',
-        `Then, with $|\\det DT| = ${texNum(J4)}$: $$\\iint_R (x + y)\\,dA = \\int_0^2\\!\\!\\int_{-u}^{u} 2u\\cdot ${texNum(J4)}\\,dv\\,du = \\int_0^2 8u^2\\,du = ${texNum(TRI9_UV)},$$ the same as the direct computation $\\int_0^4\\!\\int_0^{4-x} (x+y)\\,dy\\,dx = ${texNum(TRI9)}$.`,
+        'The integrand: $x + y = (u + v) + (u - v) = 2u$. The area factor is the one from the first Your turn: $\\det\\begin{bmatrix}1&1\\\\1&-1\\end{bmatrix} = -2$, so $|\\det DT| = ' + texNum(J4) + '$.',
+        `$$\\iint_R (x + y)\\,dA = \\int_0^2\\!\\!\\int_{-u}^{u} 2u\\cdot ${texNum(J4)}\\,dv\\,du.$$`,
+        'Inner: $\\int_{-u}^{u} 4u\\,dv = 4u\\big(u - (-u)\\big) = 8u^2$. Outer: $\\int_0^2 8u^2\\,du = \\Big[\\frac{8u^3}{3}\\Big]_0^2 = ' + texNum(TRI9_UV) + '$.',
+        `Check directly in $x$ and $y$: $\\int_0^{4-x} (x + y)\\,dy = x(4 - x) + \\frac{(4-x)^2}{2} = \\frac{16 - x^2}{2}$, and $\\int_0^4 \\frac{16 - x^2}{2}\\,dx = \\frac12\\Big(64 - \\frac{64}{3}\\Big) = ${texNum(TRI9)}$, the same.`,
       ],
     },
 
@@ -554,15 +661,18 @@ export default {
       id: 'jacobian-3d',
       title: 'Three dimensions',
       scene(s) {
-        const card = s.defCard({ kind: 'theorem', title: 'In three dimensions', x: 480, y: 115, width: 860, size: 30,
+        const card = s.defCard({ kind: 'theorem', title: 'In three dimensions', x: 480, y: 125, width: 860, size: 30,
           body: 'For $T(u,v,w) = (x,y,z)$: ${dV = |\\det DT|\\,du\\,dv\\,dw}$, with $DT$ the $3\\times 3$ matrix of partial derivatives.', visible: false });
-        const mk = (x) => s.space3d({ x, y: 370, size: 240, range: [[0, 2.4], [0, 2.4], [0, 2.4]], axes: false });
-        const a = mk(250), b = mk(710);
+        const mk = (x) => s.space3d({ x, y: 395, size: 220, range: [[0, 2.4], [0, 2.4], [0, 2.4]], axes: false });
+        // The spherical space sits right of its caption so the wedge with its three edge labels centres on x = 710.
+        const a = mk(250), b = mk(802);
         const cyl = a.cylWedge({ r: 0.9, theta: 0.25, z: 0.5, dr: 0.9, dtheta: 0.8, dz: 1.1, visible: false });
-        const sph = b.sphWedge({ rho: 1.2, theta: 0.2, phi: 0.5, drho: 0.9, dtheta: 0.9, dphi: 0.6, visible: false });
+        const sph = b.sphWedge({ rho: 1.2, theta: 0.2, phi: 0.6, drho: 0.9, dtheta: 0.8, dphi: 0.6, visible: false });
         const c1 = s.tex('\\text{cylindrical: } \\col{green}{r}', { x: 250, y: 540, size: 32, visible: false });
         const c2 = s.tex('\\text{spherical: } \\col{green}{\\rho^2\\sin\\varphi}', { x: 710, y: 540, size: 32, visible: false });
-        return { card, cyl, sph, c1, c2 };
+        const n1 = s.tex('x = r\\cos\\theta,\\ y = r\\sin\\theta', { x: 250, y: 250, size: 28, color: C.muted, visible: false });
+        const n2 = s.tex('z = \\rho\\cos\\varphi,\\ r = \\rho\\sin\\varphi', { x: 710, y: 250, size: 28, color: C.muted, visible: false });
+        return { card, cyl, sph, c1, c2, n1, n2 };
       },
       steps: [
         {
@@ -570,12 +680,13 @@ export default {
           do: async (s, o) => {
             await o.card.reveal();
           },
+          hold: 2500,
         },
         {
-          say: 'You\'ve already met two of these. The extra $r${r} in cylindrical coordinates, and the $\\rho^2\\sin\\varphi${rho squared sine phi} in spherical coordinates, are just Jacobians. We\'ll compute them in the next two lectures.',
+          say: 'Two of these are coming up. Changing to cylindrical coordinates, the factor will turn out to be $r${r}; changing to spherical coordinates, $\\rho^2\\sin\\varphi${rho squared sine phi}. We\'ll compute both in the next two lectures.',
           do: async (s, o) => {
-            await s.all(o.cyl.draw(), o.c1.fadeIn({ delay: 600 }));
-            await s.all(o.sph.draw(), o.c2.fadeIn({ delay: 600 }));
+            await s.all(o.cyl.draw(), o.n1.fadeIn(), o.c1.fadeIn({ delay: 600 }));
+            await s.all(o.sph.draw(), o.n2.fadeIn(), o.c2.fadeIn({ delay: 600 }));
           },
         },
       ],
@@ -625,7 +736,7 @@ export default {
         const tile = xy.tile(TILE0, TILES[0], { map: T2, color: C.yellow, visible: false });
         const par = tile.jacobian({ map: T2, color: C.purple, visible: false });
         const recip = s.tex('\\begin{aligned}&\\frac{\\partial(x,y)}{\\partial(u,v)}\\\\ &= 1\\Big/\\frac{\\partial(u,v)}{\\partial(x,y)}\\end{aligned}', { x: 770, y: 230, size: 30, visible: false });
-        const caps = ['pick u and v', 'translate all three', 'flip the Jacobian'].map((t, i) => s.text(t, { x: [175, 480, 770][i], y: 430, size: 30, visible: false }));
+        const caps = ['pick $u$ and $v$', 'translate all three', 'flip the Jacobian'].map((t, i) => s.text(t, { x: [175, 480, 770][i], y: 430, size: 30, visible: false }));
         const next = s.text('Next: polar coordinates, the most useful change of variables', { x: 480, y: 520, size: 30, color: C.muted, visible: false });
         return { uv, Rc, xy, R, tile, par, recip, caps, next };
       },

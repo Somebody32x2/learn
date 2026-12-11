@@ -95,7 +95,7 @@ const WO = bitItem(10, 4);
 
 // ---------------------------------------------------------------- local helpers
 
-const recapItem = (s, str, y, color = C.ink) => s.text(str, { x: 80, y, size: 34, anchor: [0, 0.5], width: 820, align: 'left', color, visible: false });
+const recapItem = (s, str, y, color = C.ink) => s.text(str, { x: 80, y, size: 32, anchor: [0, 0.5], width: 820, align: 'left', color, visible: false });
 
 /** Stage positions [x, y] of every atomic region of a Venn, keyed by membership bits over its sets. */
 function regionCenters(v) {
@@ -153,7 +153,7 @@ export default {
         const dots = s.tex('\\cdots', { x: 580, y: 165, size: 34, color: C.blue, visible: false });
         const ghost = [540, 600, 660].map((x) => s.line(480, 62, x, 140, { color: C.blue, width: 2, dash: true, visible: false }));
         const count = s.tex(`${LETTERS} \\cdot ${DIGITS} = ${LETTERS * DIGITS}`, { x: 480, y: 435, size: 46, color: C.green, visible: false });
-        const cap = s.text('a letter, then a digit: $26$ branches, each splitting into $10$', { x: 480, y: 505, size: 30, color: C.muted, visible: false });
+        const cap = s.text(`$${LETTERS}$ letters, each branching into $${DIGITS}$ digits`, { x: 480, y: 505, size: 30, color: C.muted, visible: false });
         // A × B grid
         const gx = (j) => 285 + j * 110;
         const gy = (i) => 170 + i * 70;
@@ -163,7 +163,7 @@ export default {
         const frame = s.rect(225, 135, 340, 280, { color: C.line, width: 2, radius: 10, visible: false });
         const f1 = s.tex('\\lvert A \\times B \\rvert = \\lvert A \\rvert \\cdot \\lvert B \\rvert', { x: 750, y: 240, size: 32, visible: false });
         const f2 = s.tex(`= ${SETA.length} \\cdot ${SETB.length} = ${SETA.length * SETB.length}`, { x: 750, y: 300, size: 34, color: C.green, visible: false });
-        const indep = s.text('Independent: the number of options at each stage does not depend on the earlier choices.', { x: 480, y: 485, size: 30, width: 860, visible: false });
+        const indep = s.text('Independent: the number of options at each stage does not depend on the earlier choices.', { x: 480, y: 470, size: 30, width: 860, visible: false });
         const ex = s.tex(`\\text{two different letters: } ${LETTERS} \\cdot ${LETTERS - 1} = ${LETTERS * (LETTERS - 1)}`, { x: 480, y: 548, size: 32, color: C.muted, visible: false });
         return { root, letters, dots, ghost, count, cap, colLab, rowLab, pairs, frame, f1, f2, indep, ex };
       },
@@ -218,17 +218,17 @@ export default {
         const dA = s.tex('A = \\text{multiples of } 2', { x: R, y: 70, size: 32, color: C.blue, visible: false });
         const dB = s.tex('B = \\text{multiples of } 3', { x: R, y: 120, size: 32, color: C.teal, visible: false });
         const dU = s.text('in $\\{1, \\dots, 100\\}$', { x: R, y: 168, size: 30, color: C.muted, visible: false });
-        const sum1 = s.tex(`\\lvert A \\cup B \\rvert = ${SUM.Aonly} + ${SUM.AB} + ${SUM.Bonly} = ${SUM.U}`, { x: R, y: 240, size: 32, visible: false });
+        const sum1 = s.tex(`\\lvert A \\cup B \\rvert = ${SUM.Aonly} + ${SUM.AB} + ${SUM.Bonly} = ${SUM.U}`, { x: R, y: 240, size: 30, visible: false });
         const ab = s.tex(`\\lvert A \\rvert + \\lvert B \\rvert = ${SUM.A} + ${SUM.B} = ${SUM.A + SUM.B}`, { x: R, y: 310, size: 32, color: C.red, visible: false });
         const twice = s.text(`the overlap is counted twice`, { x: R, y: 358, size: 30, color: C.red, visible: false });
-        const ie1 = s.tex('\\lvert A \\cup B \\rvert = \\lvert A \\rvert + \\lvert B \\rvert - \\lvert A \\cap B \\rvert', { x: R, y: 420, size: 30, color: C.green, visible: false });
+        const ie1 = s.tex('\\lvert A \\cup B \\rvert = \\lvert A \\rvert + \\lvert B \\rvert - \\lvert A \\cap B \\rvert', { x: R, y: 420, size: 28, color: C.green, visible: false });
         const ie2 = s.tex(`= ${SUM.A} + ${SUM.B} - ${SUM.AB} = ${SUM.U}`, { x: R, y: 470, size: 32, color: C.green, visible: false });
-        const fl = s.tex(`\\text{multiples of } 6: \\ \\lfloor 100/6 \\rfloor = ${SUM.AB}`, { x: R, y: 540, size: 30, color: C.muted, visible: false });
+        const fl = s.tex(`\\text{multiples of } 6\\text{:}\\ \\lfloor 100/6 \\rfloor = ${SUM.AB}`, { x: R, y: 540, size: 30, color: C.muted, visible: false });
         return { v, nA, nAB, nB, nOut, dA, dB, dU, sum1, ab, twice, ie1, ie2, fl };
       },
       steps: [
         {
-          say: 'Among one to one hundred, take the multiples of two and the multiples of three. The diagram splits them into disjoint pieces, and for disjoint sets, sizes add: thirty-four plus sixteen plus seventeen is sixty-seven.',
+          say: 'Among one to one hundred, take the multiples of two and the multiples of three. The diagram splits them into disjoint pieces, and for disjoint sets, sizes add: thirty-four plus sixteen plus seventeen is sixty-seven. The other thirty-three, in the corner, are in neither set.',
           do: async (s, o) => {
             await s.all(o.v.fadeIn({ shift: [0, 0] }), o.dA.fadeIn(), o.dB.fadeIn({ delay: 200 }), o.dU.fadeIn({ delay: 400 }));
             await o.v.shade('A-B', { color: 'blue' });
@@ -352,7 +352,7 @@ export default {
       },
       steps: [
         {
-          say: 'Count the ordered triples from $\\{a, b, c, d\\}${the set a, b, c, d} in two ways. Directly, it is $P(4, 3)${P of four three}. Or first choose which three letters, a set, then put them in order.',
+          say: 'Count the ordered triples of different letters from $\\{a, b, c, d\\}${the set a, b, c, d} in two ways. Directly, it is $P(4, 3)${P of four three}. Or first choose which three letters, a set, then put them in order.',
           do: async (s, o) => {
             await s.stagger(o.sets.map((m) => () => m.fadeIn({ shift: [-12, 0] })), 250);
           },
@@ -368,7 +368,7 @@ export default {
           },
         },
         {
-          say: 'The same works for any $n${n} and $k${k}: $P(n, k) = \\binom{n}{k} \\cdot k!${P of n k equals n choose k times k factorial}. Divide by $k!${k factorial} and you have the formula for $\\binom{n}{k}${n choose k}.',
+          say: 'The same works for any $n${n} and $k${k}: $P(n, k) = \\binom{n}{k} \\cdot k!${P of n k equals n choose k times k factorial}. Divide by $k!${k factorial} and write $P(n, k)${P of n k} as $n!${n factorial} over $(n - k)!${n minus k factorial}: that is the formula for $\\binom{n}{k}${n choose k}.',
           do: (s, o) => o.gen.write({ duration: 1200 }),
         },
         {
@@ -389,7 +389,7 @@ export default {
       say: 'A club election mixes ordered roles with an unordered committee. Fill in the count.',
       prompt: `A club of ${OFF.n} chooses a president, then a treasurer, then a ${OFF.c}-person committee from the remaining ${OFF.n - 2}. How many outcomes are there?`,
       lines: [
-        [`${OFF.n} \\cdot `, { id: 't', answer: { type: 'number', value: OFF.n - 1 }, hint: 'The president cannot also be treasurer.' }, `\\cdot \\binom{${OFF.n - 2}}{${OFF.c}} = ${OFF.roles} \\cdot `, { id: 'c', answer: { type: 'number', value: OFF.comm } }, '=', { id: 'n', answer: { type: 'number', value: OFF.total } }],
+        [`${OFF.n} \\cdot {}`, { id: 't', answer: { type: 'number', value: OFF.n - 1 }, hint: 'The president cannot also be treasurer.' }, `{} \\cdot \\binom{${OFF.n - 2}}{${OFF.c}} = ${OFF.roles} \\cdot {}`, { id: 'c', answer: { type: 'number', value: OFF.comm } }, '{} = {}', { id: 'n', answer: { type: 'number', value: OFF.total } }],
       ],
       solution: [
         `The two roles are ordered: $${OFF.n} \\cdot ${OFF.n - 1} = ${OFF.roles}$ ways. The committee is unordered: $\\binom{${OFF.n - 2}}{${OFF.c}} = ${OFF.comm}$ ways.`,
@@ -403,21 +403,21 @@ export default {
       title: 'Overcounting',
       scene(s) {
         const lab = (str, y) => s.text(str, { x: 70, y, size: 30, anchor: [0, 0.5], color: C.muted, visible: false });
-        const gl = lab('girls', 45);
-        const bl = lab('boys', 95);
-        const girls = GIRLS.map((g, i) => s.text(g, { x: 280 + i * 120, y: 45, size: 30, color: C.teal, visible: false }));
-        const boys = BOYS.map((b, i) => s.text(b, { x: 280 + i * 120, y: 95, size: 30, color: C.orange, visible: false }));
-        const wrong = s.text(`A girl ($5$ ways), then anyone else ($9$): $5 \\cdot 9 = ${OC.wrong}$`, { x: 365, y: 160, size: 30, color: C.red, visible: false });
+        const gl = lab('girls', 55);
+        const bl = lab('boys', 105);
+        const girls = GIRLS.map((g, i) => s.text(g, { x: 280 + i * 120, y: 55, size: 30, color: C.teal, visible: false }));
+        const boys = BOYS.map((b, i) => s.text(b, { x: 280 + i * 120, y: 105, size: 30, color: C.orange, visible: false }));
+        const wrong = s.text(`a girl ($${GIRLS.length}$), then anyone else ($${GIRLS.length + BOYS.length - 1}$): $${GIRLS.length} \\cdot ${GIRLS.length + BOYS.length - 1} = ${OC.wrong}$`, { x: 480, y: 165, size: 30, color: C.red, visible: false });
         const left = s.tex('\\text{Ann first, then Bea}', { x: 230, y: 240, size: 32, visible: false });
         const right = s.tex('\\text{Bea first, then Ann}', { x: 730, y: 240, size: 32, visible: false });
         const pair = s.tex('\\{\\text{Ann}, \\text{Bea}\\}', { x: 480, y: 320, size: 36, color: C.red, visible: false });
-        const a1 = s.arrow(270, 265, 415, 308, { color: C.red, width: 3, visible: false });
-        const a2 = s.arrow(690, 265, 545, 308, { color: C.red, width: 3, visible: false });
+        const a1 = s.arrow(270, 265, 405, 298, { color: C.red, width: 3, visible: false });
+        const a2 = s.arrow(690, 265, 555, 298, { color: C.red, width: 3, visible: false });
         const twice = s.text('the same pair, counted twice', { x: 480, y: 380, size: 30, color: C.red, visible: false });
-        const stamp = s.stamp('overcount', { x: 815, y: 160, color: 'red', size: 30 });
-        const comp = s.tex(`\\tbinom{10}{2} - \\tbinom{5}{2} = ${OC.all} - ${OC.gg} = ${OC.right}`, { x: 480, y: 455, size: 36, color: C.green, visible: false });
-        const cases = s.tex(`\\text{one girl: } ${OC.one}, \\quad \\text{two girls: } \\tbinom{5}{2} = ${OC.gg}, \\quad \\text{total } ${OC.right}`, { x: 480, y: 525, size: 34, color: C.green, visible: false });
-        const exact = s.tex(`${OC.wrong} = ${OC.one} + 2 \\cdot ${OC.gg}: \\text{ every two-girl pair counted twice}`, { x: 480, y: 380, size: 30, color: C.red, visible: false });
+        const stamp = s.stamp('overcount', { x: 800, y: 315, color: 'red', size: 30 });
+        const comp = s.tex(`\\tbinom{${GIRLS.length + BOYS.length}}{2} - \\tbinom{${BOYS.length}}{2} = ${OC.all} - ${OC.gg} = ${OC.right}`, { x: 480, y: 455, size: 36, color: C.green, visible: false });
+        const cases = s.tex(`\\text{one girl: } ${OC.one}, \\quad \\text{two girls: } \\tbinom{${GIRLS.length}}{2} = ${OC.gg}, \\quad \\text{total } ${OC.right}`, { x: 480, y: 525, size: 34, color: C.green, visible: false });
+        const exact = s.tex(`${OC.wrong} = ${OC.one} + 2 \\cdot ${OC.gg}\\text{: every two-girl pair counted twice}`, { x: 480, y: 380, size: 30, color: C.red, visible: false });
         return { gl, bl, girls, boys, wrong, left, right, pair, a1, a2, twice, stamp, comp, cases, exact };
       },
       steps: [
@@ -461,7 +461,7 @@ export default {
       id: 'try-two-aces',
       kind: 'try',
       title: 'Poker hands',
-      say: 'A card-counting question. Split the hand into the part that matters and the rest.',
+      say: 'A poker question. Split the hand into the part that matters and the rest.',
       prompt: 'How many 5-card hands from a standard 52-card deck contain exactly two aces?',
       answer: { type: 'number', value: ACES.ans },
       hint: 'Choose the aces and the non-aces separately.',
@@ -524,7 +524,7 @@ export default {
           },
         },
         {
-          say: 'Row five: four plus six is ten, the count we just explained. No algebra was needed, and the proof says why the identity is true.',
+          say: 'In row four, the four and the six add up to the ten below them in row five: the count we just explained. No algebra was needed, and the proof says why the identity is true.',
           do: async (s, o) => {
             const [a, b, c] = [o.tri[4][1], o.tri[4][2], o.tri[5][2]];
             await s.all(a.recolor(C.blue), b.recolor(C.teal));
@@ -554,7 +554,7 @@ export default {
         const [p1, p2, p3] = IE3.pairs;
         const f0 = s.tex('\\lvert A \\cup B \\cup C \\rvert =', { x: R, y: 103, size: 32, visible: false });
         const g1 = s.tex('\\lvert A \\rvert + \\lvert B \\rvert + \\lvert C \\rvert', { x: R, y: 148, size: 30, color: C.blue, visible: false });
-        const g2 = s.tex('{} - \\lvert A \\cap B \\rvert - \\lvert A \\cap C \\rvert - \\lvert B \\cap C \\rvert', { x: R, y: 193, size: 30, color: C.orange, visible: false });
+        const g2 = s.tex('{} - \\lvert A \\cap B \\rvert - \\lvert A \\cap C \\rvert - \\lvert B \\cap C \\rvert', { x: R, y: 193, size: 28, color: C.orange, visible: false });
         const g3 = s.tex('{} + \\lvert A \\cap B \\cap C \\rvert', { x: R, y: 238, size: 30, color: C.green, visible: false });
         const f1 = s.tex(`= ${s1} + ${s2} + ${s3}`, { x: R, y: 298, size: 32, color: C.blue, visible: false });
         const f2 = s.tex(`{} - ${p1} - ${p2} - ${p3}`, { x: R, y: 343, size: 32, color: C.orange, visible: false });
@@ -566,11 +566,16 @@ export default {
       },
       steps: [
         {
-          say: 'Multiples of two, three or five up to one hundred. The formula: add the singles, subtract the pairwise overlaps, add back the triple overlap. First the singles: fifty plus thirty-three plus twenty. Watch the tallies: a number in two of the sets is now counted twice, and one in all three, three times.',
+          say: 'Multiples of two, three or five up to one hundred. The formula has three groups: add the singles, subtract the pairwise overlaps, add back the triple overlap.',
           do: async (s, o) => {
             await s.all(o.v.fadeIn({ shift: [0, 0] }), o.desc.fadeIn());
             await o.f0.write();
             await s.stagger([o.g1, o.g2, o.g3].map((g) => () => g.write()), 450);
+          },
+        },
+        {
+          say: 'First the singles: fifty plus thirty-three plus twenty. Watch the tallies: a number in two of the sets is now counted twice, and one in all three, three times.',
+          do: async (s, o) => {
             await o.f1.write();
             await s.stagger(o.tallies.map((t) => () => t.mob.fadeIn()), 120);
           },
@@ -611,7 +616,7 @@ export default {
       kind: 'lab',
       title: 'Inclusion–exclusion in the Venn lab',
       say: 'The Venn calculator fills in members region by region and adds them up with inclusion and exclusion.',
-      prompt: 'The lab\u2019s **Venn calculator** places each member in its region and counts $|A \\cup B \\cup C|$ by inclusion–exclusion, so you can see what each overlap term corrects.',
+      prompt: 'The lab\u2019s **Venn calculator** places each member in its region and counts $\\lvert A \\cup B \\cup C \\rvert$ by inclusion–exclusion, so you can see what each overlap term corrects.',
       tool: 'venn',
       hide: ['presets', 'Y', 'elU'],
       example: {
@@ -621,7 +626,7 @@ export default {
         ],
       },
       task: {
-        prompt: 'Choose members so that $|A| = |B| = |C| = 4$ but $|A \\cup B \\cup C| = 5$.',
+        prompt: 'Choose members so that $\\lvert A \\rvert = \\lvert B \\rvert = \\lvert C \\rvert = 4$ but $\\lvert A \\cup B \\cup C \\rvert = 5$.',
         start: { values: { elA: '1, 2, 3, 4', elB: '5, 6, 7, 8', elC: '1, 5, 9, 10' } },
         check(snap) {
           const r = snap.results;
@@ -629,10 +634,10 @@ export default {
           if (String(snap.values.X ?? '').replace(/\s+/g, '') !== 'AuBuC') return 'Keep $X = A \\cup B \\cup C$.';
           const sizes = [r.sizeA, r.sizeB, r.sizeC].map((n) => n ?? 0);
           const off = 'ABC'.split('').filter((_, i) => sizes[i] !== 4);
-          if (off.length) return `Each set needs 4 members: now ${off.map((s) => `$|${s}| = ${sizes['ABC'.indexOf(s)]}$`).join(', ')}.`;
+          if (off.length) return `Each set needs 4 members: now ${off.map((s) => `$\\lvert ${s} \\rvert = ${sizes['ABC'.indexOf(s)]}$`).join(', ')}.`;
           if (typeof r.union !== 'number') return false;
           if (r.union === 5) return true;
-          return `$|A \\cup B \\cup C| = ${r.union}$; you want 5, so the sets must overlap more.`;
+          return `$\\lvert A \\cup B \\cup C \\rvert = ${r.union}$; you want 5, so the sets must overlap ${r.union > 5 ? 'more' : 'less'}.`;
         },
         hint: 'Use only the members $1, \\dots, 5$: each set leaves out exactly one of them.',
         solution: { values: { elA: '1, 2, 3, 4', elB: '1, 2, 3, 5', elC: '1, 2, 4, 5' }, note: '$4 + 4 + 4 - 3 - 3 - 3 + 2 = 5$: the overlaps are large, and the triple overlap $\\{1, 2\\}$ is added back.' },
@@ -700,25 +705,26 @@ export default {
       id: 'recap',
       title: 'Recap',
       scene(s) {
+        const it = (str, y, color) => recapItem(s, str, y, color);
         const items = [
-          recapItem(s, '• Product rule = size of a Cartesian product; sum rule = size of a disjoint union; overlaps: inclusion–exclusion.', 120),
-          recapItem(s, '• $n!$, $P(n, k) = n!/(n-k)!$, $\\binom{n}{k} = n!/(k!(n-k)!)$. Beware overcounting; double counting proves identities.', 260),
-          recapItem(s, 'Next: binomial coefficients in algebra, and pigeons.', 410, C.blue),
+          [it('• Product rule: size of a Cartesian product.', 70), it('• Sum rule: size of a disjoint union.', 130), it('• Overlapping sets: inclusion–exclusion.', 190)],
+          [it('• Arrangements: $n!$ and $P(n, k) = n!/(n-k)!$.', 270), it('• Choices: $\\binom{n}{k} = n!/(k!\\,(n-k)!)$.', 335), it('• Beware overcounting.', 398), it('• Double counting proves identities.', 458)],
+          [it('Next: the binomial theorem, and pigeonhole.', 530, C.blue)],
         ];
         return { items };
       },
       steps: [
         {
           say: 'The product rule counts a Cartesian product, the sum rule a disjoint union, and inclusion–exclusion corrects for overlaps.',
-          do: (s, o) => o.items[0].fadeIn({ shift: [-16, 0] }),
+          do: (s, o) => s.stagger(o.items[0].map((m) => () => m.fadeIn({ shift: [-16, 0] })), 250),
         },
         {
           say: 'Arrangements give $n!${n factorial} and $P(n, k)${P of n k}; choices give $\\binom{n}{k}${n choose k}. Beware of overcounting, and use double counting to prove identities.',
-          do: (s, o) => o.items[1].fadeIn({ shift: [-16, 0] }),
+          do: (s, o) => s.stagger(o.items[1].map((m) => () => m.fadeIn({ shift: [-16, 0] })), 250),
         },
         {
-          say: 'Next time: binomial coefficients in algebra, and the pigeonhole principle.',
-          do: (s, o) => o.items[2].fadeIn({ shift: [-16, 0] }),
+          say: 'Next time: the binomial theorem, and the pigeonhole principle.',
+          do: (s, o) => s.stagger(o.items[2].map((m) => () => m.fadeIn({ shift: [-16, 0] })), 250),
         },
       ],
     },

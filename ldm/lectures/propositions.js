@@ -44,12 +44,17 @@ const PREC_SRC = 'p | q & r';
 const PREC_WRONG = '(p | q) & r';
 const PREC_ROW = differ(PREC_SRC, PREC_WRONG, PQR)[0];
 if (envKey(PREC_ROW, PQR) !== 'TTF') throw new Error('propositions: precedence row changed');
+if (!evaluate(PREC_SRC, PREC_ROW) || evaluate(PREC_WRONG, PREC_ROW)) throw new Error('propositions: precedence values changed');
+// each grouping worked out at that row: formula = substituted = … = value
+const precLine = (f) => `${tex(f)} = ${reduceSteps(f, PREC_ROW).map((st) => st.plain).join(' = ')}`;
 
 // negation-reach: ¬(p ∨ q) vs ¬p ∨ q
 const NEG_A = '~(p | q)';
 const NEG_B = '~p | q';
 const NEG_DIFF = rowsWhere((e) => evaluate(NEG_A, e) !== evaluate(NEG_B, e), PQ);
 if (NEG_DIFF.length !== 2) throw new Error('propositions: negation rows changed');
+// narrated: ¬(p ∨ q) is true only in the bottom row, ¬p ∨ q is false only in the second row
+if (rowsWhere((e) => evaluate(NEG_A, e), PQ).join() !== '3' || rowsWhere((e) => !evaluate(NEG_B, e), PQ).join() !== '1') throw new Error('propositions: negation narration rows changed');
 
 // try-translate: "The disk is not full, but the write fails."  d: the disk is full, w: the write succeeds
 const TR_KEY = '~d & ~w';
@@ -76,6 +81,7 @@ const chain = (f, env) =>
   reduceSteps(f, env)
     .map((st) => st.plain)
     .join(' = ');
+const blankChain = (f, env) => `${tex(f)} = ${chain(f, env)}`;
 
 // helper-columns: access = (admin ∨ ¬locked) ∧ code correct
 const ACC = '(p | ~q) & r';
@@ -179,6 +185,7 @@ export default {
         {
           say: 'Logic starts from sentences that are definitely true or definitely false. A proposition is a statement with exactly one truth value.',
           do: (s, o) => o.def.reveal(),
+          hold: 2500,
         },
         {
           say: '$2^{10} = 1024${two to the ten equals ten twenty-four} is a proposition, and a true one. “Every byte has nine bits” is a proposition too: a false one.',
@@ -263,7 +270,7 @@ export default {
       scene(s) {
         const t = s.truthTable({ x: 290, y: 250, size: 36, vars: PQ, cols: [ttCol('or', 'p | q'), ttCol('xor', '(p ^ q)', 'p \\oplus q')], visible: false });
         const notes = [left(s, '$p \\oplus q$: exactly one', 575, 170, { size: 34 }), left(s, `on bits: \`1 ^ 1\` is \`${1 ^ 1}\``, 575, 240, { size: 34 })];
-        const built = s.tex(`p \\oplus q \\;\\equiv\\; ${tex(XOR_BUILT)}`, { y: 455, size: 40, visible: false });
+        const built = s.tex(`p \\oplus q \\;\\text{ means }\\; ${tex(XOR_BUILT)}`, { y: 455, size: 40, visible: false });
         const rule = s.text('A plain “or” always means inclusive or.', { y: 530, size: 30, color: C.blue, visible: false });
         return { t, notes, built, rule };
       },
@@ -381,10 +388,10 @@ export default {
         const head = left(s, 'applied first', 80, 150, { color: C.muted });
         const ladder = [left(s, '1. $\\;\\neg\\;$ not', 80, 220, { size: 36 }), left(s, '2. $\\;\\land\\;$ and', 80, 290, { size: 36 }), left(s, '3. $\\;\\lor\\;$ or', 80, 360, { size: 36 })];
         const f = s.tex(tex(PREC_SRC), { x: 640, y: 160, size: 46, visible: false });
-        const at = s.text(`at $${envTex(PREC_ROW, PQR)}$:`, { x: 640, y: 255, size: 30, visible: false });
-        const good = s.tex(`${tex('p | (q & r)')} = ${tv(evaluate(PREC_SRC, PREC_ROW))}`, { x: 640, y: 320, size: 36, color: C.green, visible: false });
-        const bad = s.tex(`${tex(PREC_WRONG)} = ${tv(evaluate(PREC_WRONG, PREC_ROW))}`, { x: 640, y: 385, size: 36, color: C.red, visible: false });
-        const neg = s.tex(`${tex('~p | q')} \\;\\text{ means }\\; ${tex('(~p) | q')}`, { y: 500, size: 38, visible: false });
+        const at = s.text(`at $${envTex(PREC_ROW, PQR)}$:`, { x: 640, y: 355, size: 30, visible: false });
+        const good = s.tex(precLine('p | (q & r)'), { y: 410, size: 34, color: C.green, visible: false });
+        const bad = s.tex(precLine(PREC_WRONG), { y: 465, size: 34, color: C.red, visible: false });
+        const neg = s.tex(`${tex('~p | q')} \\;\\text{ means }\\; ${tex('(~p) | q')}`, { y: 535, size: 38, visible: false });
         return { head, ladder, f, at, good, bad, neg };
       },
       steps: [
@@ -406,12 +413,17 @@ export default {
           },
         },
         {
-          say: 'The grouping matters. With $p${p} and $q${q} true and $r${r} false, this reading is true, but grouping the or first gives false.',
+          say: 'The grouping matters. Take $p${p} and $q${q} true and $r${r} false. Read the right way, $q \\land r${q and r} is false, so the whole thing is T or F, which is true.',
           do: async (s, o) => {
             await o.at.fadeIn();
-            await o.good.fadeIn();
-            await o.bad.fadeIn();
+            await o.good.write({ duration: 1400 });
           },
+          hold: 2500,
+        },
+        {
+          say: 'Group the or first instead: $p \\lor q${p or q} is true, but true and $r${r} is false. One row, two different answers.',
+          do: (s, o) => o.bad.write({ duration: 1400 }),
+          hold: 2500,
         },
         {
           say: 'Negation grabs only what comes right after it, so $\\neg p \\lor q${not p or q} negates $p${p} alone. When in doubt, write the parentheses.',
@@ -451,12 +463,25 @@ export default {
           },
         },
         {
-          say: 'The finished columns disagree in two of the four rows. So the two propositions say different things.',
+          say: 'The left one flips the $p \\lor q${p or q} column: it is true only in the bottom row.',
           do: async (s, o) => {
+            await o.t.highlightCol('or', 'blue');
             await o.t.fillColumn('A', { gap: 160 });
-            await o.t.fillColumn('B', { gap: 160 });
-            await o.t.highlightRows(NEG_DIFF, 'yellow');
+            await o.t.clear();
           },
+        },
+        {
+          say: 'The right one joins the $\\neg p${not p} column and $q${q} with or. It is false only where both are false: the second row.',
+          do: async (s, o) => {
+            await s.all(o.t.highlightCol('np', 'blue'), o.t.highlightCol('q', 'blue'));
+            await o.t.fillColumn('B', { gap: 160 });
+            await o.t.clear();
+          },
+        },
+        {
+          say: 'The finished columns disagree in two of the four rows. So the two propositions say different things.',
+          do: (s, o) => o.t.highlightRows(NEG_DIFF, 'yellow'),
+          hold: 2500,
         },
         {
           say: 'In English, “it is not the case that the cache is stale or the server is down” puts the not outside, around everything. “The cache is not stale, or the server is down” negates only the first part.',
@@ -502,19 +527,21 @@ export default {
         },
         {
           say: 'Substitute the values. The first negation goes first: not T is F.',
-          do: (s, o) => o.lines[0].write(),
+          do: async (s, o) => {
+            await o.lines[0].write();
+            await o.lines[1].fadeIn({ shift: [0, -10] });
+          },
         },
         {
           say: 'Then not F is T. Now the and: T and T is T.',
           do: async (s, o) => {
-            await o.lines[1].fadeIn({ shift: [0, -10] });
             await o.lines[2].fadeIn({ shift: [0, -10] });
+            await o.lines[3].fadeIn({ shift: [0, -10] });
           },
         },
         {
           say: 'Last comes the or: F or T is T. The whole proposition is true.',
           do: async (s, o) => {
-            await o.lines[3].fadeIn({ shift: [0, -10] });
             await o.lines[4].fadeIn({ shift: [0, -10] });
             await o.stamp.slam();
           },
@@ -533,7 +560,7 @@ export default {
         `${tex(f)} \\;=\\; {}`,
         { id: `v${k}`, chips: [TT, FF], answer: tv(BL_VAL[k]), ...(k === 1 ? { hint: '$\\land$ goes before $\\lor$: work out $q \\land r$ first.' } : {}) },
       ]),
-      solution: BL_FS.map((f) => `$${chain(f, BL_ENV)}$`),
+      solution: BL_FS.map((f) => `$${blankChain(f, BL_ENV)}$`),
     },
 
     // 11 -----------------------------------------------------------------------------------------------
@@ -574,8 +601,12 @@ export default {
         {
           say: 'Now work from the inside out with helper columns: first $\\neg q${not q}, then $p \\lor \\neg q${p or not q}.',
           do: async (s, o) => {
+            await o.t.highlightCol('q', 'blue');
             await o.t.fillColumn('h0', { gap: 110 });
+            await o.t.clear();
+            await s.all(o.t.highlightCol('p', 'blue'), o.t.highlightCol('h0', 'blue'));
             await o.t.fillColumn('h1', { gap: 110 });
+            await o.t.clear();
           },
         },
         {
@@ -586,6 +617,7 @@ export default {
             await s.all(...assignments(PQR).map((e, i) => o.t.markRow(i, evaluate(ACC, e) ? '✓' : '✗')));
             await o.count.fadeIn();
           },
+          hold: 3000,
         },
       ],
     },
@@ -616,6 +648,7 @@ export default {
           do: async (s, o) => {
             for (const strip of o.strips.slice(1)) await s.all(...strip.map((m, i) => m.fadeIn({ delay: i * 35, shift: [0, 8] })));
           },
+          hold: 2500,
         },
         {
           say: 'Read straight down to get one row. The sixth row is $p${p} true, $q${q} false, $r${r} true, $s${s} false.',

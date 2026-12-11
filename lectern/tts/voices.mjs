@@ -25,16 +25,31 @@ export const VOICES = {
 };
 
 export const COURSES = {
-  // QA done (polisher → critic → fix-up): units 1-3. Add ids as the QA pass finishes them.
-  os: {
-    voice: 'fish-adrian',
-    upgrade: 'gemini-charon-2',
-    ready: ['linux-intro', 'syscalls', 'modules', 'processes', 'timing', 'tracing', 'kernel-sync', 'userspace-sync', 'fair-scheduling', 'rt-scheduling', 'review-1'],
+  // Ready = QA done (polisher → critic → fix-up; OS units 1-3 on 2026-12-04, the rest in 79a1eee on 2026-12-09).
+  os: { voice: 'fish-adrian', upgrade: 'gemini-charon-2', ready: true },
+  // block-matrices and jordan (unit 8) never went through QA.
+  matrix: {
+    voice: 'fish-ethan',
+    upgrade: 'gemini-achird',
+    ready: [
+      'systems', 'row-reduction', 'vectors-span', 'solution-sets', 'independence', 'linear-maps', 'matrix-ops', 'inverses',
+      'lu', 'subspaces', 'determinants', 'cramer-volume', 'review-1', 'vector-spaces', 'bases-coordinates', 'dimension-rank',
+      'change-of-basis', 'markov', 'eigen', 'diagonalization', 'complex-dynamics', 'review-2', 'orthogonality', 'projections',
+      'least-squares', 'inner-product-spaces', 'symmetric', 'quadratic-forms', 'svd',
+    ],
   },
-  matrix: { voice: 'fish-ethan', upgrade: 'gemini-achird', ready: false },
-  foundations: { voice: 'fish-storyteller', ready: false },
-  calc3: { voice: 'fish-ethan', ready: false },
-  'systems-lectures': { voice: 'fish-adrian', ready: false, private: true },
+  foundations: { voice: 'fish-storyteller', ready: true },
+  // QA done, but calc3 is in a second pass (dev/qa/LECTURE-PASS.md, "show the steps") that rewrites lines: only the
+  // lectures that pass has finished. Add the rest as it finishes them.
+  calc3: {
+    voice: 'fish-ethan',
+    ready: [
+      'change-variables', 'divergence-theorem', 'double-general', 'double-rect', 'flux', 'gradient-geometry', 'green',
+      'path-independence', 'polar-cyl-integrals', 'review-2', 'review-final', 'spherical-integrals', 'stokes',
+      'surface-integrals', 'tangent-planes', 'triple-general', 'vector-fields',
+    ],
+  },
+  'systems-lectures': { voice: 'fish-adrian', ready: ['threads', 'synchronization'], private: true }, // L19-L23 and the reviews stay Kokoro
   ldm: { voice: 'fish-storyteller', ready: true }, // Logic and Discrete Mathematics
 };
 

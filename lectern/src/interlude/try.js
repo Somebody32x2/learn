@@ -11,11 +11,14 @@
  * Progress: store.mark(id, ok) once, on the first attempt (first-try correctness; true never downgrades).
  * ready: answered correctly or solution revealed (the player's Skip covers skipping). ctx.onDone() is called on a
  * live completion only, not when an already finished state is restored.
+ * Typed answers (not choice / multi) get 'Scratch paper' (interlude/paper.js): pages to work on by hand, kept on the
+ * device, opened by themselves when they hold ink. Nothing on them is checked or sent.
  */
 import { check } from '../core/answer.js';
 import { el } from '../core/dom.js';
 import { md } from '../core/md.js';
 import { makeCard, button, hintView, solutionView, choiceList, answerInput, emptyValue, answerMd, deferred, ids, setLabel } from './common.js';
+import { paperSlot } from './paper.js';
 
 export function renderTry(beat, ctx) {
   const I = ids(ctx, beat);
@@ -67,6 +70,7 @@ export function renderTry(beat, ctx) {
   // ---- the input ----
   let input = null;
   let list = null;
+  let paper = null;
 
   if (spec.type === 'choice') {
     list = choiceList(choices, { mode: 'answer', onPick: (id) => pickChoice(id) });
@@ -92,7 +96,8 @@ export function renderTry(beat, ctx) {
       },
       onSubmit: () => doCheck(),
     });
-    card.body.append(input.node);
+    paper = paperSlot({ key: `${I.course}:q:${I.key}`, label: 'Scratch paper', prompt: card.prompt.innerHTML, openLabel: 'Scratch paper' });
+    card.body.append(input.node, paper.toggle, paper.box);
   }
 
   const whyOf = (id) => choices.find((c) => c.id === id)?.why;
@@ -221,5 +226,12 @@ export function renderTry(beat, ctx) {
   if (state.revealed) reveal(false);
 
   const node = el('div', { class: 'ix-wrap' }, card.node);
-  return { node, ready: ready.promise, destroy: () => card.destroy() };
+  return {
+    node,
+    ready: ready.promise,
+    destroy: () => {
+      paper?.destroy();
+      card.destroy();
+    },
+  };
 }

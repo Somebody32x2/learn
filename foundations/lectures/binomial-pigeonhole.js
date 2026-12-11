@@ -179,12 +179,12 @@ export default {
       scene(s) {
         const thm = s.tex('(x + y)^n = \\sum\\nolimits_{k=0}^{n} \\part{c}{\\binom{n}{k}}\\, \\part{t}{x^{n-k} y^k}', { y: 84, size: 38, visible: false });
         const why = s.text('coefficient of $x^{n-k}y^k$ = number of ways to choose the $k$ factors that give $y$', { x: 250, y: 202, size: 30, width: 400, visible: false });
-        const factors = s.tex('\\underbrace{(x + y)(x + y)\\cdots(x + y)}_{\\normalsize n \\text{ factors}}', { x: 250, y: 332, size: 32, visible: false });
-        const pick = s.tex('\\begin{gathered}\\text{pick } y \\text{ from } k \\text{ of them:}\\\\ \\binom{n}{k} \\text{ ways}\\end{gathered}', { x: 255, y: 451, size: 30, color: C.green, visible: false });
+        const factors = s.tex('\\underbrace{(x + y)(x + y)\\cdots(x + y)}_{\\normalsize n \\text{ factors}}', { x: 250, y: 322, size: 32, visible: false });
+        const pick = s.tex('\\binom{n}{k} \\text{ ways to pick the } k \\ y\\text{\'s}', { x: 250, y: 442, size: 30, color: C.green, visible: false });
         const tri = PASCAL.map((row, n) => row.map((v, k) => s.tex(String(v), { x: 715 + (k - n / 2) * 58, y: 162 + n * 44, size: 32, visible: false })));
-        const rule = s.tex('\\binom{n}{k} = \\binom{n-1}{k-1} + \\binom{n-1}{k}', { x: 715, y: 455, size: 30, color: C.muted, visible: false });
-        const exp = s.tex('(x + y)^3 = ' + [0, 1, 2, 3].map((k) => `\\part{s${k}}{\\boxed{\\phantom{0}}}\\,${TERMS[k]}`).join(' + '), { y: 548, size: 36, visible: false });
-        const exp2 = s.tex('(x + y)^3 = ' + [0, 1, 2, 3].map((k) => `\\part{s${k}}{${binom(3, k)}}\\,${TERMS[k]}`).join(' + '), { y: 548, size: 36, visible: false });
+        const rule = s.tex('\\binom{n}{k} = \\binom{n-1}{k-1} + \\binom{n-1}{k}', { x: 700, y: 455, size: 28, color: C.muted, visible: false });
+        const exp = s.tex('(x + y)^3 = ' + [0, 1, 2, 3].map((k) => `\\part{s${k}}{\\boxed{\\phantom{0}}}\\,${TERMS[k]}`).join(' + '), { y: 538, size: 36, visible: false });
+        const exp2 = s.tex('(x + y)^3 = ' + [0, 1, 2, 3].map((k) => `\\part{s${k}}{${binom(3, k)}}\\,${TERMS[k]}`).join(' + '), { y: 538, size: 36, visible: false });
         return { thm, why, factors, pick, tri, rule, exp, exp2 };
       },
       steps: [
@@ -244,7 +244,7 @@ export default {
       hint: `The term is $\\binom{5}{3}(2x)^3(-1)^2$.`,
       solution: [
         `The $x^3$ term picks $2x$ from $3$ factors and $-1$ from the other $2$: $\\binom{5}{3}(2x)^3(-1)^2$.`,
-        `Its coefficient is $${binom(5, 3)} \\cdot ${2 ** 3} \\cdot 1 = ${TC_ANS}$. Forgetting to cube the $2$ gives $10$, a common slip.`,
+        `Its coefficient is $${binom(5, 3)} \\cdot ${2 ** 3} \\cdot 1 = ${TC_ANS}$. Two common slips: dropping the $2$ gives $${binom(5, 3)}$, and forgetting to cube it gives $${binom(5, 3) * 2}$.`,
       ],
     },
 
@@ -253,7 +253,7 @@ export default {
       id: 'substitute',
       title: 'Identities by substitution',
       scene(s) {
-        const thm = s.tex('(\\part{x}{x} + \\part{y}{y})^n = \\sum\\nolimits_{k=0}^{n} \\binom{n}{k}\\, \\part{x2}{x}^{n-k} \\part{y2}{y}^k', { y: 76, size: 32, visible: false });
+        const thm = s.tex('(\\part{x}{x} + \\part{y}{y})^n = \\sum\\nolimits_{k=0}^{n} \\binom{n}{k}\\, \\part{x2}{x^{n-k}}\\, \\part{y2}{y^k}', { y: 76, size: 32, visible: false });
         const labA = s.text('$x = y = 1$:', { x: 60, y: 180, size: 32, anchor: [0, 0.5], color: C.blue, visible: false });
         const subA = s.tex('(1 + 1)^n = \\sum\\nolimits_{k=0}^{n} \\binom{n}{k}\\, 1^{n-k} 1^k', { x: 620, y: 180, size: 36, visible: false });
         const resA = s.tex('\\sum\\nolimits_{k=0}^{n} \\binom{n}{k} = 2^n', { x: 620, y: 180, size: 36, visible: false });
@@ -320,7 +320,7 @@ export default {
         const boxes = months.map((_, i) => s.rect(cx(i) - 32, 110, 64, 86, { color: C.muted, radius: 10, width: 3, visible: false }));
         const labels = months.map((m, i) => s.text(m, { x: cx(i), y: 222, size: 30, color: C.muted, visible: false }));
         const dots = Array.from({ length: 13 }, (_, i) => s.dot(96 + 64 * i, 58, { r: 12, color: i === 12 ? C.orange : C.blue, visible: false }));
-        const fmap = s.text('$f(\\text{person}) = \\text{birth month}$: 13 people, 12 months', { y: 262, size: 30, color: C.muted, visible: false });
+        const fmap = s.text('$f(\\text{person}) = \\text{birth month}$: 13 people, 12 months', { y: 272, size: 30, color: C.muted, visible: false });
         const card1 = s.defCard({ y: 332, title: false, tex: 'A, B \\text{ finite},\\ \\lvert A \\rvert > \\lvert B \\rvert \\implies \\text{no } f\\colon A \\to B \\text{ is injective}', visible: false });
         const card2 = s.defCard({ y: 418, title: false, tex: 'N \\text{ objects in } k \\text{ boxes} \\implies \\text{some box holds} \\ge \\lceil N/k \\rceil', visible: false });
         const proof = s.text('*Proof.* If every box held at most $\\lceil N/k \\rceil - 1 < N/k$ objects, there would be fewer than $k \\cdot N/k = N$ objects in all. ∎', { y: 522, size: 30, width: 860, visible: false });
@@ -364,8 +364,8 @@ export default {
       say: 'Fill in the two numbers using the generalized pigeonhole principle.',
       prompt: 'Use $N$ objects in $k$ boxes $\\implies$ some box holds at least $\\lceil N/k \\rceil$. Give the best possible numbers.',
       lines: [
-        [`\\text{Among } ${PEOPLE} \\text{ people, the largest number sure to share a birth month is }`, { id: 'a', answer: { type: 'number', value: AT_LEAST }, hint: 'The boxes are the 12 months.' }],
-        ['\\text{The fewest cards that guarantee } 3 \\text{ of the same suit: }', { id: 'b', answer: { type: 'number', value: CARDS }, hint: 'How many cards can you hold with at most 2 of each suit?' }],
+        [`\\text{Among } ${PEOPLE} \\text{ people, some birth month}`, '\\text{is shared by at least}', { id: 'a', answer: { type: 'number', value: AT_LEAST }, hint: 'The boxes are the 12 months.' }, '\\text{people.}'],
+        ['\\text{The fewest cards that}', '\\text{guarantee } 3 \\text{ of the same suit:}', { id: 'b', answer: { type: 'number', value: CARDS }, hint: 'How many cards can you hold with at most 2 of each suit?' }],
       ],
       solution: [
         `$\\lceil ${PEOPLE}/12 \\rceil = ${AT_LEAST}$: twelve months holding at most $${AT_LEAST - 1}$ people each hold at most $${12 * (AT_LEAST - 1)} < ${PEOPLE}$. No more is guaranteed: $${PEOPLE - 12 * (AT_LEAST - 1)}$ months with $${AT_LEAST}$ people and $${12 - (PEOPLE - 12 * (AT_LEAST - 1))}$ months with $${AT_LEAST - 1}$ make $${PEOPLE}$ people, and no month has $${AT_LEAST + 1}$.`,
@@ -378,15 +378,15 @@ export default {
       id: 'pigeon-numbers',
       title: 'Pigeonhole in number theory',
       scene(s) {
-        const claim = s.text('Among any $n + 1$ integers, two differ by a multiple of $n$.', { y: 50, size: 32, visible: false });
+        const claim = s.text('Of any $n + 1$ integers, two differ by a multiple of $n$.', { y: 50, size: 30, visible: false });
         const clock = s.modClock({ n: MODN, x: 270, y: 330, r: 125, nodeR: 28, size: 34, visible: false });
-        const holes = s.text('holes: remainders mod $6$', { x: 270, y: 330, size: 30, color: C.muted, width: 150, visible: false });
+        const holes = s.text('holes: remainders mod $6$', { x: 270, y: 330, size: 30, color: C.muted, width: 180, visible: false });
         const nums = PIGEONS.map((v, i) => s.tex(String(v), { x: 520 + 62 * i, y: 115, size: 34, color: C.blue, visible: false }));
         const pigLabel = s.text('pigeons: $7$ integers', { x: 706, y: 168, size: 30, color: C.muted, visible: false });
-        const diff = s.tex(`${PIGEONS[HIT]} - ${PIGEONS[MATE]} = ${DIFF} = ${DIFF / MODN} \\cdot ${MODN}`, { x: 720, y: 320, size: 38, color: C.green, visible: false });
-        const why = s.text('same remainder $\\implies$ the difference is a multiple of $n$', { x: 720, y: 395, size: 30, width: 380, visible: false });
+        const diff = s.tex(`${PIGEONS[HIT]} - ${PIGEONS[MATE]} = ${DIFF} = ${DIFF / MODN} \\cdot ${MODN}`, { x: 720, y: 250, size: 38, color: C.green, visible: false });
+        const why = s.text('same remainder $\\implies$ the difference is a multiple of $n$', { x: 720, y: 345, size: 30, width: 380, visible: false });
         // second example
-        const claim2 = s.text('Any $5$ numbers from $\\{1, \\dots, 8\\}$ include two that sum to $9$.', { y: 50, size: 32, visible: false });
+        const claim2 = s.text('Of any $5$ numbers in $\\{1, \\dots, 8\\}$, two sum to $9$.', { y: 50, size: 30, visible: false });
         const px = (i) => 165 + 210 * i;
         const pboxes = PAIRS.map((_, i) => s.rect(px(i) - 85, 250, 170, 140, { color: C.muted, radius: 14, width: 3, visible: false }));
         const plabels = PAIRS.map((p, i) => s.tex(`\\{${p[0]}, ${p[1]}\\}`, { x: px(i), y: 282, size: 32, color: C.muted, visible: false }));
@@ -438,10 +438,11 @@ export default {
           do: async (s, o) => {
             await s.all(o.chosen.map((m, i) => m.fadeIn({ delay: i * 60 })));
             const fill = [0, 0, 0, 0];
+            const shared = (h) => CHOSEN.filter((v) => pairOf(v) === h).length > 1;
             for (let i = 0; i < CHOSEN.length; i++) {
               const h = pairOf(CHOSEN[i]);
               const j = fill[h]++;
-              await o.chosen[i].moveTo(o.px(h) + (j ? 36 : -36), 345, { duration: 600 });
+              await o.chosen[i].moveTo(o.px(h) + (shared(h) ? (j ? 36 : -36) : 0), 345, { duration: 600 });
             }
             const h = pairOf(CHOSEN[PAIR_HIT]);
             await s.all(o.pboxes[h].recolor(C.yellow), o.chosen[PAIR_HIT].recolor(C.yellow), o.chosen[PAIR_MATE].recolor(C.yellow));
@@ -525,10 +526,10 @@ export default {
       id: 'pigeon-writing',
       title: 'Writing a pigeonhole proof',
       scene(s) {
-        const thm = s.text('**Claim.** Any $5$ numbers from $\\{1, \\dots, 8\\}$ include two that sum to $9$.', { y: 46, size: 30, visible: false });
+        const thm = s.text('**Claim.** Of any $5$ numbers in $\\{1, \\dots, 8\\}$, two sum to $9$.', { y: 46, size: 30, visible: false });
         const p = s.proof({ y: 82, width: 900, height: 400, size: 30, whyWidth: 250 });
-        const bad = s.text('“By pigeonhole, two of them sum to $9$.” ∎', { x: 380, y: 530, size: 32, visible: false });
-        const st = s.stamp('not a proof', { x: 810, y: 530 });
+        const bad = s.text('“By pigeonhole, two sum to $9$.” ∎', { x: 330, y: 530, size: 30, visible: false });
+        const st = s.stamp('not a proof', { x: 790, y: 530 });
         return { thm, p, bad, st };
       },
       steps: [
@@ -553,10 +554,11 @@ export default {
           },
         },
         {
-          say: 'Finally, say what sharing a hole gives you. Two different numbers in one pair sum to nine, which is the claim.',
+          say: 'Finally, say what sharing a hole gives you: two different numbers of one pair sum to nine. That is exactly the claim, so we can conclude.',
           do: async (s, o) => {
             await o.p.unhighlight(o.count);
-            await o.p.add('Two different numbers of a pair sum to $9$.', { kind: 'conclude', why: 'what sharing gives' });
+            await o.p.add('Two different numbers of one pair sum to $9$.', { why: 'sharing a pair' });
+            await o.p.add('So two chosen numbers sum to $9$.', { kind: 'conclude', why: 'the claim' });
             await o.p.qed();
           },
         },
@@ -602,7 +604,7 @@ export default {
       say: 'One more coefficient. Keep track of the signs.',
       prompt: WO_BIN.prompt,
       answer: WO_BIN.answer,
-      hints: ['Which $k$ gives $y^2$?', 'Don’t forget the $(-2)^2$.'],
+      hints: WO_BIN.hints,
       solution: WO_BIN.solution,
       generate: (rand) => {
         const a = rand.pick([1, 2, 3]);
@@ -634,9 +636,9 @@ export default {
       title: 'Recap',
       scene(s) {
         const items = [
-          recapItem(s, '• Binomial theorem by choosing: the coefficient of $x^{n-k}y^k$ is $\\dbinom{n}{k}$. Substitute numbers to get identities.', 130),
-          recapItem(s, '• Pigeonhole: name the pigeons, the holes and the map; count; say what sharing a hole gives.', 260),
-          recapItem(s, 'Next: comparing the sizes of infinite sets.', 400, C.blue),
+          recapItem(s, '• Binomial theorem by choosing: the coefficient of $x^{n-k}y^k$ is $\\dbinom{n}{k}$. Substitute numbers to get identities.', 140),
+          recapItem(s, '• Pigeonhole: name the pigeons, the holes and the map; count; say what sharing a hole gives.', 290),
+          recapItem(s, 'Next: comparing the sizes of infinite sets.', 420, C.blue),
         ];
         return { items };
       },

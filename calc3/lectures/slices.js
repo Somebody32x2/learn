@@ -36,6 +36,10 @@ const CAM = [-35, 20];
 const TOP = [90, 89];
 /** The surfaces' colour-by-height ramp (space3d's default stops), for a 2D map that must match 3D contours. */
 const HEIGHT_RAMP = [C.blue, C.teal, C.green, C.yellow, C.orange];
+/** Contour-label azimuth for views that orbit away from CAM: midway between CAM's screen-right (90° − yaw) and where a
+ * ~40° orbit turns it, so each label stays beside its own ring rather than on the front, pushed onto the ring below. */
+const CAM_LABEL_AT = ((90 - CAM[0] - 20) * Math.PI) / 180;
+const CAM_LABEL_SPREAD = 0.35;
 /** Slice colors: by the variable that moves along the curve (x varies: orange, y varies: teal); level curves blue. */
 const XS = C.teal; // a slice x = c (the curve runs in y)
 const YS = C.orange; // a slice y = c (the curve runs in x)
@@ -127,9 +131,9 @@ const WO_SHAPE = DOME(1, 0) < DOME(0, 0) ? 'dome' : 'bowl';
 
 /** A space whose contour map, seen from above, starts on screen (beats 6, 10). */
 function mapSpace(s, x, range, f, levels, { color = C.blue, labels = true, domain } = {}) {
-  const sp = s.space3d({ x, y: 285, size: 290, range, aspect: 'cube', floor: true, yaw: TOP[0], pitch: TOP[1], visible: false });
+  const sp = s.space3d({ x, y: 285, size: 270, range, aspect: 'cube', floor: true, yaw: TOP[0], pitch: TOP[1], visible: false });
   const S = sp.surface(f, { domain, color, opacity: 0.8, mesh: 8, res: 32, visible: false });
-  const L = S.contours(levels, { labels, dropped: true, visible: false });
+  const L = S.contours(levels, { labels, dropped: true, labelAt: CAM_LABEL_AT, labelSpread: CAM_LABEL_SPREAD, visible: false });
   return { sp, S, L };
 }
 
@@ -146,7 +150,7 @@ function planeOverFloor(s, sp, R) {
   const [ex] = sp.toStage([R, 0, 0]);
   sp.setCamera(...keep);
   const w = 2 * (ex - cx);
-  return s.plane({ x: cx, y: cy, width: w, height: w, range: [-R, R, -R, R], names: ['x', 'y'], labels: false, visible: false });
+  return s.plane({ x: cx, y: cy, width: w, height: w, range: [-R, R, -R, R], labels: false, visible: false });
 }
 
 // ---------------------------------------------------------------- the lecture
@@ -171,7 +175,7 @@ export default {
       id: 'slicing-idea',
       title: 'Reduce a dimension, then rebuild',
       scene(s) {
-        const sp = s.space3d({ x: 650, y: 285, size: 420, range: [[-2, 2], [-1.6, 1.6], [0, 3.4]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 650, y: 285, size: 400, range: [[-2, 2], [-1.6, 1.6], [0, 3.4]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
         const S = bowl3Surface(sp, { visible: false });
         const xP = sp.slicePlane({ axis: 'x', value: 0, color: XS, visible: false });
         const xT = S.sliceCurve('x', 0, { color: XS, visible: false });
@@ -236,7 +240,7 @@ export default {
         const p = s.plane({ x: 215, y: 335, width: 280, range: [-2, 2, 0, 4], names: ['y', 'z'], visible: false });
         const flat = p.graph((y) => CYL(X_SLICES[0], y), { domain: [-2, 2], color: XS, visible: false });
         const zRow = s.tex(`\\col{blue}{z = ${n(CYL_Z)}}:\\ \\ y = \\pm ${n(CYL_Y)}`, { x: 215, y: 545, size: 32, visible: false });
-        const sp = s.space3d({ x: 670, y: 320, size: 400, range: [[-2.6, 2.6], [-2, 2], [0, 4]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 660, y: 320, size: 400, range: [[-2.6, 2.6], [-2, 2], [0, 4]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
         const S = sp.surface(CYL, { domain: [-2.4, 2.4, -2, 2], color: C.blue, opacity: 0.6, mesh: 8, visible: false });
         const traces = X_SLICES.map((x) => S.sliceCurve('x', x, { color: XS, visible: false }));
         const zP = sp.slicePlane({ axis: 'z', value: CYL_Z, color: C.blue, visible: false });
@@ -259,7 +263,7 @@ export default {
           },
         },
         {
-          say: 'Step three: repeat. The slice $x = 1${x equals one} is the same parabola, and so is $x = 2${x equals two}. The letter $x${x} never appears in the equation, so it cannot change anything.',
+          say: 'Step three: repeat. The slices $x = 1${x equals one} and $x = 2${x equals two} are the same parabola, and so are $x = -1${x equals minus one} and $x = -2${x equals minus two}. The letter $x${x} never appears in the equation, so it cannot change anything.',
           do: async (s, o) => {
             for (let i = 1; i < X_SLICES.length; i++) {
               await o.tag.swap(`\\col{teal}{x = ${n(X_SLICES[i])}}`, { duration: 350 });
@@ -277,7 +281,7 @@ export default {
         {
           say: 'Every x-slice is the same parabola, so the surface is that parabola dragged along the x-axis. A surface with one variable missing like this is called a cylinder.',
           do: async (s, o) => {
-            await s.all(o.zP.fadeOut(), o.S.grow({ along: 'u', duration: 1800 }));
+            await s.all(o.zP.fadeOut(), o.zT.fadeOut(), o.S.grow({ along: 'u', duration: 1800 }));
             await o.sp.orbit(60, 4500);
           },
         },
@@ -292,7 +296,7 @@ export default {
       say: 'Your turn. What does this horizontal slice look like?',
       prompt: `What is the slice $z = ${C4}$ of the surface $z = ${BOWL3.tex}$?`,
       figure(s) {
-        const sp = s.space3d({ x: 480, y: 320, size: 520, range: [[-2.2, 2.2], [-1.5, 1.5], [0, 4.6]], floor: true, yaw: CAM[0], pitch: CAM[1] });
+        const sp = s.space3d({ x: 480, y: 280, size: 420, range: [[-2.2, 2.2], [-1.5, 1.5], [0, 4.6]], floor: true, yaw: CAM[0], pitch: CAM[1] });
         sp.surface(BOWL3, { domain: { polar: { r: [0, (th) => Math.sqrt(4.4 / (KX * Math.cos(th) ** 2 + KY * Math.sin(th) ** 2))] } }, color: C.blue, opacity: 0.55, mesh: 8 });
         sp.slicePlane({ axis: 'z', value: C4, color: C.yellow, opacity: 0.22 });
         sp.label3d([2.2, -1.5, C4], `z = ${C4}`, { size: 40, color: C.yellow, anchor: 'left' });
@@ -389,17 +393,17 @@ export default {
       title: 'Level curves: a map from above',
       scene(s) {
         const R = 2.6;
-        const sp = s.space3d({ x: 655, y: 280, size: 390, range: [[-R, R], [-R, R], [0, 5.6]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 660, y: 280, size: 370, range: [[-R, R], [-R, R], [0, 5.6]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
         const S = sp.surface(BOWL, { domain: { disk: R_TOP5 }, colorBy: 'height', opacity: 0.7, mesh: 8, visible: false });
         const L = S.contours(LEVELS5, { labels: true, visible: false });
         const p = planeOverFloor(s, sp, R);
         const map = p.contours(BOWL, LEVELS5, { labels: true, colors: HEIGHT_RAMP });
-        const hero = s.tex(`z = ${BOWL.tex}`, { x: 210, y: 90, size: 44, visible: false });
-        const row = s.tex(`\\col{blue}{z = c}:\\ \\ ${BOWL.tex} = c`, { x: 210, y: 165, size: 36, visible: false });
+        const hero = s.tex(`z = ${BOWL.tex}`, { x: 220, y: 90, size: 44, visible: false });
+        const row = s.tex(`\\col{blue}{z = c}:\\ \\ ${BOWL.tex} = c`, { x: 220, y: 165, size: 34, visible: false });
         const card = s.defCard({
-          x: 210,
+          x: 215,
           y: 390,
-          width: 360,
+          width: 340,
           title: 'Level curve',
           body: 'The **level curve** $f(x,y) = c$: the points of the **xy-plane** where $f$ equals $c$, labelled $c$.',
           visible: false,
@@ -415,16 +419,16 @@ export default {
           },
         },
         {
-          say: "Now drop every circle straight down onto the floor, and look at it from above. What's left is a topographic map.",
+          say: "Now drop every circle straight down onto the floor, and look at it from above. What's left is a topographic map, each circle labelled with its height.",
           do: async (s, o) => {
             await s.all(o.L.drop({ duration: 1600 }), o.S.setOpacity(0.12, { duration: 1600 }));
             await s.all(o.sp.rotate(...TOP, { duration: 2200 }), o.S.fadeOut({ duration: 1600 }));
+            await s.all(o.sp.fadeOut({ duration: 700 }), o.p.fadeIn({ shift: [0, 0], duration: 700 }));
           },
         },
         {
-          say: 'That is a contour map. Level curves live in the xy-plane, each tagged with its height: the tag carries the third dimension.',
+          say: 'A level curve lives in the xy-plane, not up at its height; the label beside it carries the third dimension.',
           do: async (s, o) => {
-            await s.all(o.sp.fadeOut({ duration: 700 }), o.p.fadeIn({ shift: [0, 0], duration: 700 }));
             await o.card.reveal();
           },
         },
@@ -442,26 +446,31 @@ export default {
         const tB = s.tex(`f = ${BOWL.tex}`, { x: 715, y: 52, size: 32, visible: false });
         const cA = s.text('equal steps: a cone', { x: 245, y: 552, size: 30, color: C.green, visible: false });
         const cB = s.text('crowding: a bowl', { x: 715, y: 552, size: 30, color: C.green, visible: false });
-        return { A, B, tA, tB, cA, cB };
+        const pA = planeOverFloor(s, A.sp, 4.2);
+        const pB = planeOverFloor(s, B.sp, 2.2);
+        pA.contours(CONE, LEVELS4, { labels: true });
+        pB.contours(BOWL, LEVELS4, { labels: true });
+        return { A, B, pA, pB, tA, tB, cA, cB };
       },
       steps: [
         {
           say: 'Here are two contour maps with the same levels, one through four. The only difference is the spacing.',
           do: async (s, o) => {
-            await s.all(o.A.sp.draw(), o.B.sp.draw(), o.tA.write(), o.tB.write());
-            await s.all(o.A.L.draw({ lag: 200 }), o.B.L.draw({ lag: 200 }));
+            await s.all(o.pA.fadeIn({ shift: [0, 0] }), o.pB.fadeIn({ shift: [0, 0] }), o.tA.write(), o.tB.write());
           },
         },
         {
           say: 'On the left the circles are equally spaced: every step outward raises the height by the same amount. Lift the curves and you get a cone.',
           do: async (s, o) => {
+            await s.all(o.pA.fadeOut(), o.A.sp.draw(), o.A.L.show());
             await s.all(o.A.sp.rotate(...CAM, { duration: 1800 }), o.A.L.raise({ duration: 1800 }));
             await s.all(o.A.S.grow({ duration: 1400 }), o.cA.fadeIn());
           },
         },
         {
-          say: 'On the right the circles crowd together as you go out. Each new unit of height comes sooner, so the surface gets steeper and steeper: the bowl.',
+          say: 'On the right the circles crowd together as you go out. Each new unit of height takes a shorter step outward, so the surface gets steeper and steeper: the bowl.',
           do: async (s, o) => {
+            await s.all(o.pB.fadeOut(), o.B.sp.draw(), o.B.L.show());
             await s.all(o.B.sp.rotate(...CAM, { duration: 1800 }), o.B.L.raise({ duration: 1800 }));
             await s.all(o.B.S.grow({ duration: 1400 }), o.cB.fadeIn());
             await s.all(o.A.sp.orbit(45, 4000), o.B.sp.orbit(45, 4000));
@@ -480,8 +489,8 @@ export default {
       figure(s) {
         [[SUM, 'A', 245], [PROD, 'B', 715]].forEach(([f, name, x]) => {
           s.tex(`\\textbf{${name}}`, { x, y: 80, size: 48 });
-          const p = s.plane({ x, y: 340, width: 400, range: [-2.5, 2.5, -2.5, 2.5], labels: false });
-          p.contours(f, MATCH_LEVELS, { labels: true, width: 4 });
+          const p = s.plane({ x, y: 340, width: 380, range: [-2.5, 2.5, -2.5, 2.5], labels: false });
+          p.contours(f, MATCH_LEVELS, { labels: true, labelSize: 40, width: 5 });
         });
       },
       answer: { type: 'choice', value: 'B' },
@@ -520,7 +529,7 @@ export default {
       id: 'level-surfaces',
       title: 'Functions of three variables',
       scene(s) {
-        const sp = s.space3d({ x: 690, y: 315, size: 420, range: 3.3, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 680, y: 315, size: 390, range: 3.3, yaw: CAM[0], pitch: CAM[1], visible: false });
         const shells = SPH_R.map((r, i) => shell(sp, r, i));
         const tags = SPH_R.map((r, i) => {
           const g = sp.group3d({ visible: false });
@@ -530,7 +539,7 @@ export default {
           return g;
         });
         const planes = LIN_LEVELS.map((c) => sp.plane({ normal: LIN_N, d: c }, { extent: 1.7, color: C.blue, opacity: 0.32, clip: true, visible: false }));
-        const bowls = PAR_LEVELS.map((c) => sp.surface(parLevel(c), { domain: { disk: 1.6 }, color: C.blue, opacity: 0.45, mesh: 6, res: 24, visible: false }));
+        const bowls = PAR_LEVELS.map((c) => sp.surface(parLevel(c), { domain: { disk: 1.5 }, color: C.blue, opacity: 0.45, mesh: 6, res: 24, visible: false }));
         const L = { x: 45, anchor: [0, 0.5] };
         const hero = s.tex(`f(x,y,z) = ${SPH.tex}`, { ...L, y: 85, size: 36, visible: false });
         const sub = s.text('draw the level surfaces f = c', { ...L, y: 145, size: 30, color: C.muted, visible: false });
@@ -549,7 +558,7 @@ export default {
           },
         },
         {
-          say: 'Here every level surface is a sphere centered at the origin. Level four is the sphere of radius two, and level nine is the sphere of radius three.',
+          say: 'Each positive level is a sphere centered at the origin. Level four is the sphere of radius two, and level nine is the sphere of radius three.',
           do: async (s, o) => {
             for (const i of [1, 2]) await s.all(o.shells[i].grow({ along: 'v', duration: 1200 }), o.tags[i].draw({ delay: 600 }), o.rows[i].write({ delay: 400 }));
           },
@@ -577,13 +586,13 @@ export default {
       id: 'mistake-updown',
       title: 'The trap: which way is up?',
       scene(s) {
-        const p = s.plane({ x: 480, y: 320, width: 380, range: [-2.2, 2.2, -2.2, 2.2], names: ['x', 'y'], visible: false });
-        const plain = p.contours(BOWL, LEVELS4, { visible: false });
+        const p = s.plane({ x: 480, y: 320, width: 380, range: [-2.2, 2.2, -2.2, 2.2], names: ['x', 'y'], labels: false, visible: false });
+        const plain = p.contours(BOWL, LEVELS4, { ramp: false, color: C.blue, visible: false });
         const R = R_BOWL.at(-1) + 0.08;
         const up = mapSpace(s, 245, [[-2.2, 2.2], [-2.2, 2.2], [0, 4.4]], BOWL, LEVELS4, { labels: false, domain: { disk: R } });
         const dn = mapSpace(s, 715, [[-2.2, 2.2], [-2.2, 2.2], [-4.4, 0]], DOME_N, LEVELS4.map((c) => -c), { labels: false, color: C.red, domain: { disk: R } });
-        const upL = up.S.contours(LEVELS4, { labels: true, visible: false });
-        const dnL = dn.S.contours(LEVELS4.map((c) => -c), { labels: true, visible: false });
+        const upL = up.S.contours(LEVELS4, { labels: true, labelAt: CAM_LABEL_AT, labelSpread: CAM_LABEL_SPREAD, visible: false });
+        const dnL = dn.S.contours(LEVELS4.map((c) => -c), { labels: true, labelAt: CAM_LABEL_AT, labelSpread: CAM_LABEL_SPREAD, visible: false });
         const tUp = s.tex(`f = ${BOWL.tex}`, { x: 245, y: 52, size: 32, visible: false });
         const tDn = s.tex(`-f = ${DOME_N.tex}`, { x: 715, y: 52, size: 32, visible: false });
         const stamp = s.stamp('same curves!', { x: 480, y: 525, color: 'yellow', size: 28, rotate: -4 });
@@ -668,13 +677,13 @@ export default {
       id: 'summary-slices',
       title: 'What you have now',
       scene(s) {
-        const a = s.space3d({ x: 185, y: 265, size: 240, range: [[-2, 2], [-1.6, 1.6], [0, 3.4]], floor: true, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const a = s.space3d({ x: 190, y: 265, size: 220, range: [[-2, 2], [-1.6, 1.6], [0, 3.4]], floor: true, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
         const S = bowl3Surface(a, { visible: false });
         const xs = [-1, 0, 1].map((x) => S.sliceCurve('x', x, { color: XS, width: 4, visible: false }));
         const zs = Z_SLICES.map((c) => S.sliceCurve('z', c, { color: C.blue, width: 4, visible: false }));
         const p = s.plane({ x: 480, y: 265, width: 250, range: [-2.4, 2.4, -2.4, 2.4], labels: false, visible: false });
         const map = p.contours(BOWL, LEVELS4, { labels: true, visible: false });
-        const c = s.space3d({ x: 775, y: 265, size: 240, range: 3.3, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const c = s.space3d({ x: 775, y: 265, size: 220, range: 3.3, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
         const shells = SPH_R.map((r, i) => shell(c, r, i));
         const caps = [
           ['slice and fit', 185],

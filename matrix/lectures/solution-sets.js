@@ -37,6 +37,13 @@ const PARTICULAR = Object.keys(CANDS).filter((k) => eqVec(mulVec(A, CANDS[k]), B
 if (PARTICULAR.length !== 1) throw new Error('solution-sets: try-particular needs exactly one right choice');
 if (mulVec(A, CANDS.c).some((v, i) => v.eq(B[i]))) throw new Error('solution-sets: choice c should break every equation');
 
+/** Lab: R_1 − R_2 + R_3 = 0, so A x = b is consistent only when b_1 − b_2 + b_3 = 0; BAD (b_3 → 0) breaks that. */
+const LEFT = vec([1, -1, 1]);
+const dotL = (v) => v.reduce((acc, x, i) => acc.add(F(x).mul(LEFT[i])), F(0));
+const BAD = vec([B[0], B[1], 0]);
+if ([0, 1, 2].some((j) => !dotL(A.map((row) => row[j])).zero) || !dotL(B).zero || solve(A, BAD).kind !== 'none') throw new Error('solution-sets: lab consistency condition drifted');
+const labText = (b) => A.map((row, i) => [...row, b[i]].map(String).join(' ')).join('\n');
+
 /** Beat 11. */
 const FREE_N = 5, FREE_PIVOTS = 2;
 
@@ -151,9 +158,9 @@ function generateParam(rand) {
 const bigMatrix = (s, rows, opts = {}) => s.matrix(rows, { x: 300, y: 225, size: 40, augment: 3, ...opts });
 
 /** Camera for the translate pictures: looking roughly along v × p, so the two parallel lines show their gap. */
-const CAM = { range: 3.5, yaw: 124, pitch: 50 };
+const CAM = { range: 4.5, yaw: 124, pitch: 50 };
 
-function translateSpace(s, { x = 720, y = 290, size = 400, visible = false, shifted = false } = {}) {
+function translateSpace(s, { x = 705, y = 290, size = 400, visible = false, shifted = false } = {}) {
   const sp = s.space({ x, y, size, ...CAM, visible });
   const hom = sp.line([0, 0, 0], N(VH), { color: C.blue, width: 4, visible });
   const pv = sp.vector(N(P), { color: C.green, label: '\\mathbf{p}', visible: shifted });
@@ -186,10 +193,10 @@ export default {
         const triv = s.tex('\\mathbf{x} = \\mathbf{0}', { x: 240, y: 290, size: 44, color: C.green, visible: false });
         const trivL = s.text('the **trivial** solution', { x: 240, y: 345, size: 30, color: C.green, visible: false });
         const q = s.text('A **nontrivial** solution exists $\\iff$ there is a free variable', { x: 240, y: 465, size: 32, width: 400, visible: false });
-        const p = s.plane({ x: 690, y: 300, width: 420, range: [-3, 3, -3, 3], names: ['x_1', 'x_2'], visible: false });
+        const p = s.plane({ x: 690, y: 290, width: 420, range: [-3, 3, -3, 3], names: ['x_1', 'x_2'], visible: false });
         const origin = p.point([0, 0], { color: C.green, r: 11, visible: false });
         const line = p.span([2, 1], { color: C.yellow, width: 4, visible: false });
-        const lineL = s.tex('\\text{e.g. } x_1 - 2x_2 = 0', { x: 690, y: 552, size: 30, color: C.yellow, visible: false });
+        const lineL = s.tex('\\text{e.g. } x_1 - 2x_2 = 0', { x: 690, y: 545, size: 30, color: C.yellow, visible: false });
         return { eq, homog, triv, trivL, q, p, origin, line, lineL };
       },
       steps: [
@@ -236,7 +243,7 @@ export default {
         const P = sp.plane(N(v2), N(v3), { color: C.green, visible: false });
         const a = sp.vector(N(v2), { color: C.blue, visible: false });
         const b = sp.vector(N(v3), { color: C.red, visible: false });
-        const lab = s.tex(`\\operatorname{Span}\\{\\col{blue}{${tup(v2)}}, \\col{red}{${tup(v3)}}\\}`, { x: 720, y: 550, size: 32, visible: false });
+        const lab = s.tex(`\\operatorname{Span}\\{\\col{blue}{${tup(v2)}}, \\col{red}{${tup(v3)}}\\}`, { x: 700, y: 540, size: 32, visible: false });
         return { eq, free, x1, vecf, split, sp, P, a, b, lab };
       },
       steps: [
@@ -394,8 +401,8 @@ export default {
       title: 'A shifted copy',
       scene(s) {
         const thm = s.defCard({
-          kind: 'theorem', title: 'Theorem 6', x: 245, y: 30, anchor: [0.5, 0], width: 410,
-          body: 'Suppose $A\\mathbf{x} = \\mathbf{b}$ is consistent and $\\mathbf{p}$ is a solution. Then the solutions of $A\\mathbf{x} = \\mathbf{b}$ are exactly the vectors $\\mathbf{p} + \\mathbf{v}_h$, where $\\mathbf{v}_h$ is any solution of $A\\mathbf{x} = \\mathbf{0}$.',
+          kind: 'theorem', title: 'Theorem 6', x: 235, y: 30, anchor: [0.5, 0], width: 410,
+          body: 'Suppose $A\\mathbf{x} = \\mathbf{b}$ is consistent and $\\mathbf{p}$ solves it. Then its solutions are exactly the vectors $\\mathbf{p} + \\mathbf{v}_h$, where $\\mathbf{v}_h$ is any solution of $A\\mathbf{x} = \\mathbf{0}$.',
           visible: false,
         });
         const o = translateSpace(s);
@@ -448,28 +455,28 @@ export default {
       tool: 'rref',
       hide: ['presets', 'notes', 'rows', 'cols', 'aug', 'stop', 'inv'],
       example: {
-        values: { M: '1 2 -3 1\n2 5 -4 4\n1 3 -1 3', rows: 3, cols: 4, aug: true, stop: 'rref', inv: false },
+        values: { M: labText(B), rows: 3, cols: 4, aug: true, stop: 'rref', inv: false },
         steps: [
-          { note: 'Column 3 has no pivot, so $x_3$ is free and the solutions are $\\mathbf p + x_3\\mathbf v$ with $\\mathbf p = (-3, 2, 0)$ and $\\mathbf v = (7, -2, 1)$: a line of solutions, drawn in orange where the three planes meet.' },
-          { note: 'Now $\\mathbf b = \\mathbf 0$, same $A$. The direction $\\mathbf v = (7, -2, 1)$ is the same, but $\\mathbf p$ is gone: the line now passes through the origin. Theorem 6 says the first line was this one, shifted by $\\mathbf p$.', values: { M: '1 2 -3 0\n2 5 -4 0\n1 3 -1 0' } },
+          { note: `Column 3 has no pivot, so $x_3$ is free and the solutions are $\\mathbf p + x_3\\mathbf v$ with $\\mathbf p = ${tup(P)}$ and $\\mathbf v = ${tup(VH)}$: a line of solutions, drawn in orange where the three planes meet.` },
+          { note: `Now $\\mathbf b = \\mathbf 0$, same $A$. The direction $\\mathbf v = ${tup(VH)}$ is the same, but $\\mathbf p$ is gone: the line now passes through the origin. Theorem 6 says the first line was this one, shifted by $\\mathbf p$.`, values: { M: labText(vec([0, 0, 0])) } },
         ],
       },
       task: {
         prompt: 'Theorem 6 needs $A\\mathbf x = \\mathbf b$ to be **consistent**. Keep $A$ (the first three columns) and choose a right-hand side $\\mathbf b$ for which there is no solution at all.',
-        start: { values: { M: '1 2 -3 1\n2 5 -4 4\n1 3 -1 3' } },
+        start: { values: { M: labText(B) } },
         check(snap, h) {
           const r = snap.results;
           if (r.error) return r.error;
           if (typeof r.rank !== 'number') return false;
           const M = labMatrix(snap.values.M, h);
-          const A = [[1, 2, -3], [2, 5, -4], [1, 3, -1]];
+          const A0 = A.map(N);
           if (M.length !== 3 || M.some((row) => row.length !== 4)) return 'Keep three rows of four numbers: $A$ in the first three columns, $\\mathbf b$ last.';
-          if (A.some((row, i) => row.some((x, j) => M[i][j] !== x))) return 'Keep $A$ as it is; change only the last column, $\\mathbf b$.';
-          if (r.solutionKind !== 'none') return 'Still consistent: the solutions are again a line parallel to $\\mathbf v = (7, -2, 1)$. Keep changing $\\mathbf b$.';
+          if (A0.some((row, i) => row.some((x, j) => M[i][j] !== x))) return 'Keep $A$ as it is; change only the last column, $\\mathbf b$.';
+          if (r.solutionKind !== 'none') return `Still consistent: the solutions are again a line parallel to $\\mathbf v = ${tup(VH)}$. Keep changing $\\mathbf b$.`;
           return true;
         },
         hint: 'Change just one entry of $\\mathbf b$, say $b_3$, and watch the last row of the reduced matrix.',
-        solution: { values: { M: '1 2 -3 1\n2 5 -4 4\n1 3 -1 0' }, note: 'Row reduction turns row 3 into $[0\\ 0\\ 0 \\mid b_3 - b_2 + b_1]$, so the system is consistent only when $b_3 = b_2 - b_1$. With $\\mathbf b = (1, 4, 0)$ that fails: $0 \\ne 3$.' },
+        solution: { values: { M: labText(BAD) }, note: `Row reduction turns row 3 into $[0\\ 0\\ 0 \\mid b_1 - b_2 + b_3]$, so the system is consistent only when $b_3 = b_2 - b_1$. With $\\mathbf b = ${tup(BAD)}$ that fails: $${t(BAD[2])} \\ne ${t(BAD[1].sub(BAD[0]))}$.` },
         success: '**No solution, so nothing to shift.** The homogeneous line is still there, but there is no particular $\\mathbf p$ to slide it to: Theorem 6 only describes consistent systems.',
       },
     },
@@ -506,7 +513,7 @@ export default {
         o.why = s.tex('A\\mathbf{0} = \\mathbf{0} \\neq \\mathbf{b}', { x: 240, y: 215, size: 36, visible: false });
         o.wrong = s.tex('\\mathbf{x} = x_3\\mathbf{v}', { x: 260, y: 330, size: 40, visible: false });
         o.right = s.tex('\\mathbf{x} = \\col{green}{\\mathbf{p}} + x_3\\mathbf{v}', { x: 260, y: 420, size: 40, color: C.green, visible: false });
-        o.keep = s.text('a shifted span: keep the $\\mathbf{p}$', { x: 260, y: 490, size: 30, color: C.green, visible: false });
+        o.keep = s.text('a shifted span: keep $\\mathbf{p}$', { x: 250, y: 490, size: 30, color: C.green, visible: false });
         return o;
       },
       steps: [
@@ -538,19 +545,20 @@ export default {
         const R = REDB.R;
         const steps = [
           '**1.** Row reduce $[A \\mid \\mathbf{b}]$ to reduced echelon form.',
-          '**2.** Write each basic variable in terms of the free ones.',
+          '**2.** Solve each pivot row for its basic variable.',
           '**3.** Write $\\mathbf{x}$ as a vector in the free variables.',
-          '**4.** Split it: a constant vector plus one vector per free variable.',
-        ].map((str, i) => s.text(str, { x: 45, y: 85 + 128 * i, size: 30, width: 430, align: 'left', anchor: [0, 0.5], visible: false }));
+          '**4.** Split: constants plus one vector per free variable.',
+        ].map((str, i) => s.text(str, { x: 45, y: 90 + 125 * i, size: 30, width: 480, align: 'left', anchor: [0, 0.5], visible: false }));
         const entries = [0, 1, 2].map((i) => affine(P[i], [VH[i]], ['x_3']));
         const ex = [
           texMat(R.slice(0, 2), { augment: 3 }),
-          `x_1 = ${affine(R[0][3], [R[0][2].neg()], ['x_3'])},\\ x_2 = ${affine(R[1][3], [R[1][2].neg()], ['x_3'])}`,
+          `\\begin{aligned} x_1 &= ${affine(R[0][3], [R[0][2].neg()], ['x_3'])} \\\\ x_2 &= ${affine(R[1][3], [R[1][2].neg()], ['x_3'])} \\end{aligned}`,
           `\\mathbf{x} = \\begin{bmatrix}${entries.join(' \\\\ ')}\\end{bmatrix}`,
           `\\mathbf{x} = \\col{green}{${texVec(P)}} + \\part{fv}{x_3\\col{blue}{${texVec(VH)}}}`,
-        ].map((tx, i) => s.tex(tx, { x: 712, y: 85 + 128 * i, size: 29, visible: false }));
-        const count = s.text('one free variable, one vector', { x: 260, y: 548, size: 30, color: C.yellow, visible: false });
-        return { steps, ex, count };
+        ].map((tx, i) => s.tex(tx, { x: 735, y: [90, 212, 332, 478][i], size: 29, visible: false }));
+        const count = s.text('one free variable, one vector', { x: 285, y: 548, size: 30, color: C.yellow, visible: false });
+        const fvBox = s.rect(697, 410, 186, 137, { color: C.yellow, radius: 8, width: 2, visible: false });
+        return { steps, ex, count, fvBox };
       },
       steps: [
         {
@@ -560,7 +568,7 @@ export default {
         {
           say: 'The number of vectors in the span always equals the number of free variables. Here, one free variable gives one vector.',
           do: async (s, o) => {
-            await s.ring([o.ex[3], 'fv'], { color: C.yellow, shape: 'box' });
+            await o.fvBox.fadeIn();
             await o.count.fadeIn();
           },
         },
@@ -601,7 +609,7 @@ export default {
       kind: 'explain',
       title: 'Explain it back',
       say: 'Before we wrap up, explain why Theorem 6 is true, in your own words.',
-      prompt: 'Why is every solution of $A\\mathbf{x} = \\mathbf{b}$ of the form $\\mathbf{p} + \\mathbf{v}_h$ with $A\\mathbf{v}_h = \\mathbf{0}$?',
+      prompt: 'Why is every solution of $A\\mathbf{x} = \\mathbf{b}$ of the form $\\mathbf{p} + \\mathbf{v}_h$, where $\\mathbf{p}$ is one solution and $A\\mathbf{v}_h = \\mathbf{0}$?',
       points: [
         'If $A\\mathbf{w} = \\mathbf{b}$, then $A(\\mathbf{w} - \\mathbf{p}) = \\mathbf{b} - \\mathbf{b} = \\mathbf{0}$, so $\\mathbf{v}_h = \\mathbf{w} - \\mathbf{p}$ solves the homogeneous system',
         'Conversely $A(\\mathbf{p} + \\mathbf{v}_h) = \\mathbf{b} + \\mathbf{0} = \\mathbf{b}$, so every such vector is a solution',

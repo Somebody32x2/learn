@@ -7,7 +7,7 @@
  */
 import { C } from '../../lectern/src/core/stage.js';
 import { compile, parse, toTex } from '../../lectern/src/core/expr.js';
-import { integrate2, integrate3, flux, partial, texNum } from '../../lectern/src/core/calc.js';
+import { integrate, integrate2, integrate3, flux, partial, texNum } from '../../lectern/src/core/calc.js';
 import { P } from '../../lectern/src/viz/surface.js';
 
 // ---------------------------------------------------------------- checks and formatting
@@ -113,6 +113,13 @@ assert(close(ONE_CELL, 3 * CELL ** 3), 'one cell: out − in = div · ΔV');
 const BIG = (2 * CELL) ** 3;
 const TOTAL_OUT = sum(FACES.filter((f) => f.kind !== 'shared').map(({ p, k, kind }) => (kind === 'out' ? 1 : -1) * RADIAL(...p)[k] * CELL * CELL));
 assert(close(TOTAL_OUT, 3 * BIG) && close(TOTAL_OUT, integrate3(RADIAL.div, LO, LO + 2, LO, LO + 2, LO, LO + 2)), 'cells: boundary flux = 3 · 8');
+const HI = LO + 2 * CELL;
+/** The three far walls (x, y or z = 2.5) and the three near ones (0.5): four unit faces each, F·n constant on each wall. */
+const wallSum = (kind) => sum(FACES.filter((f) => f.kind === kind).map(({ p, k }) => RADIAL(...p)[k] * CELL * CELL));
+const OUT_SUM = wallSum('out');
+const IN_SUM = wallSum('in');
+assert(close(OUT_SUM, 3 * 4 * HI) && close(IN_SUM, 3 * 4 * LO) && close(OUT_SUM - IN_SUM, TOTAL_OUT), 'cells: 30 − 6 = 24');
+assert(close(ONE_CELL, 3 * (LO + 2 * CELL - (LO + CELL))), 'one cell: 3(2.5 − 1.5)');
 const faceField = (kinds) => {
   const pts = FACES.filter((f) => kinds.includes(f.kind));
   const pick = (x, y, z) => pts.find(({ p }) => Math.abs(p[0] - x) + Math.abs(p[1] - y) + Math.abs(p[2] - z) < 1e-9);
@@ -140,6 +147,15 @@ divIs(F_CUBE, 'x + y + z', 'cube');
 const CUBE_DIV = overBox(F_CUBE.div, 1);
 const CUBE_FACES = cubeFlux(F_CUBE, 1);
 assert(close(CUBE_DIV, 3 / 2) && close(sum(CUBE_FACES), CUBE_DIV), 'cube: 3/2 both ways');
+/** The iterated integral, innermost first: dz gives x + y + 1/2, dy gives x + 1, dx gives 3/2. */
+const CUBE_IN1 = (x, y) => x + y + 0.5;
+const CUBE_IN2 = (x) => x + 1;
+for (const [x, y] of [[0.2, 0.7], [0.9, 0.3]]) {
+  assert(close(integrate((z) => F_CUBE.div(x, y, z), 0, 1), CUBE_IN1(x, y)) && close(integrate((t) => CUBE_IN1(x, t), 0, 1), CUBE_IN2(x)), 'cube: inner integrals');
+}
+assert(close(integrate(CUBE_IN2, 0, 1), CUBE_DIV), 'cube: outer integral');
+/** The face x = 1: F·î = xy = y there, and ∬ y dy dz = 1/2. */
+assert(close(integrate2((y, z) => F_CUBE(1, y, z)[0], 0, 1, 0, 1), 1 / 2) && close(CUBE_FACES[0], 1 / 2), 'cube: face x = 1');
 const FACE_NAMES = ['x = 1', 'x = 0', 'y = 1', 'y = 0', 'z = 1', 'z = 0'];
 const cubeArrows = (() => {
   const pts = [];
@@ -169,6 +185,10 @@ const CYL_H = 2;
 const CYL_DIV = overCyl(F_CYL.div, 1, CYL_H);
 const [CYL_SIDE, CYL_TOP, CYL_BOT] = outFlux(F_CYL, cylOut(1, CYL_H));
 assert(close(CYL_DIV, 8 * PI) && close(CYL_SIDE, 4 * PI) && close(CYL_TOP, 4 * PI) && close(CYL_BOT, 0), 'cylinder: 8π = 4π + 4π + 0');
+/** Slices z = c are disks of area π: ∭ = ∫₀² (2 + 2z)·π dz = π[2z + z²]₀² = π · 8. Side F·N = 1 over area 2π·2; top z² = 4 over area π. */
+const CYL_BRACKET = 2 * CYL_H + CYL_H ** 2;
+assert(close(integrate((z) => F_CYL.div(0, 0, z) * PI, 0, CYL_H), CYL_DIV) && close(PI * CYL_BRACKET, CYL_DIV), 'cylinder: π · 8');
+assert(close(CYL_SIDE, 1 * TAU * CYL_H) && close(CYL_TOP, F_CYL(0, 0, CYL_H)[2] * PI), 'cylinder: side 1·2π·2, top 4·π');
 
 /** Beat 6: the dome z = 4 − x² − y² closed by the disk, ⟨y, x, z⟩; then the bowl y = x² + z² with ⟨0, y, −z⟩. */
 const F_DOME = field3(['y', 'x', 'z']);
@@ -178,12 +198,16 @@ const DOME_VOL = integrate2((r, th) => (4 - r * r) * r, 0, 2, 0, TAU);
 const DOME_DIRECT = flux(F_DOME, DOME, 0, 2, 0, TAU); // Φ_r × Φ_θ points up
 const DISK_DOWN = flux(F_DOME, (th, r) => [r * Math.cos(th), r * Math.sin(th), 0], 0, TAU, 0, 2);
 assert(close(DOME_VOL, 8 * PI) && close(DISK_DOWN, 0) && close(DOME_DIRECT, DOME_VOL - DISK_DOWN), 'dome: 8π − 0 = 8π');
+/** ∫₀^{2π}∫₀²∫₀^{4−r²} r dz dr dθ: dz gives (4 − r²)r, dr gives [2r² − r⁴/4]₀² = 4, dθ gives 2π · 4. */
+const DOME_R = integrate((r) => (4 - r * r) * r, 0, 2);
+assert(close(DOME_R, 2 * 2 ** 2 - 2 ** 4 / 4) && close(TAU * DOME_R, DOME_VOL), 'dome: 2π · 4');
 const F_BOWL = field3(['0', 'y', '-z']);
 divIs(F_BOWL, '0', 'bowl field');
 const BOWL = (r, th) => [r * Math.cos(th), r * r, r * Math.sin(th)]; // Φ_r × Φ_θ has negative y: outward
 const BOWL_DIRECT = flux(F_BOWL, BOWL, 0, 1, 0, TAU);
 const CAP_OUT = flux(F_BOWL, (th, r) => [r * Math.cos(th), 1, r * Math.sin(th)], 0, TAU, 0, 1); // normal +y
 assert(close(CAP_OUT, PI) && close(BOWL_DIRECT, 0 - CAP_OUT) && close(BOWL_DIRECT, -PI), 'bowl: 0 − π = −π');
+assert(close(CAP_OUT, F_BOWL(0, 1, 0)[1] * PI * 1 ** 2), 'bowl cap: F·ĵ = y = 1 times the area π');
 
 /** Beat 7: radial fields ⟨ax, ay, az⟩. */
 for (const [a, R] of [[1, 1], [2, 3], [-1, 2]]) {
@@ -202,21 +226,93 @@ const F_UP = field3(['0', '0', '1']);
 const UP_DOME = flux(F_UP, DOME, 0, 2, 0, TAU);
 const UP_DISK = flux(F_UP, (th, r) => [r * Math.cos(th), r * Math.sin(th), 0], 0, TAU, 0, 2);
 assert(close(UP_DOME, 4 * PI) && close(UP_DISK, -4 * PI), 'F = k: dome 4π, disk −4π');
+assert(close(UP_DOME, PI * 2 ** 2), 'F = k: dome flux is the area of the shadow disk r ≤ 2');
 
 // ---------------------------------------------------------------- workout
 
 /** Fields: typed components, the divergence, and its form in spherical / cylindrical coordinates (with the Jacobian). */
 const WF = [
-  { F: ['x^3', 'y^3', 'z^3'], div: '3x^2 + 3y^2 + 3z^2', divTex: '3(x^2 + y^2 + z^2)', sph: '3\\rho^2\\cdot\\rho^2\\sin\\varphi', cyl: '3(r^2 + z^2)\\,r' },
-  { F: ['xy', 'yz', 'zx'], div: 'x + y + z', divTex: 'y + z + x', sph: null, cyl: '(r\\cos\\theta + r\\sin\\theta + z)\\,r' },
-  { F: ['x', 'y', 'z^2'], div: '2 + 2z', divTex: '2 + 2z', sph: '(2 + 2\\rho\\cos\\varphi)\\,\\rho^2\\sin\\varphi', cyl: '(2 + 2z)\\,r' },
-  { F: ['x + y^2', 'y - z', 'z + x^2'], div: '3', divTex: '3', sph: '3\\rho^2\\sin\\varphi', cyl: '3r' },
-  { F: ['x^3', 'y^3', '0'], div: '3x^2 + 3y^2', divTex: '3(x^2 + y^2)', sph: '3\\rho^2\\sin^2\\varphi\\cdot\\rho^2\\sin\\varphi', cyl: '3r^2\\cdot r' },
+  { F: ['x^3', 'y^3', 'z^3'], div: '3x^2 + 3y^2 + 3z^2', divParts: '3x^2 + 3y^2 + 3z^2', divTex: '3(x^2 + y^2 + z^2)', sph: '3\\rho^2\\cdot\\rho^2\\sin\\varphi', cyl: '3(r^2 + z^2)\\,r' },
+  { F: ['xy', 'yz', 'zx'], div: 'x + y + z', divParts: 'y + z + x', divTex: 'y + z + x', sph: null, cyl: '(r\\cos\\theta + r\\sin\\theta + z)\\,r' },
+  { F: ['x', 'y', 'z^2'], div: '2 + 2z', divParts: '1 + 1 + 2z', divTex: '2 + 2z', sph: '(2 + 2\\rho\\cos\\varphi)\\,\\rho^2\\sin\\varphi', cyl: '(2 + 2z)\\,r' },
+  { F: ['x + y^2', 'y - z', 'z + x^2'], div: '3', divParts: '1 + 1 + 1', divTex: '3', sph: '3\\rho^2\\sin\\varphi', cyl: '3r' },
+  { F: ['x^3', 'y^3', '0'], div: '3x^2 + 3y^2', divParts: '3x^2 + 3y^2 + 0', divTex: '3(x^2 + y^2)', sph: '3\\rho^2\\sin^2\\varphi\\cdot\\rho^2\\sin\\varphi', cyl: '3r^2\\cdot r' },
 ].map((w, i) => {
   const F = field3(w.F);
   divIs(F, w.div, `workout field ${i}`);
   return { ...w, Fn: F };
 });
+
+/** c₁m₁ + c₂m₂ + … in TeX (zero terms dropped, unit coefficients hidden), in parentheses when it has several terms. */
+function polyTex(terms) {
+  const parts = terms.filter(([c]) => Math.abs(c) > 1e-12).map(([c, m]) => (!m ? texNum(c) : close(c, 1) ? m : `${texNum(c)}\\,${m}`));
+  if (!parts.length) return '0';
+  return parts.length > 1 ? `\\left(${parts.join(' + ')}\\right)` : parts[0];
+}
+/**
+ * The integrand after the innermost integral, per field and solid (closed forms, checked numerically in iterSteps):
+ * ball (dρ first): s·sin φ + sc·sin φ cos φ + s3·sin³ φ; cylinder (dr first): cs·(cos θ + sin θ) + z2·z² + z·z + c;
+ * cube [0, a]³ (dz first): x2·x² + y2·y² + x·x + y·y + c.
+ */
+const ITER = [
+  { ball: (R) => ({ s: (3 * R ** 5) / 5 }), cyl: (R) => ({ z2: (3 * R * R) / 2, c: (3 * R ** 4) / 4 }), box: (a) => ({ x2: 3 * a, y2: 3 * a, c: a ** 3 }) },
+  { ball: null, cyl: (R) => ({ cs: R ** 3 / 3, z: (R * R) / 2 }), box: (a) => ({ x: a, y: a, c: (a * a) / 2 }) },
+  { ball: (R) => ({ s: (2 * R ** 3) / 3, sc: R ** 4 / 2 }), cyl: (R) => ({ z: R * R, c: R * R }), box: (a) => ({ c: 2 * a + a * a }) },
+  { ball: (R) => ({ s: R ** 3 }), cyl: (R) => ({ c: (3 * R * R) / 2 }), box: (a) => ({ c: 3 * a }) },
+  { ball: (R) => ({ s3: (3 * R ** 5) / 5 }), cyl: (R) => ({ c: (3 * R ** 4) / 4 }), box: (a) => ({ x2: 3 * a, y2: 3 * a }) },
+];
+/** The two intermediate lines of the iterated integral (innermost done, middle done), each checked against calc.js. */
+function iterSteps(f, solid, R, h, value) {
+  const k = ITER[f][solid](R);
+  const g = (key) => k[key] ?? 0;
+  const div = WF[f].Fn.div;
+  const what = `workout ${f} ${solid} ${R} ${h}`;
+  if (solid === 'ball') {
+    const [A, B, C3] = [g('s'), g('sc'), g('s3')];
+    const g1 = (ph) => A * Math.sin(ph) + B * Math.sin(ph) * Math.cos(ph) + C3 * Math.sin(ph) ** 3;
+    const K = 2 * A + (4 * C3) / 3;
+    for (const ph of [0.7, 2.1]) {
+      const th = 0.4;
+      const inner = integrate((rho) => div(rho * Math.sin(ph) * Math.cos(th), rho * Math.sin(ph) * Math.sin(th), rho * Math.cos(ph)) * rho * rho * Math.sin(ph), 0, R);
+      assert(close(inner, g1(ph)), `${what}: ρ integral`);
+    }
+    assert(close(integrate(g1, 0, PI), K) && close(TAU * K, value), `${what}: φ and θ integrals`);
+    return [
+      `\\int_0^{2\\pi}\\!\\int_0^{\\pi} ${polyTex([[A, '\\sin\\varphi'], [B, '\\sin\\varphi\\cos\\varphi'], [C3, '\\sin^3\\varphi']])}\\,d\\varphi\\,d\\theta`,
+      `\\int_0^{2\\pi} ${texNum(K)}\\,d\\theta`,
+    ];
+  }
+  if (solid === 'cyl') {
+    const [A, Bz, Cz, D] = [g('cs'), g('z'), g('z2'), g('c')];
+    const g1 = (th, z) => A * (Math.cos(th) + Math.sin(th)) + Bz * z + Cz * z * z + D;
+    const g2 = (z) => TAU * (Bz * z + Cz * z * z + D);
+    for (const [th, z] of [[0.4, 0.3 * h], [2.0, 0.8 * h]]) {
+      assert(close(integrate((r) => div(r * Math.cos(th), r * Math.sin(th), z) * r, 0, R), g1(th, z)), `${what}: r integral`);
+      assert(close(integrate((t) => g1(t, z), 0, TAU), g2(z)), `${what}: θ integral`);
+    }
+    assert(close(integrate(g2, 0, h), value), `${what}: z integral`);
+    return [
+      `\\int_0^{${h}}\\!\\int_0^{2\\pi} ${polyTex([[A, '(\\cos\\theta + \\sin\\theta)'], [Cz, 'z^2'], [Bz, 'z'], [D, '']])}\\,d\\theta\\,dz`,
+      `\\int_0^{${h}} ${polyTex([[TAU * Cz, 'z^2'], [TAU * Bz, 'z'], [TAU * D, '']])}\\,dz`,
+    ];
+  }
+  const a = R;
+  const [x2, y2, x1, y1, c] = [g('x2'), g('y2'), g('x'), g('y'), g('c')];
+  const g1 = (x, y) => x2 * x * x + y2 * y * y + x1 * x + y1 * y + c;
+  const c2 = (y2 * a ** 3) / 3 + (y1 * a * a) / 2 + c * a;
+  const g2 = (x) => x2 * a * x * x + x1 * a * x + c2;
+  for (const [x, y] of [[0.3 * a, 0.6 * a], [0.9 * a, 0.2 * a]]) {
+    assert(close(integrate((z) => div(x, y, z), 0, a), g1(x, y)), `${what}: z integral`);
+    assert(close(integrate((t) => g1(x, t), 0, a), g2(x)), `${what}: y integral`);
+  }
+  assert(close(integrate(g2, 0, a), value), `${what}: x integral`);
+  return [
+    `\\int_0^{${a}}\\!\\int_0^{${a}} ${polyTex([[x2, 'x^2'], [y2, 'y^2'], [x1, 'x'], [y1, 'y'], [c, '']])}\\,dy\\,dx`,
+    `\\int_0^{${a}} ${polyTex([[x2 * a, 'x^2'], [x1 * a, 'x'], [c2, '']])}\\,dx`,
+  ];
+}
+/** The divergence as an integrand: a sum gets parentheses, a product like 3(x² + y²) doesn't. */
+const divFactor = (t) => (/^[^()]*[+-]/.test(t) ? `(${t})` : t);
 
 function divItem({ f, solid, R, h }) {
   const w = WF[f];
@@ -225,26 +321,31 @@ function divItem({ f, solid, R, h }) {
   let md;
   let setup;
   let coords;
+  let bounds;
   if (solid === 'ball') {
     value = overBall(w.Fn.div, R);
     direct = sum(outFlux(w.Fn, sphereOut(R), value));
     md = `the sphere $x^2 + y^2 + z^2 = ${R * R}$`;
     coords = 'spherical coordinates, $dV = \\rho^2\\sin\\varphi\\,d\\rho\\,d\\varphi\\,d\\theta$';
+    bounds = `$0 \\le \\rho \\le ${R}$ (center to sphere), $0 \\le \\varphi \\le \\pi$ (top to bottom), $0 \\le \\theta \\le 2\\pi$`;
     setup = `\\int_0^{2\\pi}\\!\\int_0^{\\pi}\\!\\int_0^{${R}} ${w.sph}\\,d\\rho\\,d\\varphi\\,d\\theta`;
   } else if (solid === 'cyl') {
     value = overCyl(w.Fn.div, R, h);
     direct = sum(outFlux(w.Fn, cylOut(R, h), value));
     md = `the closed cylinder $x^2 + y^2 \\le ${R * R}$, $0 \\le z \\le ${h}$ (side, top and bottom)`;
     coords = 'cylindrical coordinates, $dV = r\\,dr\\,d\\theta\\,dz$';
+    bounds = `$0 \\le r \\le ${R}$, $0 \\le \\theta \\le 2\\pi$, $0 \\le z \\le ${h}$`;
     setup = `\\int_0^{${h}}\\!\\int_0^{2\\pi}\\!\\int_0^{${R}} ${w.cyl}\\,dr\\,d\\theta\\,dz`;
   } else {
     value = overBox(w.Fn.div, R);
     direct = sum(cubeFlux(w.Fn, R));
     md = `the cube $[0, ${R}]^3$ (all six faces)`;
-    coords = 'rectangular coordinates: the limits are constants';
-    setup = `\\int_0^{${R}}\\!\\int_0^{${R}}\\!\\int_0^{${R}} ${w.divTex.includes(' ') ? `(${w.divTex})` : w.divTex}\\,dz\\,dy\\,dx`;
+    coords = 'rectangular coordinates with constant limits, $dV = dz\\,dy\\,dx$';
+    bounds = `each of $x$, $y$, $z$ from $0$ to $${R}$`;
+    setup = `\\int_0^{${R}}\\!\\int_0^{${R}}\\!\\int_0^{${R}} ${divFactor(w.divTex)}\\,dz\\,dy\\,dx`;
   }
   assert(close(direct, value, 1e-5), `workout ${f} ${solid} ${R} ${h}: divergence theorem fails (${direct} vs ${value})`);
+  const [step1, step2] = iterSteps(f, solid, R, h, value);
   const text = keyed(exactText(value), value, `workout ${f} ${solid}`);
   const Ftex = field3(w.F).tex;
   return {
@@ -255,8 +356,8 @@ function divItem({ f, solid, R, h }) {
       `The solid is ${solid === 'ball' ? 'a ball' : solid === 'cyl' ? 'a cylinder' : 'a cube'}: use ${coords}.`,
     ],
     solution: [
-      `The surface is closed and oriented outward, and $\\vec F$ is smooth everywhere, so $\\iint_S \\vec F\\cdot d\\vec S = \\iiint_E \\operatorname{div}\\vec F\\,dV$ with $\\operatorname{div}\\vec F = ${w.divTex}$.`,
-      `In ${coords}: $$\\iiint_E ${w.divTex.includes(' ') ? `(${w.divTex})` : w.divTex}\\,dV = ${setup} = ${texNum(value)}.$$ Don't drop the Jacobian factor in $dV$.`,
+      `The surface is closed and oriented outward, and $\\vec F$ is smooth everywhere, so $\\iint_S \\vec F\\cdot d\\vec S = \\iiint_E \\operatorname{div}\\vec F\\,dV$ with $\\operatorname{div}\\vec F = P_x + Q_y + R_z = ${w.divParts}${w.divParts === w.divTex ? '' : ` = ${w.divTex}`}$.`,
+      `In ${coords}, the solid is ${bounds}. Integrate the innermost variable first: $$\\begin{aligned} \\iiint_E ${divFactor(w.divTex)}\\,dV &= ${setup} \\\\ &= ${step1} \\\\ &= ${step2} \\\\ &= ${texNum(value)}. \\end{aligned}$$ Don't drop the Jacobian factor in $dV$.`,
       `Check: computing the flux through ${solid === 'ball' ? 'the sphere' : solid === 'cyl' ? 'the side, top and bottom' : 'the six faces'} directly gives the same number (numerically $${value.toFixed(4)}$).`,
     ],
   };
@@ -306,7 +407,7 @@ export default {
       id: 'sources',
       title: 'What comes out was made inside',
       scene(s) {
-        const sp = s.space3d({ x: 690, y: 300, size: 340, range: [[0, 3], [0, 3], [0, 3]], ticks: 0, axes: false, yaw: -50, pitch: 28, visible: false });
+        const sp = s.space3d({ x: 715, y: 300, size: 340, range: [[0, 3], [0, 3], [0, 3]], ticks: 0, axes: false, yaw: -50, pitch: 28, visible: false });
         const cells = [];
         for (const a of [0, 1]) for (const b of [0, 1]) for (const c of [0, 1]) {
           const lo = [LO + a, LO + b, LO + c];
@@ -329,13 +430,15 @@ export default {
         const outer = sp.field(ou.F, { points: ou.points, scale: 0.28, color: C.blue, visible: false });
         const inn = faceField(['in']);
         const inner = sp.field(inn.F, { points: inn.points, scale: 0.28, color: C.red, visible: false });
-        const hero = s.tex(`\\vec F = ${RADIAL.tex},\\ \\ \\operatorname{div}\\vec F = 3`, { ...L, y: 80, size: 34, visible: false });
-        const r1 = s.tex(`\\text{one cell: out} - \\text{in} = ${texNum(ONE_CELL)}`, { ...L, y: 165, size: 32, visible: false });
-        const r1b = s.tex('\\approx (\\operatorname{div}\\vec F)\\,\\Delta V', { ...L, y: 225, size: 32, color: C.orange, visible: false });
-        const r2 = s.text('shared walls cancel', { ...L, y: 315, size: 30, color: C.yellow, visible: false });
-        const r3 = s.tex(`\\text{boundary: } ${texNum(TOTAL_OUT)} = 3\\cdot ${BIG}`, { ...L, y: 395, size: 32, visible: false });
-        const r4 = s.tex('\\iint_{\\col{red}{\\partial E}} \\vec F\\cdot d\\vec S = \\iiint_E \\operatorname{div}\\vec F\\,dV', { ...L, y: 490, size: 32, visible: false });
-        return { sp, cells, front, one, shared, outer, inner, hero, r1, r1b, r2, r3, r4 };
+        const hero = s.tex(`\\vec F = ${RADIAL.tex},\\ \\ \\operatorname{div}\\vec F = 1 + 1 + 1 = 3`, { ...L, y: 75, size: 32, visible: false });
+        const r1 = s.tex(`\\text{out} - \\text{in} = 3(${LO + 2 * CELL} - ${LO + CELL}) = ${texNum(ONE_CELL)}`, { ...L, y: 150, size: 30, visible: false });
+        const r1b = s.tex(`= (\\operatorname{div}\\vec F)\\,\\Delta V = 3\\cdot ${CELL ** 3}`, { ...L, y: 210, size: 30, color: C.orange, visible: false });
+        const r2 = s.text('shared walls cancel', { ...L, y: 280, size: 30, color: C.yellow, visible: false });
+        const r3 = s.tex(`\\text{boundary: } 3\\cdot 4\\cdot ${HI} - 3\\cdot 4\\cdot ${LO}`, { ...L, y: 345, size: 30, visible: false });
+        const r3b = s.tex(`= ${texNum(OUT_SUM)} - ${texNum(IN_SUM)} = ${texNum(TOTAL_OUT)} = 3\\cdot ${BIG}`, { ...L, y: 405, size: 30, visible: false });
+        const r4 = s.tex('\\iint_{\\col{red}{\\partial E}} \\vec F\\cdot d\\vec S = \\iiint_E \\operatorname{div}\\vec F\\,dV', { ...L, y: 478, size: 32, visible: false });
+        const r4n = s.tex('\\col{red}{\\partial E}\\text{: the boundary surface of } E', { ...L, y: 548, size: 28, color: C.muted, visible: false });
+        return { sp, cells, front, one, shared, outer, inner, hero, r1, r1b, r2, r3, r3b, r4, r4n };
       },
       steps: [
         {
@@ -359,13 +462,16 @@ export default {
           },
         },
         {
-          say: "What survives is the flow through the outer walls: out on the far sides, in on the near ones. So the flux out of the boundary is the total divergence inside: twenty-four, three times the cube's volume.",
+          say: "What survives is the flow through the outer walls: a strong flow out through the three walls far from the origin, a weak flow in through the three nearest it. So the flux out of the boundary is the total divergence inside: twenty-four, three times the cube's volume of eight.",
           do: async (s, o) => {
             await s.all(o.outer.grow(), o.inner.grow());
             await o.r3.write();
+            await o.r3b.write();
             await o.r4.write({ duration: 1300 });
+            await o.r4n.fadeIn();
             await o.sp.orbit(30, 4000);
           },
+          hold: 3000,
         },
       ],
     },
@@ -375,14 +481,15 @@ export default {
       id: 'div-card',
       title: 'The theorem',
       scene(s) {
-        const sp = s.space3d({ x: 690, y: 300, size: 380, range: 2.6, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 705, y: 300, size: 360, range: 2.6, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
         const S = sp.parametric(P.sphere({ r: SR }), { color: C.red, opacity: 0.35, mesh: [12, 6], res: [32, 18], visible: false });
         const fl = S.flux(RADIAL, { n: [8, 5], scale: 0.35, visible: false });
-        const card = banner(s, 'The divergence theorem', ['\\iint_{\\col{red}{\\partial E}} \\vec F\\cdot d\\vec S', '= \\iiint_E \\operatorname{div}\\vec F\\,dV'], { y: 55, note: '\\col{red}{\\partial E} \\text{ closed, oriented outward}' });
-        const r1 = s.tex(`\\operatorname{div}${RADIAL.tex} = 3`, { ...L, y: 345, size: 32, visible: false });
-        const r2 = s.tex(`\\iiint_E 3\\,dV = 3\\cdot ${texNum(S_VOL)} = \\col{green}{${texNum(S_DIV)}}`, { ...L, y: 430, size: 32, visible: false });
-        const r3 = s.tex(`\\text{parametrized (flux lecture): } ${texNum(S_FLUX)}\\ \\checkmark`, { ...L, y: 515, size: 30, color: C.muted, visible: false });
-        return { sp, S, fl, card, r1, r2, r3 };
+        const card = banner(s, 'The divergence theorem', ['\\iint_{\\col{red}{\\partial E}} \\vec F\\cdot d\\vec S', '= \\iiint_E \\operatorname{div}\\vec F\\,dV'], { y: 55, note: '\\col{red}{\\partial E}\\text{: boundary, outward}' });
+        const r1 = s.tex(`\\operatorname{div}${RADIAL.tex} = 1 + 1 + 1 = 3`, { ...L, y: 330, size: 30, visible: false });
+        const r2 = s.tex(`\\iiint_E 3\\,dV = 3\\cdot\\frac43\\pi\\cdot ${SR}^3`, { ...L, y: 398, size: 32, visible: false });
+        const r2b = s.tex(`= 3\\cdot ${texNum(S_VOL)} = \\col{green}{${texNum(S_DIV)}}`, { ...L, y: 488, size: 32, visible: false });
+        const r3 = s.tex(`\\text{parametrized (flux lecture): } ${texNum(S_FLUX)}\\ \\checkmark`, { ...L, y: 552, size: 30, color: C.muted, visible: false });
+        return { sp, S, fl, card, r1, r2, r2b, r3 };
       },
       steps: [
         {
@@ -397,8 +504,10 @@ export default {
           do: async (s, o) => {
             await o.fl.draw({ lag: 30 });
             await o.r1.write();
-            await o.r2.write({ duration: 1200 });
+            await o.r2.write({ duration: 1000 });
+            await o.r2b.write({ duration: 1000 });
           },
+          hold: 2500,
         },
         {
           say: 'Thirty-two pi: exactly what we got in the flux lecture by parametrizing the sphere. No normal vectors, no parametrization.',
@@ -451,15 +560,26 @@ export default {
       id: 'cube',
       title: 'A cube, six faces at once',
       scene(s) {
-        const sp = s.space3d({ x: 700, y: 300, size: 340, range: [[-0.3, 1.6], [-0.3, 1.6], [-0.3, 1.6]], ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 710, y: 300, size: 300, range: [[-0.3, 1.6], [-0.3, 1.6], [-0.3, 1.6]], ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
         const box = sp.cuboid([0, 0, 0], [1, 1, 1], { color: C.red, opacity: 0.25, visible: false });
         const arr = sp.field(cubeArrows.F, { points: cubeArrows.points, scale: 0.6, color: C.blue, visible: false });
         const hero = s.tex(`\\vec F = ${F_CUBE.tex}`, { ...L, y: 70, size: 34, visible: false });
-        const faces = s.tex(`\\text{faces: } ${CUBE_FACES.map((v) => texNum(v)).join(',\\ ')}`, { ...L, y: 145, size: 30, visible: false });
-        const dv = s.tex('\\operatorname{div}\\vec F = y + z + x', { ...L, y: 240, size: 34, visible: false });
-        const tri = s.tex(`\\int_0^1\\!\\int_0^1\\!\\int_0^1 (x + y + z)\\,dV = \\col{green}{${texNum(CUBE_DIV)}}`, { ...L, y: 345, size: 30, visible: false });
-        const chk = s.tex(`${CUBE_FACES.filter((v) => Math.abs(v) > 1e-9).map((v) => texNum(v)).join(' + ')} = ${texNum(sum(CUBE_FACES))}\\ \\checkmark`, { ...L, y: 450, size: 32, visible: false });
-        return { sp, box, arr, hero, faces, dv, tri, chk };
+        // group the faces by flux; "x, y, z = 1" when a group's faces share the coordinate value (keeps the row left of the cube's z-axis)
+        const faceGroup = (names) => (new Set(names.map((n) => n.split(' = ')[1])).size === 1 ? `${names.map((n) => n.split(' = ')[0]).join(', ')} = ${names[0].split(' = ')[1]}` : names.join(',\\ '));
+        const faces = s.tex([...new Set(CUBE_FACES.map((v) => texNum(v)))].map((t) => `${faceGroup(FACE_NAMES.filter((_, i) => texNum(CUBE_FACES[i]) === t))}:\\ ${t}`).join(';\\quad '), { ...L, y: 145, size: 30, visible: false });
+        const dv = s.tex('\\operatorname{div}\\vec F = y + z + x', { ...L, y: 225, size: 32, visible: false });
+        const tri = [
+          ['\\int_0^1\\!\\int_0^1\\!\\int_0^1 (x + y + z)\\,dz\\,dy\\,dx', 305],
+          ['= \\int_0^1\\!\\int_0^1 \\left(x + y + \\frac12\\right)dy\\,dx', 400],
+          [`= \\int_0^1 (x + 1)\\,dx = \\col{green}{${texNum(CUBE_DIV)}}`, 495],
+        ].map(([t, y]) => s.tex(t, { ...L, y, size: 30, visible: false }));
+        const res = s.tex(`\\iiint_E \\operatorname{div}\\vec F\\,dV = \\col{green}{${texNum(CUBE_DIV)}}`, { ...L, y: 225, size: 30, visible: false });
+        const face = [
+          ['x = 1:\\ \\ \\vec F\\cdot\\hat\\imath = xy = y', 305],
+          [`\\int_0^1\\!\\int_0^1 y\\,dy\\,dz = ${texNum(CUBE_FACES[0])}`, 390],
+        ].map(([t, y]) => s.tex(t, { ...L, y, size: 30, visible: false }));
+        const chk = s.tex(`${CUBE_FACES.filter((v) => Math.abs(v) > 1e-9).map((v) => texNum(v)).join(' + ')} = ${texNum(sum(CUBE_FACES))}\\ \\checkmark`, { ...L, y: 485, size: 32, visible: false });
+        return { sp, box, arr, hero, faces, dv, tri, res, face, chk };
       },
       steps: [
         {
@@ -478,12 +598,25 @@ export default {
           },
         },
         {
-          say: 'Integrate it over the cube: three halves. And the faces agree: three of them carry one half each, and on the other three the field runs along the face.',
+          say: 'Integrate it over the cube, innermost first. The $z${z} integral leaves $x + y + \\tfrac12${x plus y plus one half}, the $y${y} integral leaves $x + 1${x plus one}, and the last one gives three halves.',
           do: async (s, o) => {
-            await o.tri.write({ duration: 1200 });
+            await o.tri[0].write({ duration: 1000 });
+            await o.tri[1].write({ duration: 1000 });
+            await o.tri[2].write({ duration: 1000 });
+          },
+          hold: 3000,
+        },
+        {
+          say: 'And the faces agree. On the face $x = 1${x equals one}, $\\vec F\\cdot\\hat\\imath${F dot i hat} is $y${y}, which integrates to one half; the faces $y = 1${y equals one} and $z = 1${z equals one} work the same way, and on the other three the field runs along the face.',
+          do: async (s, o) => {
+            await s.all(o.dv.fadeOut({ duration: 500 }), ...o.tri.map((t) => t.fadeOut({ duration: 500 })));
+            await o.res.fadeIn();
+            await o.face[0].write();
+            await o.face[1].write();
             await o.chk.write();
             await o.sp.orbit(50, 4500);
           },
+          hold: 2500,
         },
       ],
     },
@@ -503,8 +636,8 @@ export default {
       answer: { type: 'number', value: TRY_KEY },
       hint: '$\\operatorname{div}\\vec F = 3x^2 + 3y^2 + 3z^2 = 3\\rho^2$, and $dV = \\rho^2\\sin\\varphi\\,d\\rho\\,d\\varphi\\,d\\theta$.',
       solution: [
-        '$\\operatorname{div}\\vec F = 3x^2 + 3y^2 + 3z^2 = 3\\rho^2$.',
-        `$$\\iiint_E 3\\rho^2\\,dV = \\int_0^{2\\pi}\\!\\int_0^{\\pi}\\!\\int_0^1 3\\rho^2\\cdot\\rho^2\\sin\\varphi\\,d\\rho\\,d\\varphi\\,d\\theta = 2\\pi\\cdot 2\\cdot\\frac35 = ${texNum(TRY_V)}.$$`,
+        '$\\operatorname{div}\\vec F = 3x^2 + 3y^2 + 3z^2 = 3\\rho^2$ (since $\\rho^2 = x^2 + y^2 + z^2$). The unit ball is $0 \\le \\rho \\le 1$, $0 \\le \\varphi \\le \\pi$, $0 \\le \\theta \\le 2\\pi$, and $dV = \\rho^2\\sin\\varphi\\,d\\rho\\,d\\varphi\\,d\\theta$.',
+        `$$\\begin{aligned} \\iiint_E 3\\rho^2\\,dV &= \\int_0^{2\\pi}\\!\\int_0^{\\pi}\\!\\int_0^1 3\\rho^2\\cdot\\rho^2\\sin\\varphi\\,d\\rho\\,d\\varphi\\,d\\theta \\\\ &= \\int_0^{2\\pi}\\!\\int_0^{\\pi} \\tfrac35\\sin\\varphi\\,d\\varphi\\,d\\theta \\qquad \\textstyle\\int_0^1 3\\rho^4\\,d\\rho = \\frac35 \\\\ &= \\int_0^{2\\pi} \\tfrac65\\,d\\theta \\qquad \\textstyle\\int_0^{\\pi}\\sin\\varphi\\,d\\varphi = 2 \\\\ &= ${texNum(TRY_V)}. \\end{aligned}$$`,
         'Forgetting the Jacobian $\\rho^2\\sin\\varphi$ is the usual slip; so is writing $\\operatorname{div}\\vec F$ as a vector.',
       ],
     },
@@ -514,22 +647,30 @@ export default {
       id: 'cylinder',
       title: 'A cylinder, checked both ways',
       scene(s) {
-        const sp = s.space3d({ x: 700, y: 280, size: 330, range: [[-1.5, 1.5], [-1.5, 1.5], [0, 2.9]], ticks: 0, yaw: CAM[0], pitch: 24, visible: false });
+        const sp = s.space3d({ x: 735, y: 280, size: 330, range: [[-1.5, 1.5], [-1.5, 1.5], [0, 2.9]], ticks: 0, yaw: CAM[0], pitch: 24, visible: false });
         const side = sp.parametric(P.cylinder({ r: 1, h: [0, CYL_H] }), { color: C.red, opacity: 0.3, mesh: [12, 4], visible: false });
         const top = sp.parametric(P.disk({ r: 1, z: CYL_H }), { color: C.red, opacity: 0.4, mesh: false, visible: false });
         const bot = sp.parametric(P.disk({ r: 1, z: 0 }), { flip: true, color: C.red, opacity: 0.4, mesh: false, visible: false });
         const fs = side.flux(F_CYL, { n: [10, 2], scale: 0.25, visible: false });
         const ft = top.flux(F_CYL, { n: [6, 2], scale: 0.15, visible: false });
         const hero = s.tex(`\\vec F = ${F_CYL.tex},\\ \\ r \\le 1,\\ 0 \\le z \\le ${CYL_H}`, { ...L, y: 70, size: 32, visible: false });
-        const dv = s.tex('\\operatorname{div}\\vec F = 1 + 1 + 2z = 2 + 2z', { ...L, y: 150, size: 32, visible: false });
-        const tri = s.tex(`\\int_0^{${CYL_H}} (2 + 2z)\\cdot\\pi\\,dz = \\col{green}{${texNum(CYL_DIV)}}`, { ...L, y: 245, size: 32, visible: false });
+        const dv = s.tex('\\operatorname{div}\\vec F = 1 + 1 + 2z = 2 + 2z', { ...L, y: 145, size: 32, visible: false });
+        const tri = [
+          ['\\iiint_E (2 + 2z)\\,dV', 220, 30],
+          [`= \\int_0^{${CYL_H}} (2 + 2z)\\cdot\\pi\\,dz`, 308, 30],
+          ['\\text{slice at height } z\\text{: a disk of area } \\pi\\cdot 1^2', 372, 28],
+          [`= \\pi\\left[2z + z^2\\right]_0^{${CYL_H}} = \\pi\\cdot ${CYL_BRACKET} = \\col{green}{${texNum(CYL_DIV)}}`, 435, 30],
+        ].map(([t, y, size], i) => s.tex(t, { ...L, y, size, color: i === 2 ? C.muted : undefined, visible: false }));
+        const res = s.tex(`\\iiint_E \\operatorname{div}\\vec F\\,dV = \\col{green}{${texNum(CYL_DIV)}}`, { ...L, y: 145, size: 30, visible: false });
         const rows = [
-          [`\\text{side: } \\vec F\\cdot\\vec N = 1,\\ \\ ${texNum(CYL_SIDE)}`, 350],
-          [`\\text{top: } z^2 = 4,\\ \\ ${texNum(CYL_TOP)}`, 415],
-          [`\\text{bottom: } -z^2 = 0,\\ \\ ${texNum(CYL_BOT)}`, 480],
+          ['\\text{side: } \\vec N = \\langle\\cos\\theta, \\sin\\theta, 0\\rangle', 220],
+          ['\\vec F\\cdot\\vec N = \\cos^2\\theta + \\sin^2\\theta = 1', 285],
+          [`\\int_0^{2\\pi}\\!\\int_0^{${CYL_H}} 1\\,dz\\,d\\theta = ${texNum(CYL_SIDE)}`, 355],
+          [`\\text{top } (\\vec N = \\hat k)\\text{: } z^2 = ${F_CYL(0, 0, CYL_H)[2]},\\ \\ ${F_CYL(0, 0, CYL_H)[2]}\\cdot\\pi = ${texNum(CYL_TOP)}`, 425],
+          [`\\text{bottom } (\\vec N = -\\hat k)\\text{: } {-z^2} = 0,\\ \\ ${texNum(CYL_BOT)}`, 485],
         ].map(([t, y]) => s.tex(t, { ...L, y, size: 30, visible: false }));
-        const tot = s.tex(`${texNum(CYL_SIDE)} + ${texNum(CYL_TOP)} + ${texNum(CYL_BOT)} = ${texNum(CYL_SIDE + CYL_TOP + CYL_BOT)}\\ \\checkmark`, { ...L, y: 545, size: 30, color: C.green, visible: false });
-        return { sp, side, top, bot, fs, ft, hero, dv, tri, rows, tot };
+        const tot = s.tex(`${texNum(CYL_SIDE)} + ${texNum(CYL_TOP)} + ${texNum(CYL_BOT)} = ${texNum(CYL_SIDE + CYL_TOP + CYL_BOT)}\\ \\checkmark`, { ...L, y: 548, size: 30, color: C.green, visible: false });
+        return { sp, side, top, bot, fs, ft, hero, dv, tri, res, rows, tot };
       },
       steps: [
         {
@@ -543,15 +684,29 @@ export default {
         {
           say: 'Each horizontal slice is a disk of area pi, so the triple integral is pi times the integral of $2 + 2z${two plus two z} from zero to two: eight pi.',
           do: async (s, o) => {
-            await o.tri.write({ duration: 1300 });
+            await o.tri[0].write({ duration: 800 });
+            await o.tri[1].write({ duration: 1000 });
+            await o.tri[2].fadeIn();
+            await o.tri[3].write({ duration: 1100 });
           },
+          hold: 2500,
         },
         {
-          say: 'Now the hard way, piece by piece. On the side, $\\vec F\\cdot\\vec N${F dot N} is one: four pi. On the top, $z^2${z squared} is four: four pi. On the bottom, zero. Eight pi again.',
+          say: 'Now the hard way, piece by piece. On the side the outward normal is $\\langle\\cos\\theta, \\sin\\theta, 0\\rangle${cos theta, sin theta, zero}, so $\\vec F\\cdot\\vec N${F dot N} is one, and the side carries its area: four pi.',
           do: async (s, o) => {
-            await s.all(o.fs.draw({ lag: 30 }), o.rows[0].fadeIn());
-            await s.all(o.ft.draw({ lag: 30 }), o.rows[1].fadeIn());
-            await s.all(o.bot.indicate(), o.rows[2].fadeIn());
+            await s.all(o.dv.fadeOut({ duration: 500 }), ...o.tri.map((t) => t.fadeOut({ duration: 500 })));
+            await o.res.fadeIn();
+            await s.all(o.fs.draw({ lag: 30 }), o.rows[0].write());
+            await o.rows[1].write();
+            await o.rows[2].write();
+          },
+          hold: 2500,
+        },
+        {
+          say: 'On the top the normal is $\\hat k${k hat}, and $z^2${z squared} is four there: four times the area pi. On the bottom, $z${z} is zero, so nothing. Eight pi again.',
+          do: async (s, o) => {
+            await s.all(o.ft.draw({ lag: 30 }), o.rows[3].write());
+            await s.all(o.bot.indicate(), o.rows[4].write());
             await o.tot.write();
             await o.sp.orbit(30, 4000);
           },
@@ -564,25 +719,33 @@ export default {
       id: 'close-surface',
       title: 'Closing an open surface',
       scene(s) {
-        const sp = s.space3d({ x: 715, y: 290, size: 360, range: [[-2.3, 2.3], [-2.3, 2.3], [0, 4.3]], ticks: 0, yaw: CAM[0], pitch: CAM[1], interactive: false, visible: false });
+        const sp = s.space3d({ x: 715, y: 290, size: 360, range: [[-2.3, 2.3], [-2.3, 2.3], [0, 5]], ticks: 0, yaw: CAM[0], pitch: CAM[1], interactive: false, visible: false });
         const D = dome(sp, { visible: false });
         const B = diskZ0(sp, { visible: false });
-        const fd = D.flux(F_DOME, { n: [2, 8], scale: 0.3, visible: false });
-        const sp2 = s.space3d({ x: 715, y: 300, size: 340, range: [[-1.4, 1.4], [-0.2, 1.6], [-1.4, 1.4]], ticks: 0, yaw: -12, pitch: 16, visible: false });
+        const fd = D.flux(F_DOME, { n: [2, 8], scale: 0.2, visible: false });
+        const sp2 = s.space3d({ x: 715, y: 300, size: 400, range: [[-1.4, 1.4], [-0.2, 1.6], [-1.4, 1.4]], ticks: 0, yaw: -12, pitch: 16, visible: false });
         const bowl = sp2.parametric(BOWL, { u: [0, 1], v: [0, TAU], res: [10, 32], edges: ['u1'], color: C.red, opacity: 0.4, mesh: [5, 10], visible: false });
         const cap = sp2.parametric((r, th) => [r * Math.cos(th), 1, r * Math.sin(th)], { u: [0, 1], v: [0, TAU], res: [6, 32], edges: [], flip: true, color: C.red, opacity: 0.4, mesh: false, visible: false });
         const fb = bowl.flux(F_BOWL, { n: [2, 8], scale: 0.4, visible: false });
         const rows = [
-          ['\\text{dome } z = 4 - x^2 - y^2', 65],
-          [`\\vec F = ${F_DOME.tex},\\ \\ \\operatorname{div}\\vec F = 1`, 125],
-          [`\\iiint_E 1\\,dV = ${texNum(DOME_VOL)},\\ \\ \\text{disk: } ${texNum(DISK_DOWN)}`, 200],
-          [`\\text{dome} = ${texNum(DOME_VOL)} - ${texNum(DISK_DOWN)} = \\col{green}{${texNum(DOME_DIRECT)}}\\ \\checkmark`, 275],
+          ['\\text{dome } z = 4 - x^2 - y^2', 55, 30],
+          [`\\vec F = ${F_DOME.tex},\\ \\ \\operatorname{div}\\vec F = 1`, 110, 30],
+          ['\\iiint_E 1\\,dV = \\int_0^{2\\pi}\\!\\int_0^2\\!\\int_0^{4 - r^2} r\\,dz\\,dr\\,d\\theta', 190, 30],
+          ['= \\int_0^{2\\pi}\\!\\int_0^2 (4r - r^3)\\,dr\\,d\\theta', 285, 30],
+          [`= 2\\pi\\left[2r^2 - \\frac{r^4}{4}\\right]_0^2 = 2\\pi\\cdot ${texNum(DOME_R)} = \\col{green}{${texNum(DOME_VOL)}}`, 385, 30],
+          ['dV = r\\,dz\\,dr\\,d\\theta', 458, 28, C.muted],
+          [`\\text{disk } (\\vec N = -\\hat k)\\text{: } \\vec F\\cdot\\vec N = -z = ${texNum(DISK_DOWN)}`, 505, 30],
+          [`\\text{dome} = ${texNum(DOME_VOL)} - ${texNum(DISK_DOWN)} = \\col{green}{${texNum(DOME_DIRECT)}}\\ \\checkmark`, 552, 30],
+        ].map(([t, y, size, color]) => s.tex(t, { ...L, y, size, color, visible: false }));
+        const brows = [
           ['\\text{bowl } y = x^2 + z^2', 80],
-          [`\\vec F = ${F_BOWL.tex},\\ \\ \\operatorname{div}\\vec F = 0`, 160],
-          [`\\text{cap } y = 1 \\text{ (out): } ${texNum(CAP_OUT)}`, 245],
-          [`\\text{bowl} = 0 - ${texNum(CAP_OUT)} = \\col{green}{${texNum(BOWL_DIRECT)}}\\ \\checkmark`, 330],
+          [`\\vec F = ${F_BOWL.tex},\\ \\ \\operatorname{div}\\vec F = 0`, 150],
+          ['\\text{bowl} + \\text{cap} = \\iiint_E 0\\,dV = 0', 225],
+          ['\\text{cap } y = 1,\\ \\vec N = \\hat\\jmath\\text{: } \\vec F\\cdot\\vec N = y = 1', 305],
+          [`\\iint_{\\text{cap}} 1\\,dS = \\pi\\cdot 1^2 = ${texNum(CAP_OUT)}`, 380],
+          [`\\text{bowl} = 0 - ${texNum(CAP_OUT)} = \\col{green}{${texNum(BOWL_DIRECT)}}\\ \\checkmark`, 460],
         ].map(([t, y]) => s.tex(t, { ...L, y, size: 30, visible: false }));
-        return { sp, D, B, fd, sp2, bowl, cap, fb, rows };
+        return { sp, D, B, fd, sp2, bowl, cap, fb, rows, brows };
       },
       steps: [
         {
@@ -594,25 +757,43 @@ export default {
           },
         },
         {
-          say: 'Apply the theorem to the whole thing, then subtract the cap. With divergence one, the total is the volume, eight pi; the disk carries nothing, because $z${z} is zero there. So the dome gets eight pi, as we found the hard way.',
+          say: 'Apply the theorem to the whole closed surface first. With divergence one, the total flux is just the volume under the dome; in cylindrical coordinates that comes to eight pi.',
           do: async (s, o) => {
             await o.rows[1].write();
             await o.rows[2].write({ duration: 1300 });
+            await o.rows[3].write({ duration: 1000 });
+            await o.rows[4].write({ duration: 1100 });
+            await o.rows[5].fadeIn();
+          },
+          hold: 3000,
+        },
+        {
+          say: 'Now subtract the cap. On the disk the outward normal points down, so $\\vec F\\cdot\\vec N${F dot N} is $-z${minus z}, which is zero there. So the dome gets eight pi, as we found the hard way.',
+          do: async (s, o) => {
+            await o.rows[6].write();
             await o.fd.draw({ lag: 30 });
-            await o.rows[3].write();
+            await o.rows[7].write();
           },
         },
         {
-          say: "Same trick for the bowl from the flux lecture, opening along the y-axis. The field has divergence zero, and the cap at $y = 1${y equals one} carries pi outward. So the bowl's outward flux is minus pi: net flow into the bowl.",
+          say: 'Same trick for the bowl from the flux lecture, opening along the y-axis. The field has divergence zero, so the closed surface, bowl plus cap, has total flux zero.',
           do: async (s, o) => {
-            await s.all(o.sp.fadeOut({ duration: 600 }), ...o.rows.slice(0, 4).map((r) => r.fadeOut({ duration: 600 })));
+            await s.all(o.sp.fadeOut({ duration: 600 }), ...o.rows.map((r) => r.fadeOut({ duration: 600 })));
             await o.sp2.draw();
-            await s.all(o.bowl.grow({ duration: 1200 }), o.rows[4].write());
-            await s.all(o.cap.grow({ duration: 800 }), o.rows[5].write());
-            await o.rows[6].write();
-            await o.fb.draw({ lag: 30 });
-            await o.rows[7].write();
+            await s.all(o.bowl.grow({ duration: 1200 }), o.brows[0].write());
+            await s.all(o.cap.grow({ duration: 800 }), o.brows[1].write());
+            await o.brows[2].write();
           },
+        },
+        {
+          say: "On the cap at $y = 1${y equals one} the outward normal is $\\hat\\jmath${j hat}, so $\\vec F\\cdot\\vec N${F dot N} is $y${y}, which is one: the cap carries its area, pi. So the bowl's outward flux is minus pi: net flow into the bowl.",
+          do: async (s, o) => {
+            await o.brows[3].write();
+            await o.brows[4].write();
+            await o.fb.draw({ lag: 30 });
+            await o.brows[5].write();
+          },
+          hold: 2500,
         },
       ],
     },
@@ -662,19 +843,21 @@ export default {
       id: 'mistake-open',
       title: 'The trap: an open surface',
       scene(s) {
-        const sp = s.space3d({ x: 720, y: 290, size: 340, range: [[-2.3, 2.3], [-2.3, 2.3], [0, 4.3]], ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 740, y: 290, size: 340, range: [[-2.3, 2.3], [-2.3, 2.3], [0, 5]], ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
         const D = dome(sp, { visible: false });
         const B = diskZ0(sp, { visible: false });
         const up = sp.field(F_UP, { grid: [3, 3, 2], bounds: [[-1.6, 1.6], [-1.6, 1.6], [0.8, 3.2]], scale: 0.7, color: C.muted, visible: false });
         const fd = D.flux(F_UP, { n: [2, 8], scale: 0.6, visible: false });
         const fb = B.flux(F_UP, { n: [10, 2], scale: 0.6, visible: false });
-        const bad = s.tex(`\\text{dome alone: } \\iiint \\operatorname{div}\\vec F = ${texNum(DOME_VOL)}\\,?`, { ...L, y: 80, size: 32, color: C.yellow, visible: false });
-        const why = s.text('right only by luck: the disk happened to carry 0', { ...L, y: 180, size: 30, color: C.muted, width: 440, visible: false });
-        const k1 = s.tex('\\vec F = \\hat k:\\ \\ \\operatorname{div}\\vec F = 0', { ...L, y: 290, size: 32, visible: false });
-        const k2 = s.tex(`\\text{dome: } \\col{blue}{${texNum(UP_DOME)}} \\ne 0`, { ...L, y: 360, size: 32, visible: false });
-        const k3 = s.tex(`\\text{disk (down): } \\col{red}{${texNum(UP_DISK)}}`, { ...L, y: 430, size: 32, visible: false });
-        const k4 = s.tex(`\\text{total: } ${texNum(UP_DOME)} ${texNum(UP_DISK)} = 0\\ \\checkmark`, { ...L, y: 505, size: 32, color: C.green, visible: false });
-        return { sp, D, B, up, fd, fb, bad, why, k1, k2, k3, k4 };
+        const bad = s.tex(`\\text{dome alone: } \\iiint_E \\operatorname{div}\\vec F\\,dV = ${texNum(DOME_VOL)}\\,?`, { ...L, y: 80, size: 32, color: C.yellow, visible: false });
+        const why = s.text('right only by luck: the disk happened to carry 0', { ...L, y: 180, size: 30, color: C.muted, width: 440, align: 'left', visible: false });
+        const k1 = s.tex('\\vec F = \\hat k:\\ \\ \\operatorname{div}\\vec F = 0', { ...L, y: 170, size: 32, visible: false });
+        const k2a = s.tex('\\text{dome: } \\vec F\\cdot\\vec N = 1', { ...L, y: 240, size: 30, visible: false });
+        const k2 = s.tex(`\\iint_{x^2 + y^2 \\le 4} 1\\,dA = \\col{blue}{${texNum(UP_DOME)}} \\ne 0`, { ...L, y: 315, size: 30, visible: false });
+        const k3 = s.tex(`\\text{disk: } \\vec F\\cdot(-\\hat k) = -1,\\ \\ \\col{red}{{${texNum(UP_DISK)}}}`, { ...L, y: 400, size: 30, visible: false });
+        const k4 = s.tex(`\\text{total: } ${texNum(UP_DOME)} ${texNum(UP_DISK)} = 0\\ \\checkmark`, { ...L, y: 475, size: 32, color: C.green, visible: false });
+        const kn = s.tex('\\vec N = \\langle -g_x, -g_y, 1\\rangle = \\langle 2x, 2y, 1\\rangle', { ...L, y: 548, size: 28, color: C.muted, visible: false });
+        return { sp, D, B, up, fd, fb, bad, why, k1, k2a, k2, k3, k4, kn };
       },
       steps: [
         {
@@ -687,10 +870,18 @@ export default {
           },
         },
         {
-          say: 'Change the field to $\\vec F = \\hat k${F equals k hat}, straight up. Its divergence is zero, yet four pi flows up through the dome. The closing disk carries minus four pi, and only the closed total is zero.',
+          say: 'Change the field to $\\vec F = \\hat k${F equals k hat}, straight up. Its divergence is zero, yet four pi flows up through the dome: $\\vec F\\cdot\\vec N${F dot N} is one, so the flux is the area of the shadow disk.',
           do: async (s, o) => {
+            await o.why.fadeOut({ duration: 500 });
             await s.all(o.k1.write(), o.up.grow());
-            await s.all(o.fd.draw({ lag: 30 }), o.k2.write());
+            await s.all(o.fd.draw({ lag: 30 }), o.k2a.write(), o.kn.fadeIn());
+            await o.k2.write();
+          },
+          hold: 2500,
+        },
+        {
+          say: 'The closing disk, with its normal pointing down, carries minus four pi, and only the closed total is zero.',
+          do: async (s, o) => {
             await o.B.grow({ duration: 800 });
             await s.all(o.fb.draw({ lag: 30 }), o.k3.write());
             await o.k4.write();
@@ -745,10 +936,10 @@ export default {
         const D = dome(b, { visible: false });
         const B = diskZ0(b, { visible: false });
         const caps = [
-          ['\\text{closed: } \\iiint_E \\operatorname{div}\\vec F', 245],
+          ['\\text{closed: flux} = \\iiint_E \\operatorname{div}\\vec F\\,dV', 270],
           ['\\text{open: add a cap}', 715],
-        ].map(([t, x]) => s.tex(t, { x, y: 490, size: 30, visible: false }));
-        const next = s.text('Next: one theorem behind all of them', { x: 480, y: 550, size: 30, color: C.muted, visible: false });
+        ].map(([t, x]) => s.tex(t, { x, y: 465, size: 30, visible: false }));
+        const next = s.text('Next: one theorem behind all of them', { x: 480, y: 555, size: 30, color: C.muted, visible: false });
         return { a, S, fl, b, D, B, caps, next };
       },
       steps: [
@@ -760,7 +951,7 @@ export default {
           },
         },
         {
-          say: 'For an open surface, add a cap, use the theorem, and subtract the cap. Next: the one theorem that all of these are.',
+          say: 'For an open surface, add a cap, use the theorem, and subtract the cap. Next: the one theorem behind all of these.',
           do: async (s, o) => {
             await s.all(o.b.draw(), o.D.grow(), o.caps[1].fadeIn());
             await o.B.grow({ duration: 800 });

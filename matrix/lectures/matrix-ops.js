@@ -220,8 +220,8 @@ export default {
         const Rt = s.tex(`\\text{first } R = ${texMat(R)}`, { x: 230, y: 95, size: 32, visible: false });
         const St = s.tex(`\\text{then } S = ${texMat(S)}`, { x: 230, y: 205, size: 32, visible: false });
         const SRt = s.tex(`SR = \\begin{bmatrix}\\col{green}{${t(SR[0][0])}} & \\col{red}{${t(SR[0][1])}} \\\\ \\col{green}{${t(SR[1][0])}} & \\col{red}{${t(SR[1][1])}}\\end{bmatrix}`, { x: 230, y: 330, size: 36, visible: false });
-        const def = s.tex('S(R\\mathbf{x}) = (SR)\\,\\mathbf{x}', { x: 230, y: 450, size: 36, visible: false });
-        const read = s.text('read right to left: $R$ acts first', { x: 230, y: 520, size: 30, color: C.muted, visible: false });
+        const def = s.tex('S(R\\mathbf{x}) = (SR)\\,\\mathbf{x}', { x: 230, y: 440, size: 36, visible: false });
+        const read = s.text('right to left: $R$ acts first', { x: 230, y: 515, size: 30, color: C.muted, visible: false });
         const i1 = p.label(nums(SR_E1), pair(SR_E1), { color: C.green, size: 30, offset: [62, 22], transform: false, visible: false });
         const j1 = p.label(nums(SR_E2), pair(SR_E2), { color: C.red, size: 30, offset: [-20, 62], transform: false, visible: false });
         return { p, b, x, Rt, St, SRt, def, read, i1, j1 };
@@ -240,6 +240,9 @@ export default {
         {
           say: 'It\'s linear, so it has a matrix, and its columns are wherever $\\mathbf{e}_1${e one} and $\\mathbf{e}_2${e two} end up: $(1, 1)${one, one} and $(-1, 0)${minus one, zero}.',
           do: async (s, o) => {
+            o.b.i.setLabel('SR\\mathbf{e}_1');
+            o.b.j.setLabel('SR\\mathbf{e}_2');
+            o.x.setLabel('SR\\mathbf{x}');
             await s.all(o.i1.draw(), o.b.i.flash({ color: C.green }));
             await s.all(o.j1.draw(), o.b.j.flash({ color: C.red }));
             await o.SRt.write();
@@ -267,7 +270,7 @@ export default {
           const cb = row.mB.colBox(j);
           return s.matrix(col(B, j).map((v) => [v]), { x: cb.cx, y: cb.cy, size: 34, color: BCOL[j], visible: false });
         });
-        const combs = [0, 1, 2].map((j) => s.tex(combTex(j), { x: 590, y: 470, size: 34, visible: false }));
+        const combs = [0, 1, 2].map((j) => s.tex(combTex(j), { x: 340, y: 470, size: 34, anchor: [0, 0.5], visible: false }));
         return { ...row, defn, small, clones, combs };
       },
       steps: [
@@ -435,7 +438,7 @@ export default {
       title: 'What still works (Theorem 2)',
       scene(s) {
         const line = (tx, y, color) => s.tex(tx, { x: 60, y, size: 32, color, anchor: [0, 0.5], visible: false });
-        const hdr = s.text('**Theorem 2.** $A$ is $m \\times n$, and $B$, $C$ have sizes for which each sum and product below is defined.', { x: 60, y: 65, size: 30, width: 840, align: 'left', anchor: [0, 0.5], color: C.muted, visible: false });
+        const hdr = s.text('**Theorem 2.** $A$ is $m \\times n$, and $B$, $C$ have sizes for which each sum and product below is defined.', { x: 60, y: 75, size: 30, width: 840, align: 'left', anchor: [0, 0.5], color: C.muted, visible: false });
         const good = [
           line('A(BC) = (AB)C', 148),
           line('A(B + C) = AB + AC, \\quad (B + C)A = BA + CA', 198),
@@ -493,18 +496,18 @@ export default {
       id: 'transpose',
       title: 'The transpose',
       scene(s) {
-        const m = s.matrix(TM, { x: 220, y: 190, size: 40, visible: false });
-        const lm = s.tex('A', { x: 220, y: 75, size: 36, color: C.muted, visible: false });
-        const copy = s.matrix(TM, { x: 220, y: 190, size: 40, visible: false });
-        const mt = s.matrix(TMT, { x: 660, y: 190, size: 40, visible: false });
-        const lmt = s.tex('A^T', { x: 820, y: 190, size: 40, color: C.muted, visible: false });
-        const arrow = s.arrow(380, 190, 520, 190, { color: C.muted, width: 4, visible: false });
+        const m = s.matrix(TM, { x: 220, y: 180, size: 40, visible: false });
+        const lm = s.tex('A', { x: 220, y: 62, size: 36, color: C.muted, visible: false });
+        const copy = s.matrix(TM, { x: 220, y: 180, size: 40, visible: false });
+        const mt = s.matrix(TMT, { x: 660, y: 180, size: 40, visible: false });
+        const lmt = s.tex('A^T', { x: 820, y: 180, size: 40, color: C.muted, visible: false });
+        const arrow = s.arrow(380, 180, 520, 180, { color: C.muted, width: 4, visible: false });
         const thmL = s.text('**Theorem 3** (sums and products defined):', { x: 480, y: 335, size: 30, color: C.muted, visible: false });
-        const thm = s.tex('(A^T)^T = A, \\quad (A + B)^T = A^T + B^T, \\quad (rA)^T = rA^T', { x: 480, y: 390, size: 30, visible: false });
-        const lhs = s.tex('(\\col{blue}{A}\\col{red}{B})^T =', { x: 400, y: 465, size: 44, visible: false });
-        const at = s.tex('A^T', { x: 575, y: 465, size: 44, color: C.blue, visible: false });
-        const bt = s.tex('B^T', { x: 655, y: 465, size: 44, color: C.red, visible: false });
-        const sz = s.tex('\\col{red}{B^T}: p \\times n, \\quad \\col{blue}{A^T}: n \\times m \\quad \\Rightarrow \\quad p \\times m', { x: 480, y: 550, size: 30, visible: false });
+        const thm = s.tex('(A^T)^T = A, \\quad (A + B)^T = A^T + B^T, \\quad (rA)^T = rA^T', { x: 480, y: 388, size: 30, visible: false });
+        const lhs = s.tex('(\\col{blue}{A}\\col{red}{B})^T =', { x: 400, y: 462, size: 44, visible: false });
+        const at = s.tex('A^T', { x: 575, y: 462, size: 44, color: C.blue, visible: false });
+        const bt = s.tex('B^T', { x: 655, y: 462, size: 44, color: C.red, visible: false });
+        const sz = s.tex('\\col{red}{B^T}: p \\times n, \\quad \\col{blue}{A^T}: n \\times m \\quad \\Rightarrow \\quad p \\times m', { x: 480, y: 538, size: 30, visible: false });
         return { m, lm, copy, mt, lmt, arrow, thmL, thm, lhs, at, bt, sz };
       },
       steps: [
@@ -524,7 +527,7 @@ export default {
             await o.thmL.fadeIn();
             await o.thm.write({ duration: 1200 });
             await s.all(o.lhs.write(), o.at.fadeIn({ delay: 300 }), o.bt.fadeIn({ delay: 300 }));
-            await s.all(o.at.moveTo(655, 465, { duration: 900 }), o.bt.moveTo(575, 465, { duration: 900 }));
+            await s.all(o.at.moveTo(655, 462, { duration: 900 }), o.bt.moveTo(575, 462, { duration: 900 }));
           },
         },
         {
@@ -630,10 +633,11 @@ export default {
         const rm = s.tex(`RS = ${texMat(RS)}`, { x: 790, y: 410, size: 30, color: C.red });
         const items = [
           s.tex('(AB)\\mathbf{x} = A(B\\mathbf{x})', { x: 480, y: 150, size: 32, visible: false }),
-          s.tex('AB = [\\,A\\mathbf{b}_1 \\cdots A\\mathbf{b}_p\\,]', { x: 480, y: 250, size: 30, visible: false }),
+          s.tex('AB = [\\,A\\mathbf{b}_1 \\cdots A\\mathbf{b}_p\\,]', { x: 480, y: 230, size: 30, visible: false }),
           s.text('Next: undoing a map', { x: 480, y: 530, size: 30, color: C.muted, visible: false }),
         ];
-        return { L, Rr, lm, rm, items };
+        const rcRule = s.tex('(AB)_{ij} = \\text{row}_i \\cdot \\text{col}_j', { x: 480, y: 310, size: 28, visible: false });
+        return { L, Rr, lm, rm, items, rcRule };
       },
       steps: [
         {
@@ -645,7 +649,10 @@ export default {
         },
         {
           say: 'Compute them column by column, $A${A} times each column of $B${B}, or entry by entry with the row–column rule.',
-          do: (s, o) => o.items[1].write(),
+          do: async (s, o) => {
+            await o.items[1].write();
+            await o.rcRule.fadeIn();
+          },
         },
         {
           say: 'Next time we ask the reverse question: when can a map be undone? That\'s the inverse of a matrix.',

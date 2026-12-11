@@ -19,6 +19,10 @@
  * The tutor sees the hints already shown. With the tutor's voice set up, the answer boxes take dictation (Speak).
  * Photos of the work (pasted, dropped on the proof or work box, or added with 'Add a photo'; a phone offers its
  * camera) go with every grading and help request while they are attached; they are not stored (a reload drops them).
+ * 'Work on paper' (interlude/paper.js) opens pages to write on by hand: open by itself on a device where a stylus
+ * has drawn, or when the card has kept pages. Pages with ink go to the tutor first among the images (the context's
+ * `paper`: how many), with grading and help, and again with a follow-up whenever they changed since last sent;
+ * they are kept on the device (IndexedDB) until 'New numbers'. Ink on the paper is enough to ask for grading.
  *
  * Store: `wo:<lecture>/<beat>` { status: 'open'|'solved'|'banked'|'revealed', answer, work, hintsShown, verdict,
  * feedback, verdictFor, seed, rubric: [bool], tries, chat: { kind: 'grade'|'help', thread, since, turns, log },
@@ -44,6 +48,7 @@ import { rng } from '../core/hash.js';
 import { tutorThread } from '../tutor/thread.js';
 import { micButton, insertText } from '../tutor/voice.js';
 import { imageAttach } from '../tutor/attach.js';
+import { paperSlot, penDevice } from './paper.js';
 import { makeCard, button, setLabel, hintView, solutionView, answerInput, emptyValue, responseText, answerMd, deferred, ids, revealIn } from './common.js';
 
 const VERDICT = {
@@ -106,8 +111,27 @@ export function renderWorkout(beat, ctx) {
     let proofArea = null;
     let spokenInput = false; // something was dictated into the answer or the work: the tutor reads it as speech
     // photos of the work (private mode): one tray per card, under the proof or the work box
-    const attach = imageAttach(bridge, { label: 'Add a photo' });
+    const attach = imageAttach(bridge, { label: 'Add a photo', draw: false });
     if (attach) cleanups.push(() => attach.destroy());
+    // work by hand: a stylus, a finger or a mouse
+    const paper = paperSlot({ key: `${I.course}:wo:${I.key}`, prompt: card.prompt.innerHTML, auto: penDevice() });
+    cleanups.push(() => paper.destroy());
+    /** The paper's pages ready for the tutor (at most `max`), and the paper's version they show. */
+    let paperSent = -1;
+    let paperCount = 0;
+    const paperImages = async (max) => {
+      const pad = paper.pad;
+      if (!pad?.hasInk || !bridge?.images || max < 1) return [];
+      const version = pad.version;
+      const { blobs } = await pad.images({ max });
+      const ready = await Promise.allSettled(blobs.map((b) => bridge.images.prepare(b)));
+      paperSent = version;
+      return ready.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+    };
+    const paperFeed = {
+      pending: () => !!(paper.pad?.hasInk && bridge?.images) && paper.pad.version !== paperSent,
+      take: (max) => paperImages(max),
+    };
     /** 'Speak' (dictation, with speech input) and 'Add a photo' under a text box, with their rows. */
     const tools = (area) => {
       const mic = bridge?.voice
@@ -129,7 +153,7 @@ export function renderWorkout(beat, ctx) {
       proofArea = el('textarea', { class: ['ix-in', 'ix-area', 'ix-proof', noun !== 'proof' && 'is-written'], id, rows: 10, placeholder: noun === 'proof' ? 'Write your proof. Use $…$ for math, e.g. $n = 2k + 1$.' : `Write your ${noun}. Use $…$ for math.`, spellcheck: 'true' });
       proofArea.value = typeof saved.answer === 'string' ? saved.answer : '';
       const preview = livePreview(proofArea, 'Preview');
-      card.body.append(el('label', { class: 'ix-label', for: id, text: `Your ${noun}` }), proofArea, ...tools(proofArea), preview);
+      card.body.append(el('label', { class: 'ix-label', for: id, text: `Your ${noun}` }), proofArea, ...tools(proofArea), preview, paper.toggle, paper.box);
       proofArea.addEventListener('input', () => draft({ answer: proofArea.value }));
     } else {
       input = answerInput(spec, {
@@ -168,7 +192,7 @@ export function renderWorkout(beat, ctx) {
         },
       });
       workArea.addEventListener('input', () => draft({ work: workArea.value }));
-      card.body.append(toggle, workBox);
+      card.body.append(el('div', { class: 'ix-worktoggles' }, toggle, paper.toggle), workBox, paper.box);
     }
 
     // ---- buttons ----
@@ -296,6 +320,7 @@ export function renderWorkout(beat, ctx) {
     function newNumbers() {
       const seed = Math.floor(Math.random() * 2 ** 31);
       const keep = saved.status === 'banked' ? 'banked' : 'open';
+      paper.clear(); // a new problem: a clean sheet
       // everSolved survives new numbers: the solved count never goes down
       put({ seed, answer: null, work: '', hintsShown: 0, verdict: null, feedback: null, verdictFor: null, chat: null, rubric: null, revealed: false, tries: 0, lastCheck: null, status: keep, everSolved: saved.everSolved === true || saved.status === 'solved' });
       chatGen++;
@@ -316,6 +341,7 @@ export function renderWorkout(beat, ctx) {
     const CONTEXT = {
       grade: () => ({
         ...about(),
+        paper: paperCount,
         answer: attempt().text,
         work: workArea ? workArea.value : '',
         hints: hintsSeen(),
@@ -323,7 +349,7 @@ export function renderWorkout(beat, ctx) {
       }),
       help: () => {
         const { text } = attempt();
-        return { ...about(), hints: hintsSeen(), work: [workArea?.value, text && `My answer so far: ${text}`].filter(Boolean).join('\n\n') };
+        return { ...about(), paper: paperCount, hints: hintsSeen(), work: [workArea?.value, text && `My answer so far: ${text}`].filter(Boolean).join('\n\n') };
       },
     };
     const HEAD = { grade: 'The tutor\u2019s feedback', help: 'Working through it with the tutor' };
@@ -341,6 +367,7 @@ export function renderWorkout(beat, ctx) {
         // every reply's own verdict; a log stored before verdicts were per reply has the saved one on its first
         badge: kind === 'grade' ? (v, m, i) => VERDICT[m.verdict ?? (i === 0 && m.verdict === undefined ? saved.verdict : null)] ?? null : null,
         placeholder: kind === 'grade' ? 'Ask about this feedback…' : 'Your answer to the tutor…',
+        paper: paperFeed,
         // stored even after leaving the page (a reload resumes it), unless a newer conversation replaced it
         onSave: (patch) => gen === chatGen && put({ chat: { ...(ctx.store.get(woKey)?.chat ?? {}), ...patch, kind } }),
         onView: (v) => !destroyed && current?.card === card && chat?.thread === thread && onChatView(kind, v),
@@ -380,17 +407,23 @@ export function renderWorkout(beat, ctx) {
       put({ chat: null, ...(kind === 'grade' ? { verdict: null, feedback: null, verdictFor: null } : {}) });
       const thread = openChat(kind);
       requestAnimationFrame(() => reveal_(tutorSlot));
-      // the photos stay attached: a second grading (after a fix) sees them too
-      const images = attach ? await attach.peek() : [];
+      // the paper first, then the photos, which stay attached: a second grading (after a fix) sees them too
+      const max = bridge.images?.max ?? 6;
+      const drawn = await paperImages(max);
+      const photos = attach ? await attach.peek() : [];
       if (gen !== chatGen || chat?.thread !== thread) return; // replaced or closed meanwhile
-      thread.start({ spoken: spokenInput, images });
+      paperCount = drawn.length;
+      if (drawn.length + photos.length > max) {
+        card.feedback.show('info', `Only ${max} images go to the tutor at a time: your paper went first, then ${Math.max(0, max - drawn.length)} of your ${photos.length} photos.`, { animate: false });
+      }
+      thread.start({ spoken: spokenInput, images: [...drawn, ...photos].slice(0, max) });
     }
 
     function grade() {
       const { value, empty } = attempt();
-      // a proof may be all in a photo
-      if (empty && !(proof && attach?.count)) {
-        card.feedback.show('info', proof ? `Write your ${noun} first, or add a photo of it.` : 'Enter your answer first.', { animate: false });
+      // a proof may be all in a photo; any answer may be all on the paper
+      if (empty && !(proof && attach?.count) && !(paper.pad?.hasInk && bridge.images)) {
+        card.feedback.show('info', proof ? `Write your ${noun} first (here or on the paper), or add a photo of it.` : 'Enter your answer first, or work it out on the paper.', { animate: false });
         return;
       }
       card.feedback.clear();

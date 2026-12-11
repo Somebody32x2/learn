@@ -148,7 +148,7 @@ function combPlane(s, { x = 650, y = 300, width = 440, visible = false } = {}) {
 
 /** Beats 6–7: `A x =` with A and x as matrices. */
 function axRow(s, visible = true) {
-  const lhs = s.tex('A\\mathbf{x} =', { x: 95, y: 150, size: 44, visible });
+  const lhs = s.tex('A\\mathbf{x} =', { x: 110, y: 150, size: 44, visible });
   const m = s.matrix(AX, { x: 320, y: 150, size: 40, visible });
   const xv = s.matrix(XV.map((v) => [v]), { x: 530, y: 150, size: 40, visible });
   return { lhs, m, xv };
@@ -171,7 +171,7 @@ export default {
       id: 'vectors-arrows',
       title: 'Vectors as arrows',
       scene(s) {
-        const p = s.plane({ x: 650, y: 305, width: 440, range: [-3, 5, -1, 7], names: ['x_1', 'x_2'], visible: false });
+        const p = s.plane({ x: 650, y: 305, width: 440, range: [-3, 5, -2, 7], names: ['x_1', 'x_2'], visible: false });
         const ghost = p.vector(N(U), { color: C.muted, width: 3, visible: false });
         const u = p.vector(N(U), { color: C.blue, label: '\\mathbf{u}', visible: false });
         const v = p.vector(N(V), { color: C.red, label: '\\mathbf{v}', visible: false });
@@ -180,7 +180,8 @@ export default {
         const sumTex = s.tex(`\\col{blue}{${texVec(U)}} + \\col{red}{${texVec(V)}} = \\col{green}{${texVec(UV)}}`, { x: 210, y: 330, size: 36, visible: false });
         const half = s.tex(`\\tfrac{1}{2}\\mathbf{u} = ${texVec(scaleVec(F(1, 2), U))}`, { x: 200, y: 310, size: 40, color: C.blue, visible: false });
         const neg = s.tex(`-\\mathbf{v} = ${texVec(scaleVec(-1, V))}`, { x: 200, y: 450, size: 40, color: C.red, visible: false });
-        return { p, ghost, u, v, sum, uTex, sumTex, half, neg };
+        const halfLab = p.label(N(scaleVec(F(1, 2), U)), '\\tfrac{1}{2}\\mathbf{u}', { color: C.blue, anchor: 'right', visible: false });
+        return { p, ghost, u, v, sum, uTex, sumTex, half, neg, halfLab };
       },
       steps: [
         {
@@ -203,8 +204,7 @@ export default {
           do: async (s, o) => {
             await s.all(o.sum.fadeOut(), o.sumTex.fadeOut(), o.v.moveTail([0, 0], { duration: 700 }));
             o.ghost.show();
-            o.u.setLabel('\\tfrac{1}{2}\\mathbf{u}');
-            await s.all(o.u.moveTo(N(scaleVec(F(1, 2), U)), { duration: 1000 }), o.half.fadeIn());
+            await s.all(o.u.label.fadeOut({ duration: 300 }), o.u.moveTo(N(scaleVec(F(1, 2), U)), { duration: 1000 }), o.half.fadeIn(), o.halfLab.draw({ delay: 700 }));
             o.v.setLabel('-\\mathbf{v}');
             await s.all(o.v.moveTo(N(scaleVec(-1, V)), { duration: 1000 }), o.neg.fadeIn());
           },
@@ -225,12 +225,12 @@ export default {
         o.formula = s.tex('x_1\\col{blue}{\\mathbf{a}_1} + x_2\\col{red}{\\mathbf{a}_2}', { x: 210, y: 140, size: 44, visible: false });
         o.wts = s.tex('x_1 = 1,\\ \\ x_2 = 1', { x: 210, y: 230, size: 40, visible: false });
         o.res = s.tex(`${lin(W2, ['\\col{blue}{\\mathbf{a}_1}', '\\col{red}{\\mathbf{a}_2}'])} = \\col{green}{${tup(B2)}}`, { x: 210, y: 320, size: 40, visible: false });
-        o.all = s.text('Every point of $\\mathbb{R}^2$ is some combination of $\\mathbf{a}_1, \\mathbf{a}_2$', { x: 210, y: 460, size: 30, width: 340, visible: false });
+        o.all = s.text('Every point of $\\mathbb{R}^2$ is some combination of $\\mathbf{a}_1, \\mathbf{a}_2$', { x: 210, y: 460, size: 30, width: 320, visible: false });
         return o;
       },
       steps: [
         {
-          say: 'Take two vectors, $\\mathbf{a}_1${a one} and $\\mathbf{a}_2${a two}. Scale each one by a weight and add: the result, $x_1\\mathbf{a}_1 + x_2\\mathbf{a}_2${x one a one plus x two a two}, is called a linear combination.',
+          say: 'Take two vectors, $\\mathbf{a}_1${a one} and $\\mathbf{a}_2${a two}. Scale each one by a weight and add: the result, $x_1\\mathbf{a}_1 + x_2\\mathbf{a}_2${x one a one plus x two a two}, is called a linear combination. With both weights $1${one}, it\'s just $\\mathbf{a}_1 + \\mathbf{a}_2${a one plus a two}, tip to tail.',
           do: async (s, o) => {
             await s.all(o.p.draw({ duration: 900 }), o.formula.write({ delay: 300 }));
             await s.all(o.a1.grow({ duration: 700 }), o.a2.grow({ duration: 700, delay: 200 }));
@@ -318,8 +318,9 @@ export default {
       title: 'Span',
       scene(s) {
         const def = s.defCard({ x: 245, y: 32, anchor: [0.5, 0], width: 390, body: '$\\operatorname{Span}\\{\\mathbf{v}_1, \\dots, \\mathbf{v}_p\\}$ is the set of all linear combinations $c_1\\mathbf{v}_1 + \\cdots + c_p\\mathbf{v}_p$.', visible: false });
-        const sp = s.space({ x: 690, y: 320, size: 400, range: 5, yaw: -100, pitch: 18, visible: false });
-        const P = sp.plane(N(SU), N(SV), { color: C.blue, visible: false });
+        const sp = s.space({ x: 690, y: 330, size: 380, range: 5, yaw: -100, pitch: 18, visible: false });
+        // Centered halfway to (2, 3, 5) so that point sits well inside the patch, which still contains the origin.
+        const P = sp.plane(N(SU), N(SV), { color: C.blue, center: N(P_IN).map((x) => x / 2), extent: 2.5, visible: false });
         const u = sp.vector(N(SU), { color: C.blue, label: '\\mathbf{u}', visible: false });
         const v = sp.vector(N(SV), { color: C.red, label: '\\mathbf{v}', visible: false });
         const w1 = sp.vector(N(scaleVec(W_IN[0], SU)), { color: C.blue, width: 3, visible: false });
@@ -348,7 +349,7 @@ export default {
         {
           say: 'The point $(2, 3, 5)${two, three, five} is $2\\mathbf{u} + 3\\mathbf{v}${two u plus three v}, so it lies on the plane.',
           do: async (s, o) => {
-            await o.w1.grow({ duration: 700 });
+            await s.all(o.u.label.fadeOut(), o.v.label.fadeOut(), o.w1.grow({ duration: 700 }));
             await o.w2.grow({ duration: 700 });
             await s.all(o.pin.draw(), o.inTex.write());
           },
@@ -357,7 +358,7 @@ export default {
           say: 'But $(2, 3, 4)${two, three, four} sits just below it. Look along the plane: no weights reach that point, so it is not in the span.',
           do: async (s, o) => {
             await s.all(o.pout.draw(), o.outTex.write());
-            await s.all(o.u.label.fadeOut(), o.v.label.fadeOut(), o.sp.rotate(30, 20, { duration: 1600 }));
+            await o.sp.rotate(30, 20, { duration: 1600 });
             await o.pout.flash({ color: C.yellow });
           },
         },
@@ -545,8 +546,8 @@ export default {
         const link = (p, q) => [s.arrow(...p, ...q, { color: C.muted, width: 3, visible: false }), s.arrow(...q, ...p, { color: C.muted, width: 3, visible: false })];
         const T = top.r, L = left.r, R = right.r;
         const links = [
-          link([T.x + 20, T.y + T.h + 50], [L.x + L.w / 2, L.y - 12]),
-          link([T.x + T.w - 20, T.y + T.h + 50], [R.x + R.w / 2, R.y - 12]),
+          link([T.x + 20, T.y + T.h + 64], [L.x + L.w / 2, L.y - 12]),
+          link([T.x + T.w - 20, T.y + T.h + 64], [R.x + R.w / 2, R.y - 12]),
           link([L.x + L.w + 12, L.y + L.h / 2], [R.x - 12, R.y + R.h / 2]),
         ];
         const same = s.text('same solution set', { x: 480, y: 255, size: 30, color: C.ink, visible: false });
@@ -579,10 +580,10 @@ export default {
         const head = s.text('**Theorem 4.** Let $A$ be an $m \\times n$ matrix. These statements are all true or all false:', { x: 480, y: 80, size: 30, width: 860, align: 'left', visible: false });
         const items = [
           '(a) For each $\\mathbf{b}$ in $\\mathbb{R}^m$, $A\\mathbf{x} = \\mathbf{b}$ has a solution.',
-          '(b) Each $\\mathbf{b}$ in $\\mathbb{R}^m$ is a linear combination of the columns of $A$.',
+          '(b) Each $\\mathbf{b}$ in $\\mathbb{R}^m$ is a combination of the columns of $A$.',
           '(c) The columns of $A$ span $\\mathbb{R}^m$.',
           '(d) $A$ has a pivot position in every row.',
-        ].map((str, i) => s.text(str, { x: 80, y: 160 + 62 * i, size: 30, anchor: [0, 0.5], visible: false }));
+        ].map((str, i) => s.text(str, { x: 80, y: [165, 240, 315, 375][i], size: 30, width: 820, align: 'left', anchor: [0, 0.5], visible: false }));
         const coef = s.text('$A$ is the coefficient matrix, not $[A \\mid \\mathbf{b}]$', { x: 480, y: 480, size: 32, color: C.yellow, visible: false });
         const m = s.matrix(T4, { x: 250, y: 320, size: 44, visible: false });
         const none = s.text('no pivot in row 3', { x: 250, y: 500, size: 30, color: C.yellow, visible: false });
@@ -591,12 +592,12 @@ export default {
         const normal = [c0[1] * c1[2] - c0[2] * c1[1], c0[2] * c1[0] - c0[0] * c1[2], c0[0] * c1[1] - c0[1] * c1[0]];
         const P = sp.plane({ normal, d: 0 }, { color: C.muted, extent: 5, visible: false });
         const cs = [0, 1, 2].map((j) => sp.vector(N(col(T4, j)), { color: COLORS[j], width: 4, visible: false }));
-        const planeLab = s.text('the columns span only a plane', { x: 712, y: 545, size: 30, visible: false });
+        const planeLab = s.text('the columns span only a plane', { x: 680, y: 545, size: 30, visible: false });
         return { head, items, coef, m, none, sp, P, cs, planeLab };
       },
       steps: [
         {
-          say: 'For an $m \\times n${m by n} matrix $A${A}, these four statements are either all true or all false. The first three say the columns reach every vector in $\\mathbb{R}^m${R m}; the fourth is a test you can run.',
+          say: 'For an $m \\times n${m by n} matrix $A${A}, these four statements are either all true or all false. The first three say one thing three ways: the columns reach every vector in $\\mathbb{R}^m${R m}.',
           do: async (s, o) => {
             await o.head.fadeIn();
             await s.stagger(o.items.map((it) => () => it.fadeIn({ shift: [-14, 0] })), 600);
@@ -650,8 +651,7 @@ export default {
           do: async (s, o) => {
             for (const st of TRAP_FWD) await o.m.rowOp(st);
             await s.all(o.m.pivot(0, 0), o.m.pivot(1, 2, { color: C.yellow }));
-            o.box = s.surround(o.m.colBox(2), { pad: 8, visible: false });
-            await s.all(o.box.draw(), o.wrong.write());
+            await s.all(o.m.highlightCol(2, C.yellow), o.wrong.write());
           },
         },
         {
@@ -664,7 +664,7 @@ export default {
         {
           say: 'Theorem 4 is about $A${A} alone. Cover up the last column, and row two of $A${A} has no pivot. The columns do not span.',
           do: async (s, o) => {
-            await s.all(o.m.note(), o.box.fadeOut());
+            await s.all(o.m.note(), o.m.clearHighlights());
             await s.all(o.aLab.fadeIn(), o.a.fadeIn());
             await s.all(o.a.pivot(0, 0), o.a.highlightRow(1, C.yellow));
             await o.fin.write();
@@ -699,7 +699,7 @@ export default {
       id: 'wo-in-span',
       kind: 'workout',
       title: 'Work it out',
-      say: 'Grab some paper. Decide whether this vector is a combination of the other two, and if it is, find the weights.',
+      say: 'Grab some paper. Write this vector as a combination of the other two: row reduce, then read off the weights.',
       prompt: WO.prompt,
       answer: WO.answer,
       hints: WO.hints,
@@ -733,6 +733,8 @@ export default {
           '$A\\mathbf{x} = \\mathbf{b}$ is solvable exactly when $\\mathbf{b}$ is in the span of the columns.',
           'A pivot in every row of $A$: solvable for every $\\mathbf{b}$.',
         ].map((str, i) => s.text(str, { x: 710, y: 130 + 155 * i, size: 30, width: 390, align: 'left', visible: false }));
+        o.l1 = o.p.label(N(A1), '\\mathbf{a}_1', { color: C.blue, anchor: 'right', transform: false, visible: false });
+        o.l2 = o.p.label(N(A2), '\\mathbf{a}_2', { color: C.red, anchor: 'below left', transform: false, visible: false });
         return o;
       },
       steps: [
@@ -746,12 +748,13 @@ export default {
         {
           say: 'So $A\\mathbf{x} = \\mathbf{b}${A x equals b} is solvable exactly when $\\mathbf{b}${b} is in the span of the columns.',
           do: async (s, o) => {
+            await s.all(o.a1.label.fadeOut({ duration: 400 }), o.a2.label.fadeOut({ duration: 400 }), o.l1.draw({ duration: 400 }), o.l2.draw({ duration: 400 }));
             await o.p.applyMatrix(M2, { duration: 1600 });
             await o.lines[1].fadeIn();
           },
         },
         {
-          say: 'And a pivot in every row of $A${A} means it\'s solvable for every $\\mathbf{b}${b}: the columns fill the whole space. Next, we ask when a set of vectors has no redundancy.',
+          say: 'And a pivot in every row of $A${A} means it\'s solvable for every $\\mathbf{b}${b}: the columns fill the whole space. Next, we look at what the full solution set of $A\\mathbf{x} = \\mathbf{b}${A x equals b} looks like.',
           do: (s, o) => o.lines[2].fadeIn(),
         },
       ],

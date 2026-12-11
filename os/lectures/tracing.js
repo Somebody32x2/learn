@@ -262,7 +262,7 @@ export default {
       title: 'Write a bpftrace one-liner',
       say: 'Work it out.',
       prompt: 'Write a bpftrace one-liner that counts how many times each process calls the `read` syscall, printing a summary on Ctrl-C.',
-      answer: { type: 'proof' },
+      answer: { type: 'proof', noun: 'answer' },
       hints: [
         'The probe is the tracepoint `tracepoint:syscalls:sys_enter_read`.',
         '`@[comm] = count();` keeps one counter per process name.',

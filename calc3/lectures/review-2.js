@@ -62,17 +62,21 @@ const SW_KEY = keyed('(e - 1)/3', SW_REV, 'switch');
 const CYL_TOP = (x, y) => 3 - y;
 const CYL_V = polar2(CYL_TOP, 0, TAU, 0, 2);
 const CYL_KEY = keyed('12pi', CYL_V, 'cylinder under a slanted plane');
+assert(close(integrate((r) => (3 - r * Math.sin(1)) * r, 0, 2), 6 - (8 / 3) * Math.sin(1)), 'cyl-volume inner integral 6 − (8/3) sin θ');
 assert(close(polar2((x, y) => y, 0, TAU, 0, 2), 0), 'the sin θ term integrates to 0');
 
 /** r2-tetra: 3x + 8y + 4z = 24 in the first octant. */
 const TET = [24 / 3, 24 / 8, 24 / 4]; // intercepts 8, 3, 6
 const TET_V = integrate2((x, y) => (24 - 3 * x - 8 * y) / 4, 0, TET[0], 0, (x) => (24 - 3 * x) / 8);
 const TET_KEY = keyed('24', TET_V, 'tetrahedron');
+assert(close(integrate((y) => (24 - 3 * 2 - 8 * y) / 4, 0, (24 - 3 * 2) / 8), (24 - 3 * 2) ** 2 / 64), 'tetra inner integral (24 − 3x)²/64');
+assert(close(TET_V, 24 ** 3 / 576), 'tetra outer integral 24³/576');
 assert(close(TET_V, (TET[0] * TET[1] * TET[2]) / 6), 'tetrahedron = abc/6');
 
 /** r2-spherical: ρ ≤ 3, φ ≤ π/3. */
 const SPH_V = integrate3((t, p, r) => r * r * Math.sin(p), 0, TAU, 0, PI / 3, 0, 3, { tol: 1e-8 });
 const SPH_KEY = keyed('9pi', SPH_V, 'spherical cone');
+assert(close(integrate((r) => r * r, 0, 3), 9) && close(integrate((p) => 9 * Math.sin(p), 0, PI / 3), 9 / 2), 'spherical cone: inner 9, middle 9/2');
 
 /** r2-jacobian, r2 written cov: T(u, v) = ((u² − v²)/2, (u + v²)/2), det DT = uv + v/2. */
 const T29 = (u, v) => [(u * u - v * v) / 2, (u + v * v) / 2];
@@ -85,6 +89,7 @@ for (const [u, v] of [[0.7, -1.2], [2, 0.5], [-1.3, 1.9]]) {
 const PC_CART = integrate3((x, y, z) => x * x + y * y, -2, 2, (x) => -sq(4 - x * x), (x) => sq(4 - x * x), (x, y) => Math.hypot(x, y), 2, { tol: 1e-6 });
 const PC_CYL = integrate3((t, r, z) => r ** 3, 0, TAU, 0, 2, (t, r) => r, 2, { tol: 1e-8 });
 keyed('16pi/5', PC_CYL, 'polar-convert value');
+assert(close(integrate((r) => 2 * r ** 3 - r ** 4, 0, 2), 8 / 5), 'polar-convert middle integral 8/5');
 assert(close(PC_CART, PC_CYL, 1e-3), 'polar-convert: Cartesian and cylindrical agree');
 
 /** r2-written-cov: ∬ (x + y) dA over x, y ≥ 0, x + y ≤ 4, with x = u + v, y = u − v. */
@@ -96,6 +101,7 @@ assert(close(COV_UV, COV_XY, 1e-6), 'change of variables agrees with the direct 
 const COV_KEY = keyed('64/3', COV_UV, 'written cov');
 const COV_UV2 = integrate2((v, u) => 2 * u * COV_DET, -2, 2, (v) => Math.abs(v), 2);
 assert(close(COV_UV2, COV_UV, 1e-6), 'the other order in (u, v)');
+assert(close(integrate((v) => 8 - 2 * v * v, -2, 2), 64 / 3) && close(integrate((x) => (16 - x * x) / 2, 0, 4), 64 / 3), 'written cov: the du dv order and the direct check');
 
 /** r2-written-global: x² + y² − 2x − 4y on [0, 3]². */
 const GL_F = (x, y) => x * x + y * y - 2 * x - 4 * y;
@@ -152,7 +158,9 @@ export default {
         const Y = [150, 390];
         const pl = (x, y, range, o = {}) => s.plane({ x, y, width: 240, height: 190, range, labels: false, names: null, visible: false, ...o });
         const p1 = pl(X[0], Y[0], [-3.2, 3.2, -2.8, 3.2], { height: 225 });
-        const lag = p1.lagrange(L2_F, (x, y) => x * x + y * y, 5, { at: 0.05, len: 0.7, visible: false });
+        // The level line of f through the constrained max: tangent to the circle there (thumbnail: no ∇ labels, too small).
+        const tan = p1.levelCurve(L2_F, L2_F(L2[0], L2[1]), { color: C.blue, width: 3, visible: false });
+        const lag = p1.lagrange(L2_F, (x, y) => x * x + y * y, 5, { at: 0.05, len: 0.7, fLabel: null, gLabel: null, visible: false });
         const p2 = pl(X[1], Y[0], [-0.2, 1.25, -0.15, 1.1]);
         const R2 = p2.region({ x: [0, 1], y: [(x) => x * x, (x) => x] }, { visible: false });
         const st = R2.strip(0.5, { labels: false, limits: false, visible: false });
@@ -164,13 +172,13 @@ export default {
         const p5 = pl(X[1], Y[1], [-0.3, 2.6, -0.3, 2.2], { grid: false });
         const pg = p5.polarGrid({ rMax: 2.5, rStep: 0.5, thetaStep: PI / 12, visible: false });
         const pt = p5.polarTile([1.3, PI / 6], { dr: 0.5, dtheta: PI / 8, labels: false, visible: false });
-        const sp6 = s.space3d({ x: X[2], y: Y[1], size: 190, range: [[0, 2.4], [0, 2.4], [0, 2.4]], axes: false, visible: false });
+        const sp6 = s.space3d({ x: X[2], y: Y[1] + 30, size: 190, range: [[0, 2.4], [0, 2.4], [0, 2.4]], axes: false, visible: false });
         const wedge = sp6.sphWedge({ rho: 1.2, theta: 0.2, phi: 0.5, drho: 0.9, dtheta: 0.9, dphi: 0.6, color: C.yellow, labels: false, visible: false });
         const caps = [
           ['constraints', X[0], Y[0]], ['regions and strips', X[1], Y[0]], ['solids and sticks', X[2], Y[0]],
           ['change of variables', X[0], Y[1]], ['polar', X[1], Y[1]], ['spherical', X[2], Y[1]],
         ].map(([t, x, y]) => s.text(t, { x, y: y + 118, size: 30, visible: false }));
-        return { p1, lag, p2, R2, st, sp3, E3, stick, p4, tile, p5, pg, pt, sp6, wedge, caps };
+        return { p1, tan, lag, p2, R2, st, sp3, E3, stick, p4, tile, p5, pg, pt, sp6, wedge, caps };
       },
       steps: [
         {
@@ -179,10 +187,12 @@ export default {
             await o.p1.draw({ duration: 600 });
             await s.all(o.lag.draw(), o.caps[0].fadeIn());
             await o.lag.slide([1, 2], { duration: 2200 });
+            await o.tan.draw({ duration: 800 });
           },
         },
         {
           say: 'Then integrals. Setting them up is most of the work, and every setup starts with a picture: a strip across a region, a stick through a solid, a warped tile, a polar tile, a spherical wedge.',
+          hold: 3000,
           do: async (s, o) => {
             await s.all(o.p2.draw({ duration: 500 }), o.caps[1].fadeIn());
             await o.R2.draw({ duration: 700 });
@@ -211,9 +221,10 @@ export default {
       answer: { type: 'number', value: BALL_KEY },
       hint: 'There are no interior critical points ($\\nabla f$ is a constant vector), so the maximum is on the sphere: use Lagrange.',
       solution: [
-        'Interior: $\\nabla f = \\langle 2, 1, 1\\rangle$ is never $\\vec 0$, so there are no critical points inside. Both extrema are on the sphere $x^2 + y^2 + z^2 = 6$.',
-        'Lagrange: $\\langle 2, 1, 1\\rangle = \\lambda\\langle 2x, 2y, 2z\\rangle$, so $(x, y, z)$ is parallel to $\\langle 2, 1, 1\\rangle$: $(x,y,z) = t(2, 1, 1)$. On the sphere $6t^2 = 6$, $t = \\pm 1$.',
-        `At $(2, 1, 1)$: $f = ${texNum(BALL_F(2, 1, 1))}$, the maximum. At $(-2, -1, -1)$: $f = ${texNum(BALL_F(-2, -1, -1))}$, the minimum.`,
+        'Interior: $\\nabla f = \\langle f_x, f_y, f_z\\rangle = \\langle 2, 1, 1\\rangle$ is never $\\vec 0$, so there are no critical points inside. Both extrema are on the boundary, the sphere $g(x,y,z) = x^2 + y^2 + z^2 = 6$.',
+        'Lagrange: $\\nabla f = \\lambda\\nabla g$ with $\\nabla g = \\langle 2x, 2y, 2z\\rangle$: $$2 = 2\\lambda x,\\qquad 1 = 2\\lambda y,\\qquad 1 = 2\\lambda z.$$ The first equation rules out $\\lambda = 0$, so $x = \\frac{1}{\\lambda}$ and $y = z = \\frac{1}{2\\lambda}$: $(x, y, z) = t(2, 1, 1)$ with $t = \\frac{1}{2\\lambda}$.',
+        'On the sphere: $(2t)^2 + t^2 + t^2 = 6t^2 = 6$, so $t = \\pm 1$: the points $(2, 1, 1)$ and $(-2, -1, -1)$.',
+        `$f(2, 1, 1) = 4 + 1 + 1 = ${texNum(BALL_F(2, 1, 1))}$, the maximum. $f(-2, -1, -1) = -4 - 1 - 1 = ${texNum(BALL_F(-2, -1, -1))}$, the minimum.`,
         'Check: $f = \\langle 2,1,1\\rangle\\cdot\\langle x,y,z\\rangle \\le |\\langle 2,1,1\\rangle|\\,|\\langle x,y,z\\rangle| \\le \\sqrt6\\cdot\\sqrt6 = 6$.',
       ],
     },
@@ -226,16 +237,17 @@ export default {
       say: 'Now a constraint curve. Picture the level lines sliding until the last one touches the circle.',
       prompt: 'Find the maximum of $f(x,y) = x + 2y$ on the circle $x^2 + y^2 = 5$.',
       figure(s) {
-        const p = s.plane({ x: 480, y: 300, width: 560, height: 520, range: [-3.4, 3.4, -3.2, 3.2], labels: false, names: ['x', 'y'] });
-        p.contours(L2_F, [-5, -2.5, 0, 2.5, 5], { labels: true, width: 3 });
+        const p = s.plane({ x: 480, y: 300, width: 594, height: 520, range: [-3.4, 3.9, -3.2, 3.2], labels: false, names: ['x', 'y'] });
+        p.contours(L2_F, [-4, -2, 0, 2, 4], { labels: true, width: 3 });
         p.levelCurve((x, y) => x * x + y * y, 5, { color: C.red, width: 5 });
       },
       answer: { type: 'number', value: L2_KEY },
       hint: 'Solve $\\langle 1, 2\\rangle = \\lambda\\langle 2x, 2y\\rangle$ with $x^2 + y^2 = 5$.',
       solution: [
-        '$\\nabla f = \\lambda\\nabla g$: $1 = 2\\lambda x$, $2 = 2\\lambda y$, so $y = 2x$.',
-        '$x^2 + 4x^2 = 5$ gives $x = \\pm 1$: the points $(1, 2)$ and $(-1, -2)$.',
-        `$f(1, 2) = ${texNum(L2_F(1, 2))}$ is the maximum (and $f(-1,-2) = ${texNum(L2_F(-1, -2))}$ the minimum). In the figure, the level line $x + 2y = 5$ is tangent to the circle at $(1, 2)$.`,
+        'The constraint is $g(x,y) = x^2 + y^2 = 5$: $\\nabla f = \\langle 1, 2\\rangle$ and $\\nabla g = \\langle 2x, 2y\\rangle$.',
+        '$\\nabla f = \\lambda\\nabla g$: $1 = 2\\lambda x$ and $2 = 2\\lambda y$. Neither $\\lambda$, $x$ nor $y$ can be $0$, so $x = \\frac{1}{2\\lambda}$ and $y = \\frac{1}{\\lambda} = 2x$.',
+        'On the circle: $x^2 + (2x)^2 = 5x^2 = 5$, so $x = \\pm 1$: the points $(1, 2)$ and $(-1, -2)$.',
+        `$f(1, 2) = 1 + 4 = ${texNum(L2_F(1, 2))}$ is the maximum (and $f(-1,-2) = ${texNum(L2_F(-1, -2))}$ the minimum). In the figure the level line $x + 2y = 4$ still crosses the circle twice; sliding on, the last one to touch it is $x + 2y = 5$, tangent at $(1, 2)$.`,
       ],
     },
 
@@ -258,7 +270,7 @@ export default {
       solution: [
         'True: a, c, d, e. False: b and f.',
         'The closed bounded method: critical points inside, plus the extremes on the boundary, then compare all the values. An interior extremum forces $\\nabla f = \\vec 0$ (c), so with no critical points everything happens on the boundary (d).',
-        'On a constraint curve the derivative of $f$ along the curve is $\\nabla f\\cdot\\vec T = 0$ at an extremum: $\\nabla f$ is normal to the curve, parallel to $\\nabla g$ (e).',
+        'Along a constraint curve $\\vec r(t)$ the chain rule gives $\\frac{d}{dt}f(\\vec r(t)) = \\nabla f\\cdot\\vec r\\,\'(t)$, which is $0$ at an extremum: $\\nabla f$ is perpendicular to the tangent vector $\\vec r\\,\'(t)$, so it is normal to the curve, parallel to $\\nabla g$ (e).',
       ],
     },
 
@@ -272,8 +284,8 @@ export default {
       answer: { type: 'number', value: IT_KEY },
       hint: 'The inner integral is in $x$: $\\int_1^2 x^2\\,dx = \\frac{7}{3}$, then multiply by $y$.',
       solution: [
-        '$\\int_1^2 x^2 y\\,dx = y\\Big[\\frac{x^3}{3}\\Big]_1^2 = \\frac{7}{3}y$.',
-        `$\\int_0^3 \\frac{7}{3}y\\,dy = \\frac{7}{3}\\cdot\\frac{9}{2} = ${texNum(IT_V)}$.`,
+        'Inner integral in $x$ (the $dx$ comes first), holding $y$ fixed: $$\\int_1^2 x^2 y\\,dx = y\\Big[\\frac{x^3}{3}\\Big]_1^2 = y\\Big(\\frac{8}{3} - \\frac{1}{3}\\Big) = \\frac{7}{3}y.$$',
+        `Outer integral in $y$: $$\\int_0^3 \\frac{7}{3}y\\,dy = \\frac{7}{3}\\Big[\\frac{y^2}{2}\\Big]_0^3 = \\frac{7}{3}\\cdot\\frac{9}{2} = ${texNum(IT_V)}.$$`,
         'Check: on a rectangle the integral of a product splits: $\\int_1^2 x^2\\,dx\\cdot\\int_0^3 y\\,dy = \\frac{7}{3}\\cdot\\frac{9}{2}$.',
       ],
     },
@@ -294,8 +306,9 @@ export default {
       answer: { type: 'number', value: SW_KEY },
       hint: 'Reverse: the region is $0 \\le x \\le 1$, $0 \\le y \\le x^2$.',
       solution: [
-        'As written: for $0 \\le y \\le 1$, $x$ runs from $\\sqrt{y}$ to $1$. That is the region under the curve $y = x^2$, for $0 \\le x \\le 1$.',
-        '$e^{x^3}$ has no elementary antiderivative, so integrate in $y$ first: $$\\int_0^1\\!\\int_0^{x^2} e^{x^3}\\,dy\\,dx = \\int_0^1 x^2e^{x^3}\\,dx = \\Big[\\frac{e^{x^3}}{3}\\Big]_0^1 = \\frac{e - 1}{3}.$$',
+        'As written: $0 \\le y \\le 1$ outside and $\\sqrt{y} \\le x \\le 1$ inside. The left edge $x = \\sqrt{y}$ is the curve $y = x^2$, so the region lies under $y = x^2$. Reversed: $0 \\le x \\le 1$ outside, and for each $x$, $y$ runs from $0$ up to $x^2$.',
+        '$e^{x^3}$ has no elementary antiderivative in $x$, so integrate in $y$ first; the integrand does not involve $y$: $$\\int_0^1\\!\\int_0^{x^2} e^{x^3}\\,dy\\,dx = \\int_0^1 \\Big[y\\,e^{x^3}\\Big]_{y=0}^{y=x^2}dx = \\int_0^1 x^2e^{x^3}\\,dx.$$',
+        'Substitute $u = x^3$, $du = 3x^2\\,dx$, with $u$ from $0$ to $1$: $$\\int_0^1 x^2e^{x^3}\\,dx = \\frac{1}{3}\\int_0^1 e^u\\,du = \\frac{1}{3}\\Big[e^u\\Big]_0^1 = \\frac{e - 1}{3}.$$',
         `Check: computed numerically in the given order, $\\approx ${dec(SW_GIVEN)}$.`,
       ],
     },
@@ -309,18 +322,31 @@ export default {
         const shadow = sp.region({ disk: 2 }, { color: C.blue, visible: false });
         const E = cylSolid(sp, { visible: false });
         const stick = E.stick(0.8, -0.6, { color: C.yellow, visible: false });
-        const plane = sp.label3d([0, -1.4, 4.4], 'y + z = 3', { color: C.blue, size: 32, anchor: 'left', backing: true, visible: false });
+        // Label the plane at its highest point over the disk, (0, −2, 5), above the rim (clear of the rows on the left).
+        const plane = sp.label3d([0, -2, CYL_TOP(0, -2)], 'y + z = 3', { color: C.blue, size: 32, anchor: 'above', backing: true, visible: false });
         const sp2 = s.space3d({ x: 700, y: 300, size: 380, range: [[-1.2, 1.2], [-1.2, 1.2], [0, 1.35]], ticks: 0.5, visible: false });
         const cone = sp2.parametric({ fn: (t, r) => sphPt(r, t, PI / 4), u: [0, TAU], v: [0, 1.3], edges: ['v1'] }, { color: C.red, opacity: 0.25, mesh: [12, 4], visible: false });
         const ic = icSolid(sp2, { visible: false });
+        // Left column (x 45 to ≤ 490): the 3D view starts near x 540. The cylinder's rows fade out before the cone's.
+        const tex = ([t, y, size, color]) => s.tex(t, { ...L, y, size, color, visible: false });
         const rows = [
           ['0 \\le z \\le \\col{blue}{3 - y}', 85, 36],
-          ['\\text{shadow: } x^2 + y^2 \\le 4', 165, 34],
-          ['\\Rightarrow\\ \\text{polar: } 0 \\le r \\le 2', 235, 34],
-          ['\\text{cone + sphere} \\Rightarrow \\text{spherical}', 360, 34],
-          ['0 \\le \\rho \\le 1,\\ \\ 0 \\le \\varphi \\le \\frac{\\pi}{4}', 440, 34],
-        ].map(([t, y, size]) => s.tex(t, { ...L, y, size, visible: false }));
-        return { sp, shadow, E, stick, plane, sp2, cone, ic, rows };
+          ['\\text{shadow: } x^2 + y^2 \\le 4', 160, 34],
+          ['\\Rightarrow\\ \\text{polar: } 0 \\le r \\le 2,\\ \\ 0 \\le \\theta \\le 2\\pi', 230, 32],
+          ['V = \\iint_D (3 - y)\\,dA', 310, 36],
+          ['D\\text{: the shadow disk},\\ \\ dA = r\\,dr\\,d\\theta', 395, 28, C.muted],
+        ].map(tex);
+        const sph = [
+          ['\\text{cone + sphere} \\Rightarrow \\text{spherical}', 85, 34],
+          ['x^2 + y^2 + z^2 = 1:\\ \\ \\rho = 1', 160, 32],
+          ['\\col{red}{z = \\sqrt{x^2 + y^2}}:\\ \\ \\varphi = \\frac{\\pi}{4}', 230, 32],
+          ['\\rho\\cos\\varphi = \\rho\\sin\\varphi \\Rightarrow \\tan\\varphi = 1', 285, 28, C.muted],
+          ['0 \\le \\rho \\le 1,\\ \\ 0 \\le \\varphi \\le \\frac{\\pi}{4}', 360, 34],
+          ['0 \\le \\theta \\le 2\\pi', 425, 34],
+          ['dV = \\rho^2\\sin\\varphi\\,d\\rho\\,d\\varphi\\,d\\theta', 485, 28, C.muted],
+          ['\\varphi\\text{: the angle down from the positive } z\\text{-axis}', 530, 28, C.muted],
+        ].map(tex);
+        return { sp, shadow, E, stick, plane, sp2, cone, ic, rows, sph };
       },
       steps: [
         {
@@ -341,11 +367,39 @@ export default {
           },
         },
         {
+          say: 'So the volume adds up the stick heights over the shadow: $V = \\iint_D (3 - y)\\,dA${V equals the double integral over D of three minus y, d A}, and in polar $dA = r\\,dr\\,d\\theta${d A is r d r d theta}.',
+          hold: 2500,
+          do: async (s, o) => {
+            await o.rows[3].write();
+            await o.rows[4].fadeIn({ shift: [0, 0] });
+          },
+        },
+        {
           say: 'And when the boundaries are a cone and a sphere about the origin, like this ice-cream cone, go spherical: the cone is a limit on phi, the sphere a limit on rho.',
           do: async (s, o) => {
-            await s.all(o.sp.fadeOut(), o.sp2.fadeIn({ shift: [0, 0] }));
-            await s.all(o.cone.grow(), o.rows[3].write());
-            await s.all(o.ic.draw({ duration: 1200 }), o.rows[4].write());
+            await s.all(o.sp.fadeOut(), o.sp2.fadeIn({ shift: [0, 0] }), ...o.rows.map((r) => r.fadeOut()));
+            await s.all(o.cone.grow(), o.sph[0].write());
+            await o.ic.draw({ duration: 1200 });
+          },
+        },
+        {
+          say: 'Turn the surfaces into limits. The sphere $x^2 + y^2 + z^2 = 1${x squared plus y squared plus z squared equals one} is $\\rho = 1${rho equals one}. On the cone, $\\rho\\cos\\varphi = \\rho\\sin\\varphi${rho cos phi equals rho sin phi}, so $\\varphi = \\frac{\\pi}{4}${phi equals pi over four}.',
+          hold: 2500,
+          do: async (s, o) => {
+            await s.all(o.sph[1].write(), o.ic.top.indicate());
+            await s.all(o.sph[2].write(), o.cone.indicate(), o.sph[7].fadeIn({ shift: [0, 0] }));
+            await o.sph[3].fadeIn({ shift: [0, 0] });
+          },
+        },
+        {
+          say: 'So $\\rho${rho} runs from zero to one, $\\varphi${phi} from zero to $\\frac{\\pi}{4}${pi over four}, $\\theta${theta} all the way around, and every piece carries $dV = \\rho^2\\sin\\varphi\\,d\\rho\\,d\\varphi\\,d\\theta${d V equals rho squared sine phi, d rho, d phi, d theta}.',
+          hold: 3000,
+          do: async (s, o) => {
+            await s.all(o.sp2.orbit(40, 4500), (async () => {
+              await o.sph[4].write();
+              await o.sph[5].write();
+              await o.sph[6].fadeIn({ shift: [0, 0] });
+            })());
           },
         },
       ],
@@ -366,9 +420,10 @@ export default {
       answer: { type: 'number', value: CYL_KEY },
       hint: 'In polar: $V = \\int_0^{2\\pi}\\!\\int_0^2 (3 - r\\sin\\theta)\\,r\\,dr\\,d\\theta$. What does the $\\sin\\theta$ term integrate to?',
       solution: [
-        'Sticks from $z = 0$ to $z = 3 - y$ over the disk $r \\le 2$: $$V = \\int_0^{2\\pi}\\!\\int_0^2 (3 - r\\sin\\theta)\\,r\\,dr\\,d\\theta.$$',
-        'The inner integral is $\\Big[\\frac{3r^2}{2} - \\frac{r^3}{3}\\sin\\theta\\Big]_0^2 = 6 - \\frac{8}{3}\\sin\\theta$, and $\\int_0^{2\\pi}\\sin\\theta\\,d\\theta = 0$.',
-        `So $V = 6\\cdot 2\\pi = ${texNum(CYL_V)}$.`,
+        'Sticks run from the floor $z = 0$ up to the plane $z = 3 - y$, over the shadow $D$: the disk $x^2 + y^2 \\le 4$. So $V = \\iint_D (3 - y)\\,dA$.',
+        'Polar: $0 \\le r \\le 2$, $0 \\le \\theta \\le 2\\pi$, $y = r\\sin\\theta$ and $dA = r\\,dr\\,d\\theta$: $$V = \\int_0^{2\\pi}\\!\\int_0^2 (3 - r\\sin\\theta)\\,r\\,dr\\,d\\theta = \\int_0^{2\\pi}\\!\\int_0^2 (3r - r^2\\sin\\theta)\\,dr\\,d\\theta.$$',
+        'Inner integral in $r$: $\\Big[\\frac{3r^2}{2} - \\frac{r^3}{3}\\sin\\theta\\Big]_0^2 = 6 - \\frac{8}{3}\\sin\\theta$.',
+        `Outer integral in $\\theta$: $$\\int_0^{2\\pi}\\Big(6 - \\frac{8}{3}\\sin\\theta\\Big)d\\theta = \\Big[6\\theta + \\frac{8}{3}\\cos\\theta\\Big]_0^{2\\pi} = \\Big(12\\pi + \\frac{8}{3}\\Big) - \\frac{8}{3} = ${texNum(CYL_V)}.$$`,
         'Check by symmetry: the plane tilts up on one side of the disk exactly as much as it tilts down on the other, so the volume equals the cylinder of height 3: $\\pi\\cdot 2^2\\cdot 3 = 12\\pi$.',
       ],
     },
@@ -387,8 +442,10 @@ export default {
       answer: { type: 'number', value: TET_KEY },
       hint: 'Intercepts: $x = 8$, $y = 3$, $z = 6$. Shadow: the triangle under $3x + 8y = 24$.',
       solution: [
-        `The intercepts are $(${TET[0]}, 0, 0)$, $(0, ${TET[1]}, 0)$, $(0, 0, ${TET[2]})$. Sticks run from $z = 0$ to $z = \\frac{24 - 3x - 8y}{4}$ over the triangle $0 \\le x \\le 8$, $0 \\le y \\le \\frac{24 - 3x}{8}$.`,
-        `$$V = \\int_0^8\\!\\int_0^{(24 - 3x)/8} \\frac{24 - 3x - 8y}{4}\\,dy\\,dx = ${texNum(TET_V)}.$$`,
+        `Intercepts: set the other two variables to $0$. $3x = 24$, $8y = 24$, $4z = 24$ give $(${TET[0]}, 0, 0)$, $(0, ${TET[1]}, 0)$, $(0, 0, ${TET[2]})$.`,
+        'Sticks run from the floor $z = 0$ up to the plane $z = \\frac{24 - 3x - 8y}{4}$. The shadow ends where the plane meets the floor, $3x + 8y = 24$: the triangle $0 \\le x \\le 8$, $0 \\le y \\le \\frac{24 - 3x}{8}$. $$V = \\int_0^8\\!\\int_0^{(24 - 3x)/8} \\frac{24 - 3x - 8y}{4}\\,dy\\,dx.$$',
+        'Inner integral in $y$, writing $Y = \\frac{24 - 3x}{8}$ (so $24 - 3x = 8Y$): $$\\int_0^{Y} \\frac{24 - 3x - 8y}{4}\\,dy = \\frac{1}{4}\\Big[(24 - 3x)y - 4y^2\\Big]_0^{Y} = \\frac{8Y^2 - 4Y^2}{4} = Y^2 = \\frac{(24 - 3x)^2}{64}.$$',
+        `Outer integral in $x$: $$\\int_0^8 \\frac{(24 - 3x)^2}{64}\\,dx = \\Big[-\\frac{(24 - 3x)^3}{576}\\Big]_0^8 = 0 + \\frac{24^3}{576} = ${texNum(TET_V)}.$$`,
         `Check: a tetrahedron with legs $a, b, c$ along the axes has volume $\\frac{abc}{6} = \\frac{8\\cdot 3\\cdot 6}{6} = ${texNum(TET_V)}$.`,
       ],
     },
@@ -399,12 +456,14 @@ export default {
       kind: 'try',
       title: 'A spherical cone',
       say: 'Spherical coordinates: all the limits are constants.',
-      prompt: 'Find the volume of the solid with $\\rho \\le 3$ and $0 \\le \\varphi \\le \\frac{\\pi}{3}$. Exact value (`pi` works).',
+      prompt: 'Find the volume of the solid with $\\rho \\le 3$ and $0 \\le \\varphi \\le \\frac{\\pi}{3}$ ($\\rho$: distance to the origin; $\\varphi$: angle down from the positive $z$-axis). Exact value (`pi` works).',
       answer: { type: 'number', value: SPH_KEY },
       hint: '$V = \\int_0^{2\\pi}\\!\\int_0^{\\pi/3}\\!\\int_0^3 \\rho^2\\sin\\varphi\\,d\\rho\\,d\\varphi\\,d\\theta$: three factors.',
       solution: [
-        '$V = \\int_0^{2\\pi}\\!\\int_0^{\\pi/3}\\!\\int_0^3 \\rho^2\\sin\\varphi\\,d\\rho\\,d\\varphi\\,d\\theta = 2\\pi\\cdot\\Big(1 - \\cos\\frac{\\pi}{3}\\Big)\\cdot 9$.',
-        `$= 2\\pi\\cdot\\frac{1}{2}\\cdot 9 = ${texNum(SPH_V)}$.`,
+        'Limits: $0 \\le \\rho \\le 3$, $0 \\le \\varphi \\le \\frac{\\pi}{3}$, and nothing restricts $\\theta$: $0 \\le \\theta \\le 2\\pi$. With $dV = \\rho^2\\sin\\varphi\\,d\\rho\\,d\\varphi\\,d\\theta$: $$V = \\int_0^{2\\pi}\\!\\int_0^{\\pi/3}\\!\\int_0^3 \\rho^2\\sin\\varphi\\,d\\rho\\,d\\varphi\\,d\\theta.$$',
+        'Inner integral in $\\rho$: $\\int_0^3 \\rho^2\\,d\\rho = \\Big[\\frac{\\rho^3}{3}\\Big]_0^3 = 9$, leaving $9\\sin\\varphi$.',
+        'Middle integral in $\\varphi$: $\\int_0^{\\pi/3} 9\\sin\\varphi\\,d\\varphi = 9\\Big[-\\cos\\varphi\\Big]_0^{\\pi/3} = 9\\Big(1 - \\frac{1}{2}\\Big) = \\frac{9}{2}$.',
+        `Outer integral in $\\theta$: $\\int_0^{2\\pi} \\frac{9}{2}\\,d\\theta = \\frac{9}{2}\\cdot 2\\pi = ${texNum(SPH_V)}$.`,
         'Don\'t forget the $\\sin\\varphi$: without it you would get $2\\pi\\cdot\\frac{\\pi}{3}\\cdot 9 = 6\\pi^2$.',
       ],
     },
@@ -423,7 +482,8 @@ export default {
         { id: 'c', label: '$\\left|u^2 + v^2\\right|$', why: 'That is not the determinant of $DT$: compute $x_u y_v - x_v y_u$.' },
       ],
       solution: [
-        '$DT = \\begin{bmatrix}x_u & x_v\\\\ y_u & y_v\\end{bmatrix} = \\begin{bmatrix}u & -v\\\\ \\frac{1}{2} & v\\end{bmatrix}$, so $\\det DT = uv - (-v)\\cdot\\frac{1}{2} = uv + \\frac{v}{2}$.',
+        'Partials: $x = \\frac{u^2 - v^2}{2}$ gives $x_u = u$, $x_v = -v$; $y = \\frac{u + v^2}{2}$ gives $y_u = \\frac{1}{2}$, $y_v = v$.',
+        '$DT = \\begin{bmatrix}x_u & x_v\\\\ y_u & y_v\\end{bmatrix} = \\begin{bmatrix}u & -v\\\\ \\frac{1}{2} & v\\end{bmatrix}$, so $\\det DT = x_u y_v - x_v y_u = uv - (-v)\\cdot\\frac{1}{2} = uv + \\frac{v}{2}$.',
         'A small $du\\,dv$ rectangle maps to a parallelogram of area $|\\det DT|\\,du\\,dv$: the absolute value, because area is positive.',
       ],
     },
@@ -451,8 +511,9 @@ export default {
         ],
       ],
       solution: [
-        'The shadow is the disk $x^2 + y^2 \\le 4$: $0 \\le r \\le 2$, $0 \\le \\theta \\le 2\\pi$. The bottom is the cone $z = \\sqrt{x^2+y^2} = r$, the top $z = 2$.',
-        'The integrand $x^2 + y^2 = r^2$, times the Jacobian $r$ from $dV = r\\,dz\\,dr\\,d\\theta$: $r^3$. So $$\\int_0^{2\\pi}\\!\\int_0^2\\!\\int_{r}^{2} r^3\\,dz\\,dr\\,d\\theta = 2\\pi\\int_0^2 r^3(2 - r)\\,dr = \\frac{16\\pi}{5}.$$',
+        'Read the limits: $-2 \\le x \\le 2$ and $-\\sqrt{4 - x^2} \\le y \\le \\sqrt{4 - x^2}$ fill the disk $x^2 + y^2 \\le 4$, so $0 \\le r \\le 2$, $0 \\le \\theta \\le 2\\pi$. In $z$: the bottom is the cone $z = \\sqrt{x^2+y^2} = r$, the top $z = 2$.',
+        'The integrand $x^2 + y^2 = r^2$, times the Jacobian $r$ from $dV = r\\,dz\\,dr\\,d\\theta$: $r^3$. So $$\\int_0^{2\\pi}\\!\\int_0^2\\!\\int_{r}^{2} r^3\\,dz\\,dr\\,d\\theta.$$',
+        'Evaluate: inner $\\int_r^2 r^3\\,dz = r^3(2 - r)$; middle $\\int_0^2 (2r^3 - r^4)\\,dr = \\Big[\\frac{r^4}{2} - \\frac{r^5}{5}\\Big]_0^2 = 8 - \\frac{32}{5} = \\frac{8}{5}$; outer $\\int_0^{2\\pi}\\frac{8}{5}\\,d\\theta = \\frac{16\\pi}{5}$.',
         `Check: computed in Cartesian coordinates the original integral is $\\approx ${dec(PC_CART)}$, and $\\frac{16\\pi}{5} \\approx ${dec(PC_CYL)}$.`,
       ],
     },
@@ -473,14 +534,15 @@ export default {
       },
       answer: { type: 'number', value: COV_KEY },
       hints: [
-        '$\\det\\begin{bmatrix}1 & 1\\\\ 1 & -1\\end{bmatrix} = -2$, so $dA = 2\\,du\\,dv$. And $x + y = 2u$.',
+        '$\\frac{\\partial(x,y)}{\\partial(u,v)} = \\det DT = \\det\\begin{bmatrix}x_u & x_v\\\\ y_u & y_v\\end{bmatrix} = \\det\\begin{bmatrix}1 & 1\\\\ 1 & -1\\end{bmatrix} = -2$, so $dA = 2\\,du\\,dv$. And $x + y = 2u$.',
         '$x \\ge 0$ and $y \\ge 0$ say $v \\ge -u$ and $v \\le u$; $x + y \\le 4$ says $u \\le 2$.',
       ],
       solution: [
-        `Jacobian: $\\frac{\\partial(x,y)}{\\partial(u,v)} = \\det\\begin{bmatrix}1 & 1\\\\ 1 & -1\\end{bmatrix} = -2$, so $dA = ${texNum(COV_DET)}\\,du\\,dv$. The integrand is $x + y = 2u$.`,
-        'Region: $x = u + v \\ge 0$, $y = u - v \\ge 0$ give $-u \\le v \\le u$; $x + y = 2u \\le 4$ gives $u \\le 2$. So $0 \\le u \\le 2$, $-u \\le v \\le u$; in the other order $-2 \\le v \\le 2$, $|v| \\le u \\le 2$.',
-        `$$\\int_0^2\\!\\int_{-u}^{u} 2u\\cdot 2\\,dv\\,du = \\int_0^2 8u^2\\,du = ${texNum(COV_UV)}.$$ The other order gives $\\int_{-2}^{2}\\!\\int_{|v|}^{2} 4u\\,du\\,dv = ${texNum(COV_UV2)}$ too.`,
-        `Check directly in $x, y$: $\\int_0^4\\!\\int_0^{4-x}(x + y)\\,dy\\,dx = ${texNum(COV_XY)}$.`,
+        `Jacobian: $x_u = 1$, $x_v = 1$, $y_u = 1$, $y_v = -1$, so $\\frac{\\partial(x,y)}{\\partial(u,v)} = \\det\\begin{bmatrix}1 & 1\\\\ 1 & -1\\end{bmatrix} = -1 - 1 = -2$ and $dA = |-2|\\,du\\,dv = ${texNum(COV_DET)}\\,du\\,dv$. The integrand: $x + y = (u + v) + (u - v) = 2u$.`,
+        'Region: $x = u + v \\ge 0$ and $y = u - v \\ge 0$ give $-u \\le v \\le u$; $x + y = 2u \\le 4$ gives $u \\le 2$. So $0 \\le u \\le 2$, $-u \\le v \\le u$; in the other order $-2 \\le v \\le 2$, $|v| \\le u \\le 2$. (Check the corners: with $u = \\frac{x+y}{2}$, $v = \\frac{x-y}{2}$, the corners $(0,0)$, $(4,0)$, $(0,4)$ go to $(0,0)$, $(2,2)$, $(2,-2)$.)',
+        `Order $dv\\,du$: $$\\int_0^2\\!\\int_{-u}^{u} 2u\\cdot 2\\,dv\\,du = \\int_0^2 \\Big[4uv\\Big]_{v=-u}^{v=u}du = \\int_0^2 8u^2\\,du = \\Big[\\frac{8u^3}{3}\\Big]_0^2 = ${texNum(COV_UV)}.$$`,
+        `Order $du\\,dv$: $$\\int_{-2}^{2}\\!\\int_{|v|}^{2} 4u\\,du\\,dv = \\int_{-2}^{2}\\Big[2u^2\\Big]_{u=|v|}^{u=2}dv = \\int_{-2}^{2}(8 - 2v^2)\\,dv = 32 - \\frac{32}{3} = ${texNum(COV_UV2)}.$$`,
+        `Check directly in $x, y$: $\\int_0^{4-x}(x + y)\\,dy = x(4 - x) + \\frac{(4 - x)^2}{2} = \\frac{16 - x^2}{2}$, and $\\int_0^4 \\frac{16 - x^2}{2}\\,dx = \\frac{1}{2}\\Big(64 - \\frac{64}{3}\\Big) = ${texNum(COV_XY)}$.`,
       ],
     },
 
@@ -494,7 +556,7 @@ export default {
       figure(s) {
         const p = s.plane({ x: 480, y: 300, width: 520, height: 520, range: [-0.5, 3.6, -0.5, 3.6], labels: false, names: ['x', 'y'] });
         p.region({ x: [0, 3], y: [0, 3] }, { color: C.blue });
-        p.contours(GL_F, [-4, -2, 0, 2], { labels: true, domain: [0, 3, 0, 3] });
+        p.contours(GL_F, [-4, -3, -2], { labels: true, domain: [0, 3, 0, 3] });
       },
       answer: { type: 'vector', value: [String(GL_MAX), String(GL_MIN)] },
       hints: [
@@ -502,9 +564,17 @@ export default {
         'On each edge one variable is fixed: minimize/maximize a one-variable quadratic, and don\'t forget the four corners.',
       ],
       solution: [
-        `Interior: $\\nabla f = \\langle 2x - 2, 2y - 4\\rangle = \\vec 0$ at $(1, 2)$, inside the square, with $f = ${GL_F(1, 2)}$.`,
-        'Edges: on $x = 0$, $f = y^2 - 4y$ (vertex $y = 2$); on $x = 3$, $f = y^2 - 4y + 3$ (vertex $y = 2$); on $y = 0$, $f = x^2 - 2x$ (vertex $x = 1$); on $y = 3$, $f = x^2 - 2x - 3$ (vertex $x = 1$). Plus the corners.',
-        `| point | where | $f$ |\n| --- | --- | --- |\n${GL_CANDS.map((c) => `| $${c.pt}$ | ${c.where} | $${c.v}$ |`).join('\n')}`,
+        `Interior: $f_x = 2x - 2 = 0$ and $f_y = 2y - 4 = 0$ give $(1, 2)$, inside the square, with $f(1, 2) = 1 + 4 - 2 - 8 = ${GL_F(1, 2)}$.`,
+        'Edges, one variable fixed each time (a one-variable quadratic: set its derivative to $0$):',
+        [
+          '- $x = 0$: $f = y^2 - 4y$, derivative $2y - 4 = 0$ at $y = 2$.',
+          '- $x = 3$: $f = 9 + y^2 - 6 - 4y = y^2 - 4y + 3$, derivative $2y - 4 = 0$ at $y = 2$.',
+          '- $y = 0$: $f = x^2 - 2x$, derivative $2x - 2 = 0$ at $x = 1$.',
+          '- $y = 3$: $f = x^2 + 9 - 2x - 12 = x^2 - 2x - 3$, derivative $2x - 2 = 0$ at $x = 1$.',
+          '- The four corners: the ends of the edges.',
+        ].join('\n'),
+        'Candidates:',
+        GL_CANDS.map((c) => `- $${c.pt}$ (${c.where}): $f = ${c.v}$`).join('\n'),
         `Maximum $${GL_MAX}$ at $(3, 0)$; minimum $${GL_MIN}$ at $(1, 2)$. Check: $f = (x-1)^2 + (y-2)^2 - 5$, the squared distance to $(1,2)$ minus 5: smallest at $(1, 2)$, largest at the corner farthest from it, $(3, 0)$.`,
       ],
     },
@@ -533,21 +603,30 @@ export default {
         const a = mk(170), b = mk(480), c = mk(790);
         const box = a.boxElement([0.6, 0.6, 0.5], [1.1, 1.1, 1.1], { color: C.yellow, visible: false });
         const cyl = b.cylWedge({ r: 0.9, theta: 0.25, z: 0.5, dr: 0.9, dtheta: 0.8, dz: 1.1, color: C.yellow, visible: false });
-        const sph = c.sphWedge({ rho: 1.2, theta: 0.2, phi: 0.5, drho: 0.9, dtheta: 0.9, dphi: 0.6, color: C.yellow, labels: ['d\\rho', '\\rho\\,d\\varphi', '\\rho\\sin\\varphi\\,d\\theta'], visible: false });
+        const W = { rho: 1.2, theta: 0.2, phi: 0.5, drho: 0.9, dtheta: 0.9, dphi: 0.6 };
+        const wPt = (sr, st, sp) => sphPt(W.rho + sr * W.drho, W.theta + st * W.dtheta, W.phi + sp * W.dphi);
+        // dρ and ρ sin φ dθ placed by hand: the engine's `away` placement lands dρ on the outer corner and grazes the bottom arc.
+        const sph = c.sphWedge({ ...W, color: C.yellow, labels: [null, '\\rho\\,d\\varphi', null], visible: false });
+        const sphLabels = [
+          c.label3d(wPt(0.5, 1, 0), 'd\\rho', { size: 30, anchor: 'right', offset: [22, 0], visible: false }),
+          c.label3d(wPt(1, 0.5, 1), '\\rho\\sin\\varphi\\,d\\theta', { size: 30, anchor: 'below', offset: [0, 26], visible: false }),
+        ];
         const caps = [
           ['dx\\,dy\\,dz', 170],
           ['r\\,dz\\,dr\\,d\\theta', 480],
           ['\\rho^2\\sin\\varphi\\,d\\rho\\,d\\varphi\\,d\\theta', 790],
         ].map(([t, x]) => s.tex(t, { x, y: 435, size: 30, visible: false }));
         const next = s.text('Next: integrals over surfaces', { x: 480, y: 525, size: 32, color: C.muted, visible: false });
-        return { a, b, c, box, cyl, sph, caps, next };
+        return { a, b, c, box, cyl, sph, sphLabels, caps, next };
       },
       steps: [
         {
           say: 'Three volume elements, one idea: a small box, a cylindrical wedge, a spherical wedge, each with its own stretch factor.',
+          hold: 3000,
           do: async (s, o) => {
             await s.all(o.a.fadeIn({ shift: [0, 0] }), o.b.fadeIn({ shift: [0, 0] }), o.c.fadeIn({ shift: [0, 0] }));
-            await s.stagger([() => s.all(o.box.draw(), o.caps[0].write()), () => s.all(o.cyl.draw(), o.caps[1].write()), () => s.all(o.sph.draw(), o.caps[2].write())], 900);
+            const sphDraw = () => s.all(o.sph.draw(), o.caps[2].write(), ...o.sphLabels.map((l, i) => l.draw({ delay: 900 + i * 150 })));
+            await s.stagger([() => s.all(o.box.draw(), o.caps[0].write()), () => s.all(o.cyl.draw(), o.caps[1].write()), sphDraw], 900);
           },
         },
         {

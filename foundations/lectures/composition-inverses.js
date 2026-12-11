@@ -47,10 +47,11 @@ for (let n = -10; n <= 10; n++) if (TARGET.includes(n * n)) PREIMAGE.push(n);
 
 const ellipse = (cx, cy, rx, ry) => `M${cx - rx} ${cy} A${rx} ${ry} 0 1 0 ${cx + rx} ${cy} A${rx} ${ry} 0 1 0 ${cx - rx} ${cy} Z`;
 
-/** A set drawn as an oval with its elements in a column (each element a Tex, so things can travel). */
-function setCol(s, labels, { x, y, spacing = 78, size = 36, title, rx = 66 }) {
+/** A set drawn as an oval with its elements in a column (each element a Tex, so things can travel). The oval is
+ *  sized for `rows` elements, so ovals side by side can share one height (and their titles one baseline). */
+function setCol(s, labels, { x, y, spacing = 78, size = 36, title, rx = 66, rows = labels.length }) {
   const n = labels.length;
-  const ry = Math.max(70, (n * spacing) / 2 + 20);
+  const ry = Math.max(70, (rows * spacing) / 2 + 20);
   const oval = s.path(ellipse(x, y, rx, ry), { color: C.muted, width: 2.5, fill: FILL.ink, visible: false });
   const els = labels.map((l, i) => {
     const ey = y + (i - (n - 1) / 2) * spacing;
@@ -69,6 +70,16 @@ const link = (s, p, q, color, width = 3) => s.arrow(p.x + 26, p.y, q.x - 26, q.y
 
 /** Stage point of value v on a number line. */
 const at = (nl, v) => [nl.x + nl.toX(v), nl.y];
+
+/** The stretch of segment a → b between two stacked number lines, 12 px short of each end point (the upper line's
+ *  tick labels sit above it, so the trails reach their source dots). */
+function between(a, b) {
+  const len = Math.abs(b[1] - a[1]);
+  const t0 = 12 / len;
+  const t1 = 1 - t0;
+  const pt = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  return [...pt(t0), ...pt(t1)];
+}
 
 const recapItem = (s, str, y, color = C.ink) => s.text(str, { x: 80, y, size: 32, anchor: [0, 0.5], width: 820, align: 'left', color, visible: false });
 
@@ -91,7 +102,7 @@ export default {
       scene(s) {
         const a = setCol(s, SET_A, { x: 190, y: 270, title: 'A' });
         const b = setCol(s, SET_B, { x: 480, y: 270, title: 'B' });
-        const c = setCol(s, SET_C, { x: 770, y: 270, title: 'C' });
+        const c = setCol(s, SET_C, { x: 770, y: 270, title: 'C', rows: SET_A.length });
         const fArrows = F_MAP.map((j, i) => link(s, a.els[i], b.els[j], C.blue));
         const gArrows = G_MAP.map((k, j) => link(s, b.els[j], c.els[k], C.red));
         const fName = s.tex('f', { x: 335, y: 115, size: 38, color: C.blue, visible: false });
@@ -174,9 +185,10 @@ export default {
       id: 'comp-injective',
       title: 'Compositions of injections',
       scene(s) {
-        const thm = s.text('**Theorem.** If $f\\colon A \\to B$ and $g\\colon B \\to C$ are injective, so is $g \\circ f$.', { y: 50, size: 30, visible: false });
-        const peel = s.tex('\\part{g}{g\\big(}\\,f(a_1)\\,\\part{g}{\\big)} = \\part{g}{g\\big(}\\,f(a_2)\\,\\part{g}{\\big)}', { y: 104, size: 40, visible: false });
-        const p = s.proof({ y: 146, width: 900, height: 428, size: 30 });
+        // one-line statement at width 880 (≈ 845 px), then the peeled equation and the proof
+        const thm = s.text('**Theorem.** If $f\\colon A \\to B$ and $g\\colon B \\to C$ are injective, so is $g \\circ f$.', { y: 52, size: 28, width: 880, visible: false });
+        const peel = s.tex('\\part{g}{g\\big(}\\,f(a_1)\\,\\part{g}{\\big)} = \\part{g}{g\\big(}\\,f(a_2)\\,\\part{g}{\\big)}', { y: 108, size: 40, visible: false });
+        const p = s.proof({ y: 146, width: 900, height: 420, size: 30 });
         return { thm, peel, p };
       },
       steps: [
@@ -239,7 +251,7 @@ export default {
       hint: 'Apply $g$ first, then $f$.',
       solution: [
         `$(f \\circ g)(5) = f(g(5))$. First $g(5) = 5 - 3 = ${tg(5)}$, then $f(${tg(5)}) = 2 \\cdot ${tg(5)} = ${TRY_COMP}$.`,
-        `The other order gives something else: $(g \\circ f)(5) = g(10) = ${TRY_COMP_OTHER}$.`,
+        `The other order gives something else: $(g \\circ f)(5) = g(${tf(5)}) = ${TRY_COMP_OTHER}$.`,
       ],
     },
 
@@ -249,20 +261,20 @@ export default {
       title: 'The converse half-holds',
       scene(s) {
         const thm = s.text('**Theorem.** If $g \\circ f$ is injective, then $f$ is injective.', { y: 50, size: 30, visible: false });
-        const p = s.proof({ y: 95, width: 900, height: 330, size: 30 });
-        const claim = s.text('Is $g$ injective too?', { y: 100, size: 32, visible: false });
-        const a = setCol(s, ['1'], { x: 230, y: 300, title: 'A' });
-        const b = setCol(s, ['1', '2'], { x: 480, y: 300, title: 'B' });
-        const c = setCol(s, ['1'], { x: 730, y: 300, title: 'C' });
+        const p = s.proof({ y: 95, width: 900, height: 440, size: 30 });
+        const claim = s.text('Is $g$ injective too?', { x: 400, y: 70, size: 32, visible: false });
+        const a = setCol(s, ['1'], { x: 230, y: 290, title: 'A', rows: 2 });
+        const b = setCol(s, ['1', '2'], { x: 480, y: 290, title: 'B' });
+        const c = setCol(s, ['1'], { x: 730, y: 290, title: 'C', rows: 2 });
         const fA = link(s, a.els[0], b.els[0], C.blue);
         const g1 = link(s, b.els[0], c.els[0], C.red);
         const g2 = link(s, b.els[1], c.els[0], C.red);
-        const fName = s.tex('f', { x: 355, y: 175, size: 36, color: C.blue, visible: false });
-        const gName = s.tex('g', { x: 605, y: 175, size: 36, color: C.red, visible: false });
-        const gf = s.tex('g \\circ f\\colon 1 \\mapsto 1 \\text{ is injective}', { y: 445, size: 32, color: C.green, visible: false });
-        const gBad = s.tex('g(1) = g(2) = 1\\text{: } g \\text{ is not injective}', { y: 500, size: 32, color: C.red, visible: false });
-        const moral = s.text('Small sets that break the claim: the fastest disproof.', { y: 556, size: 30, color: C.muted, visible: false });
-        const stamp = s.stamp('counterexample', { x: 790, y: 95, color: 'red' });
+        const fName = s.tex('f', { x: 355, y: 215, size: 36, color: C.blue, visible: false });
+        const gName = s.tex('g', { x: 605, y: 215, size: 36, color: C.red, visible: false });
+        const gf = s.tex('g \\circ f\\colon 1 \\mapsto 1 \\text{ is injective}', { y: 440, size: 32, color: C.green, visible: false });
+        const gBad = s.tex('g(1) = g(2) = 1\\text{: } g \\text{ is not injective}', { y: 492, size: 32, color: C.red, visible: false });
+        const moral = s.text('A tiny counterexample is the fastest disproof.', { y: 542, size: 30, color: C.muted, visible: false });
+        const stamp = s.stamp('counterexample', { x: 770, y: 70, size: 28, color: 'red' });
         return { thm, p, claim, a, b, c, fA, g1, g2, fName, gName, gf, gBad, moral, stamp };
       },
       steps: [
@@ -271,10 +283,10 @@ export default {
           do: async (s, o) => {
             await o.thm.fadeIn();
             await o.p.add('**Proof.** Suppose $g \\circ f$ is injective.', { kind: 'assume', why: 'hypothesis' });
-            await o.p.add('Let $a_1, a_2 \\in A$ with $f(a_1) = f(a_2)$.', { why: 'to show $a_1 = a_2$' });
+            await o.p.add('Let $a_1, a_2 \\in A$ with $f(a_1) = f(a_2)$.', { why: 'arbitrary inputs' });
             await o.p.add('Then $g(f(a_1)) = g(f(a_2))$.', { why: 'apply $g$' });
             await o.p.add('So $a_1 = a_2$.', { why: '$g \\circ f$ injective' });
-            await o.p.add('Therefore $f$ is injective.', { kind: 'conclude', why: 'definition' });
+            await o.p.add('Therefore $f$ is injective.', { kind: 'conclude', why: 'definition of injective' });
             await o.p.qed();
           },
         },
@@ -308,17 +320,18 @@ export default {
       id: 'inverse',
       title: 'Inverse functions',
       scene(s) {
-        const card = s.defCard({ y: 68, title: false, tex: 'g \\text{ is an \\textbf{inverse} of } f \\iff g \\circ f = \\mathrm{id}_A \\text{ and } f \\circ g = \\mathrm{id}_B', visible: false });
-        const id = s.tex('f\\colon A \\to B,\\ \\ g\\colon B \\to A, \\qquad \\mathrm{id}_A(x) = x', { y: 136, size: 30, color: C.muted, visible: false });
-        const panel = (x, dom, cod, arrows) => s.mapDiagram({ x, y: 270, domain: dom, codomain: cod, arrows, labels: [], gap: 220, size: 42, scale: 0.72, visible: false });
-        const d1 = panel(170, ['1', '2', '3'], ['a', 'b', 'c'], [[0, 1], [1, 2], [2, 0]]);
+        const card = s.defCard({ y: 74, size: 28, width: 860, title: false, tex: 'g \\text{ is an \\textbf{inverse} of } f \\iff g \\circ f = \\mathrm{id}_A,\\ f \\circ g = \\mathrm{id}_B', visible: false });
+        const id = s.tex('f\\colon A \\to B,\\ \\ g\\colon B \\to A, \\qquad \\mathrm{id}_A(x) = x', { y: 148, size: 30, color: C.muted, visible: false });
+        // gap 200 at scale 0.72: each panel is ≈ 256 px wide, so x 180 / 480 / 780 keeps them inside x 52–908
+        const panel = (x, dom, cod, arrows) => s.mapDiagram({ x, y: 280, domain: dom, codomain: cod, arrows, labels: [], gap: 200, size: 42, scale: 0.72, visible: false });
+        const d1 = panel(180, ['1', '2', '3'], ['a', 'b', 'c'], [[0, 1], [1, 2], [2, 0]]);
         const d2 = panel(480, ['1', '2', '3'], ['a', 'b'], [[0, 0], [1, 0], [2, 1]]);
-        const d3 = panel(790, ['1', '2'], ['a', 'b', 'c'], [[0, 0], [1, 2]]);
-        const cap = (x, str, color) => s.text(str, { x, y: 410, size: 30, color, visible: false });
-        const c1 = cap(170, 'still a function', C.green);
+        const d3 = panel(780, ['1', '2'], ['a', 'b', 'c'], [[0, 0], [1, 2]]);
+        const cap = (x, str, color) => s.text(str, { x, y: 420, size: 30, color, visible: false });
+        const c1 = cap(180, 'still a function', C.green);
         const c2 = cap(480, '$a$: two arrows out', C.red);
-        const c3 = cap(790, '$b$: no arrow out', C.red);
-        const thm = s.text('**Theorem.** $f$ has an inverse $\\iff$ $f$ is a bijection. The inverse is then unique; we call it $f^{-1}$.', { y: 500, size: 30, width: 860, visible: false });
+        const c3 = cap(780, '$b$: no arrow out', C.red);
+        const thm = s.text('**Theorem.** $f$ has an inverse $\\iff$ $f$ is a bijection. The inverse is then unique; we call it $f^{-1}$.', { y: 505, size: 30, width: 860, visible: false });
         return { card, id, d1, d2, d3, c1, c2, c3, thm };
       },
       steps: [
@@ -436,23 +449,25 @@ export default {
       title: 'Images and preimages',
       scene(s) {
         const d1 = s.defCard({ x: 240, y: 68, title: false, tex: 'f(S) = \\{f(x) : x \\in S\\}', visible: false });
-        const d2 = s.defCard({ x: 480, y: 68, title: false, tex: 'f^{-1}(T) = \\{x \\in A : f(x) \\in T\\}', visible: false });
-        const top = s.numberLine({ x: 530, y: 215, width: 660, range: [-3, 3], size: 32, visible: false });
+        const d2 = s.defCard({ x: 480, y: 68, title: false, tex: 'f^{-1}(T) = \\{x \\in X : f(x) \\in T\\}', visible: false });
+        const top = s.numberLine({ x: 530, y: 215, width: 660, range: [-3, 3], labels: false, size: 32, visible: false });
+        // the top line's tick labels sit above it, so the trails can run down from the dots themselves
+        const topLabs = [-3, -2, -1, 0, 1, 2, 3].map((v) => s.tex(String(v), { x: at(top, v)[0], y: 215 - 38, size: 30, visible: false }));
         const bot = s.numberLine({ x: 530, y: 420, width: 660, range: [-1, 5], size: 32, visible: false });
         const xl = s.tex('x', { x: 105, y: 215, size: 36, visible: false });
         const yl = s.tex('x^2', { x: 105, y: 420, size: 36, visible: false });
         const fl = s.tex('f(x) = x^2', { x: 130, y: 318, size: 34, color: C.muted, visible: false });
-        const sLab = s.tex('S = [-1, 2]', { x: at(top, 0.5)[0], y: 160, size: 34, color: C.blue, visible: false });
+        const sLab = s.tex('S = [-1, 2]', { x: at(top, 0.5)[0], y: 132, size: 34, color: C.blue, visible: false });
         const fsLab = s.tex('f(S) = [0, 4]', { x: at(bot, 2)[0], y: 497, size: 32, color: C.green, visible: false });
         const tLab = s.tex('T = [1, 4]', { x: at(bot, 2.5)[0], y: 497, size: 32, color: C.orange, visible: false });
-        const ptLab = s.tex('f^{-1}(T) = [-2, -1] \\cup [1, 2]', { x: at(top, 0)[0], y: 155, size: 34, color: C.orange, visible: false });
-        return { d1, d2, top, bot, xl, yl, fl, sLab, fsLab, tLab, ptLab };
+        const ptLab = s.tex('f^{-1}(T) = [-2, -1] \\cup [1, 2]', { x: at(top, 0)[0], y: 132, size: 34, color: C.orange, visible: false });
+        return { d1, d2, top, topLabs, bot, xl, yl, fl, sLab, fsLab, tLab, ptLab };
       },
       steps: [
         {
           say: 'The image of a set $S${S} is the set of all outputs of its elements. Take $f(x) = x^2${f of x equals x squared} and $S${S} the interval from $-1${minus one} to $2${two}: push every point down, and the outputs fill the interval from $0${zero} to $4${four}.',
           do: async (s, o) => {
-            await s.all(o.top.fadeIn(), o.bot.fadeIn({ delay: 150 }), o.xl.fadeIn(), o.yl.fadeIn({ delay: 150 }), o.fl.fadeIn({ delay: 300 }));
+            await s.all(o.top.fadeIn(), o.topLabs.map((t) => t.fadeIn()), o.bot.fadeIn({ delay: 150 }), o.xl.fadeIn(), o.yl.fadeIn({ delay: 150 }), o.fl.fadeIn({ delay: 300 }));
             await o.d1.reveal({ duration: 800 });
             o.sInt = o.top.interval(-1, 2, { color: 'blue' });
             await s.all(o.sInt, o.sLab.fadeIn());
@@ -462,7 +477,7 @@ export default {
               S_DOTS.map((v) => () => {
                 const [x1, y1] = at(o.top, v);
                 const [x2, y2] = at(o.bot, sq(v));
-                const ln = s.line(x1, y1, x2, y2, { color: C.muted, width: 2, visible: false });
+                const ln = s.line(...between([x1, y1], [x2, y2]), { color: C.muted, width: 2, visible: false });
                 const d = s.dot(x1, y1, { r: 8, color: C.blue });
                 o.trail.push(ln);
                 o.drops.push(d);
@@ -488,7 +503,7 @@ export default {
                 const [x0, y0] = at(o.bot, sq(r));
                 const moves = [r, -r].map((v) => {
                   const [x1, y1] = at(o.top, v);
-                  const ln = s.line(x0, y0, x1, y1, { color: C.muted, width: 2, visible: false });
+                  const ln = s.line(...between([x0, y0], [x1, y1]), { color: C.muted, width: 2, visible: false });
                   const d = s.dot(x0, y0, { r: 8, color: C.orange });
                   o.ups.push(ln, d);
                   if (v === 1 || v === -1) (o.unit ??= []).push(ln);
@@ -508,7 +523,7 @@ export default {
           do: async (s, o) => {
             await s.all(o.unit.map((l) => l.recolor(C.red)));
             await s.all(o.unit.map((l) => l.indicate({ color: C.red, scale: 1.02 })));
-            o.warn = s.text('$f(-1) = f(1)$: no inverse, yet $f^{-1}(T)$ is a fine set', { x: 500, y: 551, size: 30, color: C.red, visible: false });
+            o.warn = s.text('$f(-1) = f(1)$: no inverse, yet $f^{-1}(T)$ is a fine set', { x: 480, y: 545, size: 30, color: C.red, visible: false });
             await o.warn.fadeIn();
           },
         },
@@ -525,7 +540,7 @@ export default {
       answer: { type: 'set', value: PREIMAGE.map(String) },
       hint: 'For each target, which integers square to it?',
       solution: [
-        '$f^{-1}(T)$ collects every integer $n$ with $n^2 \\in \\{0, 1, 2, 4\\}$.',
+        '$f^{-1}(\\{0, 1, 2, 4\\})$ collects every integer $n$ with $n^2 \\in \\{0, 1, 2, 4\\}$.',
         '$0 \\leftarrow 0$; $1 \\leftarrow \\pm 1$; $2$ has no integer square root, so it contributes nothing; $4 \\leftarrow \\pm 2$.',
         `So $f^{-1}(\\{0, 1, 2, 4\\}) = \\{${PREIMAGE.join(', ')}\\}$.`,
       ],
@@ -536,9 +551,9 @@ export default {
       id: 'image-intersection',
       title: 'Images don’t respect intersections',
       scene(s) {
-        const thm = s.text('**Theorem.** For $f\\colon X \\to Y$ and $A, B \\subseteq X$, $\\ f(A \\cap B) \\subseteq f(A) \\cap f(B)$.', { y: 74, size: 30, width: 860, visible: false });
-        const p = s.proof({ y: 132, width: 900, height: 330, size: 30 });
-        const q = s.text('Is it an equality? Try $f(x) = x^2$, $A = \\{-1\\}$, $B = \\{1\\}$.', { y: 145, size: 30, visible: false });
+        const thm = s.text('**Theorem.** For $f\\colon X \\to Y$ and $A, B \\subseteq X$, $\\ {f(A \\cap B) \\subseteq f(A) \\cap f(B)}$.', { y: 74, size: 30, width: 860, visible: false });
+        const p = s.proof({ y: 132, width: 900, height: 400, size: 30 });
+        const q = s.text('Is it an equality? Try $f(x) = x^2$, $A = \\{-1\\}$, $B = \\{1\\}$.', { y: 152, size: 30, visible: false });
         const d = s.mapDiagram({ x: 260, y: 330, domain: ['−1', '1'], codomain: ['1'], arrows: [[0, 0], [1, 0]], labels: ['X', 'Y'], name: 'f', gap: 260, visible: false });
         const lines = [
           ['A \\cap B = \\varnothing', C.ink],
@@ -547,7 +562,7 @@ export default {
           ['f(A) \\cap f(B) = \\{1\\}', C.ink],
         ].map(([t, c], i) => s.tex(t, { x: 690, y: 200 + i * 66, size: 36, color: c, visible: false }));
         const ne = s.tex('\\varnothing \\ne \\{1\\}', { x: 690, y: 470, size: 40, color: C.red, visible: false });
-        const inj = s.text('If $f$ is injective, equality holds.', { y: 548, size: 32, color: C.green, visible: false });
+        const inj = s.text('If $f$ is injective, equality holds.', { y: 540, size: 32, color: C.green, visible: false });
         return { thm, p, q, d, lines, ne, inj };
       },
       steps: [
@@ -589,18 +604,20 @@ export default {
       id: 'preimage-ops',
       title: 'Preimages behave perfectly',
       scene(s) {
-        const p = s.proof({ y: 26, width: 900, height: 400, size: 30, numbered: false });
+        const thm = s.text('**Theorem.** $f^{-1}(C \\cap D) = f^{-1}(C) \\cap f^{-1}(D)$ for $C, D \\subseteq Y$.', { y: 52, size: 28, visible: false });
+        const p = s.proof({ y: 90, width: 900, height: 350, size: 28, numbered: false });
         const ids = [
-          s.tex('f^{-1}(C \\cup D) = f^{-1}(C) \\cup f^{-1}(D)', { y: 450, size: 32, color: C.green, visible: false }),
-          s.tex('f^{-1}(Y \\setminus C) = X \\setminus f^{-1}(C)', { y: 500, size: 32, color: C.green, visible: false }),
+          s.tex('f^{-1}(C \\cup D) = f^{-1}(C) \\cup f^{-1}(D)', { y: 456, size: 30, color: C.green, visible: false }),
+          s.tex('f^{-1}(Y \\setminus C) = X \\setminus f^{-1}(C)', { y: 504, size: 30, color: C.green, visible: false }),
         ];
-        const cont = s.text('Analysis: $f$ is continuous $\\iff$ preimages of open sets are open.', { y: 553, size: 30, color: C.muted, visible: false });
-        return { p, ids, cont };
+        const cont = s.text('Continuous $f$: preimages of open sets are open.', { y: 549, size: 28, color: C.muted, visible: false });
+        return { thm, p, ids, cont };
       },
       steps: [
         {
-          say: 'Let $x${x} be any element of $X${X}. Membership in a preimage is a statement about $f(x)${f of x}: $x${x} is in the preimage of $C \\cap D${C intersect D} exactly when $f(x)${f of x} is in $C \\cap D${C intersect D}.',
+          say: 'Preimages respect intersections. Let $x${x} be any element of $X${X}: it is in the preimage of $C \\cap D${C intersect D} exactly when $f(x)${f of x} is in $C \\cap D${C intersect D}. Membership in a preimage is a statement about $f(x)${f of x}.',
           do: async (s, o) => {
+            await o.thm.fadeIn();
             await o.p.add('**Proof.** Let $x \\in X$. Then $x \\in f^{-1}(C \\cap D)$', { kind: 'assume', tex: false });
             o.l2 = o.p.add('\\iff f(x) \\in C \\cap D', { tex: true, why: 'def. of preimage' });
             await o.l2;
@@ -619,7 +636,7 @@ export default {
           },
         },
         {
-          say: 'The same argument works for every set operation, because each one is defined by a condition on $f(x)${f of x}. So preimages commute with unions and complements too.',
+          say: 'The same argument works for every set operation: each one is defined by and, or and not applied to membership, and those pass straight through the condition on $f(x)${f of x}. So preimages commute with unions and complements too.',
           do: (s, o) => s.stagger(o.ids.map((t) => () => t.write({ duration: 900 })), 900),
         },
         {
@@ -663,7 +680,7 @@ export default {
       hints: ['Unpack $x \\in f^{-1}(\\cdot)$ with the definition of preimage.', 'A chain of “if and only if” steps proves both inclusions at once.'],
       solution: [
         '**Proof.** Let $x \\in X$. Then',
-        '$$x \\in f^{-1}(C \\cup D) \\iff f(x) \\in C \\cup D \\iff f(x) \\in C \\lor f(x) \\in D \\iff x \\in f^{-1}(C) \\lor x \\in f^{-1}(D) \\iff x \\in f^{-1}(C) \\cup f^{-1}(D),$$',
+        '$$\\begin{aligned} x \\in f^{-1}(C \\cup D) &\\iff f(x) \\in C \\cup D \\\\ &\\iff f(x) \\in C \\lor f(x) \\in D \\\\ &\\iff x \\in f^{-1}(C) \\lor x \\in f^{-1}(D) \\\\ &\\iff x \\in f^{-1}(C) \\cup f^{-1}(D), \\end{aligned}$$',
         'using the definition of preimage (first and third steps) and of union (second and fourth). Since $x \\in X$ was arbitrary, the two sets have the same elements, so $f^{-1}(C \\cup D) = f^{-1}(C) \\cup f^{-1}(D)$. ∎',
       ],
       rubric: [
@@ -707,7 +724,7 @@ export default {
       say: 'Before we wrap up, explain inverses and preimages in your own words.',
       prompt: 'Why does a function have an inverse exactly when it is a bijection? And why does $f^{-1}(T)$ make sense even when $f$ has no inverse?',
       points: [
-        'Reversing the arrows gives a function only if every point of $B$ has exactly one arrow back.',
+        'Reversing the arrows gives a function exactly when every point of $B$ has exactly one arrow back.',
         '“At least one” arrow back is surjectivity; “at most one” is injectivity.',
         '$f^{-1}(T)$ is a set of inputs, defined by the membership condition $f(x) \\in T$, so it needs no inverse function.',
         'When $f$ is bijective, the preimage of $\\{y\\}$ is $\\{f^{-1}(y)\\}$: the two notations agree.',

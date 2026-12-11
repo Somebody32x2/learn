@@ -147,7 +147,7 @@ Models with tests: `ldm/model/*.js`, `ldm/tests/*.test.js` (automata core, regex
 44. `fsm` (Dec 1): DFAs as (S, Σ, f, s0, F), diagrams and tables, runs, the recognized language, parity
     machines, trap states, designing machines (including ∅, {λ}, {a}).
 45. `dfa-limits` (Dec 1): a repeated state is a loop (pigeonhole); no DFA with fewer than c states accepts
-    {1^c}, a (c+2)-state one does; {0^n 1^n} is not regular.
+    {1^c}, a (c+2)-state one does; no DFA accepts {0^n 1^n} ("regular" is only defined in lecture 47).
 46. `nfa` (Dec 3): NFAs (several or no moves), acceptance by some path, tracking reachable sets; the subset
     construction (T = P(S), reachable subsets only) and its correctness; n-th symbol from the end: n+1 NFA
     states, at least 2^n DFA states.

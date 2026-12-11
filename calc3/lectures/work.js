@@ -177,6 +177,8 @@ const MONO2 = [[0, 0], [1, 0], [0, 1], [2, 0], [1, 1], [0, 2]];
 
 const left = (s, tex, y, opts = {}) => s.tex(tex, { x: 50, y, size: 32, anchor: [0, 0.5], visible: false, ...opts });
 const unitPlane = (s, o) => s.plane({ range: [-0.25, 1.35, -0.25, 1.35], step: 0.5, labels: false, names: ['x', 'y'], ...o });
+/** Field arrows on the lattice 0, 0.25, …, 1 only: the row and column at 1.25 ran through the axis names. */
+const UNIT_DOM = [-0.25, 1.2, -0.25, 1.2];
 
 // ---------------------------------------------------------------- the lecture
 
@@ -195,10 +197,14 @@ export default {
       title: 'Pushing along the path',
       scene(s) {
         const p = s.plane({ x: 260, y: 300, width: 420, height: 420, range: [-1.6, 1.6, -1.6, 1.6], step: 1, labels: false, names: ['x', 'y'], visible: false });
-        const field = p.vectorField(ROT, { step: 0.5, scale: 0.25, colorBy: null, color: C.muted, width: 2.5, visible: false });
-        const w = p.walker(ROT, CIRCLE, { t: [0, TAU], against: 't', Fscale: 0.5, readout: { x: 720, y: 80 }, plot: { x: 720, y: 370, width: 360, height: 220 }, visible: false });
+        // step 0.4 keeps the arrows inside ±1.2, clear of the axis names at the ends of the axes
+        const field = p.vectorField(ROT, { step: 0.4, scale: 0.16, colorBy: null, color: C.muted, width: 2.5, visible: false });
+        // the plot's own axis names sit on the constant integrand (y = 1) and under the end marker (t = 2π): label it here
+        const w = p.walker(ROT, CIRCLE, { t: [0, TAU], against: 't', Fscale: 0.5, readout: { x: 720, y: 80 }, plot: { x: 720, y: 420, width: 340, height: 200, names: [null, null] }, visible: false });
+        const yName = s.tex("\\vec F\\cdot\\vec r\\,'", { x: 562, y: 298, size: 28, anchor: [0, 0.5], visible: false });
+        const tName = s.tex('t', { x: 906, y: 506, size: 28, visible: false });
         const res = s.tex(`W = \\int_0^{2\\pi} 1\\,dt = \\col{green}{${n(W_CIRC)}}`, { x: 720, y: 205, size: 30, visible: false });
-        return { p, field, w, res };
+        return { p, field, w, yName, tName, res };
       },
       steps: [
         {
@@ -206,7 +212,7 @@ export default {
           do: async (s, o) => {
             await o.p.draw({ duration: 700 });
             await o.field.draw({ duration: 900 });
-            await o.w.draw();
+            await s.all(o.w.draw(), o.yName.fadeIn(), o.tName.fadeIn());
           },
         },
         {
@@ -281,8 +287,8 @@ export default {
       id: 'two-paths',
       title: 'Same endpoints, different work',
       scene(s) {
-        const p = unitPlane(s, { x: 230, y: 300, width: 400, visible: false });
-        const field = p.vectorField(F3, { step: 0.25, scale: 0.12, colorBy: null, color: C.muted, width: 2.5, visible: false });
+        const p = unitPlane(s, { x: 230, y: 300, width: 380, visible: false });
+        const field = p.vectorField(F3, { step: 0.25, domain: UNIT_DOM, scale: 0.12, colorBy: null, color: C.muted, width: 2.5, visible: false });
         const c1 = p.parametric(SEG, { t: [0, 1], color: C.blue, arrows: 2, visible: false });
         const c2 = p.parametric(PARA, { t: [0, 1], color: C.red, arrows: 2, visible: false });
         const m1 = p.mover(c1, { velocity: true, scale: 0.3, visible: false });
@@ -389,22 +395,22 @@ export default {
       id: 'reverse',
       title: 'Turn around, change sign',
       scene(s) {
-        const p = unitPlane(s, { x: 230, y: 300, width: 400 });
-        const field = p.vectorField(F3, { step: 0.25, scale: 0.12, colorBy: null, color: C.muted, width: 2.5 });
+        const p = unitPlane(s, { x: 230, y: 300, width: 380 });
+        const field = p.vectorField(F3, { step: 0.25, domain: UNIT_DOM, scale: 0.12, colorBy: null, color: C.muted, width: 2.5 });
         const fwd = p.parametric(SEG, { t: [0, 1], color: C.blue, arrows: 2 });
         const back = p.parametric(SEG_REV, { t: [0, 1], color: C.orange, arrows: 2, visible: false });
         const m = p.mover(back, { velocity: true, scale: 0.15, visible: false });
-        const r1 = left(s, '\\vec r(t) = \\langle 1 - t,\\ 1 - t\\rangle', 85, { x: 470 });
-        const r1b = left(s, '\\vec r\\,\'(t) = \\langle -1,\\ -1\\rangle', 150, { x: 470 });
-        const r2 = left(s, '\\vec F\\cdot\\vec r\\,\' = -(1-t)^2 - (1 - t)', 215, { x: 470 });
-        const r3 = left(s, `\\int_0^1 \\cdots\\,dt = \\col{green}{${n(W_REV)}}`, 305, { x: 470 });
-        const card = s.defCard({ kind: 'theorem', title: 'Orientation', x: 670, y: 460, width: 480, tex: '\\int_{-C} \\vec F\\cdot d\\vec r = -\\int_C \\vec F\\cdot d\\vec r', visible: false });
+        const r1 = left(s, '\\vec r(t) = \\langle 1 - t,\\ 1 - t\\rangle', 85, { x: 450 });
+        const r1b = left(s, '\\vec r\\,\'(t) = \\langle -1,\\ -1\\rangle', 150, { x: 450 });
+        const r2 = left(s, '\\vec F\\cdot\\vec r\\,\' = -(1-t)^2 - (1 - t)', 215, { x: 450 });
+        const r3 = left(s, `\\int_0^1 \\cdots\\,dt = \\col{green}{${n(W_REV)}}`, 305, { x: 450 });
+        const card = s.defCard({ kind: 'theorem', title: 'Orientation', x: 680, y: 460, width: 460, tex: '\\int_{-C} \\vec F\\cdot d\\vec r = -\\int_C \\vec F\\cdot d\\vec r', visible: false });
         const slow = p.parametric(SEG_SLOW, { t: [0, 1], color: C.blue, arrows: 2, visible: false });
         const ms = p.mover(slow, { velocity: true, scale: 0.15, visible: false });
-        const s1 = left(s, '\\vec r(t) = \\langle t^2,\\ t^2\\rangle,\\ \\ \\vec r\\,\' = \\langle 2t,\\ 2t\\rangle', 85, { x: 470, size: 30 });
-        const s2 = left(s, '\\vec F\\cdot\\vec r\\,\' = 2t^5 + 2t^3', 160, { x: 470 });
-        const s3 = left(s, `\\int_0^1 (2t^5 + 2t^3)\\,dt = \\col{green}{${n(W_SLOW)}}`, 250, { x: 470 });
-        const s4 = s.text('same direction, same work', { x: 470, y: 345, size: 30, anchor: [0, 0.5], color: C.muted, visible: false });
+        const s1 = left(s, '\\vec r(t) = \\langle t^2,\\ t^2\\rangle,\\ \\ \\vec r\\,\' = \\langle 2t,\\ 2t\\rangle', 85, { x: 450, size: 30 });
+        const s2 = left(s, '\\vec F\\cdot\\vec r\\,\' = 2t^5 + 2t^3', 160, { x: 450 });
+        const s3 = left(s, `\\int_0^1 (2t^5 + 2t^3)\\,dt = \\col{green}{${n(W_SLOW)}}`, 250, { x: 450 });
+        const s4 = s.text('same path and direction, same work', { x: 450, y: 345, size: 26, anchor: [0, 0.5], color: C.muted, visible: false });
         return { p, field, fwd, back, m, r1, r1b, r2, r3, card, slow, ms, s1, s2, s3, s4 };
       },
       steps: [
@@ -445,10 +451,11 @@ export default {
       id: 'helix-work',
       title: 'Work in space',
       scene(s) {
-        const sp = s.space3d({ x: 705, y: 290, size: 380, range: [[-1.4, 1.4], [-1.4, 1.4], [0, 6.5]], aspect: [1, 1, 0.5], ticks: 0, yaw: -35, pitch: 18, visible: false });
+        const sp = s.space3d({ x: 750, y: 290, size: 340, range: [[-1.4, 1.4], [-1.4, 1.4], [0, 6.5]], aspect: [1, 1, 0.5], ticks: 0, yaw: -35, pitch: 18, visible: false });
         const h = sp.curve(HELIX, { t: [0, TAU], color: C.blue, arrows: 4, visible: false });
         const mk = h.marker(0, { velocity: { scale: 0.6, label: '' }, visible: false });
-        const field = sp.field(F6, { grid: [3, 3, 3], bounds: [[-1.1, 1.1], [-1.1, 1.1], [0.8, 5.6]], scale: 0.2, color: C.orange, width: 3, visible: false });
+        // short arrows on a narrow grid: the field stays right of the derivation rows through the orbit
+        const field = sp.field(F6, { grid: [3, 3, 3], bounds: [[-0.8, 0.8], [-0.8, 0.8], [0.8, 5.6]], scale: 0.13, color: C.orange, width: 3, visible: false });
         const rows = [
           '\\vec r = \\langle \\cos t,\\ \\sin t,\\ t\\rangle,\\ 0 \\le t \\le 2\\pi',
           '\\vec F = \\langle y, z, x\\rangle \\to \\langle \\sin t,\\ t,\\ \\cos t\\rangle',
@@ -494,7 +501,7 @@ export default {
       kind: 'blanks',
       title: 'Fill in the blanks',
       say: 'Back to the rotation field around the unit circle. Fill in the integrand and the circulation, both ways around.',
-      prompt: 'For $\\vec F = \\langle -y,\\ x\\rangle$ and the unit circle $\\vec r(t) = \\langle \\cos t, \\sin t\\rangle$, $0 \\le t \\le 2\\pi$ (counterclockwise). Exact values (`pi` works).',
+      prompt: 'Take $\\vec F = \\langle -y,\\ x\\rangle$ and the unit circle $\\vec r(t) = \\langle \\cos t, \\sin t\\rangle$, $0 \\le t \\le 2\\pi$, traced counterclockwise. Give exact values (type `pi` for $\\pi$).',
       lines: [
         [{ tex: '\\vec F(\\vec r(t))\\cdot\\vec r\\,\'(t) = \\blank{dot}', blanks: { dot: { answer: { type: 'number', value: ratText(DOT_CIRC[0]) }, hint: '$\\langle -\\sin t, \\cos t\\rangle\\cdot\\langle -\\sin t, \\cos t\\rangle$.' } } }],
         [{ tex: '\\oint_C \\vec F\\cdot d\\vec r = \\blank{ccw}', blanks: { ccw: { answer: { type: 'number', value: keyed('2pi', W_CIRC, 'fill ccw') }, width: 2.8, hint: 'Integrate the constant over $[0, 2\\pi]$.' } } }],
@@ -511,8 +518,8 @@ export default {
       id: 'piecewise',
       title: 'Piecewise paths',
       scene(s) {
-        const p = unitPlane(s, { x: 230, y: 300, width: 400, visible: false });
-        const field = p.vectorField(F8, { step: 0.25, scale: 0.12, colorBy: null, color: C.muted, width: 2.5, visible: false });
+        const p = unitPlane(s, { x: 230, y: 300, width: 380, visible: false });
+        const field = p.vectorField(F8, { step: 0.25, domain: UNIT_DOM, scale: 0.12, colorBy: null, color: C.muted, width: 2.5, visible: false });
         const legs = LEGS.map((L) => p.parametric(L.r, { t: [0, 1], color: L.color, width: 5, arrows: 1, visible: false }));
         const hero = s.tex('\\vec F = \\langle xy,\\ x^2\\rangle', { x: 230, y: 70, size: 36, visible: false });
         const rows = [
@@ -556,16 +563,16 @@ export default {
       id: 'mistake-ds',
       title: 'The trap: the stray speed',
       scene(s) {
-        const good = left(s, dfrac(`\\int_0^1 (t^2 + t)\\,dt = \\col{green}{${n(W_SEG)}}`), 95, { x: 90, size: 36 });
-        const bad1 = left(s, dfrac(`\\int_0^1 (t^2 + t)\\,\\part{s}{\\sqrt2}\\,dt = ${SPEED_TEX}`), 215, { x: 90, size: 36, color: C.yellow });
-        const why1 = s.text('the dot with r′(t) already includes the speed', { x: 610, y: 300, size: 30, color: C.muted, visible: false });
-        const bad2 = left(s, dfrac('\\int_0^1 (\\part{y}{y^2} + t)\\,dt = y^2 + \\frac{1}{2}'), 375, { x: 90, size: 36, color: C.yellow });
-        const why2 = s.text('every x and y must become a function of t', { x: 610, y: 470, size: 30, color: C.muted, visible: false });
+        const good = left(s, dfrac(`\\int_0^1 (t^2 + t)\\,dt = \\col{green}{${n(W_SEG)}}`), 90, { x: 90, size: 36 });
+        const bad1 = left(s, dfrac(`\\int_0^1 (t^2 + t)\\,\\part{s}{\\sqrt2}\\,dt = ${SPEED_TEX}`), 205, { x: 90, size: 36, color: C.yellow });
+        const why1 = s.text('the dot with r′(t) already includes the speed', { x: 610, y: 290, size: 30, color: C.muted, visible: false });
+        const bad2 = left(s, dfrac('\\int_0^1 (\\part{y}{y^2} + t)\\,dt = y^2 + \\frac{1}{2}'), 390, { x: 90, size: 36, color: C.yellow });
+        const why2 = s.text('every x and y must become a function of t', { x: 610, y: 475, size: 30, color: C.muted, visible: false });
         return { good, bad1, why1, bad2, why2 };
       },
       steps: [
         {
-          say: 'Here\'s the trap: multiplying by the speed, as you would in $\\int_C f\\,ds${the integral of f d s}. On the segment, that sneaks in a factor of $\\sqrt{2}${root two} and gives five root two over six. Wrong: the dot product with $\\vec r\\,\'${r prime} already includes the speed.',
+          say: 'Here\'s the trap: multiplying by the speed, as you would in $\\int_C f\\,ds${the integral of f d s}. On the segment $\\langle t, t\\rangle${the vector t, t} from before, the speed is $\\sqrt{2}${root two}, and the result becomes five root two over six. Wrong: the dot product with $\\vec r\\,\'${r prime} already includes the speed.',
           do: async (s, o) => {
             await o.good.write();
             await o.bad1.write();

@@ -78,8 +78,8 @@ export default {
       id: 'same-size',
       title: 'Same size without counting',
       scene(s) {
-        const map = s.mapDiagram({ x: 260, y: 300, gap: 280, spacing: 66, size: 34, labels: ['students', 'chairs'], domain: ['Ana', 'Ben', 'Cal', 'Dee', 'Eva'], codomain: ['1', '2', '3', '4', '5'], visible: false });
-        const cap = s.text('same number, without counting', { x: 260, y: 548, size: 30, color: C.green, visible: false });
+        const map = s.mapDiagram({ x: 270, y: 300, gap: 260, spacing: 66, size: 34, labels: ['students', 'chairs'], domain: ['Ana', 'Ben', 'Cal', 'Dee', 'Eva'], codomain: ['1', '2', '3', '4', '5'], visible: false });
+        const cap = s.text('same number, no counting', { x: 270, y: 548, size: 30, color: C.green, visible: false });
         const card1 = s.defCard({ x: 710, y: 116, width: 420, body: '$\\lvert A \\rvert = \\lvert B \\rvert$ means: there is a bijection $A \\to B$.', visible: false });
         const card2 = s.defCard({ x: 710, y: 326, width: 420, body: '$A$ is **finite** with $\\lvert A \\rvert = n$ if $\\lvert A \\rvert = \\lvert \\{1, \\dots, n\\} \\rvert$ (or $A = \\varnothing$, $n = 0$).', visible: false });
         const note = s.text('For infinite sets this is the definition, and it holds surprises.', { x: 710, y: 507, size: 30, width: 420, color: C.blue, visible: false });
@@ -126,7 +126,7 @@ export default {
         const doubleArcs = [1, 2, 3, 4].map((k) => arc(s, rx(k - 1) + 10, rx(2 * k - 1) - 10, 192, 22 + 14 * k, C.teal));
         const f1 = s.tex('n \\mapsto n + 1 \\colon\\ \\mathbb{N} \\to \\mathbb{N} \\setminus \\{1\\} \\text{ is a bijection}', { y: 395, size: 36, visible: false });
         const f2 = s.tex('n \\mapsto 2n:\\quad \\lvert \\mathbb{N} \\rvert = \\lvert \\{2, 4, 6, \\dots\\} \\rvert', { y: 465, size: 36, color: C.teal, visible: false });
-        const fin = s.text('A finite set is never the size of a proper subset: pigeonhole.', { y: 540, size: 30, color: C.muted, visible: false });
+        const fin = s.text('No finite set matches a proper subset (pigeonhole).', { y: 540, size: 30, color: C.muted, visible: false });
         return { rx, rooms, nums, dots, guests, newbie, newLabel, shiftArcs, doubleArcs, f1, f2, fin };
       },
       steps: [
@@ -180,9 +180,9 @@ export default {
           return arc(s, a, b, 222, 12 + 9 * Math.abs(v - u), C.blue);
         });
         const card = s.defCard({ y: 458, width: 860, body: '$A$ is **countably infinite** if there is a bijection $\\mathbb{N} \\to A$: a list $a_1, a_2, a_3, \\dots$ in which every element of $A$ appears exactly once.', visible: false });
-        const bad = s.text('positives first: $-1$ never gets a turn', { x: 700, y: 120, size: 30, color: C.red, visible: false });
-        const formula = s.tex('f(n) = \\begin{cases} n/2 & \\text{if } n \\text{ even} \\\\ -(n - 1)/2 & \\text{if } n \\text{ odd} \\end{cases}', { x: 305, y: 470, size: 30, visible: false });
-        const why = s.text('Even $n$ hit the positives, odd $n$ hit $0$ and the negatives: each integer exactly once.', { x: 750, y: 470, size: 30, width: 330, visible: false });
+        const bad = s.text('positives first: $-1$ never gets a turn', { x: 480, y: 120, size: 30, color: C.red, visible: false });
+        const formula = s.tex('f(n) = \\begin{cases} n/2 & \\text{if } n \\text{ even} \\\\ -(n - 1)/2 & \\text{if } n \\text{ odd} \\end{cases}', { x: 290, y: 470, size: 30, visible: false });
+        const why = s.text('Even $n$ hit the positives, odd $n$ hit $0$ and the negatives: each integer exactly once.', { x: 740, y: 470, size: 30, width: 330, visible: false });
         return { nl, arcs, card, bad, formula, why };
       },
       steps: [
@@ -196,18 +196,16 @@ export default {
         {
           say: 'Try listing the integers with all the positives first. One, two, three, four... the list never ends, so minus one never gets a turn.',
           do: async (s, o) => {
-            const m = o.nl.marker(1, { color: 'red' });
+            const m = (o.marker = o.nl.marker(1, { color: 'red' }));
             await m;
             for (let v = 2; v <= 5; v++) await m.moveTo(v, { duration: 380 });
             await o.bad.fadeIn();
-            await s.wait(400);
-            await s.all(m.fadeOut(), o.bad.fadeOut());
           },
         },
         {
-          say: 'Zigzag instead: zero, one, minus one, two, minus two. Every integer is reached after finitely many steps.',
+          say: 'Zigzag instead: zero, one, minus one, two, minus two. The blue numbers are positions in the list. Every integer is reached after finitely many steps.',
           do: async (s, o) => {
-            await o.card.fadeOut();
+            await s.all(o.card.fadeOut(), o.marker.fadeOut(), o.bad.fadeOut());
             for (let k = 0; k < ZIG.length; k++) {
               if (k) await o.arcs[k - 1].draw({ duration: 380 });
               await o.nl.point(ZIG[k], { label: String(k + 1), color: 'blue' });
@@ -244,10 +242,10 @@ export default {
       id: 'nxn',
       title: '$\\mathbb{N} \\times \\mathbb{N}$ is countable',
       scene(s) {
-        const g = grid(s, (m, n) => `(${m}, ${n})`, { x0: 110, y0: 150, dx: 125, dy: 85, size: 30 });
+        const g = grid(s, (m, n) => `(${m}, ${n})`, { x0: 110, y0: 145, dx: 130, dy: 88, size: 30 });
         const rowArrow = s.arrow(150, 112, 600, 112, { color: C.red, width: 3, visible: false });
         const rowNote = s.text('row 1 never ends', { x: 375, y: 80, size: 30, color: C.red, visible: false });
-        const arrows = pathArrows(s, g, NXN);
+        const arrows = pathArrows(s, g, NXN, { hw: 54, hh: 26 });
         const list = NXN.map(([m, n], k) => s.tex(`${k + 1} \\mapsto (${m}, ${n})`, { x: 720, y: 100 + 40 * k, size: 30, anchor: [0, 0.5], visible: false }));
         const inj = s.tex('(m, n) \\mapsto 2^m 3^n \\text{ is injective (unique factorization)}', { y: 548, size: 32, color: C.green, visible: false });
         return { g, rowArrow, rowNote, arrows, list, inj };
@@ -292,7 +290,7 @@ export default {
         const inj = s.tex('\\mathbb{Q}^+ \\to \\mathbb{N} \\times \\mathbb{N},\\quad \\tfrac{p}{q} \\mapsto (p, q) \\text{ in lowest terms}', { y: 280, size: 34, visible: false });
         const injWhy = s.text('injective: a fraction has only one lowest-terms form', { y: 340, size: 30, color: C.muted, visible: false });
         const union = s.tex('\\mathbb{Q}:\\quad 0,\\ a_1, -a_1,\\ a_2, -a_2,\\ a_3, -a_3,\\ \\dots', { y: 420, size: 34, color: C.green, visible: false });
-        const dense = s.text('Density is about order. A list may ignore the order completely.', { y: 520, size: 30, color: C.blue, visible: false });
+        const dense = s.text('Density is about order; a list may ignore order.', { y: 520, size: 30, color: C.blue, visible: false });
         return { g, greys, arrows, list, thm, inj, injWhy, union, dense };
       },
       steps: [
@@ -314,7 +312,7 @@ export default {
           },
         },
         {
-          say: 'In practice you rarely build the list. A theorem does the work: a nonempty set is countable exactly when it injects into $\\mathbb{N}${N}, or equivalently when $\\mathbb{N}${N} maps onto it.',
+          say: 'In practice you rarely build the list. A theorem does the work: a nonempty set is countable exactly when it injects into $\\mathbb{N}${N}; equivalently, when $\\mathbb{N}${N} maps onto it.',
           do: async (s, o) => {
             await s.all([...o.g.all, ...o.arrows, ...o.list].map((m) => m.fadeOut({ shift: [-20, 0] })));
             await o.thm.reveal();
@@ -360,12 +358,12 @@ export default {
         const g = grid(s, (i, j) => `a_{${i}${j}}`, { x0: 165, y0: 130, dx: 105, dy: 80, size: 34 });
         const labels = [1, 2, 3, 4].map((i) => s.tex(`A_{${i}}:`, { x: 75, y: g.cy(i), size: 34, color: C.teal, visible: false }));
         const path = diagonals(5);
-        const arrows = pathArrows(s, g, path, { hw: 28, hh: 20 });
-        const thm = s.defCard({ x: 760, y: 135, width: 300, kind: 'theorem', body: 'A countable union of countable sets is countable.', visible: false });
-        const flagText = s.text('Choosing a listing of every $A_i$ at once uses the axiom of choice (lecture 24).', { x: 760, y: 410, size: 30, width: 280, visible: false });
+        const arrows = pathArrows(s, g, path, { hw: 28, hh: 24 });
+        const thm = s.defCard({ x: 750, y: 150, width: 320, kind: 'theorem', body: 'A countable union of countable sets is countable.', visible: false });
+        const flagText = s.text('Choosing a listing of every $A_i$ at once uses the axiom of choice (lecture 24).', { x: 760, y: 395, size: 30, width: 280, visible: false });
         const fb = flagText.box();
         const flag = s.rect(fb.x - 14, fb.y - 12, fb.w + 28, fb.h + 24, { color: C.yellow, fill: FILL.yellow, radius: 14, width: 3, visible: false });
-        const every = s.text('Each $a_{ij}$ is reached in finitely many steps.', { x: 330, y: 540, size: 30, visible: false });
+        const every = s.text('Each $a_{ij}$ is reached in finitely many steps.', { x: 50, y: 545, size: 30, anchor: [0, 0.5], visible: false });
         return { g, labels, path, arrows, thm, flag, flagText, every };
       },
       steps: [
@@ -377,7 +375,7 @@ export default {
           },
         },
         {
-          say: 'Traverse the grid diagonally, as before. If an element was already listed, as when two sets overlap, skip it. Every element is reached after finitely many steps.',
+          say: 'Traverse the grid diagonally, as before. If an element was already listed, as when two sets overlap, skip it: say $a_{21}${a two one} equals $a_{12}${a one two}. Every element is reached after finitely many steps.',
           do: async (s, o) => {
             for (let k = 0; k < o.path.length; k++) {
               const [i, j] = o.path[k];
@@ -426,12 +424,12 @@ export default {
       id: 'finite-well-defined',
       title: 'Finite sizes are well-defined',
       scene(s) {
-        const claim = s.text('**Claim.** If $m \\ne n$, there is no bijection $\\{1, \\dots, m\\} \\to \\{1, \\dots, n\\}$.', { y: 50, size: 30, visible: false });
+        const claim = s.text('**Claim.** If $m \\ne n$, there is no bijection $\\{1, \\dots, m\\} \\to \\{1, \\dots, n\\}$.', { y: 56, size: 30, visible: false });
         const map = s.mapDiagram({ x: 250, y: 320, gap: 260, spacing: 72, size: 34, labels: ['m = 4', 'n = 3'], domain: ['1', '2', '3', '4'], codomain: ['1', '2', '3'], visible: false });
         const sketch = s.text('Say $m > n$ (otherwise use the inverse bijection). By pigeonhole two inputs share an output, so no map is injective. (Pigeonhole is proved by induction on $n$.)', { x: 700, y: 300, size: 30, width: 400, visible: false });
         const ninf = s.text('$\\mathbb{N}$ is infinite: any $f\\colon \\{1, \\dots, n\\} \\to \\mathbb{N}$ misses $1 + \\max f$.', { y: 150, size: 32, visible: false });
-        const nl = s.numberLine({ x: 480, y: 340, width: 760, range: [0, 10], ticks: 1, size: 32, visible: false });
-        const card = s.defCard({ y: 505, width: 820, body: '**Infinite** = not finite. **Countable** = finite or countably infinite.', visible: false });
+        const nl = s.numberLine({ x: 480, y: 320, width: 760, range: [0, 8], ticks: 1, size: 32, visible: false });
+        const card = s.defCard({ y: 482, width: 820, body: '**Infinite** = not finite. **Countable** = finite or countably infinite.', visible: false });
         return { claim, map, sketch, ninf, nl, card };
       },
       steps: [
@@ -451,7 +449,7 @@ export default {
             await s.all(o.map.fadeOut(), o.sketch.fadeOut());
             await o.ninf.fadeIn();
             await o.nl.fadeIn();
-            const vals = [3, 7, 2];
+            const vals = [3, 6, 2];
             await s.all(vals.map((v, i) => o.nl.point(v, { label: `f(${i + 1})`, color: 'blue' })));
             await o.nl.marker(Math.max(...vals) + 1, { label: 'missed', color: 'red' });
           },

@@ -164,6 +164,13 @@ const GAP9 = (() => {
   return [p, q];
 })();
 
+/** Beat 9's view: a box ±1.8 around the gap's midpoint (zoomed so the 0.45-long gap reads), and each line's parameter interval inside it. */
+const BOX9 = [0, 1, 2].map((i) => [-1, 1].map((k) => Math.round(((GAP9[0][i] + GAP9[1][i]) / 2 + 1.8 * k) * 100) / 100));
+const inBox9 = (L) => {
+  const ts = BOX9.map((r, i) => r.map((v) => (v - L.P[i]) / L.d[i]).sort((x, y) => x - y));
+  return [Math.max(...ts.map((r) => r[0])), Math.min(...ts.map((r) => r[1]))];
+};
+
 /** Beat 11: same direction, different points. */
 const L11a = { P: [1, 3, 4], d: [1, -1, 2] };
 const L11b = { P: [2, 3, -1], d: [1, -1, 2] };
@@ -261,7 +268,7 @@ export default {
       id: 'arrows',
       title: 'A vector is a displacement',
       scene(s) {
-        const sp = s.space3d({ x: 660, y: 300, size: 420, range: [[-2.5, 3.5], [-1.5, 3.5], [0, 3.5]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 640, y: 300, size: 400, range: [[-2.5, 3.5], [-1.5, 3.5], [0, 3.5]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
         const P = sp.point(P1, { color: C.ink, label: 'P', visible: false });
         const Q = sp.point(Q1, { color: C.ink, label: 'Q', visible: false });
         const v = sp.vector(PQ, { tail: P1, color: C.blue, visible: false });
@@ -300,7 +307,7 @@ export default {
           do: async (s, o) => {
             await o.n1.fadeIn();
             await o.n2.fadeIn();
-            await o.sp.orbit(-40, 4500);
+            await o.sp.orbit(-20, 4500);
           },
         },
       ],
@@ -312,7 +319,8 @@ export default {
       title: 'Adding and scaling',
       scene(s) {
         const p = s.plane({ x: 745, y: 300, width: 320, height: 518, range: [-3.2, 5.2, -4.8, 8.8], labels: false, names: ['x', 'y'], visible: false });
-        const A = p.vector(A2, { color: C.blue, label: '\\vec A', visible: false });
+        const A = p.vector(A2, { color: C.blue, visible: false });
+        const aLab = p.label(scale(0.5, A2), '\\vec A', { color: C.blue, size: 32, anchor: 'left', visible: false });
         const B = p.vector(B2, { color: C.red, label: '\\vec B', visible: false });
         const S = p.vector(SUM2, { color: C.green, visible: false });
         const sLab = p.label(scale(0.55, SUM2), '\\vec A + \\vec B', { color: C.green, size: 30, anchor: 'right', visible: false });
@@ -329,14 +337,14 @@ export default {
           `2\\vec A = \\col{green}{${vtex(TWO_A)}},\\ \\ -\\vec A = \\col{green}{${vtex(NEG_A)}}`,
           `\\vec A - \\vec B = \\vec A + (-\\vec B) = \\col{green}{${vtex(DIFF2)}}`,
         ].map((t, i) => s.tex(t, { ...L, y: 110 + 100 * i, size: 30, visible: false }));
-        return { p, A, B, S, sLab, A2x, a2Lab, An, anLab, Bn, D0, D1, rows };
+        return { p, A, aLab, B, S, sLab, A2x, a2Lab, An, anLab, Bn, D0, D1, rows };
       },
       steps: [
         {
           say: 'Add vectors component by component. Geometrically, put the tail of B on the tip of A: the sum runs from the start of the first to the end of the second.',
           do: async (s, o) => {
             await s.all(o.p.fadeIn({ shift: [0, 0] }), o.p.draw(), o.rows[0].write());
-            await s.all(o.A.grow(), o.B.grow({ delay: 300 }));
+            await s.all(o.A.grow(), o.aLab.fadeIn({ shift: [0, 0], delay: 500 }), o.B.grow({ delay: 300 }));
             await o.p.addTip(o.A, o.B);
             await s.all(o.S.grow(), o.rows[1].write(), o.sLab.fadeIn({ shift: [0, 0], delay: 600 }));
           },
@@ -370,7 +378,7 @@ export default {
       id: 'length-unit',
       title: 'Length and unit vectors',
       scene(s) {
-        const sp = s.space3d({ x: 680, y: 300, size: 370, range: [[-0.5, 3], [-0.5, 3.5], [0, 6.6]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 680, y: 300, size: 390, range: [[-0.5, 3], [-0.5, 3.5], [0, 6.6]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
         const v = sp.vector(V3, { color: C.blue, label: '\\vec v', visible: false });
         const legs = sp.coordBox(V3, { pointColor: C.blue, visible: false });
         const u = sp.vector(V3, { color: C.green, width: 7, visible: false });
@@ -409,7 +417,7 @@ export default {
             await s.all(o.legs.fadeOut(), o.uLab.fadeOut());
             await s.stagger(o.basis.map((b) => () => b.grow()), 350);
             await o.rows[3].write();
-            await o.sp.orbit(30, 4000);
+            await o.sp.orbit(80, 5000);
           },
         },
       ],
@@ -445,14 +453,14 @@ export default {
       id: 'lines',
       title: 'A line is a point plus a direction',
       scene(s) {
-        const sp = s.space3d({ x: 670, y: 315, size: 370, range: [[-0.5, 3.5], [-4.5, 4], [-10.5, 11]], aspect: 'cube', ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 640, y: 315, size: 370, range: [[-0.5, 3.5], [-4.5, 4], [-10.5, 11]], aspect: 'cube', ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
         const line = sp.curve(r5, { t: [-0.6, 1.2], color: C.blue, width: 3.5, visible: false });
         const P = sp.point(P5, { color: C.ink, label: 'P', visible: false });
         const Q = sp.point(Q5, { color: C.ink, label: 'Q', visible: false });
         const v = sp.vector(V5, { tail: P5, color: C.red, visible: false });
         const m = line.marker(0, { color: C.yellow, r: 11, visible: false });
         const hero = s.tex('\\vec r(t) = P + t\\,\\vec v', { ...L, y: 85, size: 44, visible: false });
-        const data = s.tex(`P = ${ptex(P5)}`, { ...L, y: 150, size: 30, visible: false });
+        const data = s.tex(`P = ${ptex(P5)},\\ \\ Q = ${ptex(Q5)}`, { ...L, y: 150, size: 30, visible: false });
         const data2 = s.tex(`\\vec v = \\overrightarrow{PQ} = \\col{red}{${vtex(V5)}}`, { ...L, y: 205, size: 30, visible: false });
         const full = s.tex(`\\vec r(t) = ${lineTex(LINE5, 't')}`, { ...L, y: 275, size: 32, visible: false });
         const read = s.tex('t = 0', { ...L, y: 355, size: 40, color: C.yellow, visible: false });
@@ -491,7 +499,7 @@ export default {
           },
         },
         {
-          say: 'Let t run over every number and you get the whole line. Any point on it and any nonzero multiple of v describe the same line, so the equation is not unique.',
+          say: 'Let t run over every number and you get the whole line. The equation is not unique: start at Q instead and walk along minus two v, and you trace the very same line.',
           do: async (s, o) => {
             await o.line.draw({ duration: 1600 });
             await o.alt.write();
@@ -513,7 +521,6 @@ export default {
         const P = sp.point(P6, { color: C.ink, label: ptex(P6), visible: false });
         const m = line.marker(0, { color: C.yellow, r: 11, visible: false });
         const X = sp.point(X6, { color: C.green, r: 11, visible: false });
-        const xl = sp.label3d(X6, ptex(X6), { color: C.green, size: 32, anchor: 'right', backing: true, visible: false });
         const rows = [
           `\\vec r(t) = ${ptex(P6)} + t\\,${vtex(LINE6.d)}`,
           `\\text{xy-plane: } z = 0`,
@@ -521,12 +528,12 @@ export default {
           `x = ${lin(P6[0], LINE6.d[0], `(${texNum(T6)})`)} = ${texNum(X6[0])}`,
           `y = ${lin(P6[1], LINE6.d[1], `(${texNum(T6)})`)} = ${texNum(X6[1])}`,
           `\\col{green}{${ptex(X6)}}`,
-        ].map((t, i) => s.tex(t, { ...L, y: 80 + 82 * i, size: 32, visible: false }));
-        return { sp, floor, line, P, m, X, xl, rows };
+        ].map((t, i) => s.tex(t, { ...L, y: 76 + 86 * i, size: 32, visible: false }));
+        return { sp, floor, line, P, m, X, rows };
       },
       steps: [
         {
-          say: 'Here is the line through one, two, three with direction three, four, five. The xy-plane is the floor, where z is zero.',
+          say: 'Here is the line through the point one, two, three with direction vector three, four, five. The xy-plane is the floor, where z is zero.',
           do: async (s, o) => {
             await s.all(o.sp.draw(), o.rows[0].write());
             await s.all(o.line.draw({ duration: 1400 }), o.P.draw());
@@ -534,7 +541,7 @@ export default {
           },
         },
         {
-          say: 'So set the z-coordinate to zero: $3 + 5t = 0${three plus five t equals zero}, and t is minus three fifths. That is a time slightly before we reach the starting point.',
+          say: 'So set the z-coordinate to zero: $3 + 5t = 0${three plus five t equals zero}, and t is minus three fifths. A negative time: the line meets the floor behind its starting point.',
           do: async (s, o) => {
             await o.rows[2].write();
             await o.m.draw();
@@ -546,7 +553,7 @@ export default {
           do: async (s, o) => {
             await o.rows[3].write({ duration: 700 });
             await o.rows[4].write({ duration: 700 });
-            await s.all(o.X.draw(), o.rows[5].write(), o.xl.fadeIn({ shift: [0, 0] }));
+            await s.all(o.X.draw(), o.rows[5].write());
             await o.sp.orbit(45, 4000);
           },
         },
@@ -561,7 +568,7 @@ export default {
       say: 'Same line, a different plane. Where does it cross?',
       prompt: `Where does $\\vec r(t) = ${ptex(P6)} + t\\langle ${LINE6.d.join(', ')} \\rangle$ meet the plane $z = ${Z7}$? Enter the point as \`(x, y, z)\`.`,
       figure(s) {
-        const sp = s.space3d({ x: 480, y: 310, size: 520, range: [[-2, 9], [-2, 12], [0, 15]], aspect: 'cube', ticks: 0, yaw: CAM[0], pitch: CAM[1] });
+        const sp = s.space3d({ x: 480, y: 300, size: 420, range: [[-2, 9], [-2, 12], [0, 15]], aspect: 'cube', ticks: 0, yaw: CAM[0], pitch: CAM[1] });
         sp.curve((t) => at(LINE6, t), { t: [-0.5, 2.3], color: C.blue, width: 5 });
         sp.slicePlane({ axis: 'z', value: Z7, color: C.yellow, opacity: 0.22 });
         sp.label3d([3.5, 5, Z7], `z = ${Z7}`, { size: 40, color: C.yellow, anchor: 'above', backing: true });
@@ -583,7 +590,7 @@ export default {
         o.m1 = o.c1.marker(0, { color: C.blue, r: 10, visible: false });
         o.m2 = o.c2.marker(0, { color: C.red, r: 10, visible: false });
         o.X = o.sp.point(M8.X, { color: C.green, r: 12, visible: false });
-        o.xl = o.sp.label3d(M8.X, ptex(M8.X), { color: C.green, size: 32, anchor: 'below right', backing: true, visible: false });
+        o.xl = o.sp.label3d(M8.X, ptex(M8.X), { color: C.green, size: 32, anchor: 'left', backing: true, visible: false });
         o.r1 = s.tex(`\\vec r_1(t) = ${lineTex(L8a, 't')}`, { ...L, y: 70, size: 30, color: C.blue, visible: false });
         o.r2 = s.tex(`\\vec r_2(s) = ${lineTex(L8b, 's')}`, { ...L, y: 120, size: 30, color: C.red, visible: false });
         o.pad = s.scratch({ x: 40, y: 165, w: 430, h: 400, title: 'Set them equal', visible: false });
@@ -623,14 +630,14 @@ export default {
       id: 'skew',
       title: 'Skew lines',
       scene(s) {
-        const sp = s.space3d({ x: 690, y: 320, size: 390, range: [[-1, 7.5], [-4, 3], [-4.5, 7]], ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
-        const c1 = sp.curve((t) => at(L9a, t), { t: [1, 6], color: C.blue, width: 4, visible: false });
-        const c2 = sp.curve((u) => at(L9b, u), { t: [-1, 2.5], color: C.red, width: 4, visible: false });
-        const gap = sp.segment(GAP9[0], GAP9[1], { color: C.yellow, width: 4, dash: true, visible: false });
-        const ends = GAP9.map((p) => sp.point(p, { color: C.yellow, r: 8, visible: false }));
+        const sp = s.space3d({ x: 615, y: 320, size: 370, range: BOX9, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const c1 = sp.curve((t) => at(L9a, t), { t: inBox9(L9a), color: C.blue, width: 4, visible: false });
+        const c2 = sp.curve((u) => at(L9b, u), { t: inBox9(L9b), color: C.red, width: 4, visible: false });
+        const gap = sp.segment(GAP9[0], GAP9[1], { color: C.yellow, width: 4, dash: [5, 4], visible: false });
+        const ends = GAP9.map((p) => sp.point(p, { color: C.yellow, r: 5, visible: false }));
         const r1 = s.tex(`\\vec r_1(t) = ${lineTex(L9a, 't')}`, { ...L, y: 70, size: 30, color: C.blue, visible: false });
         const r2 = s.tex(`\\vec r_2(s) = ${lineTex(L9b, 's')}`, { ...L, y: 120, size: 30, color: C.red, visible: false });
-        const pad = s.scratch({ x: 40, y: 165, w: 430, h: 400, title: 'Same recipe', visible: false });
+        const pad = s.scratch({ x: 40, y: 155, w: 430, h: 410, title: 'Same recipe', visible: false });
         return { sp, c1, c2, gap, ends, r1, r2, pad };
       },
       steps: [
@@ -652,11 +659,11 @@ export default {
           },
         },
         {
-          say: 'And the directions aren\'t parallel either. Not parallel and never meeting: the lines are skew. Turn the picture and you see one pass over the other, with a gap between them. That can\'t happen in the plane.',
+          say: 'And the directions, $\\langle 1,1,-2\\rangle${the vector one, one, minus two} and $\\langle 2,1,-2\\rangle${the vector two, one, minus two}, are not multiples of each other. Not parallel and never meeting: the lines are skew. As the picture turns, one passes over the other with a yellow gap between them, which can\'t happen in the plane.',
           do: async (s, o) => {
-            await o.pad.add('\\text{not parallel} \\Rightarrow \\text{skew}', { tex: true, color: 'green' });
+            await o.pad.add('\\vec v_1 \\ne k\\,\\vec v_2 \\Rightarrow \\text{skew}', { tex: true, color: 'green' });
             await s.all(o.gap.draw({ duration: 900 }), ...o.ends.map((e) => e.draw()));
-            await o.sp.orbit(80, 6000);
+            await o.sp.orbit(-10, 6000);
           },
         },
       ],
@@ -806,7 +813,7 @@ export default {
             await s.all(o.c.draw(), o.caps[2].write());
             await s.all(o.k1.draw({ duration: 1000 }), o.k2.draw({ duration: 1000 }));
             await s.all(o.X.draw(), o.next.fadeIn());
-            await s.all(o.a.orbit(40, 4000), o.c.orbit(40, 4000));
+            await s.all(o.a.orbit(-40, 4000), o.c.orbit(-40, 4000));
           },
         },
       ],

@@ -18,7 +18,7 @@
  *   recap         the ideas, and what comes next
  */
 import { C } from '../../lectern/src/core/stage.js';
-import { machine, reach, accepts, edges, isDFA, strings } from '../model/automata.js';
+import { machine, reach, accepts, edges, isDFA, strings, step } from '../model/automata.js';
 import {
   subsetConstruction, setTex, trellis, paths, nthFromEnd, nthPred, lastBitsSubset, separate, shortestOnes,
   E01, N2, CONTAINS, ENDS, PATTERN, WORDS, WORD_SET, E01_SUB,
@@ -30,6 +30,26 @@ const tt = (w) => (w === '' ? '\\lambda' : `\\mathtt{${w}}`);
 const arrowRun = (states, x, label = (q) => q) => states.map((q, i) => (i === 0 ? label(q) : `\\xrightarrow{${x[i - 1]}} ${label(q)}`)).join(' ');
 const setRun = (sets, x) => sets.map((t, i) => (i === 0 ? setTex(t) : `\\xrightarrow{${x[i - 1]}} ${setTex(t)}`)).join(' ');
 const gEdges = (M, opts = {}) => edges(M).map(([a, b, l]) => [a, b, l, { ...(a === b ? { loop: 'up' } : {}), ...(opts[`${a}>${b}`] ?? {}) }]);
+/** One line of work: the move of a whole set on symbol a, as the union of its members' moves. */
+const unionTex = (M, set, a, lhs, labels = {}, wrap = (r) => r) => {
+  const res = wrap(setTex(step(M, set, a), labels));
+  if (!set.length) return `${lhs} = ${res}`;
+  const fs = set.map((q) => `f(${labels[q] ?? q}, ${a})`).join(' \\cup ');
+  if (set.length === 1) return `${lhs} = ${fs} = ${res}`;
+  return `${lhs} = ${fs} = ${set.map((q) => setTex(M.delta[q][a], labels)).join(' \\cup ')} = ${res}`;
+};
+/** The lines t^(i+1) = … for a run on x. */
+const runWork = (M, x, labels = {}) => reach(M, x).slice(0, -1).map((set, i) => unionTex(M, set, x[i], `t^{(${i + 1})}`, labels));
+/** The subset construction's work, row by row: [[line for 0, line for 1], …]; mark(set) dresses each new set. */
+const subsetWork = (M, sub, mark) => {
+  const seen = new Set(['t0']);
+  return sub.T.map((t) => M.alphabet.map((a) => {
+    const to = sub.D.delta[t][a][0];
+    const fresh = !seen.has(to);
+    seen.add(to);
+    return unionTex(M, sub.sets[t], a, `f'(${setTex(sub.sets[t])}, ${a})`, {}, fresh ? mark : undefined);
+  }));
+};
 
 // guess, define, accept: E01 = strings ending in 01
 const G_X = '1001';
@@ -54,6 +74,7 @@ if (ACC_PATHS.length !== 3 || ACC_GOOD < 0 || ACC_PATHS.filter((p) => p.dead).le
 const REJ_X = '0110';
 const REJ_SETS = reach(E01, REJ_X);
 if (accepts(E01, REJ_X)) throw new Error('nfa: 0110 should be rejected');
+const REJ_WORK = runWork(E01, REJ_X);
 
 // try-trace: N2 = strings containing 10
 const T_X = '1101';
@@ -67,6 +88,7 @@ const T_CHOICES = [
 const T_ANSWER = T_CHOICES.find((c) => c.set.join() === T_SET.join()).id;
 if (T_CHOICES.filter((c) => c.set.join() === T_SET.join()).length !== 1) throw new Error('nfa: try-trace choices');
 const T_STEPS = reach(N2, T_X);
+const T_WORK = runWork(N2, T_X);
 
 // design: contains / ends with 110, tested on 1101
 const D_X = '1101';
@@ -77,6 +99,12 @@ const D_E_OK = accepts(ENDS, D_X);
 if (!D_C_OK || D_E_OK) throw new Error('nfa: design verdicts');
 const cLabels = Object.fromEntries(CONTAINS.states.map((s, i) => [s, `c_${i}`]));
 const C_POS = { c0: [-270, 0], c1: [-90, 0], c2: [90, 0], c3: [270, 0] };
+const D_RUN = reach(CONTAINS, D_X);
+const D_RUN_E = reach(ENDS, D_X);
+if (D_RUN.slice(0, -1).some((t, i) => t.join() !== D_RUN_E[i].join())) throw new Error('nfa: design runs share their prefix');
+const runTail = (sets) => `\\dots ${sets.slice(-3).map((t, i) => `\\xrightarrow{${D_X.at(i - 3)}} ${setTex(t, cLabels)}`).join(' ')}`;
+const D_RUN_C_TEX = runTail(D_RUN);
+const D_RUN_E_TEX = runTail(D_RUN_E);
 
 // finite: {cd, cp, cat}
 const F_YES = 'cat';
@@ -90,10 +118,13 @@ const W_POS = { s: [-310, 0], x: [-80, -100], y: [-80, 100], z: [130, 100], f: [
 const SUB = E01_SUB;
 const SUB_FULL = 2 ** E01.states.length;
 const SUB_LABEL = Object.fromEntries(SUB.T.map((t) => [t, setTex(SUB.sets[t]).replace(/\\/g, '')]));
-const SUB_TABLE = (() => {
-  const rows = SUB.T.map((t) => `${setTex(SUB.sets[t])} & ${E01.alphabet.map((a) => setTex(SUB.sets[SUB.D.delta[t][a][0]])).join(' & ')}`);
+const subTable = (k) => {
+  const rows = SUB.T.slice(0, k).map((t) => `${setTex(SUB.sets[t])} & ${E01.alphabet.map((a) => setTex(SUB.sets[SUB.D.delta[t][a][0]])).join(' & ')}`);
   return `\\begin{array}{c|cc} f' & 0 & 1 \\\\ \\hline ${rows.join(' \\\\ ')} \\end{array}`;
-})();
+};
+const SUB_WORK = subsetWork(E01, SUB, (r) => `\\col{yellow}{${r}}`);
+// the narration names these: {p} →0 {p, q} (new), {p, q} →1 {p, r} (new), {p, r} adds nothing
+if (SUB.sets.t1.join() !== 'p,q' || SUB.sets.t2.join() !== 'p,r' || SUB.D.delta.t0['0'][0] !== 't1' || SUB.D.delta.t1['1'][0] !== 't2') throw new Error('nfa: subset discovery order');
 const SUB_FINAL = SUB.D.finals;
 if (SUB_FINAL.length !== 1) throw new Error('nfa: one final subset');
 const SUB_EDGE_OPTS = { 't0>t0': { loop: 'down' } };
@@ -113,6 +144,7 @@ const TR_BACK = (() => {
   for (let i = path.length - 1; i > 0; i--) out.push([trId(path[i - 1], i - 1), trId(path[i], i)]);
   return out;
 })();
+const TR_BACK_TEX = arrowRun(ACC_PATHS[ACC_GOOD].states, G_X);
 if (!TR_STAY.every(([a, b]) => TR_EDGES.some(([c, d]) => a === c && b === d))) throw new Error('nfa: trellis stay path');
 
 // nth-end: third from the end
@@ -125,6 +157,10 @@ const tailRow = (w) => `\\mathtt{${w}} \\mapsto ${setTex(lastBitsSubset(NTH, w),
 const N_SIZES = [3, 10].map((n) => ({ n, nfa: nthFromEnd(n).states.length, dfa: subsetConstruction(nthFromEnd(n)).T.length }));
 if (N_SUB.T.length !== 2 ** NTH || N_SIZES.some((r) => r.nfa !== r.n + 1 || r.dfa !== 2 ** r.n)) throw new Error('nfa: blow-up sizes');
 if (new Set(N_TAILS.map((w) => reach(NM, w).at(-1).join())).size !== N_TAILS.length) throw new Error('nfa: tails give distinct sets');
+const N_TRACE_X = '101';
+const N_TRACE = reach(NM, N_TRACE_X);
+const N_TRACE_TEX = `\\mathtt{${N_TRACE_X}}: \\ ${N_TRACE.map((t, i) => (i === 0 ? setTex(t, N_LABELS) : `\\xrightarrow{${N_TRACE_X[i - 1]}} ${setTex(t, N_LABELS)}`)).join(' ')}`;
+if (N_TRACE.at(-1).join() !== 'q0,q1,q3') throw new Error('nfa: trace of 101');
 
 // lower-bound: 101 and 111
 const LB_X = '101';
@@ -149,6 +185,7 @@ function subsetItem(M) {
   const first = sub.sets.t0;
   const n = sub.T.length;
   const hasEmpty = sub.T.some((t) => sub.sets[t].length === 0);
+  const work = subsetWork(M, sub, (r) => `${r} \\ \\text{(new)}`).flat().map((line) => `- $${line}$`).join('\n');
   return {
     prompt: `An NFA has states $p, q, r$, alphabet $\\{0, 1\\}$, start state $p$ and final state $r$, with this transition table: $$${nfaTable}$$ Apply the subset construction, building only the subsets reachable from $\\{p\\}$ (count $\\varnothing$ too if it shows up). How many states does the resulting DFA have?`,
     answer: { type: 'number', value: n },
@@ -157,8 +194,9 @@ function subsetItem(M) {
       'For each new set, take the union of the rows of its members, once for 0 and once for 1. Stop when no new set appears.',
     ],
     solution: [
-      `Begin with $${setTex(first)}$ and give every new set its own row; the move on $\\sigma$ is the union of $f(s, \\sigma)$ over the members $s$. Starred rows meet $F = \\{r\\}$: $$${dfaTable}$$`,
-      `No new sets appear, so the DFA has $${n}$ states${hasEmpty ? ', one of them $\\varnothing$, a trap state the NFA never needed' : ''}, out of the $8$ subsets of $\\{p, q, r\\}$. Its final states are the ${sub.D.finals.length} starred sets.`,
+      `Begin with $t_0 = ${setTex(first)}$ and take every new set in turn; the move on $\\sigma$ is the union of $f(s, \\sigma)$ over the members $s$:\n\n${work}`,
+      `Collect one row per set. Starred rows meet $F = \\{r\\}$ (they contain $r$): $$${dfaTable}$$`,
+      `No new sets appear, so the DFA has $${n}$ states${hasEmpty ? ', one of them $\\varnothing$, a trap state the NFA never needed' : ''}, out of the $2^3 = 8$ subsets of $\\{p, q, r\\}$. Its final states are the ${sub.D.finals.length} starred sets.`,
     ],
   };
 }
@@ -172,7 +210,7 @@ function suffixItem({ n, x, y }) {
   const j = n - r.i;
   const ones = r.k === 0 ? '\\lambda' : `1^{${r.k}}`;
   return {
-    prompt: `Let $L_{${n}}$ be the bit strings whose ${n}th symbol from the end is $1$. A DFA for $L_{${n}}$ reads $x = ${tt(x)}$ and $y = ${tt(y)}$ and ends in the same state for both. Find the smallest $k \\ge 0$ such that exactly one of $x1^k$ and $y1^k$ is in $L_{${n}}$; this shows the two strings cannot share a state.`,
+    prompt: `Let $L_{${n}}$ be the bit strings whose ${n}th symbol from the end is $1$. A DFA for $L_{${n}}$ reads $x = ${tt(x)}$ and $y = ${tt(y)}$ and ends in the same state for both. Find the smallest $k \\ge 0$ such that exactly one of $x1^k$ and $y1^k$ is in $L_{${n}}$; this shows the two strings cannot share a state. ($x1^k$ is $x$ followed by $k$ ones; $1^0 = \\lambda$, the empty string.)`,
     answer: { type: 'number', value: r.k },
     hints: [
       `Appending $k$ symbols moves every symbol $k$ places further from the end. You need a position where $x$ and $y$ differ to land exactly ${n}th from the end.`,
@@ -180,7 +218,7 @@ function suffixItem({ n, x, y }) {
     ],
     solution: [
       `Compare from the left: $x = ${tt(markAt(x, j, 'red'))}$ and $y = ${tt(markAt(y, j, 'red'))}$ first differ at position $i = ${r.i}$ from the end.`,
-      `Append $1^{n - i} = ${ones}$: that symbol becomes the ${n}th from the end, so $${tt(r.xz)}$ is ${r.inX ? '' : 'not '}in $L_{${n}}$ and $${tt(r.yz)}$ is ${r.inY ? '' : 'not '}in $L_{${n}}$. So $k = ${r.k}$.`,
+      `Append $1^{n - i} = 1^{${n} - ${r.i}} = ${r.k === 0 ? '1^0 = \\lambda' : ones}$. The marked symbol is now the ${n}th from the end: $${tt(markAt(r.xz, j, 'red'))}$ is ${r.inX ? '' : 'not '}in $L_{${n}}$ and $${tt(markAt(r.yz, j, 'red'))}$ is ${r.inY ? '' : 'not '}in $L_{${n}}$. So $k = ${r.k}$.`,
       r.k === 0
         ? 'Here no suffix is needed: $x$ and $y$ already get different answers.'
         : `A smaller $k$ puts a position farther from the end into the ${n}th slot, and there $x$ and $y$ agree, so both get the same answer.`,
@@ -264,6 +302,7 @@ export default {
             await o.t.fadeIn({ shift: [0, 0] });
             await traceSets(s, o.g, o.t, G_SETS);
           },
+          hold: 2500,
         },
         {
           say: 'The last set contains r, a final state. So some sequence of guesses works, and the string is accepted.',
@@ -283,17 +322,22 @@ export default {
           body: 'An **NFA** is a 5-tuple $(S, \\Sigma, f, s_0, F)$ as for a DFA, except that $f : S \\times \\Sigma \\to \\mathcal{P}(S)$: each move gives a *set* of next states, possibly empty.',
           visible: false,
         });
-        const table = tc(s, E01_TABLE, 240, 390, { size: 36 });
-        const two = tl(s, `f(p, 0) = ${setTex(P0)} \\ \\text{ two moves}`, 470, 310, { color: C.yellow });
-        const none = tl(s, `f(r, 0) = ${setTex(R0)} \\ \\text{ no move}`, 470, 390, { color: C.red });
-        const dfa = tl(s, '\\text{DFA: every } f(s, \\sigma) = \\{t\\}', 470, 470, { color: C.blue });
-        const every = note(s, 'So every DFA is also an NFA.', 470, 535, { anchor: [0, 0.5], color: C.ink });
-        return { card, table, two, none, dfa, every };
+        const table = tc(s, E01_TABLE, 240, 402, { size: 36 });
+        const parts = note(s, '$\\mathcal{P}(S)$: the power set of $S$, all its subsets', 480, 268, { size: 28 });
+        const two = tl(s, `f(p, 0) = ${setTex(P0)} \\ \\text{ two moves}`, 470, 322, { color: C.yellow });
+        const none = tl(s, `f(r, 0) = ${setTex(R0)} \\ \\text{ no move}`, 470, 402, { color: C.red });
+        const dfa = tl(s, '\\text{DFA: every } f(s, \\sigma) = \\{t\\}', 470, 482, { color: C.blue });
+        const every = note(s, 'So every DFA is also an NFA.', 470, 545, { anchor: [0, 0.5], color: C.ink });
+        return { card, table, parts, two, none, dfa, every };
       },
       steps: [
         {
           say: 'An NFA has the same five parts as a DFA: states, an alphabet, a transition function, a start state and final states. Only the type of f changes: it returns a set of states, a member of the power set of S.',
-          do: (s, o) => o.card.reveal(),
+          do: async (s, o) => {
+            await o.card.reveal();
+            await o.parts.fadeIn();
+          },
+          hold: 3000,
         },
         {
           say: 'As a table, every cell holds a set. The cell for p and zero holds p and q: two possible moves.',
@@ -301,6 +345,7 @@ export default {
             await o.table.write({ duration: 1400 });
             await s.all(s.ring([o.table, 'p0'], { color: 'yellow' }), o.two.write());
           },
+          hold: 2500,
         },
         {
           say: 'A cell may also be empty. In state r nothing is allowed, so $f(r, 0)${f of r and zero} is the empty set.',
@@ -327,14 +372,16 @@ export default {
         const rule = s.text('**Accepted**: some legal path ends in $F$. **Rejected**: none does, even if every path gets stuck.', { x: 480, y: 292, size: 30, width: 840, visible: false });
         const rej = tc(s, setRun(REJ_SETS, REJ_X), 450, 100, { size: 36 });
         const stamp = s.stamp('rejected', { x: 480, y: 190, color: 'red' });
-        const formula = tc(s, 't^{(0)} = \\{s_0\\}, \\qquad t^{(i+1)} = \\bigcup_{s \\in t^{(i)}} f(s, x_{i+1})', 480, 412, { size: 36 });
-        const end = s.text('Accept when $t^{(n)}$ meets $F$. So $\\lambda$ (also written $\\varepsilon$) is accepted when $s_0 \\in F$.', { x: 480, y: 528, size: 30, width: 840, color: C.muted, visible: false });
-        return { rows, rule, rej, stamp, formula, end };
+        const formula = tc(s, 't^{(0)} = \\{s_0\\}, \\qquad t^{(i+1)} = \\bigcup_{s \\in t^{(i)}} f(s, x_{i+1})', 480, 190, { size: 36 });
+        const work = REJ_WORK.map((w, i) => tl(s, w, 150, 270 + 52 * i, { size: 32 }));
+        const end = s.text('Accept when $t^{(n)}$ meets $F$ (shares a state with it). So $\\lambda$, the empty string, is accepted when $s_0 \\in F$.', { x: 480, y: 510, size: 30, width: 840, color: C.muted, visible: false });
+        return { rows, rule, rej, stamp, formula, work, end };
       },
       steps: [
         {
           say: 'List every way to read $1001${one zero zero one}. One path stays in p the whole time. Another jumps to q too early: the next zero has no move from q, so that path is stuck.',
           do: (s, o) => s.stagger(o.rows.map((r) => () => r.write()), 700),
+          hold: 2500,
         },
         {
           say: 'The remaining path ends in r, a final state, so the NFA accepts. One good path is enough; the failed ones do not count against the string.',
@@ -354,9 +401,19 @@ export default {
         {
           say: 'Each set is the union of the moves out of the previous set. That is one set per symbol, no matter how many paths branch underneath.',
           do: async (s, o) => {
+            await s.all(o.stamp.fadeOut(), o.rule.fadeOut());
             await o.formula.write();
-            await o.end.fadeIn();
           },
+          hold: 2500,
+        },
+        {
+          say: 'Here is that rule at work on $0110${zero one one zero}. From p alone, a zero gives p and q. Then one takes the union: p goes to p and q goes to r. From p and r, a one leaves only p, and the last zero gives p and q again.',
+          do: (s, o) => s.stagger(o.work.map((w) => () => w.write()), 1500),
+          hold: 3000,
+        },
+        {
+          say: 'After the last symbol, accept when the set holds a final state. With no symbols at all the set is just the start state, so the empty string is accepted exactly when s zero is final.',
+          do: (s, o) => o.end.fadeIn(),
         },
       ],
     },
@@ -375,7 +432,8 @@ export default {
       choices: T_CHOICES.map((c) => ({ id: c.id, label: `$${setTex(c.set)}$`, why: c.why })),
       hint: 'Start from $\\{u\\}$ and apply each symbol to every state in the current set.',
       solution: [
-        `The sets after each symbol: $${setRun(T_STEPS, T_X)}$.`,
+        `Start with $t^{(0)} = \\{u\\}$ and take the union of the moves of every state in the set:\n\n${T_WORK.map((w) => `- $${w}$`).join('\n')}`,
+        `So the sets go $${setRun(T_STEPS, T_X)}$.`,
         `The second $1$ kills the path in $v$ (no move on $1$), but $u$ guesses $v$ again. The last set contains the final state $w$, so $${tt(T_X)}$ is accepted.`,
       ],
     },
@@ -392,9 +450,10 @@ export default {
         const le = s.text(`ends with $${PATTERN}$`, { x: 110, y: 400, size: 30, width: 150, visible: false });
         const vc = s.text(D_C_OK ? 'accepts' : 'rejects', { x: 110, y: 242, size: 30, color: D_C_OK ? C.green : C.red, visible: false });
         const ve = s.text(D_E_OK ? 'accepts' : 'rejects', { x: 110, y: 472, size: 30, color: D_E_OK ? C.green : C.red, visible: false });
-        const tape = tc(s, `x = ${tt(D_X)}`, 700, 280, { size: 32 });
-        const end = s.text('Wrong guesses just die: no fallback arrows, no trap state.', { x: 480, y: 540, size: 30, width: 840, color: C.muted, visible: false });
-        return { gc, ge, lc, le, vc, ve, tape, end };
+        const runC = tl(s, D_RUN_C_TEX, 190, 245, { size: 30, color: C.green });
+        const runE = tl(s, D_RUN_E_TEX, 190, 490, { size: 30, color: C.red });
+        const end = s.text('Wrong guesses just die: no fallback arrows, no trap state.', { x: 480, y: 545, size: 30, width: 840, color: C.muted, visible: false });
+        return { gc, ge, lc, le, vc, ve, runC, runE, end };
       },
       steps: [
         {
@@ -414,10 +473,12 @@ export default {
         {
           say: 'Feed both $1101${one one zero one}. The contains machine keeps its guess in the last state and accepts; the ends-with machine loses that guess on the final one, and rejects.',
           do: async (s, o) => {
-            await o.tape.write();
-            await s.all(o.gc.highlightNodes(D_C, 'green'), o.ge.highlightNodes(D_E, 'red'));
-            await s.all(o.vc.fadeIn(), o.ve.fadeIn());
+            await lightSets(s, o.gc, D_RUN, o.runC, { color: 'green' });
+            await o.vc.fadeIn();
+            await lightSets(s, o.ge, D_RUN_E, o.runE, { color: 'red' });
+            await o.ve.fadeIn();
           },
+          hold: 2500,
         },
         {
           say: 'A DFA for these languages has to work out where to fall back after a mismatch. The NFA never does: missing moves simply end a path.',
@@ -480,29 +541,56 @@ export default {
           body: "From an NFA $(S, \\Sigma, f, s_0, F)$ build the DFA $(T, \\Sigma, f', t_0, F')$: $T = \\mathcal{P}(S)$, $f'(t, \\sigma) = \\bigcup_{s \\in t} f(s, \\sigma)$, $t_0 = \\{s_0\\}$, and $F'$ = the sets $t$ that meet $F$.",
           visible: false,
         });
-        const table = tc(s, SUB_TABLE, 262, 300, { size: 34 });
+        const parts = note(s, '$\\mathcal{P}(S)$: all subsets of $S$; $\\ t$ meets $F$: $t \\cap F \\ne \\varnothing$', 480, 305, { size: 28 });
+        const table = tc(s, subTable(1), 262, 205, { size: 34, anchor: [0.5, 0] });
+        const work = SUB_WORK.map((pair) => pair.map((w, j) => tl(s, w, 70, 440 + 55 * j, { size: 30 })));
         const g = s.graph({
           x: 700, y: 300, nodes: { t0: [-150, 60], t1: [0, -90], t2: [150, 60] }, labels: SUB_LABEL, edges: gEdges(SUB.D, SUB_EDGE_OPTS),
           directed: true, nodeR: 46, size: 30, start: 't0', visible: false,
         });
         const count = note(s, `$${SUB.T.length}$ of the $2^3 = ${SUB_FULL}$ subsets are reachable.`, 262, 480, { color: C.ink, width: 400 });
-        return { card, table, g, count };
+        return { card, parts, table, work, g, count };
       },
       steps: [
         {
           say: 'The sets we have been tracking can themselves be the states of a DFA. Its states are subsets of S, a move takes the union of the NFA moves, it starts at the set holding s zero, and a set is final when it meets F.',
-          do: (s, o) => o.card.reveal(),
+          do: async (s, o) => {
+            await o.card.reveal();
+            await o.parts.fadeIn();
+          },
+          hold: 3500,
         },
         {
-          say: 'Build it for the zero one machine, starting from the set holding p. Each new set gets a row; zero from p gives p and q, a new set, which gets the next row.',
+          say: 'Build it for the zero one machine, starting from the set holding p. From p, a zero leads to p and q, a new set, and a one leads back to p.',
           do: async (s, o) => {
-            await o.card.fadeOut();
-            await o.table.write({ duration: 2000 });
+            await s.all(o.card.fadeOut(), o.parts.fadeOut());
+            await o.table.write({ duration: 1000 });
+            await s.stagger(o.work[0].map((w) => () => w.write()), 900);
           },
+          hold: 2500,
+        },
+        {
+          say: 'The new set p and q gets its own row, and each of its moves is a union. On zero, p gives p and q while q gives nothing: p and q again. On one, p gives p and q gives r: p and r, another new set.',
+          do: async (s, o) => {
+            await s.all(...o.work[0].map((w) => w.fadeOut()), o.table.swap(subTable(2)));
+            await s.stagger(o.work[1].map((w) => () => w.write()), 1200);
+          },
+          hold: 3000,
+        },
+        {
+          say: 'Last, the row for p and r. A zero gives p and q, and a one gives p: both are sets we already have.',
+          do: async (s, o) => {
+            await s.all(...o.work[1].map((w) => w.fadeOut()), o.table.swap(subTable(3)));
+            await s.stagger(o.work[2].map((w) => () => w.write()), 1200);
+          },
+          hold: 2500,
         },
         {
           say: 'Stop when no new set appears. Drawn as a diagram, this is an ordinary DFA: exactly one arrow per symbol out of every state.',
-          do: (s, o) => o.g.build({ gap: 250 }),
+          do: async (s, o) => {
+            await s.all(...o.work[2].map((w) => w.fadeOut()));
+            await o.g.build({ gap: 250 });
+          },
         },
         {
           say: 'Only three of the eight subsets ever show up, so build only those. The set p and r contains the final state r, which makes it the only final state.',
@@ -539,9 +627,14 @@ export default {
         const heads = TR.cols.map((_, i) => tc(s, `t^{(${i})}`, 480 + (i - 2) * TR_DX, 120, { size: 30 }));
         const syms = [...G_X].map((c, i) => tc(s, c, 480 + (i - 1.5) * TR_DX, 120, { size: 30, color: C.muted }));
         const g = s.graph({ x: 480, y: 285, nodes: TR_NODES, labels: TR_LABELS, edges: TR_EDGES, directed: true, nodeR: 28, size: 30, visible: false });
-        const fwd = s.text('($\\Rightarrow$) Every path stays inside the columns: $s^{(i)} \\in t^{(i)}$.', { x: 480, y: 440, size: 30, width: 860, color: C.blue, visible: false });
-        const back = s.text('($\\Leftarrow$) Step back from a final state in $t^{(n)}$, one column at a time.', { x: 480, y: 515, size: 30, width: 860, color: C.green, visible: false });
-        return { claim, heads, syms, g, fwd, back };
+        const fwd = s.text('($\\Rightarrow$) A path\'s state after $i$ symbols, $s^{(i)}$, stays in column $t^{(i)}$:', { x: 480, y: 425, size: 30, width: 860, color: C.blue, visible: false });
+        const ind = [
+          tc(s, 's^{(0)} = s_0 \\in t^{(0)}', 480, 475, { size: 30, color: C.blue }),
+          tc(s, 's^{(i)} \\in t^{(i)} \\ \\Rightarrow\\ s^{(i+1)} \\in f(s^{(i)}, x_{i+1}) \\subseteq t^{(i+1)}', 480, 528, { size: 30, color: C.blue }),
+        ];
+        const back = s.text('($\\Leftarrow$) Step back from a final state in $t^{(n)}$, one column at a time:', { x: 480, y: 430, size: 30, width: 860, color: C.green, visible: false });
+        const path = tc(s, `${TR_BACK_TEX} \\quad \\text{accepting path}`, 480, 490, { size: 30, color: C.green });
+        return { claim, heads, syms, g, fwd, ind, back, path };
       },
       steps: [
         {
@@ -551,21 +644,25 @@ export default {
             await s.all(...o.heads.map((h) => h.fadeIn()), ...o.syms.map((h) => h.fadeIn()));
             await o.g.build({ gap: 120, edgeGap: 80 });
           },
+          hold: 2500,
         },
         {
           say: 'Forward: take any NFA path. It starts in the first column, and if its state at step i is in column i, its next state is one of the moves the union collects. So by induction the path never leaves the columns, and an accepting path ends in a final state of the last column.',
           do: async (s, o) => {
             await o.g.highlightEdges(TR_STAY, 'blue');
             await o.fwd.fadeIn();
+            await s.stagger(o.ind.map((l) => () => l.write()), 1000);
           },
+          hold: 3000,
         },
         {
           say: 'Backward: if the last column contains a final state, here r, that state came from some state in the previous column. Pick one, and repeat until you reach s zero. Read forwards, that is an accepting NFA path.',
           do: async (s, o) => {
-            await o.g.clear();
+            await s.all(o.g.clear(), o.fwd.fadeOut(), ...o.ind.map((l) => l.fadeOut()));
             await o.g.highlightNodes(trId(E01.finals[0], G_X.length), 'green');
             await s.stagger(TR_BACK.map(([a, b]) => () => s.all(o.g.highlightEdges([[a, b]], 'green'), o.g.highlightNodes(a, 'green'))), 650);
             await o.back.fadeIn();
+            await o.path.write();
           },
         },
       ],
@@ -580,9 +677,11 @@ export default {
           x: 500, y: 160, nodes: { q0: [-300, 0], q1: [-100, 0], q2: [100, 0], q3: [300, 0] }, labels: N_LABELS, edges: gEdges(NM),
           directed: true, nodeR: 36, size: 30, start: 'q0', accept: NM.finals, visible: false,
         });
-        const rows = N_TAILS.map((w, i) => tc(s, tailRow(w), i < 4 ? 250 : 700, 300 + 60 * (i % 4), { size: 30 }));
+        const trace = tc(s, N_TRACE_TEX, 480, 250, { size: 30 });
+        const rows = N_TAILS.map((w, i) => tc(s, tailRow(w), i < 4 ? 250 : 700, 320 + 55 * (i % 4), { size: 30 }));
+        const key = note(s, '$q_j$ is in the set exactly when the $j$th symbol from the end is $1$', 480, 545, { size: 28, width: 860 });
         const sizes = tc(s, `\\begin{array}{c|c|c} n & \\text{NFA states} & \\text{DFA states} \\\\ \\hline ${N_SIZES.map((r) => `${r.n} & ${r.nfa} & ${r.dfa}`).join(' \\\\ ')} \\\\ 20 & 21 & ${2 ** 20} \\end{array}`, 480, 400, { size: 34 });
-        return { g, rows, sizes };
+        return { g, trace, rows, key, sizes };
       },
       steps: [
         {
@@ -590,15 +689,25 @@ export default {
           do: (s, o) => o.g.build({ gap: 220 }),
         },
         {
+          say: 'Trace $101${one zero one}. Every one read in q zero starts a new guess in q one, and each guess moves one state right per symbol. The set ends as q zero, q one and q three: the ones are first and third from the end.',
+          do: (s, o) => o.trace.write({ duration: 1800 }),
+          hold: 2500,
+        },
+        {
           say: 'Run the subset construction. After any input, the set holds q zero, plus q j whenever the j-th symbol from the end is a one. The eight possible endings give eight different sets.',
-          do: (s, o) => s.stagger(o.rows.map((r) => () => r.fadeIn()), 260),
+          do: async (s, o) => {
+            await s.stagger(o.rows.map((r) => () => r.fadeIn()), 260);
+            await o.key.fadeIn();
+          },
+          hold: 3000,
         },
         {
           say: 'So the NFA has n plus one states, while the subset DFA has two to the n. For n equal to twenty, that is twenty one against more than a million.',
           do: async (s, o) => {
-            await s.all(...o.rows.map((r) => r.fadeOut()));
+            await s.all(...o.rows.map((r) => r.fadeOut()), o.trace.fadeOut(), o.key.fadeOut());
             await o.sizes.write({ duration: 1600 });
           },
+          hold: 3000,
         },
       ],
     },
@@ -615,17 +724,20 @@ export default {
         const xz = tl(s, `xz = \\mathtt{${markAt(LB_X, LB_J, 'red')}\\col{blue}{${LB.z}}} \\ ${LB.inX ? '\\in' : '\\notin'} L`, 120, 235, { size: 36 });
         const yz = tl(s, `x'z = \\mathtt{${markAt(LB_Y, LB_J, 'red')}\\col{blue}{${LB.z}}} \\ ${LB.inY ? '\\in' : '\\notin'} L`, 120, 305, { size: 36 });
         const same = s.text('same state', { x: 600, y: 270, size: 30, color: C.yellow, visible: false });
-        const pos = tl(s, `i = ${LB.i}, \\qquad z = 1^{n - i} = ${LB.z}`, 120, 390, { size: 34, color: C.blue });
+        const lDef = note(s, `$L$: bit strings whose $n$th symbol from the end is $1$, here $n = ${NTH}$`, 480, 185, { size: 28, width: 860 });
+        const pos = tl(s, `i = ${LB.i}, \\quad z = 1^{n - i} = 1^{${LB.k}} = ${LB.z}`, 120, 390, { size: 34, color: C.blue });
+        const kDef = note(s, '$1^k$: $k$ ones in a row', 640, 390, { size: 28, anchor: [0, 0.5] });
         const thm = s.text(`Same state, same suffix, same verdict: a contradiction. Every DFA for $L$ needs at least $2^{${NTH}} = ${2 ** NTH}$ states, and in general $2^n$.`, { x: 480, y: 495, size: 30, width: 840, visible: false });
-        return { all, pig, xRow, yRow, xz, yz, same, pos, thm };
+        return { all, pig, lDef, xRow, yRow, xz, yz, same, pos, kDef, thm };
       },
       steps: [
         {
           say: 'Could a cleverer DFA be smaller? Suppose one has fewer than eight states. Feed it all eight strings of length three: by the pigeonhole principle, two different strings end in the same state.',
           do: async (s, o) => {
             await o.all.write({ duration: 1400 });
-            await o.pig.fadeIn();
+            await s.all(o.pig.fadeIn(), o.lDef.fadeIn());
           },
+          hold: 2500,
         },
         {
           say: 'Say they are $101${one zero one} and $111${one one one}. They differ at position two, counting from the end.',
@@ -637,7 +749,7 @@ export default {
         {
           say: 'Append n minus i ones, here a single one. Now the differing symbol is third from the end: one string is rejected, the other accepted.',
           do: async (s, o) => {
-            await o.pos.write();
+            await s.all(o.pos.write(), o.kDef.fadeIn());
             await s.all(o.xRow.fadeOut(), o.yRow.fadeOut(), o.xz.fadeIn({ shift: [0, 0] }), o.yz.fadeIn({ shift: [0, 0] }));
           },
         },
@@ -692,7 +804,7 @@ export default {
           recapItem(s, '• Design by guessing: loop and chain, one path per word.', 255),
           recapItem(s, '• Subset construction: sets as states, only the reachable ones.', 340),
           recapItem(s, '• $n$-th from the end: $n + 1$ NFA states, $2^n$ DFA states.', 425),
-          recapItem(s, 'Next: regular expressions, union written $\\cup$ (or $|$).', 515, C.blue),
+          recapItem(s, 'Next: regular expressions, a third way to describe a set of strings.', 515, C.blue),
         ];
         return { items };
       },
@@ -710,7 +822,7 @@ export default {
           do: (s, o) => o.items[3].fadeIn({ shift: [-16, 0] }),
         },
         {
-          say: 'Sometimes the DFA really must be exponentially larger. Next time: regular expressions, where union is written as a cup or a bar.',
+          say: 'Sometimes the DFA really must be exponentially larger. Next time: regular expressions, a third way to describe a set of strings, besides DFAs and NFAs.',
           do: (s, o) => s.all(o.items[4].fadeIn({ shift: [-16, 0] }), o.items[5].fadeIn({ shift: [-16, 0], delay: 500 })),
         },
       ],

@@ -183,7 +183,7 @@ const minusTerm = (k, v) => `${F(k).sign() < 0 ? '+' : '-'} ${cf(F(k).abs())}${t
 
 // ---------------------------------------------------------------- shared scene builders
 
-/** The 3D shadow picture (beats 1, 2, 5, 7): W, y, ŷ, the drop. `show` lists what starts visible. */
+/** The 3D shadow picture (beats 1–3, 5 and the summary): W, y, ŷ, the drop. `show` lists what starts visible. */
 function shadow(s, show = [], { x = 650, y = 330, size = 440, wAt = [3.3, 2.7, 0.3] } = {}) {
   const on = (k) => show.includes(k);
   const sp = s.space({ x, y, size, range: 4.5, yaw: -100, pitch: 22, visible: on('sp') });
@@ -192,6 +192,7 @@ function shadow(s, show = [], { x = 650, y = 330, size = 440, wAt = [3.3, 2.7, 0
   const yv = sp.vector(num(Y), { color: C.blue, label: '\\mathbf{y}', visible: on('y') });
   const drop = seg(sp, Y, YHAT, { visible: on('drop') });
   const yh = sp.vector(num(YHAT), { color: C.green, label: '\\hat{\\mathbf{y}}', visible: on('yh') });
+  yh.labelGap = 28; // clear of the drop and the right-angle mark
   const mark = corner(s, sp, YHAT, Z, U1, { visible: on('mark') });
   return { sp, W, wLab, yv, drop, yh, mark };
 }
@@ -202,6 +203,7 @@ function gsPicture(s, show = [], { x = 700, y = 290, size = 380 } = {}) {
   const sp = s.space({ x, y, size, range: 2.6, yaw: -125, pitch: 28, names: null, visible: on('sp') });
   const W = sp.plane({ normal: NORMAL, d: 0 }, { center: [0.8, 0, 0.6], extent: 1.7, color: C.teal, visible: on('W') });
   const x1 = sp.vector(num(X1), { color: C.blue, label: '\\mathbf{x}_1 = \\mathbf{v}_1', labelSize: 32, visible: on('x1') });
+  x1.labelGap = 26; // clear of the arrowhead and the plane edge
   const x2 = sp.vector(num(X2), { color: C.red, label: '\\mathbf{x}_2', visible: on('x2') });
   const drop = seg(sp, X2, GSP, { visible: on('drop') });
   const p = sp.vector(num(GSP), { color: C.yellow, width: 7, visible: on('p') });
@@ -280,7 +282,7 @@ export default {
       id: 'decomp-formula',
       title: 'The formula (Theorem 8)',
       scene(s) {
-        const o = shadow(s, ['sp', 'W', 'y', 'drop', 'yh'], { x: 715, size: 370, wAt: [-4.36, -4.15, -0.11] });
+        const o = shadow(s, ['sp', 'W', 'y', 'drop', 'yh'], { x: 740, size: 370, wAt: [-2.4, -2.6, 0.1] });
         o.sp.setCamera(-65, 22);
         o.u1 = o.sp.vector(num(U1), { color: C.red, label: '\\mathbf{u}_1', visible: false });
         o.u2 = o.sp.vector(num(U2), { color: C.orange, label: '\\mathbf{u}_2', visible: false });
@@ -289,12 +291,14 @@ export default {
         o.d1 = seg(o.sp, Y, P1, { color: C.red, width: 2.5, visible: false });
         o.d2 = seg(o.sp, Y, P2, { color: C.orange, width: 2.5, visible: false });
         o.um = corner(s, o.sp, [0, 0, 0], U1, U2, { size: 0.45 });
-        o.f = s.tex(PROJ_FORMULA, { x: 252, y: 110, size: 32, visible: false });
-        o.n1 = s.tex(`= \\frac{${t(YU1)}}{${t(U1U1)}}\\,\\col{red}{${tup(U1)}} + \\frac{${t(YU2)}}{${t(U2U2)}}\\,\\col{orange}{${tup(U2)}}`, { x: 240, y: 205, size: 32, visible: false });
-        o.n2 = s.tex(`= ${tup(P1)} + ${tup(P2)}`, { x: 240, y: 275, size: 32, visible: false });
-        o.n3 = s.tex(`= \\col{green}{${tup(YHAT)}}`, { x: 240, y: 330, size: 32, visible: false });
-        o.orth = s.tex(`\\mathbf{u}_1\\cdot\\mathbf{u}_2 = ${t(dot(U1, U2))}`, { x: 240, y: 405, size: 34, visible: false });
-        o.ck = checked(s, `\\mathbf{z}\\cdot\\mathbf{u}_1 = ${t(dot(Z, U1))},\\quad \\mathbf{z}\\cdot\\mathbf{u}_2 = ${t(dot(Z, U2))}`, { x: 252, y: 485, size: 34, visible: false });
+        // left column: the formula, then the '=' chain aligned under its '=' (x 50 + width of ŷ and the relation space)
+        const L = { anchor: [0, 0.5], visible: false };
+        o.f = s.tex(PROJ_FORMULA, { x: 50, y: 110, size: 30, ...L });
+        o.n1 = s.tex(`= \\frac{${t(YU1)}}{${t(U1U1)}}\\,\\col{red}{${tup(U1)}} + \\frac{${t(YU2)}}{${t(U2U2)}}\\,\\col{orange}{${tup(U2)}}`, { x: 83, y: 210, size: 30, ...L });
+        o.n2 = s.tex(`= ${tup(P1)} + ${tup(P2)}`, { x: 83, y: 280, size: 30, ...L });
+        o.n3 = s.tex(`= \\col{green}{${tup(YHAT)}}`, { x: 83, y: 332, size: 30, ...L });
+        o.orth = s.tex(`\\mathbf{u}_1\\cdot\\mathbf{u}_2 = ${t(dot(U1, U2))}`, { x: 50, y: 410, size: 32, ...L });
+        o.ck = checked(s, `\\mathbf{z}\\cdot\\mathbf{u}_1 = ${t(dot(Z, U1))},\\quad \\mathbf{z}\\cdot\\mathbf{u}_2 = ${t(dot(Z, U2))}`, { x: 50, y: 485, size: 32, ...L });
         return o;
       },
       steps: [
@@ -316,7 +320,7 @@ export default {
           },
         },
         {
-          say: 'This is Theorem 8, and it needs an orthogonal basis. Here $\\mathbf{u}_1 \\cdot \\mathbf{u}_2 = 0${u one dot u two equals zero}, so the two pieces don\'t overlap.',
+          say: 'This is Theorem 8, and it needs an orthogonal basis. Here $\\mathbf{u}_1 \\cdot \\mathbf{u}_2 = 0${u one dot u two equals zero}: the two directions are perpendicular, so neither piece double-counts the other.',
           do: async (s, o) => {
             await s.all(o.orth.write(), appear(o.um));
             await o.um.indicate();
@@ -337,19 +341,20 @@ export default {
       id: 'mistake-nonorth',
       title: 'The trap: a basis that isn\'t orthogonal',
       scene(s) {
-        const o = shadow(s, ['sp', 'W', 'y', 'drop', 'yh'], { x: 715, size: 370, wAt: [-4.36, -4.15, -0.11] });
+        const o = shadow(s, ['sp', 'W', 'y', 'drop', 'yh'], { x: 740, size: 370, wAt: [-2.4, -2.6, 0.1] });
         o.sp.setCamera(-65, 22);
         o.x1 = o.sp.vector(num(X1), { color: C.red, label: '\\mathbf{x}_1', visible: false });
         o.x2 = o.sp.vector(num(X2), { color: C.orange, label: '\\mathbf{x}_2', visible: false });
         o.l1 = o.sp.vector(num(WP1), { color: C.red, width: 7, visible: false });
         o.l2 = o.sp.vector(num(WP2), { color: C.orange, width: 7, visible: false });
         o.bad = o.sp.point(num(WRONG), { color: C.yellow, r: 11, visible: false });
-        o.span = s.tex(`\\mathbf{x}_1 = ${tup(X1)},\\ \\mathbf{x}_2 = ${tup(X2)}`, { x: 250, y: 100, size: 30, visible: false });
-        o.dot = s.tex(`\\mathbf{x}_1\\cdot\\mathbf{x}_2 = ${t(X1X2)} \\neq 0`, { x: 250, y: 170, size: 32, visible: false });
-        o.sum = s.tex(`\\begin{aligned} &${tupD(WP1)} + ${tupD(WP2)} \\\\ &= \\col{yellow}{${tupD(WRONG)}} \\end{aligned}`, { x: 250, y: 285, size: 30, visible: false });
-        o.neq = s.tex(`\\col{yellow}{${tupD(WRONG)}} \\neq \\col{green}{${tup(YHAT)}} = \\hat{\\mathbf{y}}`, { x: 250, y: 405, size: 30, visible: false });
+        const L = { anchor: [0, 0.5], visible: false };
+        o.span = s.tex(`\\mathbf{x}_1 = ${tup(X1)},\\ \\mathbf{x}_2 = ${tup(X2)}`, { x: 50, y: 95, size: 30, ...L });
+        o.dot = s.tex(`\\mathbf{x}_1\\cdot\\mathbf{x}_2 = ${t(X1X2)} \\neq 0`, { x: 50, y: 160, size: 32, ...L });
+        o.sum = s.tex(`\\begin{aligned} &${tupD(WP1)} + ${tupD(WP2)} \\\\ &= \\col{yellow}{${tupD(WRONG)}} \\end{aligned}`, { x: 62, y: 280, size: 30, ...L });
+        o.neq = s.tex(`\\col{yellow}{${tupD(WRONG)}} \\neq \\col{green}{${tup(YHAT)}} = \\hat{\\mathbf{y}}`, { x: 50, y: 418, size: 30, ...L });
         o.box = s.surround(o.sum, { visible: false });
-        o.fix = s.text('First make the basis orthogonal: **Gram–Schmidt**.', { x: 250, y: 500, size: 30, width: 400, color: C.green, visible: false });
+        o.fix = s.text('First make the basis orthogonal: **Gram–Schmidt**.', { x: 265, y: 510, size: 30, width: 430, align: 'left', color: C.green, visible: false });
         return o;
       },
       steps: [
@@ -409,16 +414,17 @@ export default {
         o.e1 = num(U1).map((x) => x / Math.sqrt(2));
         o.e2 = num(U2).map((x) => x / Math.sqrt(3));
         o.vAt = (r, th) => num(YHAT).map((c, i) => c + r * (Math.cos(th) * o.e1[i] + Math.sin(th) * o.e2[i]));
-        o.th0 = 3.8;
+        o.th0 = 4.4;
         o.v0 = o.vAt(1.7, o.th0);
         o.v = o.sp.point(o.v0, { color: C.orange, r: 10, label: '\\mathbf{v}', labelColor: C.orange, visible: false });
         o.yv2 = seg(o.sp, Y, o.v0, { color: C.orange, dash: null, width: 3.5, visible: false });
         o.hv = seg(o.sp, YHAT, o.v0, { color: C.green, width: 3, visible: false });
-        o.eq = s.tex('\\mathbf{y} - \\mathbf{v} = (\\mathbf{y} - \\hat{\\mathbf{y}}) + (\\hat{\\mathbf{y}} - \\mathbf{v})', { x: 260, y: 100, size: 30, visible: false });
-        o.py = s.tex('\\|\\mathbf{y} - \\mathbf{v}\\|^2 = \\|\\mathbf{z}\\|^2 + \\|\\hat{\\mathbf{y}} - \\mathbf{v}\\|^2', { x: 260, y: 175, size: 30, visible: false });
-        o.read = s.tex('\\|\\mathbf{y} - \\mathbf{v}\\| \\approx 0.00', { x: 260, y: 290, size: 36, color: C.orange, visible: false });
-        o.floor = s.tex(`\\ge \\|\\mathbf{z}\\| = \\sqrt{${t(ZZ)}} \\approx ${Math.sqrt(Number(ZZ)).toFixed(2)}`, { x: 260, y: 360, size: 36, color: C.green, visible: false });
-        o.dist = s.tex(`\\text{distance} = \\|\\mathbf{y} - \\hat{\\mathbf{y}}\\| = \\sqrt{${t(ZZ)}}`, { x: 260, y: 470, size: 34, color: C.green, visible: false });
+        const L = { anchor: [0, 0.5], visible: false };
+        o.eq = s.tex('\\mathbf{y} - \\mathbf{v} = (\\mathbf{y} - \\hat{\\mathbf{y}}) + (\\hat{\\mathbf{y}} - \\mathbf{v})', { x: 50, y: 100, size: 30, ...L });
+        o.py = s.tex('\\|\\mathbf{y} - \\mathbf{v}\\|^2 = \\|\\mathbf{z}\\|^2 + \\|\\hat{\\mathbf{y}} - \\mathbf{v}\\|^2', { x: 50, y: 175, size: 30, ...L });
+        o.read = s.tex('\\|\\mathbf{y} - \\mathbf{v}\\| \\approx 0.00', { x: 90, y: 290, size: 36, color: C.orange, ...L });
+        o.floor = s.tex(`\\ge \\|\\mathbf{z}\\| = \\sqrt{${t(ZZ)}} \\approx ${Math.sqrt(Number(ZZ)).toFixed(2)}`, { x: 90, y: 360, size: 36, color: C.green, ...L });
+        o.dist = s.tex(`\\text{distance} = \\|\\mathbf{y} - \\hat{\\mathbf{y}}\\| = \\sqrt{${t(ZZ)}}`, { x: 50, y: 470, size: 32, color: C.green, ...L });
         o.place = (p) => {
           o.v.coords = p;
           o.v.redraw();
@@ -520,14 +526,14 @@ export default {
       scene(s) {
         const o = {};
         o.thm = s.defCard({
-          x: 480, y: 28, anchor: [0.5, 0], width: 900, kind: 'theorem', title: 'Theorem 10',
+          x: 480, y: 34, anchor: [0.5, 0], width: 880, kind: 'theorem', title: 'Theorem 10',
           body: 'If $U = [\\mathbf{q}_1 \\cdots \\mathbf{q}_p]$ has orthonormal columns spanning $W$, then $\\operatorname{proj}_W\\mathbf{y} = UU^T\\mathbf{y}$.',
           visible: false,
         });
-        o.U = s.tex(`U = \\begin{bmatrix} ${[0, 1, 2].map((i) => `${qEntry(U1[i], 2)} & ${qEntry(U2[i], 3)}`).join(' \\\\ ')} \\end{bmatrix}`, { x: 255, y: 369, size: 32, visible: false });
-        o.form = s.tex('\\mathbf{q}_j = \\frac{\\mathbf{u}_j}{\\|\\mathbf{u}_j\\|}:\\quad (\\mathbf{y}\\cdot\\mathbf{q}_1)\\mathbf{q}_1 + (\\mathbf{y}\\cdot\\mathbf{q}_2)\\mathbf{q}_2 = UU^T\\mathbf{y}', { x: 480, y: 255, size: 30, visible: false });
-        o.utu = s.tex('U^TU = \\begin{bmatrix}1 & 0\\\\ 0 & 1\\end{bmatrix} = I_2', { x: 690, y: 375, size: 32, color: C.ink, visible: false });
-        o.uut = s.tex(`UU^T = ${texScaled(PMAT)}`, { x: 280, y: 509, size: 30, visible: false });
+        o.U = s.tex(`U = \\begin{bmatrix} ${[0, 1, 2].map((i) => `${qEntry(U1[i], 2)} & ${qEntry(U2[i], 3)}`).join(' \\\\ ')} \\end{bmatrix}`, { x: 255, y: 372, size: 28, visible: false });
+        o.form = s.tex('\\mathbf{q}_j = \\frac{\\mathbf{u}_j}{\\|\\mathbf{u}_j\\|}:\\quad (\\mathbf{y}\\cdot\\mathbf{q}_1)\\mathbf{q}_1 + (\\mathbf{y}\\cdot\\mathbf{q}_2)\\mathbf{q}_2 = UU^T\\mathbf{y}', { x: 480, y: 266, size: 28, visible: false });
+        o.utu = s.tex('U^TU = \\begin{bmatrix}1 & 0\\\\ 0 & 1\\end{bmatrix} = I_2', { x: 690, y: 372, size: 32, color: C.ink, visible: false });
+        o.uut = s.tex(`UU^T = ${texScaled(PMAT)}`, { x: 255, y: 505, size: 28, visible: false });
         o.py = s.tex(`UU^T\\mathbf{y} = \\part{r}{${tup(PY)}}`, { x: 720, y: 470, size: 32, visible: false });
         paint(o.py, 'r', C.green);
         o.pz = s.tex(`UU^T\\mathbf{z} = ${tup(PZ)}`, { x: 720, y: 535, size: 32, visible: false });
@@ -551,7 +557,7 @@ export default {
           },
         },
         {
-          say: 'But $UU^T${U U transpose} is three by three, and it is not the identity. It\'s the projection matrix onto $W${W}: it sends $\\mathbf{y}${y} to its shadow $(4, 0, 2)${four, zero, two}, and it flattens the perpendicular $\\mathbf{z}${z} to zero.',
+          say: 'But $UU^T${U U transpose} is three by three, and it is not the identity. It\'s the projection matrix onto $W${W}: it sends $\\mathbf{y}${y} to its shadow $(4, 0, 2)${four, zero, two}; and it flattens the perpendicular $\\mathbf{z}${z} to zero.',
           do: async (s, o) => {
             await s.all(o.form.fadeOut(), o.thm.animate({ opacity: 0.45 }));
             await o.uut.write({ duration: 1200 });
@@ -571,13 +577,15 @@ export default {
       id: 'gram-schmidt',
       title: 'Gram–Schmidt',
       scene(s) {
-        const o = gsPicture(s);
-        o.l1 = s.tex(`\\mathbf{v}_1 = \\mathbf{x}_1 = ${tup(V1)}`, { x: 230, y: 90, size: 32, color: C.blue, visible: false });
-        o.l2 = s.tex('\\mathbf{v}_2 = \\mathbf{x}_2 - \\frac{\\mathbf{x}_2\\cdot\\mathbf{v}_1}{\\mathbf{v}_1\\cdot\\mathbf{v}_1}\\mathbf{v}_1', { x: 230, y: 170, size: 32, visible: false });
-        o.l3 = s.tex(`= ${tup(X2)} - \\frac{${t(dot(X2, V1))}}{${t(norm2(V1))}}${tup(V1)}`, { x: 230, y: 245, size: 30, visible: false });
-        o.l3b = s.tex(`= \\col{green}{${tup(V2)}}`, { x: 230, y: 315, size: 32, visible: false });
-        o.ck = checked(s, `\\mathbf{v}_1\\cdot\\mathbf{v}_2 = ${t(dot(V1, V2))}`, { x: 230, y: 385, size: 32, visible: false });
-        o.l4 = s.tex('\\mathbf{v}_3 = \\mathbf{x}_3 - \\frac{\\mathbf{x}_3\\cdot\\mathbf{v}_1}{\\mathbf{v}_1\\cdot\\mathbf{v}_1}\\mathbf{v}_1 - \\frac{\\mathbf{x}_3\\cdot\\mathbf{v}_2}{\\mathbf{v}_2\\cdot\\mathbf{v}_2}\\mathbf{v}_2', { x: 480, y: 520, size: 32, visible: false });
+        const o = gsPicture(s, [], { x: 725 });
+        // left column, the '=' chain aligned under the '=' of v₂'s line (x 50 + width of v₂ and the relation space)
+        const L = { anchor: [0, 0.5], visible: false };
+        o.l1 = s.tex(`\\mathbf{v}_1 = \\mathbf{x}_1 = ${tup(V1)}`, { x: 50, y: 90, size: 32, color: C.blue, ...L });
+        o.l2 = s.tex('\\mathbf{v}_2 = \\mathbf{x}_2 - \\frac{\\mathbf{x}_2\\cdot\\mathbf{v}_1}{\\mathbf{v}_1\\cdot\\mathbf{v}_1}\\mathbf{v}_1', { x: 50, y: 170, size: 32, ...L });
+        o.l3 = s.tex(`= ${tup(X2)} - \\frac{${t(dot(X2, V1))}}{${t(norm2(V1))}}${tup(V1)}`, { x: 100, y: 245, size: 28, ...L });
+        o.l3b = s.tex(`= \\col{green}{${tup(V2)}}`, { x: 100, y: 315, size: 32, ...L });
+        o.ck = checked(s, `\\mathbf{v}_1\\cdot\\mathbf{v}_2 = ${t(dot(V1, V2))}`, { x: 50, y: 385, size: 32, ...L });
+        o.l4 = s.tex('\\mathbf{v}_3 = \\mathbf{x}_3 - \\frac{\\mathbf{x}_3\\cdot\\mathbf{v}_1}{\\mathbf{v}_1\\cdot\\mathbf{v}_1}\\mathbf{v}_1 - \\frac{\\mathbf{x}_3\\cdot\\mathbf{v}_2}{\\mathbf{v}_2\\cdot\\mathbf{v}_2}\\mathbf{v}_2', { x: 58, y: 505, size: 30, ...L });
         o.box4 = s.surround(o.l4, { visible: false });
         return o;
       },
@@ -652,14 +660,14 @@ export default {
       title: 'QR factorization (Theorem 12)',
       scene(s) {
         const o = {};
-        o.A = s.tex(`A = [\\,\\mathbf{x}_1\\ \\mathbf{x}_2\\,] = ${texMat(QA)}`, { x: 240, y: 100, size: 32, visible: false });
-        o.V = s.tex(`\\begin{aligned}\\mathbf{v}_1 &= ${tup(V1)} \\\\ \\mathbf{v}_2 &= ${tup(V2)}\\end{aligned}`, { x: 720, y: 100, size: 30, color: C.green, visible: false });
-        o.Q = s.tex(`Q = \\begin{bmatrix} ${QTEX.map((r) => r.join(' & ')).join(' \\\\ ')} \\end{bmatrix}`, { x: 235, y: 268, size: 32, visible: false });
-        o.R = s.matrix(RTEX, { x: 830, y: 268, size: 36, visible: false });
-        o.Rl = s.tex('R = Q^TA =', { x: 0, y: 268, size: 32, anchor: [1, 0.5], visible: false });
+        o.A = s.tex(`A = [\\,\\mathbf{x}_1\\ \\mathbf{x}_2\\,] = ${texMat(QA)}`, { x: 240, y: 110, size: 32, visible: false });
+        o.V = s.tex(`\\begin{aligned}\\mathbf{v}_1 &= ${tup(V1)} \\\\ \\mathbf{v}_2 &= ${tup(V2)}\\end{aligned}`, { x: 720, y: 110, size: 30, color: C.green, visible: false });
+        o.Q = s.tex(`Q = \\begin{bmatrix} ${QTEX.map((r) => r.join(' & ')).join(' \\\\ ')} \\end{bmatrix}`, { x: 235, y: 262, size: 30, visible: false });
+        o.R = s.matrix(RTEX, { x: 830, y: 262, size: 32, visible: false });
+        o.Rl = s.tex('R = Q^TA =', { x: 0, y: 262, size: 32, anchor: [1, 0.5], visible: false });
         o.QR = s.defCard({
-          x: 480, y: 464, width: 880, kind: 'theorem', title: 'Theorem 12 (QR factorization)',
-          body: 'If the $m\\times n$ matrix $A$ has independent columns, $A = QR$: $Q$ has orthonormal columns spanning $\\operatorname{Col}A$; $R$ is $n\\times n$, upper triangular, invertible, positive diagonal.',
+          x: 480, y: 568, anchor: [0.5, 1], width: 880, kind: 'theorem', title: 'Theorem 12 (QR factorization)',
+          body: 'If the $m\\times n$ matrix $A$ has independent columns, $A = QR$: $Q$ has orthonormal columns spanning $\\operatorname{Col}A$, and $R$ is $n\\times n$, invertible, upper triangular, with positive diagonal.',
           visible: false,
         });
         return o;
@@ -730,13 +738,13 @@ export default {
       id: 'summary-proj',
       title: 'Summary',
       scene(s) {
-        const a = shadow(s, [], { x: 250, y: 320, size: 340 });
+        const a = shadow(s, [], { x: 250, y: 290, size: 300 });
         a.sp.setCamera(-80, 22);
         const b = gsPicture(s, [], { x: 720, y: 300, size: 320 });
         b.x1.setLabel('\\mathbf{v}_1');
-        const ta = s.text('Projection = sum of projections onto an **orthogonal** basis', { x: 250, y: 505, size: 30, width: 440, visible: false });
-        const tb = s.text('Gram–Schmidt builds that basis', { x: 720, y: 525, size: 30, width: 420, visible: false });
-        const best = s.tex('\\|\\mathbf{y} - \\hat{\\mathbf{y}}\\| = \\text{distance to } W', { x: 250, y: 70, size: 30, color: C.green, visible: false });
+        const ta = s.text('Projection = sum of projections onto an **orthogonal** basis', { x: 255, y: 510, size: 28, width: 410, visible: false });
+        const tb = s.text('Gram–Schmidt builds that basis', { x: 700, y: 525, size: 30, width: 400, visible: false });
+        const best = s.tex('\\|\\mathbf{y} - \\hat{\\mathbf{y}}\\| = \\text{distance to } W', { x: 255, y: 70, size: 28, color: C.green, visible: false });
         return { a, b, ta, tb, best };
       },
       steps: [
@@ -744,7 +752,7 @@ export default {
           say: 'To project onto a subspace, get an orthogonal basis, project onto each vector, and add the pieces.',
           do: async (s, o) => {
             await o.a.sp.draw();
-            await s.all(appear(o.a.W), o.a.yv.grow());
+            await s.all(appear(o.a.W), appear(o.a.wLab), o.a.yv.grow());
             await s.all(o.a.drop.grow(), o.a.yh.grow({ delay: 400 }), appear(o.a.mark, { delay: 900 }));
             await o.ta.fadeIn();
           },

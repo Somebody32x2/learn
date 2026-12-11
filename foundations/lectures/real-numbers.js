@@ -20,17 +20,20 @@ const APPROX = [1, 2, 3].map((k) => {
   return { lo: lo.valueOf(), hi: hi.valueOf(), loS: lo.valueOf().toFixed(k), hiS: hi.valueOf().toFixed(k), hiSq: hi.mul(hi).valueOf() };
 });
 
-/** ε test for S = {1 − 1/n}: the first n with 1/n < ε gives an element above 1 − ε. */
+/** ε test for S = {1 − 1/n}: the first n with 1/n < ε/2 gives an element above 1 − ε/2, well inside the band (s − ε, s]. */
 const firstN = (eps) => {
   let n = 1;
-  while (F(1).div(n).cmp(F(eps)) >= 0) n++;
+  while (F(1).div(n).cmp(eps) >= 0) n++;
   return n;
 };
-const EPS = ['0.3', '0.1', '0.03'].map((e) => ({ e: Number(e), n: firstN(e), x: 1 - 1 / firstN(e) }));
+const EPS = ['0.3', '0.1', '0.03'].map((e) => {
+  const n = firstN(F(e).div(2));
+  return { e: Number(e), n, x: 1 - 1 / n };
+});
 
 /** Density example: a < b, n > 1/(b − a), m = least integer > na. */
-const DA = F('31/50');
-const DB = F('7/10');
+const DA = F('13/20');
+const DB = F('73/100');
 const DN = Math.floor(F(1).div(DB.sub(DA)).valueOf()) + 1;
 const DM = Math.floor(DA.mul(DN).valueOf()) + 1;
 if (!(DA.mul(DN).cmp(DM) < 0 && F(DM).cmp(DB.mul(DN)) < 0)) throw new Error('real-numbers: density example');
@@ -84,7 +87,8 @@ export default {
         ];
         const z1 = zoom(l1, l2, APPROX[0].lo, APPROX[0].hi);
         const z2 = zoom(l2, l3, APPROX[1].lo, APPROX[1].hi);
-        const holeLbl = [l2, l3].map((l) => s.text('$\\sqrt 2 \\notin \\mathbb{Q}$', { x: sx(l, SQRT2), y: l.y + 46, size: 30, color: C.red, visible: false }));
+        // on l2 the label sits a little right of √2, clear of the dashed zoom line running down-left to l3
+        const holeLbl = [l2, l3].map((l) => s.text('$\\sqrt 2 \\notin \\mathbb{Q}$', { x: sx(l, SQRT2) + (l === l2 ? 18 : 0), y: l.y + 46, size: 30, color: C.red, visible: false }));
         const hi3 = s.text(APPROX[2].hiS, { x: sx(l3, APPROX[2].hi) + 40, y: l3.y - 36, size: 30, color: C.orange, font: 'serif', visible: false });
         return { S, l1, l2, l3, z1, z2, holeLbl, hi3 };
       },
@@ -126,8 +130,8 @@ export default {
       title: 'Upper bounds and suprema',
       scene(s) {
         const card = s.defCard({
-          y: 113, width: 880, title: false,
-          body: '**Supremum.** $s = \\sup S$ means (i) $x \\le s$ for all $x \\in S$: $s$ is an upper bound; and (ii) if $b$ is any upper bound of $S$, then $s \\le b$. Dually, $\\part{inf}{\\inf S}$ is the **greatest lower bound**.',
+          y: 124, width: 880, title: false,
+          body: '**Supremum.** $s = \\sup S$ means (i) $s$ is an upper bound: $x \\le s$ for all $x \\in S$; and (ii) $s \\le b$ for every upper bound $b$ of $S$. Dually, $\\part{inf}{\\inf S}$ is the **greatest lower bound**.',
           visible: false,
         });
         const mk = (y) => s.numberLine({ x: 560, y, width: 640, range: [-0.5, 2.5], ticks: 0.5, size: 30, labels: (v) => (Number.isInteger(v) ? String(v) : null), visible: false });
@@ -135,12 +139,12 @@ export default {
         const lb = mk(475);
         const ta = s.tex('S = (0, 1)', { x: 120, y: 300, size: 34, color: C.blue, visible: false });
         const tb = s.tex('T = [0, 1]', { x: 120, y: 475, size: 34, color: C.blue, visible: false });
-        const ubs = s.text('upper bounds', { x: sx(la, 1.9), y: 372, size: 30, color: C.green, visible: false });
+        const ubs = s.text('upper bounds', { x: sx(la, 1.9), y: 382, size: 30, color: C.green, visible: false });
         return { card, la, lb, ta, tb, ubs };
       },
       steps: [
         {
-          say: 'Here is $S${S}, the open interval from zero to one. An upper bound is a number at least as big as every element: two is one, and so is one point five.',
+          say: 'Here is $S${S}, the open interval from zero to one. An upper bound is a number at least as big as every element: two is an upper bound, and so is one point five.',
           do: async (s, o) => {
             await s.all(o.la.fadeIn(), o.ta.fadeIn());
             await o.la.interval(0, 1, { openA: true, openB: true, color: 'blue' });
@@ -272,7 +276,7 @@ export default {
         });
         const rows = [row(120, 'field axioms: $+$, $\\times$, inverses, …'), row(185, 'order axioms: total, compatible')];
         const card = s.defCard({
-          x: 40, y: 300, anchor: [0, 0.5], width: 600, title: 'Completeness axiom',
+          x: 40, y: 308, anchor: [0, 0.5], width: 600, title: 'Completeness axiom',
           body: 'Every nonempty subset of $\\mathbb{R}$ that is bounded above has a supremum in $\\mathbb{R}$.',
           visible: false,
         });
@@ -280,10 +284,10 @@ export default {
         const xr = s.text('✓', { x: 820, y: 300, size: 36, color: C.green, visible: false });
         const nl = s.numberLine({ x: 480, y: 480, width: 700, range: [1.3, 1.5], ticks: 0.05, size: 30, labels: only([1.3, '1.3'], [1.4, '1.4'], [1.5, '1.5']), visible: false });
         const why = [
-          s.text('Let $s = \\sup S$ in $\\mathbb{R}$; $s \\ge 1$ since $1 \\in S$.', { x: 480, y: 55, size: 30, width: 880, visible: false }),
-          s.text('If $s^2 < 2$: for $h = \\min\\{1, (2 - s^2)/(2s + 1)\\}$, $(s + h)^2 \\le s^2 + h(2s + 1) < 2$, so the rationals in $(s, s + h)$ lie in $S$, and $s$ is not an upper bound.', { x: 480, y: 148, size: 30, width: 880, color: C.red, visible: false }),
-          s.text('If $s^2 > 2$: for $h = (s^2 - 2)/(2s)$, $(s - h)^2 > s^2 - 2sh = 2$, so $s - h$ is a smaller upper bound.', { x: 480, y: 258, size: 30, width: 880, color: C.red, visible: false }),
-          s.text('Both are impossible, so $s^2 = 2$: completeness gives us $\\sqrt 2$.', { x: 480, y: 345, size: 32, width: 880, color: C.green, visible: false }),
+          s.text('Let $s = \\sup S$ in $\\mathbb{R}$; $s \\ge 1$ since $1 \\in S$.', { x: 480, y: 52, size: 30, width: 880, visible: false }),
+          s.text('If $s^2 < 2$: $h = (2 - s^2)/(2s + 1)$ lies in $(0, 1)$ since $s \\ge 1$, so $(s + h)^2 < s^2 + h(2s + 1) = 2$; then the rationals in ${(s, s + h)}$ lie in $S$, and $s$ is not an upper bound.', { x: 480, y: 158, size: 30, width: 880, color: C.red, visible: false }),
+          s.text('If $s^2 > 2$: for $h = (s^2 - 2)/(2s)$, $(s - h)^2 > s^2 - 2sh = 2$, so $s - h$ is a smaller upper bound.', { x: 480, y: 282, size: 30, width: 880, color: C.red, visible: false }),
+          s.text('Both are impossible, so $s^2 = 2$: completeness gives us $\\sqrt 2$.', { x: 480, y: 376, size: 32, width: 880, color: C.green, visible: false }),
         ];
         return { hq, hr, rows, card, xq, xr, nl, why };
       },
@@ -349,7 +353,7 @@ export default {
       },
       steps: [
         {
-          say: 'The natural numbers go on past every real number. It looks obvious, but it needs completeness: there are ordered fields where it fails. Suppose, for contradiction, that $\\mathbb{N}${N} is bounded above; then by completeness it has a supremum $s${s}.',
+          say: 'The natural numbers go on past every real number. That sounds like it needs no proof, but it rests on completeness: there are ordered fields where it fails. Suppose, for contradiction, that $\\mathbb{N}${N} is bounded above; then by completeness it has a supremum $s${s}.',
           do: async (s, o) => {
             await o.thm.fadeIn();
             await o.p.add('**Proof.** Suppose $\\mathbb{N}$ is bounded above.', { kind: 'assume', why: 'for contradiction' });
@@ -371,7 +375,8 @@ export default {
           say: 'Add one: $n + 1 > s${n plus one is greater than s}, and $n + 1${n plus one} is a natural number. That contradicts $s${s} being an upper bound.',
           do: async (s, o) => {
             await o.p.unhighlight(o.n);
-            await o.p.add('Then $n + 1 > s$ and $n + 1 \\in \\mathbb{N}$.', { kind: 'contradiction', why: '$s$ is an upper bound' });
+            await o.p.unhighlight(o.sup);
+            await o.p.add('Then $n + 1 > s$ and $n + 1 \\in \\mathbb{N}$, so $s$ is not an upper bound.', { kind: 'contradiction', why: 'add $1$ to line 4' });
             await o.p.add('Therefore $\\mathbb{N}$ is not bounded above in $\\mathbb{R}$. $\\blacksquare$', { kind: 'conclude', why: '' });
           },
         },
@@ -427,7 +432,7 @@ export default {
           },
         },
         {
-          say: 'So make the step smaller than the gap: choose $n > 1/(b - a)${n greater than one over b minus a}. Here that is $n = 13${n equals thirteen}.',
+          say: `So make the step smaller than the gap: choose $n > 1/(b - a)\${n greater than one over b minus a}. Here that is $n = ${DN}\${n equals ${DN}}.`,
           do: async (s, o) => {
             await s.all(o.big.map((p) => p.fadeOut()));
             await o.step.swap(`\\tfrac{1}{n} = \\tfrac{1}{${DN}} < b - a`);
@@ -447,7 +452,7 @@ export default {
             await o.win.fadeIn();
             o.m = o.p.add('Let $m \\in \\mathbb{Z}$ be least with $m > na$.', { why: 'Archimedean, well-ordering' });
             await o.m;
-            await o.p.add('Then $na < m \\le na + 1 < nb$.', { why: '$m$ least; $n(b - a) > 1$' });
+            await o.p.add('Then $na < m \\le na + 1 < nb$.', { why: '$m$ least; ${n(b - a) > 1}$' });
             await o.p.add('Therefore $a < m/n < b$, with $m/n \\in \\mathbb{Q}$. $\\blacksquare$', { kind: 'conclude', why: '' });
           },
         },
@@ -490,18 +495,18 @@ export default {
         const def = s.tex('\\sqrt 2 := \\{q \\in \\mathbb{Q} : q < 0 \\text{ or } q^2 < 2\\}', { x: 480, y: 232, size: 34, color: C.blue, visible: false });
         const nl = s.numberLine({ x: 480, y: 332, width: 760, range: [-1, 3], ticks: 0.5, size: 30, labels: (v) => (Number.isInteger(v) ? String(v) : null), visible: false });
         const X = (v) => sx(nl, v);
-        const ends = [0.5, 1, 1.3];
+        const ends = [0.3, 0.8, 1.3];
         const rays = ends.map((r, i) => {
-          const y = 388 + i * 28;
+          const y = 398 + i * 26;
           return {
             line: s.line(X(-1) - 24, y, X(r) - 8, y, { color: C.teal, width: 6, visible: false }),
             end: s.circle(X(r), y, 8, { color: C.teal, width: 3, visible: false }),
             y,
           };
         });
-        const fam = s.tex('A_1 \\subseteq A_2 \\subseteq A_3 \\subseteq \\cdots', { x: 760, y: 414, size: 32, color: C.teal, visible: false });
-        const union = s.text('nonempty bounded family: sup = union of the cuts', { x: 480, y: 480, size: 30, color: C.green, visible: false });
-        const alt = s.text('Another construction: Cauchy sequences of rationals modulo an equivalence relation, a quotient as in lecture 14.', { x: 480, y: 535, size: 30, width: 860, color: C.muted, visible: false });
+        const fam = s.tex('A_1 \\subseteq A_2 \\subseteq A_3 \\subseteq \\cdots', { x: 740, y: 416, size: 32, color: C.teal, visible: false });
+        const union = s.text('nonempty bounded family: sup = union of the cuts', { x: 480, y: 470, size: 30, color: C.green, visible: false });
+        const alt = s.text('Another construction: Cauchy sequences of rationals modulo an equivalence relation, a quotient as in lecture 14.', { x: 480, y: 534, size: 30, width: 860, color: C.muted, visible: false });
         return { card, def, nl, rays, fam, union, alt, X };
       },
       steps: [
@@ -521,7 +526,7 @@ export default {
             await o.def.write();
             o.r2 = o.nl.interval(-Infinity, SQRT2, { openB: true, color: 'blue' });
             await o.r2;
-            o.m2 = o.nl.marker(SQRT2, { label: '√2', color: 'blue' });
+            o.m2 = o.nl.marker(SQRT2, { color: 'blue' });
             await o.m2;
           },
         },
@@ -532,6 +537,7 @@ export default {
             await s.stagger(o.rays.map((r) => () => s.all(r.line.draw({ duration: 600 }), r.end.fadeIn({ delay: 450, shift: [0, 0] }))), 300);
             await o.fam.fadeIn();
             await s.all(o.rays.map((r) => s.all(r.line.shift(0, o.nl.y - r.y, { duration: 900 }), r.end.shift(0, o.nl.y - r.y, { duration: 900 }))));
+            await s.all(o.rays[0].end.fadeOut(), o.rays[1].end.fadeOut());
             await o.union.fadeIn();
           },
         },

@@ -56,6 +56,12 @@ export default {
   on `o` in `scene()` (or assign `o.x = …` inside a step; replays recreate it).
 - `do` returns a Promise; the step ends when both the clip and the animation are done. Keep each step's motion
   shorter than its narration (≈ 2.5 words/s) or the learner waits on a silent animation.
+- After each step the player holds still for 1.2 s (2 s after a beat's last step) so the learner can take it in.
+  A step that reveals a lot at once (a full setup, a table, a derivation) gets a longer `hold: 3000`; split a step
+  that shows several lines faster than the voice reads them.
+- Show the work: a worked example puts every line a careful student writes on stage (for an integral, the setup
+  with its bounds before any evaluation, then each partial result). Notation from an earlier lecture gets a short
+  muted reminder on the slide that uses it. Never use a term or result the course introduces in a later lecture.
 
 ## Choreography that works
 

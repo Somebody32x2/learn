@@ -70,6 +70,16 @@ function checkField(field, what) {
   }
 }
 const vecTex = (ps) => `\\langle ${ps.map(polyText).join(',\\ ')}\\rangle`;
+/** Parenthesize a TeX piece that starts with a minus or has several terms: '-2y' → '(-2y)', 'x' → 'x'. */
+const par = (t) => (/^-|\s[+-]\s/.test(t) ? `(${t})` : t);
+/** The three curl components of ⟨P, Q, R⟩, each with its two partials, as display math. */
+function curlAligned([P, Q, R]) {
+  const pt = (terms, i) => polyText(dP(terms, i));
+  const cu = curlOf([P, Q, R]).map(polyText);
+  return `$$\\begin{aligned} R_y - Q_z &= ${pt(R, 1)} - ${par(pt(Q, 2))} = ${cu[0]}\\\\ P_z - R_x &= ${pt(P, 2)} - ${par(pt(R, 0))} = ${cu[1]}\\\\ Q_x - P_y &= ${pt(Q, 0)} - ${par(pt(P, 1))} = ${cu[2]}\\end{aligned}$$`;
+}
+/** 'P_x + Q_y + R_z' as its three pieces: '1 + 1 + 1'. */
+const divPieces = ([P, Q, R]) => [dP(P, 0), dP(Q, 1), dP(R, 2)].map(polyText).map((t, i) => (i ? par(t) : t)).join(' + ');
 /** 2D scalar curl Q_x − P_y and divergence P_x + Q_y of F(x, y) → [P, Q] at p. */
 const curl2 = (F, p) => partial((x, y) => F(x, y)[1], p, 0) - partial((x, y) => F(x, y)[0], p, 1);
 const div2 = (F, p) => partial((x, y) => F(x, y)[0], p, 0) + partial((x, y) => F(x, y)[1], p, 1);
@@ -100,6 +110,20 @@ assert(close(CURL_ROT, 2) && close(CURL_RAD, 0) && close(CURL_SHEAR, -1), 'scala
 const DIV_RAD = div2(RAD, SAMPLE);
 const DIV_SINK = div2(SINK, SAMPLE);
 const DIV_ROT = div2(ROT, SAMPLE);
+assert(close(DIV_RAD, 2) && close(DIV_SINK, -2) && close(DIV_ROT, 0), 'planar divergences 2, −2, 0 (beat 8 narration)');
+/** Beats 5 and 8: the two partials behind each panel's number, read off the derivative (all integers here). */
+const int = (v) => {
+  const r = Math.round(v);
+  assert(close(v, r), 'integer partial');
+  return r;
+};
+const comp2 = (F, j, i) => int(partial((x, y) => F(x, y)[j], SAMPLE, i));
+const PARTS5 = [ROT, RAD, SHEAR].map((F) => [comp2(F, 1, 0), comp2(F, 0, 1)]); // [Q_x, P_y]
+assert(PARTS5.map(([qx, py]) => qx - py).join() === [CURL_ROT, CURL_RAD, CURL_SHEAR].map(Math.round).join(), 'beat 5 pieces');
+const CURL5_TEX = PARTS5.map(([qx, py]) => `\\begin{array}{c} Q_x - P_y\\\\ = ${n(qx)} - ${par(n(py))} = ${n(qx - py)}\\end{array}`);
+const PARTS8 = [RAD, SINK, ROT].map((F) => [comp2(F, 0, 0), comp2(F, 1, 1)]); // [P_x, Q_y]
+assert(PARTS8.map(([px, qy]) => px + qy).join() === [DIV_RAD, DIV_SINK, DIV_ROT].map(Math.round).join(), 'beat 8 pieces');
+const DIV8_TEX = PARTS8.map(([px, qy]) => `\\operatorname{div} = ${n(px)} ${qy < 0 ? '-' : '+'} ${n(Math.abs(qy))} = ${n(px + qy)}`);
 /** Beat 3: ⟨y, −x⟩ at (1, 0) points down: clockwise. */
 const CW_AT = CW(1, 0);
 assert(CW_AT[0] === 0 && CW_AT[1] === -1, '⟨y, −x⟩ at (1,0)');
@@ -119,6 +143,7 @@ const EX6 = [[mono(1, 1, 1, 0)], [mono(1, 0, 1, 1)], [mono(1, 1, 0, 1)]];
 checkField(EX6, 'curl example');
 const EX6_CURL = curlOf(EX6);
 const PIECES6 = [[dP(EX6[2], 1), dP(EX6[1], 2)], [dP(EX6[0], 2), dP(EX6[2], 0)], [dP(EX6[1], 0), dP(EX6[0], 1)]].map(([a, b]) => [polyText(a), polyText(b)]);
+assert(PIECES6.map((p) => p.join(' - ')).join() === '0 - y,0 - z,0 - x' && vecTex(EX6_CURL) === '\\langle -y,\\ -z,\\ -x\\rangle', 'curl⟨xy, yz, xz⟩ pieces (beat 6 narration)');
 const SPIN3 = [[mono(-1, 0, 1, 0)], [mono(1, 1, 0, 0)], []];
 checkField(SPIN3, 'spin field');
 const SPIN3_CURL = curlOf(SPIN3).map(polyText); // ['0', '0', '2']
@@ -137,6 +162,10 @@ const DIV_ID3 = polyText(divOf(ID3)); // '3'
 const CURL_ID3 = curlOf(ID3).map(polyText); // all '0'
 assert(DIV_ID3 === '3' && CURL_ID3.every((c) => c === '0'), 'div⟨x,y,z⟩ = 3, curl = 0');
 const DIV_EX6 = polyText(divOf(EX6));
+assert(DIV_EX6 === 'x + y + z', 'div⟨xy, yz, xz⟩ = x + y + z (beat 8 narration)');
+const DIV_EX6_PIECES = divPieces(EX6); // 'y + z + x'
+const DIV_ID3_PIECES = divPieces(ID3); // '1 + 1 + 1'
+assert(DIV_EX6_PIECES === 'y + z + x' && DIV_ID3_PIECES === '1 + 1 + 1', 'beat 8 pieces');
 
 /** Beat 10: a field that is a gradient (curl 0), shown with a paddle that stays still. */
 const GRADF = [[mono(2, 1, 0, 0)], [mono(-2, 0, 1, 0)], []];
@@ -153,18 +182,18 @@ function fieldItem(field) {
   const pt = (terms, i) => polyText(dP(terms, i));
   const F = vecTex(field);
   return {
-    prompt: `For $\\vec F = ${F}$, find $\\operatorname{curl}\\vec F$ and $\\operatorname{div}\\vec F$. Enter the curl as a vector \`<a, b, c>\` (expressions in $x, y, z$); check the divergence against the solution.`,
+    prompt: `For $\\vec F = ${F}$, find $\\operatorname{curl}\\vec F$ and $\\operatorname{div}\\vec F$. Enter the three components of the curl (expressions in $x, y, z$); check the divergence against the solution.`,
     answer: { type: 'vector', value: cu.map(polyText), vars: XYZ },
     hints: [
       `Name the components: $P = ${polyText(P)}$, $Q = ${polyText(Q)}$, $R = ${polyText(R)}$. Then $\\operatorname{curl}\\vec F = \\langle R_y - Q_z,\\ P_z - R_x,\\ Q_x - P_y\\rangle$.`,
-      `Watch the middle component: $P_z - R_x = ${pt(P, 2)} - (${pt(R, 0)})$.`,
-      `For the divergence, each component is differentiated by its own variable: $P_x + Q_y + R_z = ${pt(P, 0)} + (${pt(Q, 1)}) + (${pt(R, 2)})$.`,
+      `Watch the middle component: $P_z - R_x = ${pt(P, 2)} - ${par(pt(R, 0))}$.`,
+      `For the divergence, each component is differentiated by its own variable: $P_x + Q_y + R_z = ${divPieces(field)}$.`,
     ],
     solution: [
       `$P = ${polyText(P)}$, $Q = ${polyText(Q)}$, $R = ${polyText(R)}$.`,
-      `$$\\begin{aligned} R_y - Q_z &= ${pt(R, 1)} - (${pt(Q, 2)}) = ${polyText(cu[0])}\\\\ P_z - R_x &= ${pt(P, 2)} - (${pt(R, 0)}) = ${polyText(cu[1])}\\\\ Q_x - P_y &= ${pt(Q, 0)} - (${pt(P, 1)}) = ${polyText(cu[2])}\\end{aligned}$$`,
-      `So $\\operatorname{curl}\\vec F = ${vecTex(cu)}$${cu.every((c) => !c.length) ? ' (the field is irrotational; in fact it is a gradient)' : ''}.`,
-      `$\\operatorname{div}\\vec F = P_x + Q_y + R_z = ${pt(P, 0)} + (${pt(Q, 1)}) + (${pt(R, 2)}) = ${polyText(dv)}$, a scalar. Check: the curl has three components, the divergence one.`,
+      curlAligned(field),
+      `So $\\operatorname{curl}\\vec F = ${vecTex(cu)}$${cu.every((c) => !c.length) ? ' (a paddle wheel placed anywhere in this field stays still)' : ''}.`,
+      `$\\operatorname{div}\\vec F = P_x + Q_y + R_z = ${divPieces(field)} = ${polyText(dv)}$, a scalar. Check: the curl has three components, the divergence one.`,
     ],
   };
 }
@@ -178,8 +207,12 @@ const COEFS = [1, 2, 3, -1, -2];
 
 const left = (s, tex, y, opts = {}) => s.tex(tex, { x: 50, y, size: 34, anchor: [0, 0.5], visible: false, ...opts });
 const RANGE = [-2.4, 2.4, -2.4, 2.4];
-/** One of three small panels at x = 170 / 480 / 790. */
-const panel = (s, x, opts = {}) => s.plane({ x, y: 230, width: 270, height: 270, range: [-2, 2, -2, 2], step: 1, labels: false, names: null, visible: false, ...opts });
+/** Beats 1 and 4: the big plane, right of a text column that ends by x ≈ 400. */
+const BIG = { x: 670, y: 300, width: 460, height: 460, range: RANGE, step: 1 };
+/** Beat 1: field arrows and the two evaluated arrows share one scale. */
+const SCALE1 = 0.28;
+/** One of three small panels at x = 170 / 480 / 790 (250 wide: 45–915 stays in the safe area). */
+const panel = (s, x, opts = {}) => s.plane({ x, y: 230, width: 250, height: 250, range: [-2, 2, -2, 2], step: 1, labels: false, names: null, visible: false, ...opts });
 const PX = [170, 480, 790];
 
 // ---------------------------------------------------------------- the lecture
@@ -198,11 +231,11 @@ export default {
       id: 'arrows-everywhere',
       title: 'An arrow at every point',
       scene(s) {
-        const p = s.plane({ x: 650, y: 300, width: 500, height: 500, range: RANGE, step: 1, names: ['x', 'y'], visible: false });
-        const field = p.vectorField(ROT, { step: 0.6, scale: 0.32, visible: false });
-        const v1 = p.vector(AT1.map((c) => c * 0.32), { tail: [1, 0], color: C.yellow, width: 6, visible: false });
-        const v2 = p.vector(AT2.map((c) => c * 0.32), { tail: [0, 1], color: C.yellow, width: 6, visible: false });
-        const hero = left(s, `\\vec F(x, y) = \\part{f}{${SHAPES[0].tex}}`, 80, { size: 40 });
+        const p = s.plane({ ...BIG, labels: false, names: ['x', 'y'], visible: false });
+        const field = p.vectorField(ROT, { step: 0.6, scale: SCALE1, visible: false });
+        const v1 = p.vector(AT1.map((c) => c * SCALE1), { tail: [1, 0], color: C.yellow, width: 6, visible: false });
+        const v2 = p.vector(AT2.map((c) => c * SCALE1), { tail: [0, 1], color: C.yellow, width: 6, visible: false });
+        const hero = left(s, `\\vec F(x, y) = \\part{f}{${SHAPES[0].tex}}`, 80, { size: 36 });
         const e1 = left(s, `\\vec F(1, 0) = \\langle ${AT1.map(n).join(', ')}\\rangle`, 180, { color: C.yellow, size: 32 });
         const e2 = left(s, `\\vec F(0, 1) = \\langle ${AT2.map(n).join(', ')}\\rangle`, 240, { color: C.yellow, size: 32 });
         const name = left(s, `\\text{${SHAPES[0].name}}`, 360, { size: 36, color: C.green });
@@ -227,7 +260,7 @@ export default {
           },
         },
         {
-          say: 'Four shapes to remember. Rotation. Radial, pointing straight out. Uniform, the same arrow everywhere. And the shear, $\\langle y, 0\\rangle${the vector y, zero}: horizontal arrows that grow as you go up.',
+          say: 'Four shapes to remember. Rotation. Radial, pointing straight out. Uniform, the same arrow everywhere. And the shear, $\\langle y, 0\\rangle${the vector y, zero}: horizontal arrows, pointing right above the x-axis and left below it, longer the farther you go from the axis.',
           do: async (s, o) => {
             await s.all(o.v1.fadeOut(), o.v2.fadeOut(), o.e1.fadeOut(), o.e2.fadeOut());
             for (const sh of SHAPES.slice(1)) {
@@ -251,7 +284,7 @@ export default {
         const fb = b.vectorField(RAD, { step: 0.55, colorBy: null, color: C.muted, width: 2.5, visible: false });
         const flA = a.flow(ROT, { particles: 40, life: 4, visible: false });
         const flB = b.flow(RAD, { particles: 40, life: 2, visible: false });
-        const stA = a.streamlines(ROT, { seeds: [[0.5, 0], [1, 0], [1.5, 0], [2, 0]], length: 14, color: C.blue, visible: false });
+        const stA = a.streamlines(ROT, { seeds: [[0.4, 0], [0.8, 0], [1.2, 0], [1.6, 0]], length: 14, color: C.blue, visible: false });
         const stB = b.streamlines(RAD, { n: 12, length: 4, color: C.blue, visible: false });
         const ta = s.tex('\\langle -y,\\ x\\rangle:\\ \\text{circles}', { x: 250, y: 510, size: 32, visible: false });
         const tb = s.tex('\\langle x,\\ y\\rangle:\\ \\text{rays}', { x: 710, y: 510, size: 32, visible: false });
@@ -291,7 +324,7 @@ export default {
           const x = i % 2 ? 715 : 245;
           const y = i < 2 ? 160 : 445;
           const p = s.plane({ x, y, width: 260, height: 260, range: [-2, 2, -2, 2], step: 1, labels: false, names: null });
-          p.vectorField(fields[i], { step: 0.8, colorBy: null, color: C.blue, width: 3.5, head: 14 });
+          p.vectorField(fields[i], { step: 0.8, scale: 0.25, colorBy: null, color: C.blue, width: 3.5, head: 14 });
           s.tex(L, { x: x - 185, y: y - 95, size: 54 });
         });
       },
@@ -314,15 +347,16 @@ export default {
       id: 'gradient-fields',
       title: 'Gradient fields',
       scene(s) {
-        const p = s.plane({ x: 650, y: 300, width: 500, height: 500, range: RANGE, step: 1, labels: false, names: ['x', 'y'], visible: false });
+        const p = s.plane({ ...BIG, labels: false, names: ['x', 'y'], visible: false });
         const map = p.contours(SAD, SAD_LEVELS, { labels: true, visible: false });
         const gf = p.gradientField(SAD, { step: 0.6, normalize: true, maxLen: 0.42, colorBy: null, color: C.purple, visible: false });
-        const f = left(s, 'f(x, y) = x^2 - y^2', 90, { size: 38 });
-        const g = left(s, '\\nabla f = \\langle 2x,\\ -2y\\rangle', 170, { size: 38, color: C.purple });
-        const r1 = left(s, '\\perp\\ \\text{level curves}', 280, { size: 32 });
-        const r2 = left(s, '\\text{points uphill}', 340, { size: 32 });
-        const card = s.defCard({ kind: 'definition', title: 'Conservative field', x: 215, y: 475, width: 360, body: '$\\vec F = \\nabla f$ for a potential $f$', visible: false });
-        return { p, map, gf, f, g, r1, r2, card };
+        const f = left(s, 'f(x, y) = x^2 - y^2', 85, { size: 34 });
+        const g0 = left(s, '\\nabla f = \\langle f_x,\\ f_y\\rangle', 145, { size: 34 });
+        const g = left(s, '= \\langle 2x,\\ -2y\\rangle', 200, { size: 34, color: C.purple });
+        const r1 = left(s, '\\perp\\ \\text{level curves}', 272, { size: 32 });
+        const r2 = left(s, '\\text{points uphill}', 327, { size: 32 });
+        const card = s.defCard({ kind: 'definition', title: 'Conservative field', x: 225, y: 465, width: 350, body: '$\\vec F = \\nabla f$ for a potential $f$', visible: false });
+        return { p, map, gf, f, g0, g, r1, r2, card };
       },
       steps: [
         {
@@ -330,9 +364,11 @@ export default {
           do: async (s, o) => {
             await s.all(o.p.draw({ duration: 700 }), o.f.write());
             await o.map.draw();
+            await o.g0.write();
             await o.g.write();
             await o.gf.draw();
           },
+          hold: 2500,
         },
         {
           say: 'Its arrows cross every level curve at a right angle, and they point uphill, toward larger values of $f${f}.',
@@ -358,12 +394,12 @@ export default {
       title: 'Curl: does a paddle wheel spin?',
       scene(s) {
         const fs = [ROT, RAD, SHEAR];
-        const ps = PX.map((x) => panel(s, x));
+        const ps = PX.map((x) => panel(s, x, { y: 200, width: 230, height: 230 }));
         const fields = ps.map((p, i) => p.vectorField(fs[i], { step: 0.5, scale: 0.22, colorBy: null, color: C.blue, width: 2.5, visible: false }));
         const wheels = ps.map((p, i) => p.paddle([0, 0], fs[i], { size: 0.6, k: 2, visible: false }));
-        const names = ['\\langle -y,\\ x\\rangle', '\\langle x,\\ y\\rangle', '\\langle y,\\ 0\\rangle'].map((t, i) => s.tex(t, { x: PX[i], y: 60, size: 32, visible: false }));
-        const curls = [CURL_ROT, CURL_RAD, CURL_SHEAR].map((c, i) => s.tex(`Q_x - P_y = ${n(c)}`, { x: PX[i], y: 392, size: 32, color: C.purple, visible: false }));
-        const card = s.defCard({ kind: 'definition', title: 'Scalar curl', y: 500, width: 600, tex: '(\\operatorname{curl}\\vec F)\\cdot\\hat k = Q_x - P_y', visible: false });
+        const names = ['\\langle -y,\\ x\\rangle', '\\langle x,\\ y\\rangle', '\\langle y,\\ 0\\rangle'].map((t, i) => s.tex(t, { x: PX[i], y: 55, size: 32, visible: false }));
+        const curls = CURL5_TEX.map((t, i) => s.tex(t, { x: PX[i], y: 368, size: 30, color: C.purple, visible: false }));
+        const card = s.defCard({ kind: 'definition', title: 'Scalar curl', y: 500, width: 600, tex: '\\vec F = \\langle P,\\ Q\\rangle:\\quad Q_x - P_y', visible: false });
         const top = ps[2].vector([0.5, 0], { tail: [-0.25, 1.1], color: C.yellow, width: 6, visible: false });
         const bot = ps[2].vector([-0.5, 0], { tail: [0.25, -1.1], color: C.yellow, width: 6, visible: false });
         return { ps, fields, wheels, names, curls, card, top, bot };
@@ -380,6 +416,7 @@ export default {
         {
           say: 'The rotation field spins it counterclockwise, and $Q_x - P_y${Q sub x minus P sub y} is two: that\'s its curl. In the radial field every push is straight out from the axle, so it doesn\'t turn: curl zero.',
           do: async (s, o) => {
+            await o.card.reveal();
             await s.all(o.wheels[0].spin(4000), o.wheels[1].spin(4000), o.curls[0].fadeIn(), o.curls[1].fadeIn({ delay: 1500 }));
           },
         },
@@ -388,8 +425,8 @@ export default {
           do: async (s, o) => {
             await s.all(o.top.grow(), o.bot.grow());
             await s.all(o.wheels[2].spin(4000), o.curls[2].fadeIn());
-            await o.card.reveal();
           },
+          hold: 2500,
         },
       ],
     },
@@ -436,30 +473,43 @@ export default {
       title: 'Curl in three dimensions',
       scene(s) {
         const det = left(s, '\\operatorname{curl}\\vec F = \\nabla\\times\\vec F = \\begin{vmatrix} \\hat\\imath & \\hat\\jmath & \\hat k\\\\ \\partial_x & \\partial_y & \\partial_z\\\\ P & Q & R\\end{vmatrix}', 105, { size: 32 });
-        const comp = left(s, '= \\langle R_y - Q_z,\\ \\part{m}{P_z - R_x},\\ Q_x - P_y\\rangle', 215, { size: 30 });
-        const ex = left(s, `\\nabla\\times${vecTex(EX6)}`, 305, { size: 32 });
-        const exv = left(s, `= \\langle ${PIECES6[0][0]} - ${PIECES6[0][1]},\\ \\part{m}{${PIECES6[1][0]} - ${PIECES6[1][1]}},\\ ${PIECES6[2][0]} - ${PIECES6[2][1]}\\rangle`, 370, { size: 32 });
-        const exr = left(s, `= \\col{green}{${vecTex(EX6_CURL)}}`, 435, { size: 32 });
-        const sp = s.space3d({ x: 748, y: 300, size: 300, range: 2, ticks: 0, yaw: -35, pitch: 22, visible: false });
+        const del = s.tex('\\begin{array}{l}\\nabla = \\langle \\partial_x,\\ \\partial_y,\\ \\partial_z\\rangle\\\\ \\partial_x = \\partial/\\partial x\\end{array}', { x: 620, y: 105, size: 28, color: C.muted, anchor: [0, 0.5], visible: false });
+        const exp = left(s, '= \\hat\\imath\\,(R_y - Q_z)\\ \\part{j}{-\\ \\hat\\jmath\\,(R_x - P_z)}\\ +\\ \\hat k\\,(Q_x - P_y)', 205, { size: 30 });
+        const comp = left(s, '= \\langle R_y - Q_z,\\ \\part{m}{P_z - R_x},\\ Q_x - P_y\\rangle', 260, { size: 30 });
+        const ex = left(s, `\\nabla\\times${vecTex(EX6)}`, 285, { size: 32 });
+        const pqr = left(s, `P = ${polyText(EX6[0])},\\quad Q = ${polyText(EX6[1])},\\quad R = ${polyText(EX6[2])}`, 337, { size: 28, color: C.muted });
+        const exv = left(s, `= \\langle ${PIECES6[0][0]} - ${PIECES6[0][1]},\\ \\part{m}{${PIECES6[1][0]} - ${PIECES6[1][1]}},\\ ${PIECES6[2][0]} - ${PIECES6[2][1]}\\rangle`, 389, { size: 32 });
+        const exr = left(s, `= \\col{green}{${vecTex(EX6_CURL)}}`, 449, { size: 32 });
+        const sp = s.space3d({ x: 745, y: 300, size: 270, range: 2, ticks: 0, yaw: -35, pitch: 22, visible: false });
         const field = sp.field(SPIN3_F, { grid: [5, 5, 2], bounds: [[-1.6, 1.6], [-1.6, 1.6], [-0.8, 0.8]], scale: 0.3, color: C.blue, width: 2.5, visible: false });
         const pad = sp.paddle([0, 0, 0], [0, 0, 1], { r: 0.7, visible: false });
         const cv = sp.vector([0, 0, Number(SPIN3_CURL[2]) * 0.75], { tail: [0, 0, 0.2], color: C.purple, width: 6, visible: false });
         const cl = sp.label3d([0, 0, 1.75], `\\langle ${SPIN3_CURL.join(', ')}\\rangle`, { size: 30, color: C.purple, anchor: 'right', backing: true, visible: false });
-        const ft = s.tex('\\vec F = \\langle -y,\\ x,\\ 0\\rangle', { x: 748, y: 520, size: 32, visible: false });
-        return { det, comp, ex, exv, exr, sp, field, pad, cv, cl, ft };
+        const ft = s.tex('\\vec F = \\langle -y,\\ x,\\ 0\\rangle', { x: 745, y: 520, size: 32, visible: false });
+        return { det, del, exp, comp, ex, pqr, exv, exr, sp, field, pad, cv, cl, ft };
       },
       steps: [
         {
           say: 'In space, curl is a cross product with del: the determinant with $\\hat\\imath${i hat}, $\\hat\\jmath${j hat}, $\\hat k${k hat} on top, the partial derivatives in the middle, and $P${P}, $Q${Q}, $R${R} at the bottom.',
           do: async (s, o) => {
             await o.det.write({ duration: 1500 });
-            await o.comp.write({ duration: 1300 });
+            await o.del.fadeIn();
           },
+        },
+        {
+          say: 'Expand it along the top row, like any cross product. The $\\hat\\jmath${j hat} term carries a minus sign, so the middle component flips around to $P_z - R_x${P sub z minus R sub x}.',
+          do: async (s, o) => {
+            await o.exp.write({ duration: 1500 });
+            const r = await s.ring([o.exp, 'j'], { color: 'yellow' });
+            await o.comp.write({ duration: 1300 });
+            await r.fadeOut();
+          },
+          hold: 2500,
         },
         {
           say: 'The result is a vector. Its direction is the axis the paddle wheel spins around, by the right-hand rule; its length says how fast. For $\\langle -y, x, 0\\rangle${the vector minus y, x, zero} the wheel spins about the z-axis, and the curl is $\\langle 0, 0, 2\\rangle${the vector zero, zero, two}.',
           do: async (s, o) => {
-            await s.all(o.sp.draw(), o.ft.fadeIn());
+            await s.all(o.sp.draw(), o.ft.fadeIn(), o.del.fadeOut(), o.exp.fadeOut(), o.comp.shift(0, -55));
             await o.field.grow();
             await o.pad.fadeIn({ shift: [0, 0] });
             await o.pad.spin({ turns: 1, duration: 3000 });
@@ -470,11 +520,12 @@ export default {
           say: 'For $\\langle xy, yz, xz\\rangle${the vector x y, y z, x z}: $R_y - Q_z${R sub y minus Q sub z} is $0 - y${zero minus y}. Watch the middle component: it\'s $P_z - R_x${P sub z minus R sub x}, in that order. Here that\'s $0 - z${zero minus z}. The curl is $\\langle -y, -z, -x\\rangle${the vector minus y, minus z, minus x}.',
           do: async (s, o) => {
             await o.ex.write();
+            await o.pqr.fadeIn();
             await o.exv.write({ duration: 1400 });
             await s.all(s.ring([o.comp, 'm'], { color: 'yellow' }), s.ring([o.exv, 'm'], { color: 'yellow' }));
             await o.exr.write();
-            await o.sp.orbit(45, 4000);
           },
+          hold: 3000,
         },
       ],
     },
@@ -495,7 +546,7 @@ export default {
       ],
       solution: [
         `$P = ${polyText(FILL7[0])}$, $Q = ${polyText(FILL7[1])}$, $R = ${polyText(FILL7[2])}$.`,
-        `$R_y - Q_z = ${polyText(dP(FILL7[2], 1))} - ${polyText(dP(FILL7[1], 2))}$, $\\ P_z - R_x = ${polyText(dP(FILL7[0], 2))} - ${polyText(dP(FILL7[2], 0))}$, $\\ Q_x - P_y = ${polyText(dP(FILL7[1], 0))} - ${polyText(dP(FILL7[0], 1))}$.`,
+        curlAligned(FILL7),
         `So $\\operatorname{curl}\\vec F = \\langle ${FILL7_CURL.join(',\\ ')}\\rangle$.`,
       ],
     },
@@ -506,35 +557,39 @@ export default {
       title: 'Divergence: spreading out',
       scene(s) {
         const fs = [RAD, SINK, ROT];
-        const ps = PX.map((x) => panel(s, x, { y: 185, width: 240, height: 240 }));
+        const ps = PX.map((x) => panel(s, x, { y: 200, width: 230, height: 230 }));
         const fields = ps.map((p, i) => p.vectorField(fs[i], { step: 0.5, scale: 0.22, colorBy: null, color: C.muted, width: 2.5, visible: false }));
         const rings = ps.map((p, i) => p.divMarker([0.5, 0.3], fs[i], { radius: 0.4, period: 1.1, color: C.teal, visible: false }));
-        const names = [['\\langle x, y\\rangle', DIV_RAD], ['\\langle -x, -y\\rangle', DIV_SINK], ['\\langle -y, x\\rangle', DIV_ROT]].map(([t, d], i) => s.tex(`${t}:\\ \\operatorname{div} = ${n(d)}`, { x: PX[i], y: 335, size: 30, visible: false }));
-        const card = s.defCard({ kind: 'definition', title: 'Divergence', y: 435, width: 860, body: '$\\operatorname{div}\\vec F = \\nabla\\cdot\\vec F = P_x + Q_y + R_z$, a scalar', visible: false });
-        const ex = s.tex(`\\nabla\\cdot\\langle x, y, z\\rangle = ${DIV_ID3},\\qquad \\nabla\\cdot${vecTex(EX6)} = ${DIV_EX6}`, { x: 480, y: 535, size: 30, visible: false });
-        return { ps, fields, rings, names, card, ex };
+        const names = ['\\langle x,\\ y\\rangle', '\\langle -x,\\ -y\\rangle', '\\langle -y,\\ x\\rangle'].map((t, i) => s.tex(t, { x: PX[i], y: 55, size: 30, visible: false }));
+        const divs = DIV8_TEX.map((t, i) => s.tex(t, { x: PX[i], y: 345, size: 30, visible: false }));
+        const card = s.defCard({ kind: 'definition', title: 'Divergence', y: 440, width: 860, body: '$\\operatorname{div}\\vec F = \\nabla\\cdot\\vec F = P_x + Q_y + R_z$, a scalar', visible: false });
+        const ex = s.tex(`\\nabla\\cdot\\langle x,\\ y,\\ z\\rangle = ${DIV_ID3_PIECES} = ${DIV_ID3}`, { x: 480, y: 545, size: 30, visible: false });
+        return { ps, fields, rings, names, divs, card, ex };
       },
       steps: [
         {
           say: 'Divergence measures spreading: the net flow out of a tiny region, per unit volume. Carry a ring of dots along with each field and watch its area.',
           do: async (s, o) => {
-            await s.all(...o.ps.map((p) => p.draw({ duration: 600 })));
+            await s.all(...o.ps.map((p) => p.draw({ duration: 600 })), ...o.names.map((t) => t.fadeIn()));
             await s.all(...o.fields.map((f) => f.draw({ duration: 900 })));
             await s.all(...o.rings.map((r) => r.draw()));
             await s.all(...o.rings.map((r) => r.run(3600)));
           },
         },
         {
-          say: 'To compute it, differentiate each component by its own variable and add: $P_x + Q_y + R_z${P sub x plus Q sub y plus R sub z}. The answer is a number at each point, not a vector.',
+          say: 'To compute it, differentiate each component by its own variable and add: $P_x + Q_y + R_z${P sub x plus Q sub y plus R sub z}. The answer is a number at each point, not a vector: $\\langle x, y, z\\rangle${the vector x, y, z} has divergence three, and $\\langle xy, yz, xz\\rangle${the vector x y, y z, x z} has divergence $x + y + z${x plus y plus z}.',
           do: async (s, o) => {
             await o.card.reveal();
-            await o.ex.write({ duration: 1400 });
+            await o.ex.write({ duration: 1200 });
+            await s.wait(1500);
+            await o.ex.swap(`\\nabla\\cdot${vecTex(EX6)} = ${DIV_EX6_PIECES} = ${DIV_EX6}`);
           },
+          hold: 3000,
         },
         {
-          say: 'The radial field is a source: in space, $\\langle x, y, z\\rangle${the vector x, y, z} has divergence three. The sink has negative divergence. The rotation field only spins the ring without changing its area: divergence zero.',
+          say: 'Now read the rings. The radial field is a source: its ring grows, and $\\langle x, y\\rangle${the vector x, y} has divergence two. The sink\'s ring shrinks: divergence minus two. The rotation field only turns the ring without changing its area: divergence zero.',
           do: async (s, o) => {
-            await s.all(...o.rings.map((r) => r.run(3600)), s.stagger(o.names.map((t) => () => t.fadeIn()), 900));
+            await s.all(...o.rings.map((r) => r.run(3600)), s.stagger(o.divs.map((t) => () => t.fadeIn()), 900));
           },
         },
       ],
@@ -566,23 +621,26 @@ export default {
       id: 'identities',
       title: 'Two identities',
       scene(s) {
-        const a1 = left(s, '\\nabla\\times(\\nabla f) = \\nabla\\times\\langle f_x,\\ f_y,\\ f_z\\rangle', 90, { size: 32 });
-        const a2 = left(s, '= \\langle \\part{p1}{f_{zy} - f_{yz}},\\ \\part{p2}{f_{xz} - f_{zx}},\\ \\part{p3}{f_{yx} - f_{xy}}\\rangle = \\vec 0', 165, { size: 32 });
-        const b1 = left(s, '\\nabla\\cdot(\\nabla\\times\\vec F)', 290, { size: 32 });
-        const b2 = left(s, '= (R_y - Q_z)_x + (P_z - R_x)_y + (Q_x - P_y)_z', 355, { size: 30 });
-        const b3 = left(s, '= \\part{q1}{R_{yx} - R_{xy}} + \\part{q2}{P_{zy} - P_{yz}} + \\part{q3}{Q_{xz} - Q_{zx}} = 0', 420, { size: 30 });
-        const tag = left(s, '\\begin{array}{l}\\text{Clairaut: mixed partials agree}\\\\ \\text{(for continuous second partials)}\\end{array}', 515, { size: 30, color: C.muted });
-        const p = s.plane({ x: 805, y: 230, width: 220, height: 220, range: [-2, 2, -2, 2], step: 1, labels: false, names: null, visible: false });
-        const gf = p.vectorField(GRAD_SAD, { step: 0.5, scale: 0.12, colorBy: null, color: C.purple, width: 2.5, visible: false });
+        const a1 = left(s, '\\nabla\\times(\\nabla f) = \\nabla\\times\\langle f_x,\\ f_y,\\ f_z\\rangle', 80, { size: 32 });
+        const note = s.tex('f_{zy} = (f_z)_y', { x: 620, y: 80, size: 28, color: C.muted, anchor: [0, 0.5], visible: false });
+        const a2 = left(s, '= \\langle\\quad \\part{p1}{\\,f_{zy} - f_{yz}\\,},\\quad \\part{p2}{\\,f_{xz} - f_{zx}\\,},\\quad \\part{p3}{\\,f_{yx} - f_{xy}\\,}\\quad\\rangle = \\vec 0', 150, { size: 32 });
+        const b1 = left(s, '\\nabla\\cdot(\\nabla\\times\\vec F)', 250, { size: 32 });
+        const b2 = left(s, '= (R_y - Q_z)_x + (P_z - R_x)_y + (Q_x - P_y)_z', 310, { size: 30 });
+        const b2b = left(s, '= R_{yx} - Q_{zx} + P_{zy} - R_{xy} + Q_{xz} - P_{yz}', 365, { size: 30 });
+        const b3 = left(s, '=\\;\\; \\part{q1}{\\,R_{yx} - R_{xy}\\,} \\;\\;+\\;\\; \\part{q2}{\\,P_{zy} - P_{yz}\\,} \\;\\;+\\;\\; \\part{q3}{\\,Q_{xz} - Q_{zx}\\,} \\;\\;= 0', 420, { size: 30 });
+        const tag = left(s, '\\begin{array}{l}\\text{Clairaut: mixed partials agree}\\\\ \\text{(for continuous second partials)}\\end{array}', 510, { size: 30, color: C.muted });
+        const p = s.plane({ x: 790, y: 405, width: 210, height: 210, range: [-2, 2, -2, 2], step: 1, labels: false, names: null, visible: false });
+        const gf = p.vectorField(GRAD_SAD, { step: 0.5, scale: 0.08, colorBy: null, color: C.purple, width: 2.5, visible: false });
         const w = p.paddle([0.8, 0.6], GRAD_SAD, { size: 0.5, k: 2, visible: false });
-        const cap = s.tex('\\nabla f:\\ \\text{no spin}', { x: 805, y: 75, size: 30, visible: false });
-        return { a1, a2, b1, b2, b3, tag, p, gf, w, cap };
+        const cap = s.tex('\\nabla f:\\ \\text{no spin}', { x: 790, y: 272, size: 30, visible: false });
+        return { a1, note, a2, b1, b2, b2b, b3, tag, p, gf, w, cap };
       },
       steps: [
         {
           say: 'For $f${f} with continuous second partials, the curl of a gradient is zero. Each component is a difference of mixed partials, like $f_{zy} - f_{yz}${f sub z y minus f sub y z}, and by Clairaut those cancel in pairs. Gradient fields don\'t spin.',
           do: async (s, o) => {
             await o.a1.write();
+            await o.note.fadeIn();
             await o.a2.write({ duration: 1400 });
             await s.stagger(['p1', 'p2', 'p3'].map((k) => () => s.ring([o.a2, k], { color: 'green' })), 400);
             await o.tag.fadeIn();
@@ -590,15 +648,19 @@ export default {
             await o.w.draw();
             await o.w.spin(2500);
           },
+          hold: 2500,
         },
         {
-          say: 'And the divergence of a curl is zero too: expand it, and the six second partials cancel in the same pairs.',
+          say: 'And the divergence of a curl is zero too: expand it, and the six second partials cancel in pairs the same way.',
           do: async (s, o) => {
+            await s.all(o.p.fadeOut(), o.gf.fadeOut(), o.w.fadeOut(), o.cap.fadeOut());
             await o.b1.write();
             await o.b2.write({ duration: 1300 });
+            await o.b2b.write({ duration: 1300 });
             await o.b3.write({ duration: 1300 });
             await s.stagger(['q1', 'q2', 'q3'].map((k) => () => s.ring([o.b3, k], { color: 'green' })), 400);
           },
+          hold: 3000,
         },
       ],
     },
@@ -638,6 +700,7 @@ export default {
           do: async (s, o) => {
             await s.stagger(o.rows.map((r) => () => s.all(...r.map((t) => t.fadeIn()))), 900);
           },
+          hold: 3000,
         },
       ],
     },
@@ -681,7 +744,7 @@ export default {
       scene(s) {
         const ps = PX.map((x) => panel(s, x));
         const fl = ps[0].vectorField(ROT, { step: 0.5, scale: 0.2, colorBy: null, color: C.muted, width: 2.5, visible: false });
-        const flow = ps[0].flow(ROT, { particles: 30, life: 4, visible: false });
+        const flow = ps[0].flow(ROT, { particles: 30, life: 3, visible: false });
         const sh = ps[1].vectorField(SHEAR, { step: 0.5, scale: 0.22, colorBy: null, color: C.muted, width: 2.5, visible: false });
         const w = ps[1].paddle([0, 0], SHEAR, { size: 0.6, k: 2, visible: false });
         const rd = ps[2].vectorField(RAD, { step: 0.5, scale: 0.22, colorBy: null, color: C.muted, width: 2.5, visible: false });
@@ -692,7 +755,7 @@ export default {
       },
       steps: [
         {
-          say: 'Vector fields put an arrow at every point; flow lines follow the arrows; gradient fields cross the level curves of their potential.',
+          say: 'Vector fields put an arrow at every point, and flow lines follow the arrows.',
           do: async (s, o) => {
             await o.ps[0].draw({ duration: 500 });
             await s.all(o.fl.draw({ duration: 700 }), o.caps[0].fadeIn());

@@ -209,7 +209,7 @@ export default {
       id: 'velocity',
       title: 'Velocity is the derivative',
       scene(s) {
-        const sp = space(s, [[-0.5, 5.5], [-0.5, 3.5], [0, 4.5]], { size: 330, x: 710 });
+        const sp = space(s, [[-0.5, 5.5], [-0.5, 3.5], [0, 4.5]], { size: 315, x: 680, yaw: 15 });
         const cv = sp.curve(R1, { t: [0, 1.45], color: C.blue, width: 5, visible: false });
         const mk = cv.marker(0, { velocity: { scale: 0.35, label: '' }, visible: false });
         const p = sp.point(P1, { color: C.ink, r: 8, visible: false });
@@ -260,7 +260,7 @@ export default {
           say: 'It points along the curve, in the direction of motion. Its length is the speed: the square root of seventeen.',
           do: async (s, o) => {
             await o.rows[4].write();
-            await o.sp.orbit(50, 4000);
+            await o.sp.orbit(30, 4000);
           },
         },
       ],
@@ -271,11 +271,11 @@ export default {
       id: 'tangent-line',
       title: 'Tangent lines',
       scene(s) {
-        const sp = space(s, [[-0.5, 5.5], [-0.5, 3.5], [0, 4.5]], { size: 330, x: 710 });
+        const sp = space(s, [[-0.5, 5.5], [-0.5, 3.5], [0, 4.5]], { size: 315, x: 680, yaw: 15 });
         const cv = sp.curve(R1, { t: [0, 1.45], color: C.blue, width: 5 });
         const p = sp.point(P1, { color: C.ink, r: 8 });
         const v = sp.vector(V1, { tail: P1, color: C.red, label: "\\vec r\\,'(1)" });
-        const ln = sp.line(P1, V1, { color: C.green, width: 4, visible: false });
+        const ln = sp.segment(add(P1, scale(-0.35, V1)), add(P1, scale(0.85, V1)), { color: C.green, width: 4, visible: false });
         const rows = [
           [`\\text{point: } \\vec r(1) = ${ptTex(P1)}`, 32],
           [`\\text{direction: } \\vec r\\,'(1) = ${vTex(V1)}`, 32],
@@ -301,7 +301,7 @@ export default {
           say: 'The tangent line is point plus s times direction. I use a new letter, s, so it does not get confused with the curve\'s t.',
           do: async (s, o) => {
             await s.all(o.rows[2].write(), o.ln.draw({ duration: 1400 }));
-            await o.sp.orbit(55, 4500);
+            await o.sp.orbit(30, 4500);
           },
         },
       ],
@@ -328,7 +328,7 @@ export default {
       id: 'leave-curve',
       title: 'Flying off on the tangent',
       scene(s) {
-        const sp = space(s, [[0, 6.5], [0, 5.5], [-1.4, 2.4]], { size: 285, x: 715, yaw: -50, pitch: 50 });
+        const sp = space(s, [[0, 6.5], [0, 5.5], [-1.4, 2.4]], { size: 265, x: 700, yaw: -50, pitch: 50 });
         const cv = sp.curve(R4, { t: [0.3, 1], color: C.blue, width: 5, visible: false });
         const ghost = sp.curve(R4, { t: [1, 2.25], color: C.blue, width: 3, dash: true, opacity: 0.45, visible: false });
         const mk = cv.marker(0.3, { velocity: { scale: 0.5, label: '' }, visible: false });
@@ -340,10 +340,10 @@ export default {
         const rows = [
           [`\\vec r(t) = ${R4.tex}`, 32],
           [`\\vec r(1) = ${ptTex(P4)},\\ \\ \\vec r\\,'(1) = ${vTex(V4)}`, 30],
-          [`\\vec r(1) + (3 - 1)\\,\\vec r\\,'(1)\\\\ \\quad = \\col{green}{${ptTex(X4)}}`, 30],
+          [`\\begin{aligned} &\\vec r(1) + (3 - 1)\\,\\vec r\\,'(1) \\\\ &\\quad = \\col{green}{${ptTex(X4)}} \\end{aligned}`, 30],
           [`\\vec r(1) + 3\\,\\vec r\\,'(1) = ${ptTex(X4_WRONG)}`, 30],
         ].map(([t, size], i) => s.tex(t, { ...L, y: [90, 170, 280, 400][i], size, visible: false }));
-        const why = s.text('t = 3 is a time, not a duration: 2 seconds pass', { ...L, y: 460, size: 30, width: 410, color: C.muted, visible: false });
+        const why = s.text('$t = 3$ is a clock time: only $2$ seconds have passed since $t = 1$', { ...L, y: 490, size: 30, width: 470, align: 'left', color: C.muted, visible: false });
         return { sp, cv, ghost, mk, fly, path, end, rows, why };
       },
       steps: [
@@ -357,7 +357,7 @@ export default {
           },
         },
         {
-          say: 'So at t equals three, two seconds later, it has moved twice its velocity from $\\vec r(1)${r of one}. It is at six, five, two.',
+          say: 'So at t equals three, two seconds later, it is at $\\vec r(1)${r of one} plus two times that velocity: the point six, five, two.',
           do: async (s, o) => {
             await s.all(o.fly.draw(), o.mk.fadeOut());
             o.path.show();
@@ -382,7 +382,7 @@ export default {
       id: 'at-rest',
       title: 'At rest means all of it stops',
       scene(s) {
-        const sp = space(s, [[-2.4, 2.4], [-1.2, 4.5], [0, 5.5]], { size: 360, x: 715 });
+        const sp = space(s, [[-2.4, 2.4], [-1.2, 4.5], [0, 5.5]], { size: 300, x: 690, y: 290 });
         const cv = sp.curve(R5, { t: T5, color: C.blue, width: 5, visible: false });
         const mk = cv.marker(T5[0], { velocity: { scale: 0.35, label: '' }, visible: false });
         const rows = [
@@ -442,8 +442,8 @@ export default {
       id: 'from-acceleration',
       title: 'Undoing the derivative',
       scene(s) {
-        const pad = s.scratch({ x: 36, y: 40, w: 500, h: 520, title: `$\\vec a(t) = ${A6.tex}$`, visible: false });
-        const p = s.plane({ x: 755, y: 300, width: 320, height: 250, range: [-0.4, 4.4, -0.5, 3], labels: true, names: ['x', 'y'], visible: false });
+        const pad = s.scratch({ x: 40, y: 40, w: 490, h: 520, title: `$\\vec a(t) = ${A6.tex}$`, visible: false });
+        const p = s.plane({ x: 735, y: 300, width: 300, height: 250, range: [-0.4, 4.4, -0.5, 3], labels: true, names: ['x', 'y'], visible: false });
         const path = p.parametric(R6, { t: [0, 1], color: C.green, width: 5, visible: false });
         const m = p.mover(path, { t: 0, scale: 0.18, trail: true, vLabel: '', visible: false });
         const start = p.point(R6(0), { color: C.ink, label: ptTex(R6(0)), visible: false });
@@ -462,7 +462,7 @@ export default {
         {
           say: 'The initial velocity pins those constants down: $\\vec v(0) = \\langle 0, 1\\rangle${v of zero is zero, one} makes them zero and one.',
           do: async (s, o) => {
-            await o.pad.add('\\vec v(0) = \\langle 0, 1\\rangle:\\ C_1 = 0,\\ C_2 = 1', { tex: true });
+            await o.pad.add('\\vec v(0) = \\langle C_1, C_2\\rangle = \\langle 0, 1\\rangle', { tex: true });
             await o.pad.add(`\\vec v = ${V6.tex}`, { tex: true, color: 'green' });
           },
         },
@@ -470,7 +470,7 @@ export default {
           say: 'Integrate again; now the initial position pins down the new constants. Without $\\vec r(0)${r of zero} you could not finish. Here the particle starts at one, zero and reaches three, two at t equals one.',
           do: async (s, o) => {
             await o.pad.add('\\vec r = \\langle 2t^3 + C_3,\\ t^2 + t + C_4\\rangle', { tex: true, color: 'blue' });
-            await o.pad.add('\\vec r(0) = \\langle 1, 0\\rangle:\\ C_3 = 1,\\ C_4 = 0', { tex: true });
+            await o.pad.add('\\vec r(0) = \\langle C_3, C_4\\rangle = \\langle 1, 0\\rangle', { tex: true });
             await o.pad.add(`\\vec r = ${R6.tex}`, { tex: true, color: 'green' });
             await s.all(o.p.fadeIn({ shift: [0, 0] }), o.p.draw({ duration: 700 }));
             o.path.show();
@@ -504,7 +504,7 @@ export default {
       id: 'arc-length',
       title: 'Length is the integral of speed',
       scene(s) {
-        const sp = s.space3d({ x: 720, y: 275, size: 375, range: [[-1.4, 1.4], [-1.4, 1.4], [0, 13]], aspect: [1, 1, 0.25], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 730, y: 275, size: 310, range: [[-1.4, 1.4], [-1.4, 1.4], [0, 13]], aspect: [1, 1, 0.25], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
         const hx = sp.curve(HX, { t: [0, TAU], color: C.blue, width: 4, opacity: 0.5, visible: false });
         const ch = sp.path(HX_CH[0].pts, { color: C.yellow, width: 4.5, visible: false });
         const dots = sp.group3d({ visible: false });
@@ -513,8 +513,8 @@ export default {
           [`\\vec r(t) = ${HX.tex},\\ \\ 0 \\le t \\le 2\\pi`, 30],
           ["|\\Delta\\vec r| \\approx |\\vec r\\,'(t)|\\,\\Delta t", 32],
           ["L = \\int_a^b |\\vec r\\,'(t)|\\,dt", 36],
-          ["|\\vec r\\,'(t)| = \\sqrt{\\sin^2 t + \\cos^2 t + 4} = \\sqrt5", 30],
-          [`L = \\int_0^{2\\pi} \\sqrt5\\,dt = \\col{green}{${tex(HX_KEY)}} \\approx ${HX_L.toFixed(3)}`, 32],
+          ["|\\vec r\\,'(t)| = \\sqrt{\\sin^2 t + \\cos^2 t + 4} = \\sqrt5", 28],
+          [`L = \\int_0^{2\\pi} \\sqrt5\\,dt = \\col{green}{${tex(HX_KEY)}} \\approx ${HX_L.toFixed(3)}`, 28],
         ].map(([t, size], i) => s.tex(t, { ...L, y: [80, 160, 245, 365, 450][i], size, visible: false }));
         const sum = s.tex(`n = ${HX_N[0]}:\\ \\ \\sum |\\Delta\\vec r| \\approx ${HX_CH[0].sum.toFixed(3)}`, { ...L, y: 545, size: 30, color: C.yellow, visible: false });
         return { sp, hx, ch, dots, rows, sum };
@@ -564,15 +564,15 @@ export default {
           ['L = \\int_1^e \\Big(2t + \\dfrac1t\\Big)dt', 32],
           [`= \\Big[t^2 + \\ln t\\Big]_1^e = \\col{green}{${tex(L9_KEY)}}`, 32],
         ].map(([t, size], i) => s.tex(t, { ...L, y: [75, 155, 240, 320, 420, 505][i], size, visible: false }));
-        const ax = s.axes({ x: 760, y: 250, width: 300, height: 260, range: [0, 3, 0, 7], names: ['t', "|\\vec r\\,'|"], step: 1, visible: false });
+        const ax = s.axes({ x: 745, y: 250, width: 290, height: 260, range: [0, 3, 0, 7], names: ['t', "|\\vec r\\,'|"], step: 1, visible: false });
         const g = ax.graph((t) => SP9(t), { domain: [0.35, 2.95], color: C.blue, visible: false });
         const area = g.area(1, Math.E, { color: C.green, visible: false });
-        const cap = s.tex(`\\text{area} = L = ${tex(L9_KEY)}`, { x: 760, y: 470, size: 30, color: C.green, visible: false });
+        const cap = s.tex(`\\text{area} = L = ${tex(L9_KEY)}`, { x: 745, y: 470, size: 30, color: C.green, visible: false });
         return { rows, ax, g, area, cap };
       },
       steps: [
         {
-          say: 'Here is a harder one. The speed squared is $4t^2 + 4 + \\frac{1}{t^2}${four t squared plus four plus one over t squared}.',
+          say: "Here is a harder one. The velocity is $\\langle 2t, 2, \\frac1t\\rangle${two t, two, one over t}, so the speed squared is $4t^2 + 4 + \\frac{1}{t^2}${four t squared plus four plus one over t squared}.",
           do: async (s, o) => {
             await o.rows[0].write();
             await o.rows[1].write();
@@ -626,7 +626,7 @@ export default {
           tex: "\\int_C f\\,ds = \\int_a^b f(\\vec r(t))\\,|\\vec r\\,'(t)|\\,dt",
           visible: false,
         });
-        const sp = space(s, [[-0.3, 2.5], [-0.3, 2.5], [0, 2.3]], { x: 715, y: 310, size: 285 });
+        const sp = space(s, [[-0.3, 2.5], [-0.3, 2.5], [0, 2.3]], { x: 700, y: 310, size: 270 });
         const cv = sp.curve(QC, { t: [0, Math.PI / 2], color: C.blue, width: 5, visible: false });
         const wall = curtain(sp, { visible: false });
         const lab = sp.label3d([2, 0, 2.1], 'f = x', { color: C.blue, size: 32, anchor: 'right', backing: true, visible: false });
@@ -673,16 +673,16 @@ export default {
       id: 'ds-helix',
       title: 'Along a helix',
       scene(s) {
-        const sp = s.space3d({ x: 715, y: 285, size: 365, range: [[-1.4, 1.4], [-1.4, 1.4], [0, 6.6]], aspect: [1, 1, 0.5], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 700, y: 285, size: 330, range: [[-1.4, 1.4], [-1.4, 1.4], [0, 6.6]], aspect: [1, 1, 0.5], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
         const pieces = RAMP.map((color, i) => sp.curve(H12, { t: [(i * TAU) / 5, ((i + 1) * TAU) / 5], color, width: 6, visible: false }));
         const lab = sp.label3d(H12(TAU), 'f = z', { color: C.orange, size: 32, anchor: 'right', backing: true, visible: false });
         const rows = [
           [`\\vec r(t) = ${H12.tex},\\ \\ f = z`, 32],
           ['f(\\vec r(t)) = t', 32],
-          ["|\\vec r\\,'(t)| = \\sqrt{\\sin^2 t + \\cos^2 t + 1} = \\sqrt2", 30],
+          ["|\\vec r\\,'(t)| = \\sqrt{\\sin^2 t + \\cos^2 t + 1} = \\sqrt2", 28],
           [`\\int_0^{2\\pi} t\\sqrt2\\,dt = \\col{green}{${tex(I12_KEY)}}`, 34],
         ].map(([t, size], i) => s.tex(t, { ...L, y: [90, 175, 255, 360][i], size, visible: false }));
-        const key = s.text('warmer colour = heavier wire', { ...L, y: 450, size: 30, color: C.muted, visible: false });
+        const key = s.text('warmer color = heavier wire', { ...L, y: 450, size: 30, color: C.muted, visible: false });
         return { sp, pieces, lab, rows, key };
       },
       steps: [
@@ -720,7 +720,7 @@ export default {
       tool: 'line-integral',
       hide: ['presets', 'notes', 'dim', 'r3', 'Fmode', 'F2', 'F3', 'phi2', 'phi3', 'f3', 'segment', 'levels', 'field'],
       example: {
-        values: { dim: '2', Fmode: 'field', r2: ['2cos t', '2sin t'], T: ['0', 'pi/2'], f2: 'x', segment: false },
+        values: { dim: '2', Fmode: 'field', r2: ['2cos t', '2sin t'], T: ['0', 'pi/2'], f2: 'x', segment: false, field: false },
         steps: [
           { note: 'The quarter circle of radius $2$: the speed is $|\\vec r\\,\'| = 2$, so the arc length is $\\int_0^{\\pi/2} 2\\,dt = \\pi$.' },
           { note: 'With $f = x$, each bit of length is weighted by its $x$: $\\int_C x\\,ds = \\int_0^{\\pi/2} 2\\cos t \\cdot 2\\,dt = 4$. Read it off the $\\int_C f\\,ds$ row.' },
@@ -754,22 +754,22 @@ export default {
       title: 'The traps: the missing speed and the direction',
       scene(s) {
         const mk = (x, f, color, title) => {
-          const ax = s.axes({ x, y: 230, width: 250, height: 200, range: [0, 1.75, 0, 4.4], names: ['t', null], step: 1, visible: false });
+          const ax = s.axes({ x, y: 230, width: 230, height: 200, range: [0, 1.75, 0, 4.4], names: ['t', null], step: 1, visible: false });
           const g = ax.graph(f, { domain: [0, Math.PI / 2], color, visible: false });
           const area = g.area(0, Math.PI / 2, { color, visible: false });
           const t = s.tex(title, { x, y: 90, size: 30, visible: false });
           return { ax, g, area, t };
         };
-        const right = mk(170, (t) => 4 * Math.cos(t), C.green, '2\\cos t\\cdot\\col{green}{2}');
+        const right = mk(185, (t) => 4 * Math.cos(t), C.green, '2\\cos t\\cdot\\col{green}{2}');
         const wrong = mk(480, (t) => 2 * Math.cos(t), C.yellow, '2\\cos t');
-        const back = mk(790, (t) => 4 * Math.sin(t), C.green, '2\\sin t\\cdot 2');
+        const back = mk(775, (t) => 4 * Math.sin(t), C.green, '2\\sin t\\cdot 2');
         const vals = [
-          [`\\text{right: } ${texNum(I11)}`, 170, C.green],
+          [`\\text{right: } ${texNum(I11)}`, 185, C.green],
           [`\\text{no speed: } ${texNum(I11_NOSPEED)}`, 480, C.yellow],
-          [`\\text{reversed: } ${texNum(I11_BACK)}`, 790, C.green],
+          [`\\text{reversed: } ${texNum(I11_BACK)}`, 775, C.green],
         ].map(([t, x, color]) => s.tex(t, { x, y: 400, size: 32, color, visible: false }));
         const note1 = s.text('off by exactly the speed factor', { x: 480, y: 460, size: 30, color: C.yellow, visible: false });
-        const note2 = s.text('direction does not matter for ∫ f ds', { x: 480, y: 525, size: 30, visible: false });
+        const note2 = s.text('direction does not matter for $\\int_C f\\,ds$', { x: 480, y: 525, size: 30, visible: false });
         return { right, wrong, back, vals, note1, note2 };
       },
       steps: [
@@ -785,7 +785,7 @@ export default {
           },
         },
         {
-          say: 'Second: walk the curve the other way, from zero, two to two, zero. The integrand changes shape but the answer is still four. Lengths are positive in either direction. That is different from the work integrals in chapter five.',
+          say: 'Second: walk the curve the other way, from the point zero, two to the point two, zero. The integrand changes shape, but the answer is still four: the pieces $ds${d s} are lengths, positive in either direction. That is different from the work integrals in chapter five.',
           do: async (s, o) => {
             const P = o.back;
             await s.all(P.ax.fadeIn({ shift: [0, 0] }), P.ax.draw({ duration: 500 }), P.t.write());
@@ -829,21 +829,21 @@ export default {
       id: 'summary-curve-calc',
       title: 'What you have now',
       scene(s) {
-        const a = s.space3d({ x: 185, y: 245, size: 220, range: [[0, 3], [0, 2.2], [0, 3]], ticks: 0, names: null, floor: true, yaw: 50, pitch: 20, visible: false });
+        const a = s.space3d({ x: 190, y: 245, size: 200, range: [[0, 3], [0, 2.2], [0, 3]], ticks: 0, names: null, floor: true, yaw: 50, pitch: 20, visible: false });
         const aC = a.curve(R1, { t: [0, 1.45], color: C.blue, width: 4, visible: false });
         const aV = a.vector(scale(0.4, V1), { tail: P1, color: C.red, width: 4, visible: false });
         const aL = a.line(P1, V1, { color: C.green, width: 3, visible: false });
         const p = s.plane({ x: 480, y: 245, width: 240, height: 200, range: [-0.4, 3.6, -0.5, 2.8], labels: false, visible: false });
         const pC = p.parametric(R6, { t: [0, 1], color: C.green, width: 5, visible: false });
         const pA = p.point(R6(0), { color: C.ink, visible: false });
-        const c = s.space3d({ x: 780, y: 245, size: 222, range: [[-0.3, 2.5], [-0.3, 2.5], [0, 2.3]], ticks: 0, names: null, floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const c = s.space3d({ x: 760, y: 245, size: 195, range: [[-0.3, 2.5], [-0.3, 2.5], [0, 2.3]], ticks: 0, names: null, floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
         const cC = c.curve(QC, { t: [0, Math.PI / 2], color: C.blue, width: 4, visible: false });
         const cW = curtain(c, { visible: false });
         const caps = [
-          ['velocity, tangent', 175],
+          ['velocity, tangent', 190],
           ['back from acceleration', 480],
-          ['arc length, ∫ f ds', 785],
-        ].map(([t, x]) => s.text(t, { x, y: 430, size: 30, width: 280, visible: false }));
+          ['arc length, $\\int_C f\\,ds$', 760],
+        ].map(([t, x]) => s.text(t, { x, y: 430, size: 30, width: 260, visible: false }));
         const next = s.text('Next: new coordinates for round things', { x: 480, y: 525, size: 30, color: C.muted, visible: false });
         return { a, aC, aV, aL, p, pC, pA, c, cC, cW, caps, next };
       },

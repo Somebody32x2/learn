@@ -37,6 +37,10 @@ const linTerm = (k, v) => (k === 0 ? '' : ` ${k < 0 ? '-' : '+'} ${Math.abs(k) =
 const constTerm = (c) => (c === 0 ? '' : ` ${c < 0 ? '-' : '+'} ${Math.abs(c)}`);
 /** A signed number for TeX sums: (-29) → '-29', in a sum '+ 4'. */
 const signed = (c) => `${c < 0 ? '-' : '+'} ${Math.abs(c)}`;
+/** '4^2 + 2^2 + 1^2' for the vector ⟨−4, 2, −1⟩ (squares, so signs drop). */
+const sqSumTex = (v) => v.map((x) => `${Math.abs(x)}^2`).join(' + ');
+/** '(2 - 1)^2 + (3 - 2)^2 + (4 - 3)^2': the squared coordinate differences p − q. */
+const diffSqTex = (p, q) => p.map((x, i) => `(${x} ${signed(-q[i])})^2`).join(' + ');
 
 /**
  * A sphere-like equation x² + y² + z² + a x + b y + c z + d = 0 with even integer a, b, c: its center (−a/2, …) and
@@ -53,6 +57,9 @@ function complete({ lin, d }) {
 const expandedTex = ({ lin, d }) => `x^2 + y^2 + z^2${lin.map((k, i) => linTerm(k, XYZ[i])).join('')}${constTerm(d)} = 0`;
 /** 'x^2 - 4x + y^2 + 6y + z^2 - 10z + 29 = 0' (grouped by variable) */
 const groupedTex = ({ lin, d }) => `${lin.map((k, i) => `${XYZ[i]}^2${linTerm(k, XYZ[i])}`).join(' + ')}${constTerm(d)} = 0`;
+/** '(x^2 - 6x) + (y^2 + 2y) + z^2 = -6'; with `adds`, each group is completed: '(x^2 + 2x + 1) + y^2 + z^2 = -6'. */
+const movedTex = ({ lin, d }, adds) =>
+  `${lin.map((k, i) => (k === 0 ? `${XYZ[i]}^2` : `(${XYZ[i]}^2${linTerm(k, XYZ[i])}${adds ? ` + ${adds[i]}` : ''})`)).join(' + ')} = ${-d}`;
 /** '(x - 2)^2 + (y + 3)^2 + (z - 5)^2' */
 const centeredTex = (center) => center.map((h, i) => shiftSq(XYZ[i], h)).join(' + ');
 const ptTex = (p) => `(${p.join(', ')})`;
@@ -226,11 +233,11 @@ export default {
       id: 'distance',
       title: 'Distance is Pythagoras twice',
       scene(s) {
-        const sp = s.space3d({ x: 715, y: 300, size: 330, range: [[-2, 2.5], [-1, 3], [-2.6, 2]], floor: { z: A[2] }, visible: false });
+        const sp = s.space3d({ x: 700, y: 300, size: 320, range: [[-2, 2.5], [-1, 3], [-2.6, 2]], floor: { z: A[2] }, visible: false });
         const pA = sp.point(A, { color: C.blue, visible: false });
         const pB = sp.point(B, { color: C.red, visible: false });
         const nA = sp.label3d(A, 'A', { color: C.blue, size: 34, anchor: 'below right', visible: false });
-        const nB = sp.label3d(B, 'B', { color: C.red, size: 34, anchor: 'left', visible: false });
+        const nB = sp.label3d(B, 'B', { color: C.red, size: 34, anchor: 'above right', visible: false });
         const legX = sp.segment(A, MID_X, { color: C.orange, width: 4, visible: false });
         const legY = sp.segment(MID_X, CORNER, { color: C.teal, width: 4, visible: false });
         const diag = sp.segment(A, CORNER, { color: C.green, width: 4, dash: true, visible: false });
@@ -241,18 +248,20 @@ export default {
         const lab = (p, q, t, c) => sp.label3d(scale(0.5, add(p, q)), t, { color: c, size: 30, backing: true, visible: false });
         const labs = [lab(A, MID_X, String(Math.abs(D[0])), C.orange), lab(MID_X, CORNER, String(Math.abs(D[1])), C.teal), lab(CORNER, B, String(Math.abs(D[2])), C.blue)];
         const pts = s.tex(`A = ${ptTex(A)},\\ \\ B = ${ptTex(B)}`, { ...L, y: 70, size: 32, visible: false });
-        const r1 = s.tex(`\\text{floor: } \\col{green}{\\sqrt{${Math.abs(D[0])}^2 + ${Math.abs(D[1])}^2}} = ${rootTex(FLOOR2)}`, { ...L, y: 160, size: 32, visible: false });
-        const r2 = s.tex(`|AB| = \\sqrt{(${rootTex(FLOOR2)})^2 + ${Math.abs(D[2])}^2} = ${rootTex(DIST2)}`, { ...L, y: 250, size: 32, visible: false });
+        const [dx, dy, dz] = D.map(Math.abs);
+        const r1 = s.tex(`\\text{floor: } \\col{green}{\\sqrt{${dx}^2 + ${dy}^2} = \\sqrt{${FLOOR2}}}`, { ...L, y: 150, size: 32, visible: false });
+        const r2 = s.tex(`\\col{yellow}{|AB|}^2 = \\col{green}{(\\sqrt{${FLOOR2}})^2} + \\col{blue}{${dz}^2}`, { ...L, y: 230, size: 32, visible: false });
+        const r3 = s.tex(`\\col{yellow}{|AB|} = \\sqrt{${dx}^2 + ${dy}^2 + ${dz}^2} = ${rootTex(DIST2)}`, { ...L, y: 310, size: 32, visible: false });
         const card = s.defCard({
           kind: 'theorem',
           title: 'Distance in R³',
-          x: 245,
+          x: 280,
           y: 440,
-          width: 410,
+          width: 470,
           tex: '|PQ| = \\sqrt{\\Delta x^2 + \\Delta y^2 + \\Delta z^2}',
           visible: false,
         });
-        return { sp, pA, pB, nA, nB, legX, legY, diag, up, hyp, ra1, ra2, labs, pts, r1, r2, card };
+        return { sp, pA, pB, nA, nB, legX, legY, diag, up, hyp, ra1, ra2, labs, pts, r1, r2, r3, card };
       },
       steps: [
         {
@@ -266,17 +275,17 @@ export default {
           },
         },
         {
-          say: 'Then straight up three. That vertical leg stands at a right angle to the floor diagonal: a second right triangle, standing on the first.',
+          say: 'Then straight up three. That vertical leg is at a right angle to the floor diagonal, so the segment from $A${A} to $B${B} is the hypotenuse of a second right triangle, standing on the first.',
           do: async (s, o) => {
             await s.all(o.up.draw({ duration: 800 }), o.labs[2].draw());
             await o.ra2.draw();
-            await o.hyp.draw({ duration: 900 });
+            await s.all(o.hyp.draw({ duration: 900 }), o.r2.write());
           },
         },
         {
           say: 'So $|AB| = \\sqrt{2^2 + 2^2 + 3^2} = \\sqrt{17}${the distance from A to B is the square root of two squared plus two squared plus three squared, the square root of seventeen}. Square each difference, add, take the root.',
           do: async (s, o) => {
-            await o.r2.write();
+            await o.r3.write();
             await o.card.reveal();
             await o.sp.orbit(25, 3500);
           },
@@ -289,7 +298,7 @@ export default {
       id: 'sphere-def',
       title: 'A sphere is every point at one distance',
       scene(s) {
-        const sp = s.space3d({ x: 710, y: 400, size: 270, range: 2.6, visible: false });
+        const sp = s.space3d({ x: 710, y: 400, size: 270, range: 3.2, visible: false });
         const ctr = sp.point([0, 0, 0], { color: C.ink, r: 7, visible: false });
         const rays = spokes(26).map((u) => sp.segment([0, 0, 0], scale(R_DEF, u), { color: C.yellow, width: 2.5, visible: false }));
         const tips = sp.group3d({ visible: false });
@@ -338,7 +347,7 @@ export default {
         {
           say: "The points strictly less than $r${r} away form the open ball. It's the inside without the skin, so we draw its boundary dashed.",
           do: async (s, o) => {
-            await o.rows[1].write();
+            await s.all(o.eq.color('rel', C.purple), o.rows[1].write());
             await s.all(o.looks.solid.fadeOut(), o.looks.ghost.fadeIn({ shift: [0, 0] }), o.looks.dashes.draw({ duration: 1000 }));
             await o.sp.orbit(50, 4000);
           },
@@ -352,7 +361,7 @@ export default {
       title: 'Center and radius from a messy equation',
       scene(s) {
         const [h, k, l] = CS_C.center;
-        const sp = s.space3d({ x: 778, y: 320, size: 235, range: [[h - 3.6, h + 3.6], [k - 3.6, k + 3.6], [l - 3.6, l + 3.6]], ticks: 0, box: true, axes: false, visible: false });
+        const sp = s.space3d({ x: 750, y: 320, size: 235, range: [[h - 3.6, h + 3.6], [k - 3.6, k + 3.6], [l - 3.6, l + 3.6]], ticks: 0, box: true, axes: false, visible: false });
         const ball = sp.parametric(P.sphere({ r: CS_R, center: CS_C.center }), { color: C.blue, opacity: 0.45, mesh: [12, 6], res: [32, 18], visible: false });
         const ctr = sp.point(CS_C.center, { color: C.ink, r: 7, visible: false });
         const ctrL = sp.label3d(CS_C.center, ptTex(CS_C.center), { size: 30, anchor: 'above left', backing: true, visible: false });
@@ -407,13 +416,13 @@ export default {
       choices: [
         { id: 'a', label: `$${expandedTex(IS_A)}$`, why: `Completing the square gives $${centeredTex(IS_AC.center)} = ${IS_AC.rhs}$: a sum of squares can't be negative, so no points at all.` },
         { id: 'b', label: `$${expandedTex(IS_B)}$`, why: `$${centeredTex(IS_BC.center)} = ${IS_BC.rhs}$: center $${ptTex(IS_BC.center)}$, radius $${rootTex(IS_BC.rhs)}$.` },
-        { id: 'c', label: '$x^2 + y^2 - z^2 = 4$', why: 'A minus sign on $z^2$: that is a hyperboloid, not a sphere.' },
+        { id: 'c', label: '$x^2 + y^2 - z^2 = 4$', why: 'A minus sign on $z^2$: that is a hyperboloid of one sheet, not a sphere.' },
       ],
       hint: 'Complete the square in each. The right side must come out positive.',
       solution: [
-        `**b**: group, $(x^2 - 6x) + (y^2 + 2y) + z^2 = -6$; add $9$ and $1$: $${centeredTex(IS_BC.center)} = ${IS_BC.rhs}$. A sphere, center $${ptTex(IS_BC.center)}$, radius $${rootTex(IS_BC.rhs)}$.`,
-        `**a** looks like one, but $(x^2 + 2x + 1) + y^2 + z^2 = -6 + 1$ gives $${centeredTex(IS_AC.center)} = ${IS_AC.rhs}$. Squares add up to something $\\ge 0$, so the set is empty.`,
-        '**c** has a minus sign on $z^2$; its slices $z = c$ are circles that grow with $|c|$: a hyperboloid.',
+        `**b**: group, $${movedTex(IS_B)}$; add $${IS_BC.adds.filter((a) => a).join('$ and $')}$ to both sides: $${centeredTex(IS_BC.center)} = ${IS_BC.rhs}$. A sphere, center $${ptTex(IS_BC.center)}$, radius $${rootTex(IS_BC.rhs)}$.`,
+        `**a** looks like one, but $${movedTex(IS_A, IS_AC.adds)}${IS_AC.adds.filter((a) => a).map((a) => ` + ${a}`).join('')}$ gives $${centeredTex(IS_AC.center)} = ${IS_AC.rhs}$. Squares add up to something $\\ge 0$, so the set is empty.`,
+        '**c** has a minus sign on $z^2$; its slices $z = c$ are the circles $x^2 + y^2 = 4 + c^2$, which grow with $|c|$: a hyperboloid of one sheet.',
       ],
     },
 
@@ -430,8 +439,8 @@ export default {
         ['\\text{radius: }', { id: 'r', answer: { type: 'number', value: String(DI_R) }, hint: 'Half the length of the diameter.' }],
       ],
       solution: [
-        `(1) $r^2 = (2-1)^2 + (3-2)^2 + (4-3)^2 = ${FS_R2}$, so the sphere is $${centeredTex(FS_C)} = ${FS_R2}$.`,
-        `(2) The center is the midpoint $\\left(\\frac{1+5}{2}, \\frac{2-2}{2}, \\frac{3+5}{2}\\right) = ${ptTex(DI_M)}$. The diameter has length $\\sqrt{4^2 + 4^2 + 2^2} = \\sqrt{${sq(sub(DI_Q, DI_P))}} = ${2 * DI_R}$, so $r = ${DI_R}$.`,
+        `(1) $r^2 = ${diffSqTex(FS_P, FS_C)} = ${FS_R2}$, so the sphere is $${centeredTex(FS_C)} = ${FS_R2}$.`,
+        `(2) The center is the midpoint $\\left(${DI_P.map((p, i) => `\\frac{${p} ${signed(DI_Q[i])}}{2}`).join(', ')}\\right) = ${ptTex(DI_M)}$. The diameter has length $\\sqrt{${sqSumTex(sub(DI_Q, DI_P))}} = \\sqrt{${sq(sub(DI_Q, DI_P))}} = ${2 * DI_R}$, so $r = ${DI_R}$.`,
       ],
     },
 
@@ -443,18 +452,19 @@ export default {
         const p = stripPlane(s, { x: 680, y: 300, width: 440, visible: false });
         const st = strip(p);
         const probe = p.disk([2, HI], PR, { open: true, color: C.purple, visible: false });
-        const def = s.tex('D = \\{(x, y) : 1 < y \\le 3\\}', { ...L, y: 80, size: 36, visible: false });
+        const def = s.tex('D = \\{(x, y) : 1 < y \\le 3\\}', { ...L, y: 70, size: 36, visible: false });
         const card = s.defCard({
           title: 'Boundary point',
-          x: 225,
-          y: 230,
-          width: 370,
+          x: 40,
+          y: 118,
+          anchor: [0, 0],
+          width: 400,
           body: 'Every disk around it, however small, contains points **in** the set and points **not** in it.',
           visible: false,
         });
-        const inD = s.text('y = 3: in D', { ...L, y: 380, size: 30, color: C.blue, visible: false });
-        const outD = s.text('y = 1: not in D (dashed)', { ...L, y: 430, size: 30, color: C.muted, visible: false });
-        const inter = s.text('between: interior points', { ...L, y: 500, size: 30, color: C.green, visible: false });
+        const inD = s.text('y = 3: in D (solid)', { ...L, y: 400, size: 30, color: C.blue, visible: false });
+        const outD = s.text('y = 1: not in D (dashed)', { ...L, y: 448, size: 30, color: C.muted, visible: false });
+        const inter = s.text('between: interior points', { ...L, y: 510, size: 30, color: C.green, visible: false });
         return { p, st, probe, def, card, inD, outD, inter };
       },
       steps: [
@@ -501,7 +511,7 @@ export default {
           visible: false,
         });
         const xs = [170, 480, 790];
-        const mk = (x, range) => s.plane({ x, y: 355, width: 200, range, labels: false, names: null, visible: false });
+        const mk = (x, range) => s.plane({ x, y: 362, width: 190, range, labels: false, names: null, visible: false });
         const ps = [mk(xs[0], [-2.6, 2.6, -0.6, 4.6]), mk(xs[1], [-2.6, 2.6, -0.6, 4.6]), mk(xs[2], [-2.6, 2.6, -2.6, 2.6])];
         const s1 = strip(ps[0], { lo: LO, hi: HI, loOpen: true, hiOpen: true, X: [-2.6, 2.6] });
         const s2 = strip(ps[1], { lo: LO, hi: HI, loOpen: true, hiOpen: false, X: [-2.6, 2.6] });
@@ -510,13 +520,13 @@ export default {
           '1 < y < 3',
           '1 < y \\le 3',
           `x^2 + y^2 \\le ${DISK_R * DISK_R}`,
-        ].map((t, i) => s.tex(t, { x: xs[i], y: 222, size: 32, visible: false }));
+        ].map((t, i) => s.tex(t, { x: xs[i], y: 236, size: 32, visible: false }));
         const caps = [
           ['open, unbounded', C.purple],
           ['neither', C.yellow],
-          ['closed and bounded', C.green],
-        ].map(([t, c], i) => s.text(t, { x: xs[i], y: 476, size: 30, color: c, visible: false }));
-        const stamp = s.stamp('compact', { x: 790, y: 533, color: 'green', size: 28 });
+          ['closed, bounded', C.green],
+        ].map(([t, c], i) => s.text(t, { x: xs[i], y: 480, size: 30, color: c, visible: false }));
+        const stamp = s.stamp('compact', { x: 790, y: 536, color: 'green', size: 26 });
         return { card, ps, s1, s2, disk, tops, caps, stamp };
       },
       steps: [
@@ -543,7 +553,7 @@ export default {
           },
         },
         {
-          say: 'Compact means closed and bounded. The closed disk is both, so it is compact. Remember this one: the Extreme Value Theorem needs it.',
+          say: "Bounded means the set fits inside some ball: the strips run off forever sideways, the disk doesn't. Compact means closed and bounded, so the closed disk is compact. Remember this one: the Extreme Value Theorem needs it.",
           do: async (s, o) => {
             await o.caps[2].fadeIn();
             await o.stamp.slam();
@@ -584,7 +594,7 @@ export default {
       id: 'set-builder',
       title: 'Set-builder notation',
       scene(s) {
-        const sp = s.space3d({ x: 735, y: 345, size: 290, range: 1.6, visible: false });
+        const sp = s.space3d({ x: 735, y: 345, size: 290, range: 2.0, visible: false });
         const looks = sphereLooks(sp, 1);
         const S = s.tex('S = \\{\\part{pts}{(x, y, z)} \\part{st}{:} \\part{cond}{x^2 + y^2 + z^2 \\part{rel}{=} 1}\\}', { x: 480, y: 75, size: 38, visible: false });
         const keys = [
@@ -609,11 +619,11 @@ export default {
         {
           say: 'Change one symbol and the shape changes. Equals gives the sphere; less than or equal gives the closed ball; less than gives the open ball.',
           do: async (s, o) => {
-            await o.S.swap('S = \\{(x, y, z) : x^2 + y^2 + z^2 \\col{yellow}{\\le} 1\\}');
+            await s.all(o.S.swap('S = \\{\\col{blue}{(x, y, z)} \\col{yellow}{:} \\col{green}{x^2 + y^2 + z^2} \\col{yellow}{\\le} \\col{green}{1}\\}'), o.keys[2].swap('\\col{green}{x^2 + y^2 + z^2 \\le 1}\\ \\ \\text{the condition}'));
             await s.all(o.looks.surf.fadeOut(), o.looks.solid.fadeIn({ shift: [0, 0] }), o.shape.fadeOut());
             o.shape.setText('the closed ball');
             await o.shape.fadeIn();
-            await o.S.swap('S = \\{(x, y, z) : x^2 + y^2 + z^2 \\col{yellow}{<} 1\\}');
+            await s.all(o.S.swap('S = \\{\\col{blue}{(x, y, z)} \\col{yellow}{:} \\col{green}{x^2 + y^2 + z^2} \\col{yellow}{<} \\col{green}{1}\\}'), o.keys[2].swap('\\col{green}{x^2 + y^2 + z^2 < 1}\\ \\ \\text{the condition}'));
             await s.all(o.looks.solid.fadeOut(), o.looks.ghost.fadeIn({ shift: [0, 0] }), o.looks.dashes.draw({ duration: 900 }), o.shape.fadeOut());
             o.shape.setText('the open ball');
             await o.shape.fadeIn();
@@ -634,15 +644,15 @@ export default {
           y: 30,
           anchor: [0.5, 0],
           width: 880,
-          body: '**Domain**: the allowed inputs. **Target**: the space the outputs live in. **Image**: the outputs that actually occur.',
+          body: '**Domain**: the allowed inputs. **Target**: where outputs live. **Image**: the outputs that actually occur.',
           visible: false,
         });
-        const f1 = s.tex('f(x, y) = x^2 + y^2', { ...L, y: 225, size: 36, visible: false });
-        const f2 = s.tex(`f(x, y) = \\ln(${LOGR2} - x^2 - y^2)`, { ...L, y: 225, size: 36, visible: false });
-        const rows1 = ['\\text{domain: } \\mathbb{R}^2', '\\text{target: } \\mathbb{R}', '\\text{image: } [0, \\infty)'].map((t, i) => s.tex(t, { ...L, y: 300 + 56 * i, size: 32, visible: false }));
-        const rows2 = [`\\text{domain: } x^2 + y^2 < ${LOGR2}`, '\\text{target: } \\mathbb{R}', `\\text{image: } (-\\infty, \\ln ${LOGR2}]`].map((t, i) => s.tex(t, { ...L, y: 300 + 56 * i, size: 32, visible: false }));
-        const p = s.plane({ x: 715, y: 330, width: 230, range: [-4.6, 4.6, -4.6, 4.6], labels: false, names: ['x', 'y'], visible: false });
-        const whole = p.polygon([[-4, -4], [4, -4], [4, 4], [-4, 4]], { color: C.blue, width: 0, visible: false });
+        const f1 = s.tex('f(x, y) = x^2 + y^2', { ...L, y: 250, size: 36, visible: false });
+        const f2 = s.tex(`f(x, y) = \\ln(${LOGR2} - x^2 - y^2)`, { ...L, y: 250, size: 36, visible: false });
+        const rows1 = ['\\text{domain: } \\mathbb{R}^2', '\\text{target: } \\mathbb{R}', '\\text{image: } [0, \\infty)'].map((t, i) => s.tex(t, { ...L, y: 318 + 56 * i, size: 32, visible: false }));
+        const rows2 = [`\\text{domain: } x^2 + y^2 < ${LOGR2}`, '\\text{target: } \\mathbb{R}', `\\text{image: } (-\\infty, \\ln ${LOGR2}]`].map((t, i) => s.tex(t, { ...L, y: 318 + 56 * i, size: 32, visible: false }));
+        const p = s.plane({ x: 715, y: 330, width: 230, range: [-5.2, 5.2, -5.2, 5.2], labels: false, names: ['x', 'y'], visible: false });
+        const whole = p.polygon([[-5.2, -5.2], [5.2, -5.2], [5.2, 5.2], [-5.2, 5.2]], { color: C.blue, width: 0, visible: false });
         const dom = p.disk([0, 0], LOG_R, { open: true, color: C.blue, center: false, visible: false });
         const NL = numberLine(s, { x0: 540, x1: 890, y: 500, t0: -3, t1: 4.2, ticks: [[0, '0'], [LOG_MAX, `\\ln ${LOGR2}`]] });
         const img1 = s.group(s.line(NL.X(0), 500, 900, 500, { color: C.green, width: 7 }), s.dot(NL.X(0), 500, { color: C.green, r: 8 })).set({ opacity: 0 });
@@ -661,7 +671,7 @@ export default {
           do: async (s, o) => {
             await s.all(o.f1.write(), o.p.fadeIn({ shift: [0, 0] }), o.p.draw());
             await s.all(o.whole.fadeIn(), o.rows1[0].write());
-            await s.all(o.rows1[1].write(), o.NL.axis.fadeIn(), ...o.NL.marks.map((m) => m.fadeIn()));
+            await s.all(o.rows1[1].write(), o.NL.axis.fadeIn(), o.NL.marks[0].fadeIn());
             await s.all(o.rows1[2].write(), o.img1.fadeIn());
           },
         },
@@ -676,7 +686,7 @@ export default {
         {
           say: 'The inside is at most nine, reached at the origin, so the outputs go up to $\\ln 9${the natural log of nine}. Near the circle the inside goes to zero and the log heads down without bound.',
           do: async (s, o) => {
-            await s.all(o.rows2[2].write(), o.img2.fadeIn());
+            await s.all(o.rows2[2].write(), o.NL.marks[1].fadeIn(), o.img2.fadeIn());
           },
         },
       ],
@@ -709,8 +719,8 @@ export default {
         const st = strip(p, { visible: true });
         const def = s.tex('D = \\{(x, y) : 1 < y \\le 3\\}', { ...L, y: 80, size: 36 });
         const chain = s.tex('\\text{not open} \\;\\Rightarrow\\; \\text{closed}', { ...L, y: 190, size: 38, visible: false });
-        const why = s.text('closed needs every boundary point, and the line y = 1 is missing', { ...L, y: 300, size: 30, width: 380, visible: false });
-        const verdict = s.text('D is neither open nor closed', { ...L, y: 420, size: 32, width: 380, color: C.green, visible: false });
+        const why = s.text('closed needs every boundary point, and the line y = 1 is missing', { ...L, y: 300, size: 30, width: 380, align: 'left', visible: false });
+        const verdict = s.text('D is neither open nor closed', { ...L, y: 420, size: 32, width: 380, align: 'left', color: C.green, visible: false });
         const [x0, y0] = p.toStage([-1, LO]);
         const [x1] = p.toStage([5, LO]);
         const edge = { x: x0, y: y0 - 6, w: x1 - x0, h: 12 };
@@ -757,7 +767,7 @@ export default {
       say: 'How close do these two spheres come to each other? Think about the line through their centers.',
       prompt: `How far apart are the spheres $x^2 + y^2 + z^2 = ${SD_R1 ** 2}$ and $${centeredTex(SD_C2)} = ${SD_R2 ** 2}$ at their closest points? Give the exact value (\`sqrt\` works).`,
       figure(s) {
-        const sp = s.space3d({ x: 480, y: 310, size: 560, range: [[-2.4, 5.4], [-2.4, 3.4], [-2.4, 2.4]], ticks: 0, yaw: 65, pitch: 15 });
+        const sp = s.space3d({ x: 480, y: 310, size: 560, range: [[-2.4, 6.6], [-2.4, 3.4], [-2.4, 2.4]], ticks: 0, yaw: 65, pitch: 15 });
         sp.parametric(P.sphere({ r: SD_R1 }), { color: C.blue, opacity: 0.5, mesh: [12, 6], res: [28, 14] });
         sp.parametric(P.sphere({ r: SD_R2, center: SD_C2 }), { color: C.red, opacity: 0.5, mesh: [12, 6], res: [28, 14] });
         sp.segment(SD_C1, SD_C2, { color: C.yellow, width: 4, dash: true });
@@ -767,8 +777,8 @@ export default {
       answer: { type: 'number', value: SD_KEY, exact: true },
       hint: 'The closest points lie on the line through the centers: distance between the centers, minus both radii.',
       solution: [
-        `The centers are $(0, 0, 0)$ and $${ptTex(SD_C2)}$, the radii $${SD_R1}$ and $${SD_R2}$.`,
-        `The centers are $\\sqrt{4^2 + 2^2 + 1^2} = \\sqrt{${SD_D2}} \\approx ${Math.sqrt(SD_D2).toFixed(2)}$ apart, more than $${SD_R1} + ${SD_R2} = ${SD_R1 + SD_R2}$, so the spheres don't touch.`,
+        `Sphere one has center $${ptTex(SD_C1)}$ and radius $${SD_R1}$; sphere two has center $${ptTex(SD_C2)}$ and radius $${SD_R2}$.`,
+        `The centers are $\\sqrt{${sqSumTex(sub(SD_C2, SD_C1))}} = \\sqrt{${SD_D2}} \\approx ${Math.sqrt(SD_D2).toFixed(2)}$ apart, more than $${SD_R1} + ${SD_R2} = ${SD_R1 + SD_R2}$, so the spheres neither touch nor overlap.`,
         `Along the line of centers, each sphere uses up its radius: the gap is $\\sqrt{${SD_D2}} - ${SD_R1 + SD_R2} \\approx ${SD_GAP.toFixed(2)}$.`,
       ],
     },
@@ -793,11 +803,11 @@ export default {
       id: 'summary-sets',
       title: 'What you have now',
       scene(s) {
-        const a = s.space3d({ x: 185, y: 255, size: 240, range: [[-2, 2.5], [-1, 3], [-2.6, 2]], ticks: 0, visible: false });
+        const a = s.space3d({ x: 200, y: 255, size: 240, range: [[-2, 2.5], [-1, 3], [-2.6, 2]], ticks: 0, visible: false });
         const pa = a.point(A, { color: C.blue, visible: false });
         const pb = a.point(B, { color: C.red, visible: false });
         const hyp = a.segment(A, B, { color: C.yellow, width: 4, visible: false });
-        const ball = a.parametric(P.sphere({ r: 1.2, center: B }), { color: C.blue, opacity: 0.35, mesh: [10, 5], res: [24, 12], visible: false });
+        const ball = a.parametric(P.sphere({ r: 0.9, center: B }), { color: C.blue, opacity: 0.35, mesh: [10, 5], res: [24, 12], visible: false });
         const p = s.plane({ x: 480, y: 255, width: 250, range: [-1, 5, -0.6, 4.4], labels: false, names: null, visible: false });
         const st = strip(p);
         const probe = p.disk([2, HI], PR, { open: true, color: C.purple, visible: false });
@@ -805,7 +815,7 @@ export default {
         const img = s.group(s.line(NL.X(0), 255, 890, 255, { color: C.green, width: 7 }), s.dot(NL.X(0), 255, { color: C.green, r: 8 })).set({ opacity: 0 });
         const imgT = s.tex('[0, \\infty)', { x: 780, y: 200, size: 34, color: C.green, visible: false });
         const caps = [
-          ['spheres', 185],
+          ['spheres', 200],
           ['open and closed', 480],
           ['domain and image', 780],
         ].map(([t, x]) => s.text(t, { x, y: 430, size: 30, visible: false }));

@@ -132,11 +132,13 @@ assert(TS.every((t) => near(TI.param(t)[0] ** 2 + TI.param(t)[1] ** 2, TI_R2)), 
 
 /** Beat 9: the upper cone z = √(x² + y²) and the plane z = 1 + y. */
 const CONE = fn('sqrt(x^2 + y^2)');
+const CONE_R = 2.9; // the cone is drawn over the disk r ≤ CONE_R
 const PL3 = fn('1 + y');
 const SHADOW3 = fn('(x^2 - 1)/2', ['x']);
 const I3 = curve(['t', '(t^2 - 1)/2', '(t^2 + 1)/2']);
-const I3_T = 2.4;
+const I3_T = Math.sqrt(2 * CONE_R - 1); // z = (t² + 1)/2 = CONE_R: the curve ends on the drawn rim
 assert(linspace(-I3_T, I3_T, 11).every((t) => { const [x, y, z] = I3(t); return near(z, CONE(x, y)) && near(z, PL3(x, y)) && z > 0 && near(y, SHADOW3(x)); }), 'intersection 3 on the upper cone and the plane');
+assert(near(I3(I3_T)[2], CONE_R), 'intersection 3 ends on the cone rim');
 const I3_SHADOW = curve(['t', '(t^2 - 1)/2', '0']);
 
 /** Beat 10: the wrong pairing. */
@@ -145,6 +147,8 @@ const TRAP_T = Math.PI / 4;
 const TRAP_P = EIGHT(TRAP_T);
 const TRAP_R2 = TRAP_P[0] ** 2 + TRAP_P[1] ** 2; // 3/2
 assert(near(TRAP_R2, 1.5), 'at t = π/4 the trap point is off the circle: x² + y² = 3/2');
+assert(near(TRAP_P[0], Math.SQRT1_2) && near(TRAP_P[1], 1), 'the trap point is (√2/2, 1)');
+const TRAP_TEX = '\\big(\\frac{\\sqrt2}{2}, 1\\big)';
 
 /** Beat 12 (blanks): x² + y² = 9 and z = x + y. */
 const FI = curve(['3cos(t)', '3sin(t)', '3cos(t) + 3sin(t)']);
@@ -163,13 +167,15 @@ function ellipseItem({ h, k, a, b, cw }) {
   assert(near(r(0)[0], h + a) && near(r(0)[1], k) && turn(r) === (cw ? -1 : 1), 'workout start and direction');
   const eq = `${B === 1 ? '' : B}${sqTex('x', h)} + ${A === 1 ? '' : A}${sqTex('y', k)} = ${A * B}`;
   const dir = cw ? 'clockwise' : 'counterclockwise';
-  const std = `\\frac{${sqTex('x', h)}}{${A}} + \\frac{${sqTex('y', k)}}{${B}} = 1`;
+  const sqOver = (v, h0, d) => (d === 1 ? sqTex(v, h0) : `\\frac{${sqTex(v, h0)}}{${d}}`);
+  const std = `${sqOver('x', h, A)} + ${sqOver('y', k, B)} = 1`;
+  const co = (n) => (n === 1 ? '' : n);
   return {
-    prompt: `Parametrize the ellipse $${eq}$, traced once **${dir}** starting at its rightmost point, with $0 \\le t \\le 2\\pi$. Enter $\\vec r(t)$ as \`<x(t), y(t)>\`.`,
+    prompt: `Parametrize the ellipse $${eq}$, traced once **${dir}** starting at its rightmost point, with $0 \\le t \\le 2\\pi$.`,
     answer: { type: 'vector', value: key, vars: T },
     hints: [
       `Divide by $${A * B}$: $${std}$. The semi-axes are $${a}$ (in $x$) and $${b}$ (in $y$); the center is $${ptTex([h, k])}$.`,
-      `Start from $\\langle ${h === 0 ? '' : `${h} + `}${a}\\cos t,\\ ${k === 0 ? '' : `${k} + `}${b}\\sin t\\rangle$, which runs counterclockwise from the rightmost point.${cw ? ' A minus sign on the sine flips the direction.' : ''}`,
+      `Start from $\\langle ${h === 0 ? '' : `${h} + `}${co(a)}\\cos t,\\ ${k === 0 ? '' : `${k} + `}${co(b)}\\sin t\\rangle$, which runs counterclockwise from the rightmost point.${cw ? ' A minus sign on the sine flips the direction.' : ''}`,
     ],
     solution: [
       `Divide by $${A * B}$: $$${std}.$$ Center $${ptTex([h, k])}$, semi-axis $${a}$ in the $x$-direction and $${b}$ in the $y$-direction.`,
@@ -188,7 +194,7 @@ assert(WO.prompt.includes('4(x + 1)^2 + 25(y - 3)^2 = 100'), 'workout equation i
 /** The 3D intersection scene of beat 6 (also the summary's right panel). */
 function cylinderScene(sp, { visible = false } = {}) {
   const cyl = sp.parametric(P.cylinder({ r: CYL_R, h: [0, 5.6] }), { color: C.blue, opacity: 0.35, mesh: [12, 4], res: [40, 6], visible });
-  const pl = sp.surface(PL1, { domain: [-2.6, 2.6, -2.6, 2.6], color: C.red, opacity: 0.35, mesh: 6, res: 12, visible });
+  const pl = sp.surface(PL1, { domain: [-2.1, 2.1, -2.1, 2.1], color: C.red, opacity: 0.35, mesh: 6, res: 12, visible });
   const cv = sp.curve(I1, { t: [0, TAU], color: C.green, width: 5.5, visible });
   return { cyl, pl, cv };
 }
@@ -209,7 +215,7 @@ export default {
       id: 'moving-point',
       title: 'A curve is a point in motion',
       scene(s) {
-        const p = s.plane({ x: 680, y: 272, width: 420, range: [-1.6, 1.6, -1.6, 1.6], step: 0.5, labels: false, names: ['x', 'y'], visible: false });
+        const p = s.plane({ x: 700, y: 272, width: 420, range: [-1.6, 1.6, -1.6, 1.6], step: 0.5, labels: false, names: ['x', 'y'], visible: false });
         const c1 = p.parametric(CIRC, { t: [0, TAU], color: C.blue, width: 5, visible: false });
         const m1 = p.mover(c1, { velocity: false, trail: true, visible: false });
         const c2 = p.parametric(FAST, { t: [0, Math.PI], color: C.teal, width: 5, visible: false });
@@ -219,9 +225,9 @@ export default {
         const rows = [
           [`\\col{blue}{\\vec r(t) = ${CIRC.tex}}`, '0 \\le t \\le 2\\pi'],
           [`\\col{teal}{\\vec r(t) = ${FAST.tex}}`, '0 \\le t \\le \\pi'],
-          [`\\col{red}{\\vec r(t) = ${CW.tex}}`, '\\text{clockwise from } (0, 1)'],
+          [`\\col{red}{\\vec r(t) = ${CW.tex}}`, `\\text{clockwise from } ${ptTex(CW(0))}`],
         ].map(([a, b], i) => [s.tex(a, { ...L, y: 90 + 135 * i, size: 34, visible: false }), s.tex(b, { ...L, y: 145 + 135 * i, size: 30, color: C.muted, visible: false })]);
-        const clock = s.tex('t = 0:\\ \\ (1, 0)', { x: 680, y: 528, size: 32, visible: false });
+        const clock = s.tex(`t = 0:\\ \\ ${ptTex(CIRC(0))}`, { x: 700, y: 528, size: 32, visible: false });
         return { p, c1, m1, c2, m2, c3, m3, rows, clock };
       },
       steps: [
@@ -243,7 +249,7 @@ export default {
           do: async (s, o) => {
             await s.all(o.m1.fadeOut(), o.c1.animate({ opacity: 0.35 }));
             o.c2.show();
-            await s.all(o.rows[1][0].write(), o.m2.draw(), o.clock.swap('t = 0:\\ \\ (1, 0)', { duration: 300 }));
+            await s.all(o.rows[1][0].write(), o.m2.draw(), o.clock.swap(`t = 0:\\ \\ ${ptTex(FAST(0))}`, { duration: 300 }));
             await o.m2.moveT(Math.PI, { duration: 1800 });
             await s.all(o.clock.swap(`t = \\pi:\\ \\ ${ptTex(FAST(Math.PI))}`, { duration: 300 }), o.rows[1][1].fadeIn());
           },
@@ -269,7 +275,7 @@ export default {
       scene(s) {
         const p = s.plane({ x: 690, y: 290, width: 440, height: 330, range: [-2.4, 5.6, -0.7, 5.3], labels: false, names: ['x', 'y'], visible: false });
         const P0 = p.point(SEG_P, { color: C.blue, visible: false });
-        const Plab = p.label(SEG_P, `P${ptTex(SEG_P)}`, { size: 32, color: C.blue, anchor: 'above left', visible: false });
+        const Plab = p.label(SEG_P, `P${ptTex(SEG_P)}`, { size: 32, color: C.blue, anchor: 'above right', visible: false });
         const Q0 = p.point(SEG_Q, { color: C.blue, visible: false });
         const Qlab = p.label(SEG_Q, `Q${ptTex(SEG_Q)}`, { size: 32, color: C.blue, anchor: 'below', visible: false });
         const v = p.vector(SEG_V, { tail: SEG_P, color: C.orange, label: '\\vec v', visible: false });
@@ -306,7 +312,7 @@ export default {
           do: async (s, o) => {
             await s.all(o.tag.fadeOut(), o.rows[3].write());
             o.par.show();
-            await s.all(o.seg.animate({ opacity: 0.3 }), o.ms.fadeOut(), o.P0.fadeOut(), o.Plab.animate({ opacity: 0.4 }));
+            await s.all(o.seg.animate({ opacity: 0.3 }), o.ms.fadeOut(), o.P0.fadeOut(), o.Plab.fadeOut(), o.Q0.animate({ opacity: 0.3 }), o.Qlab.animate({ opacity: 0.3 }));
             await o.mp.draw();
             await o.mp.moveT(2, { duration: 2400 });
           },
@@ -319,7 +325,7 @@ export default {
       id: 'ellipse-direction',
       title: 'Ellipses with a start and a direction',
       scene(s) {
-        const p = s.plane({ x: 705, y: 300, width: 420, height: 318, range: [-1.6, 5.8, -3.8, 1.8], labels: false, names: ['x', 'y'], visible: false });
+        const p = s.plane({ x: 720, y: 300, width: 380, height: 304, range: [-1.4, 5.6, -3.8, 1.8], labels: false, names: ['x', 'y'], visible: false });
         const unit = p.parametric(CIRC, { t: [0, TAU], color: C.muted, width: 3, dash: true, visible: false });
         const live = p.parametric(CIRC, { t: [0, TAU], color: C.blue, width: 5, arrows: 3, visible: false });
         const ctr = p.point([EL.h, EL.k], { color: C.ink, r: 6, visible: false });
@@ -361,10 +367,10 @@ export default {
         {
           say: 'Put a minus sign on the sine and the direction flips. Same start, but now the velocity at t equals zero points down: clockwise.',
           do: async (s, o) => {
-            await s.all(o.m.fadeOut(), o.live.animate({ opacity: 0.3 }), o.unit.fadeOut());
+            await s.all(o.m.fadeOut(), o.live.fadeOut(), o.unit.fadeOut());
             await s.all(o.rows[4].write(), o.cw.draw({ duration: 1600 }));
             await s.all(o.mcw.draw(), o.rows[5].write());
-            await o.mcw.moveT(Math.PI, { duration: 1800 });
+            await o.mcw.moveT(TAU, { duration: 2600 });
           },
         },
       ],
@@ -378,11 +384,11 @@ export default {
       say: 'Your turn. Which way does this one go?',
       prompt: `Does $\\vec r(t) = ${TD.tex}$, $0 \\le t \\le 2\\pi$, trace its circle **clockwise**?`,
       figure(s) {
-        const p = s.plane({ x: 480, y: 300, width: 520, height: 520, range: [-1.8, 3.8, -5.6, 0], labels: false, names: ['x', 'y'] });
+        const p = s.plane({ x: 480, y: 300, width: 560, height: 482, range: [-1.8, 5.4, -5.9, 0.3], labels: false, names: ['x', 'y'] });
         p.parametric(TD, { t: [0, TAU], color: C.blue, width: 6 });
         p.point(TD(0), { color: C.red, r: 12 });
         p.point([1, -3], { color: C.ink, r: 8 });
-        p.label(TD(0), 't = 0', { size: 52, anchor: 'right', offset: [14, 0] });
+        p.label(TD(0), 't = 0', { size: 52, anchor: 'right', offset: [24, 0] });
       },
       answer: { type: 'choice', value: TD_DIR },
       choices: [
@@ -443,16 +449,17 @@ export default {
       id: 'intersection-1',
       title: 'Where a cylinder meets a plane',
       scene(s) {
-        const sp = s.space3d({ x: 700, y: 280, size: 360, range: [[-2.6, 2.6], [-2.6, 2.6], [0, 5.8]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 710, y: 280, size: 340, range: [[-2.6, 2.6], [-2.6, 2.6], [0, 5.8]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
         const o = cylinderScene(sp);
         const mk = o.cv.marker(0, { color: C.green, visible: false });
         const rows = [
-          ['\\col{blue}{x^2 + y^2 = 4}', 34],
+          [`\\col{blue}{${CYL.tex} = ${CYL_R ** 2}}`, 34],
           [`\\col{red}{z = ${PL1.tex}}`, 34],
           [`x = ${I1.parts[0]},\\ \\ y = ${I1.parts[1]}`, 30],
           [`z = 3 - x = ${I1.parts[2]}`, 30],
-          [`\\col{green}{\\vec r(t) = ${I1.tex}}`, 30],
-        ].map(([t, size], i) => s.tex(t, { ...L, y: [75, 135, 225, 290, 390][i], size, visible: false }));
+          ['\\col{green}{\\vec r(t) =}', 30],
+          [`\\col{green}{${I1.tex}}`, 30],
+        ].map(([t, size], i) => s.tex(t, { ...L, y: [75, 135, 225, 290, 380, 435][i], size, visible: false }));
         return { sp, ...o, mk, rows };
       },
       steps: [
@@ -476,7 +483,7 @@ export default {
           say: 'The plane says what z must be: three minus x, which is $3 - 2\\cos t${three minus two cosine t}. Put them together and the curve is an ellipse, tilted in space.',
           do: async (s, o) => {
             await o.rows[3].write();
-            await o.rows[4].write();
+            await s.all(o.rows[4].write(), o.rows[5].write({ delay: 300 }));
             await o.mk.draw();
             await o.cv.trace({ marker: o.mk, duration: 2600 });
             await o.sp.orbit(60, 4500);
@@ -494,7 +501,7 @@ export default {
         const par = sp.surface(PARA, { domain: { disk: 2.1 }, color: C.blue, opacity: 0.4, mesh: 8, res: 28, visible: false });
         const pl = sp.surface(PL2, { domain: [-1.8, 1.8, -0.4, 2.3], color: C.red, opacity: 0.32, mesh: 6, res: 12, visible: false });
         const cv = sp.curve(I2_SHADOW, { t: [0, TAU], color: C.green, width: 5.5, visible: false });
-        const pad = s.scratch({ x: 36, y: 40, w: 440, h: 520, title: `$z = ${PARA.tex}$ and $z = ${PL2.tex}$`, visible: false });
+        const pad = s.scratch({ x: 40, y: 40, w: 425, h: 520, title: `$z = ${PARA.tex}$ and $z = ${PL2.tex}$`, visible: false });
         return { sp, par, pl, cv, pad };
       },
       steps: [
@@ -520,8 +527,8 @@ export default {
             await o.pad.add(`x = ${I2.parts[0]},\\ \\ y = ${I2.parts[1]}`, { tex: true });
             await o.pad.add(`z = 2y = ${I2.parts[2]}`, { tex: true });
             await s.all(o.cv.setFn(I2, { duration: 1800 }), o.par.setOpacity(0.4), o.pl.setOpacity(0.32));
-            await o.pad.add('\\vec r(t) =', { tex: true, color: 'green' });
-            await o.pad.add(`\\quad ${I2.tex}`, { tex: true, color: 'green' });
+            await o.pad.add(`\\vec r(t) = \\langle ${I2.parts[0]},\\ ${I2.parts[1]},`, { tex: true, color: 'green' });
+            await o.pad.add(`\\qquad ${I2.parts[2]} \\rangle`, { tex: true, color: 'green' });
             await o.sp.orbit(55, 4500);
           },
         },
@@ -557,7 +564,7 @@ export default {
       title: "When the shadow isn't a circle",
       scene(s) {
         const sp = s.space3d({ x: 690, y: 300, size: 340, range: [[-3, 3], [-3, 3], [0, 3.6]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
-        const cone = sp.surface(CONE, { domain: { disk: 2.9 }, color: C.blue, opacity: 0.38, mesh: 8, res: 28, visible: false });
+        const cone = sp.surface(CONE, { domain: { disk: CONE_R }, color: C.blue, opacity: 0.38, mesh: 8, res: 28, visible: false });
         const pl = sp.surface(PL3, { domain: [-3, 3, -1, 2.6], color: C.red, opacity: 0.3, mesh: 6, res: 12, visible: false });
         const cv = sp.curve(I3_SHADOW, { t: [-I3_T, I3_T], color: C.green, width: 5.5, visible: false });
         const rows = [
@@ -601,12 +608,12 @@ export default {
       id: 'mistake-swap',
       title: 'The trap: the wrong pairing',
       scene(s) {
-        const p = s.plane({ x: 725, y: 300, width: 390, range: [-1.6, 1.6, -1.6, 1.6], step: 0.5, labels: false, names: ['x', 'y'], visible: false });
+        const p = s.plane({ x: 710, y: 300, width: 390, range: [-1.6, 1.6, -1.6, 1.6], step: 0.5, labels: false, names: ['x', 'y'], visible: false });
         const circ = p.parametric(CIRC, { t: [0, TAU], color: C.blue, width: 5, visible: false });
         const eight = p.parametric(EIGHT, { t: [0, TAU], color: C.yellow, width: 5, visible: false });
         const m = p.mover(eight, { t: 0, velocity: false, trail: true, color: C.yellow, visible: false });
         const pt = p.point(TRAP_P, { color: C.yellow, visible: false });
-        const ptLab = p.label(TRAP_P, '\\Big(\\dfrac{\\sqrt2}{2}, 1\\Big)', { size: 32, color: C.yellow, anchor: 'below left', visible: false });
+        const ptLab = p.label(TRAP_P, TRAP_TEX, { size: 28, color: C.yellow, anchor: 'above right', offset: [2, 0], visible: false });
         const square = p.polygon([[-1, -1], [1, -1], [1, 1], [-1, 1]], { color: C.yellow, visible: false });
         const rows = [
           ['\\col{blue}{\\cos^2 t + \\sin^2 t = 1}', 32],
@@ -699,22 +706,22 @@ export default {
       scene(s) {
         const p = s.plane({ x: 250, y: 255, width: 380, height: 300, range: [-1.6, 5.8, -3.8, 2], labels: false, names: ['x', 'y'], visible: false });
         const e = p.parametric(ELL_CW, { t: [0, TAU], color: C.blue, width: 5, arrows: 3, visible: false });
-        const seg = p.parametric(SEG, { t: [0, 1], color: C.orange, width: 5, visible: false });
-        const sp = s.space3d({ x: 710, y: 235, size: 290, range: [[-2.6, 2.6], [-2.6, 2.6], [0, 5.8]], floor: true, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const start = p.point(EL_START, { color: C.ink, visible: false });
+        const sp = s.space3d({ x: 690, y: 235, size: 290, range: [[-2.6, 2.6], [-2.6, 2.6], [0, 5.8]], floor: true, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
         const o = cylinderScene(sp);
         const caps = [
-          ['lines, graphs, ellipses', 250],
-          ['intersections: shadow, then lift', 710],
-        ].map(([t, x]) => s.text(t, { x, y: 500, size: 30, width: 420, visible: false }));
+          ['any start, any direction', 250, 400],
+          ['intersections: shadow, then lift', 690, 440],
+        ].map(([t, x, width]) => s.text(t, { x, y: 500, size: 30, width, visible: false }));
         const next = s.text('Next: calculus on curves', { x: 480, y: 555, size: 30, color: C.muted, visible: false });
-        return { p, e, seg, sp, ...o, caps, next };
+        return { p, e, start, sp, ...o, caps, next };
       },
       steps: [
         {
-          say: 'You can parametrize lines and segments, graphs, and circles and ellipses with any start and direction you are asked for.',
+          say: 'You can parametrize circles and ellipses with any start and direction you are asked for, and lines and graphs too.',
           do: async (s, o) => {
             await s.all(o.p.draw({ duration: 600 }), o.caps[0].fadeIn());
-            await s.all(o.e.draw({ duration: 1500 }), o.seg.draw({ duration: 900, delay: 400 }));
+            await s.all(o.e.draw({ duration: 1500 }), o.start.draw({ delay: 400 }));
           },
         },
         {

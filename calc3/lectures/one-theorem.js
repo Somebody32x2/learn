@@ -72,6 +72,8 @@ const COVER = [
   ['\\int_{\\partial E} \\omega', '\\int_E d\\omega'],
 ];
 const coverTex = ([l, r]) => `\\part{l}{${l}} = \\part{r}{${r}}`;
+/** Cover rows: size 28, 90 px apart, so the display integrals' limits clear the next row. */
+const coverRow = (s, r, i, opts) => s.tex(coverTex(r), { x: 480, y: 72 + 90 * i, size: 28, ...opts });
 const ONE = '\\int_{\\col{red}{\\partial E}} \\omega = \\int_{\\col{green}{E}} d\\omega';
 
 const TABLE = [
@@ -102,7 +104,7 @@ export default {
       id: 'cover-page',
       title: "The workbook's cover",
       scene(s) {
-        const rows = COVER.map((r, i) => s.tex(coverTex(r), { x: 480, y: 78 + 89 * i, size: 30, visible: false }));
+        const rows = COVER.map((r, i) => coverRow(s, r, i, { visible: false }));
         return { rows };
       },
       steps: [
@@ -127,8 +129,10 @@ export default {
       id: 'ftc',
       title: 'Dimension one',
       scene(s) {
-        const ax = s.axes({ x: 690, y: 290, width: 400, height: 380, range: [-0.3, 2.6, -0.5, 5], names: ['x', 'y'], labels: false, visible: false });
-        const g = ax.graph((x) => 2 * x, { domain: [0, 2.5], color: C.green, label: "f'(x) = 2x", visible: false });
+        const ax = s.axes({ x: 705, y: 290, width: 400, height: 380, range: [-0.3, 2.6, -0.5, 5], names: ['x', 'y'], labels: false, visible: false });
+        const g = ax.graph((x) => 2 * x, { domain: [0, 2.5], color: C.green, visible: false });
+        // inside the angle between the y-axis and the line, clear of both
+        const gl = ax.label([0.15, 3.6], "f'(x) = 2x", { size: 32, color: C.green, anchor: 'right', visible: false });
         const area = g.area(A1, B1, { color: C.green, visible: false });
         const pa = ax.point([A1, 0], { color: C.red, visible: false });
         const pb = ax.point([B1, 0], { color: C.red, visible: false });
@@ -138,7 +142,7 @@ export default {
         const r2 = s.tex("\\col{red}{f(b) - f(a)} = \\col{green}{\\int_a^b f'(x)\\,dx}", { ...L, y: 210, size: 34, visible: false });
         const r3 = s.tex('f = x^2,\\ \\ [a, b] = [1, 2]', { ...L, y: 330, size: 32, visible: false });
         const r4 = s.tex(`\\col{red}{4 - 1} = \\col{green}{\\int_1^2 2x\\,dx} = ${texNum(FTC_INT)}`, { ...L, y: 430, size: 32, visible: false });
-        return { ax, g, area, pa, pb, la, lb, r1, r2, r3, r4 };
+        return { ax, g, gl, area, pa, pb, la, lb, r1, r2, r3, r4 };
       },
       steps: [
         {
@@ -153,7 +157,7 @@ export default {
           say: 'The derivative goes inside, the function goes on the boundary. For $f = x^2${f equals x squared} from one to two: the area under $2x${two x} is three, and so is four minus one.',
           do: async (s, o) => {
             await o.r2.write();
-            await o.g.draw();
+            await s.all(o.g.draw(), o.gl.fadeIn());
             await o.area.draw();
             await o.r3.write();
             await o.r4.write();
@@ -165,16 +169,16 @@ export default {
     // 3
     {
       id: 'gradient-theorem',
-      title: 'A curve in space',
+      title: 'A curve',
       scene(s) {
-        const p = s.plane({ x: 700, y: 300, width: 380, height: 500, range: [-0.6, 1.8, -0.6, 3.2], labels: false, names: ['x', 'y'], visible: false });
-        const map = p.contours((x, y) => POT(x, y), [3, 6, 10, 13, 16], { labels: true, visible: false });
+        const p = s.plane({ x: 720, y: 300, width: 350, height: 500, range: [-0.6, 1.8, -0.6, 3.2], labels: false, names: ['', 'y'], visible: false });
+        const map = p.contours((x, y) => POT(x, y), [3, 6, 10, 13], { labels: true, visible: false });
         const c = p.parametric(PATH, { t: [0, 1], color: C.green, width: 5, arrows: 2, visible: false });
         const a = p.point([0, 0], { color: C.red, label: 'A', visible: false });
         const b = p.point([1, 2], { color: C.red, label: 'B', visible: false });
-        const r1 = s.tex('f = x^2y + 3x + 2y^2', { ...L, y: 90, size: 34, visible: false });
-        const r2 = s.tex('\\col{green}{\\int_C \\nabla f\\cdot d\\vec r} = \\col{red}{f(B) - f(A)}', { ...L, y: 200, size: 34, visible: false });
-        const r3 = s.tex(`= ${texNum(POT(1, 2))} - ${texNum(POT(0, 0))} = ${texNum(GT_DIFF)}`, { ...L, y: 290, size: 34, visible: false });
+        const r1 = s.tex('f = x^2y + 3x + 2y^2', { ...L, y: 90, size: 32, visible: false });
+        const r2 = s.tex('\\col{green}{\\int_C \\nabla f\\cdot d\\vec r} = \\col{red}{f(B) - f(A)}', { ...L, y: 200, size: 32, visible: false });
+        const r3 = s.tex(`= ${texNum(POT(1, 2))} - ${texNum(POT(0, 0))} = ${texNum(GT_DIFF)}`, { ...L, y: 290, size: 32, visible: false });
         const r4 = s.tex(`\\text{along this curve: } ${GT_LINE.toFixed(3)}`, { ...L, y: 380, size: 30, color: C.muted, visible: false });
         return { p, map, c, a, b, r1, r2, r3, r4 };
       },
@@ -189,7 +193,7 @@ export default {
           },
         },
         {
-          say: 'This is the potential from the path-independence lecture. Adding up $\\nabla f${grad f} along the curve gives $f(B) - f(A)${f of B minus f of A}: thirteen, whatever the route.',
+          say: 'This is the potential from the path-independence lecture. $A${A} sits at level zero and $B${B} on the level-thirteen contour, so adding up $\\nabla f${grad f} along the curve gives $f(B) - f(A)${f of B minus f of A}: thirteen, whatever the route.',
           do: async (s, o) => {
             await o.r2.write();
             await o.r3.write();
@@ -235,7 +239,8 @@ export default {
             await s.all(o.edge.draw(), o.or.draw());
             await o.c1.write();
             await o.gen.fadeIn();
-            await o.sp.orbit(40, 4000);
+            // turn away from the ellipse's edge-on view (it lies near yaw +20), not toward it
+            await o.sp.orbit(-40, 4000);
           },
         },
       ],
@@ -253,7 +258,7 @@ export default {
         const r1 = s.tex('\\vec F = \\langle y, x, z\\rangle,\\ \\ \\operatorname{div}\\vec F = 1', { ...L, y: 100, size: 32, visible: false });
         const r2 = s.tex(`\\col{red}{\\iint_{\\partial E} \\vec F\\cdot d\\vec S} = ${texNum(DOME_OUT)}`, { ...L, y: 220, size: 32, visible: false });
         const r3 = s.tex(`\\col{green}{\\iiint_E 1\\,dV} = ${texNum(DIV_VOL)}`, { ...L, y: 330, size: 32, visible: false });
-        const gen = s.text('region: a solid; boundary: a closed surface; derivative: divergence', { ...L, y: 460, size: 30, width: 420, color: C.muted, visible: false });
+        const gen = s.text('region: a solid\nboundary: a closed surface\nderivative: divergence', { ...L, y: 460, size: 30, align: 'left', color: C.muted, visible: false });
         return { sp, D, B, E, r1, r2, r3, gen };
       },
       steps: [
@@ -284,7 +289,7 @@ export default {
       scene(s) {
         const hero = s.tex(ONE, { x: 480, y: 100, size: 48, visible: false });
         const tab = s.tex(tableTex, { x: 480, y: 330, size: 30, visible: false });
-        const dim = s.text('the derivative adds a dimension; the boundary drops one', { x: 480, y: 545, size: 30, color: C.muted, visible: false });
+        const dim = s.text('each boundary has one dimension less than its region', { x: 480, y: 545, size: 30, color: C.muted, visible: false });
         return { hero, tab, dim };
       },
       steps: [
@@ -295,7 +300,7 @@ export default {
           },
         },
         {
-          say: 'Here is the dictionary. In each row the region has one dimension more than its boundary, and the derivative matches: points and the plain derivative, curves and the gradient, surfaces and the curl, solids and the divergence.',
+          say: 'Here is the dictionary. In each row the region has one dimension more than its boundary, and the derivative matches: intervals and the plain derivative, curves and the gradient, surfaces and the curl, solids and the divergence.',
           do: async (s, o) => {
             await o.tab.fadeIn({ duration: 1200 });
             await o.dim.fadeIn();
@@ -303,9 +308,7 @@ export default {
         },
         {
           say: 'And the orientation rules are really one rule: the boundary is oriented to go with the region. Plus and minus at the ends, region on your left, the right hand, outward.',
-          do: async (s, o) => {
-            await o.tab.indicate();
-          },
+          do: async () => {},
         },
       ],
     },
@@ -340,10 +343,10 @@ export default {
         const S = sp.parametric(P.sphere({ r: 1.2 }), { color: C.red, opacity: 0.45, mesh: [12, 6], res: [28, 16], visible: false });
         const p = s.plane({ x: 715, y: 230, width: 300, range: [-1.2, 1.8, -0.2, 2.3], labels: false, axes: false, grid: false, visible: false });
         const loop = p.parametric(LOOP, { t: [0, TAU], color: C.red, width: 5, arrows: 3, visible: false });
-        const c1 = s.text('a sphere has no edge', { x: 245, y: 400, size: 30, visible: false });
-        const c2 = s.text('a loop has no endpoints', { x: 715, y: 400, size: 30, visible: false });
+        const c1 = s.text('a sphere has no edge', { x: 245, y: 385, size: 30, visible: false });
+        const c2 = s.text('a loop has no endpoints', { x: 715, y: 385, size: 30, visible: false });
         const pair = (x, a, b) => {
-          const m = [s.tex(a, { x, y: 465, size: 30, visible: false }), s.tex(b, { x, y: 540, size: 30, visible: false })];
+          const m = [s.tex(a, { x, y: 465, size: 30, visible: false }), s.tex(b, { x, y: 550, size: 30, visible: false })];
           return { write: async () => { await m[0].write(); await m[1].write(); } };
         };
         const i1 = pair(245, '\\iint_{\\partial E} \\operatorname{curl}\\vec F\\cdot d\\vec S = 0', '\\nabla\\cdot(\\nabla\\times\\vec F) = 0');
@@ -359,7 +362,7 @@ export default {
           },
         },
         {
-          say: 'That is why the flux of a curl through a closed surface is zero, and why a gradient has zero circulation around a loop. The two identities from the vector fields lecture and these theorems say the same thing.',
+          say: 'That is why the flux of a curl through a closed surface is zero, and why a gradient has zero circulation around a loop. Through the theorems these are the two identities from the vector fields lecture: the divergence of a curl is zero, and the curl of a gradient is the zero vector.',
           do: async (s, o) => {
             await o.i1.write();
             await o.i2.write();
@@ -408,7 +411,7 @@ export default {
       title: 'The whole course in one line',
       scene(s) {
         const rows = COVER.map((r, i) => {
-          const t = s.tex(coverTex(r), { x: 480, y: 78 + 89 * i, size: 30 });
+          const t = coverRow(s, r, i);
           t.color('l', C.red);
           t.color('r', C.green);
           return t;
@@ -421,12 +424,13 @@ export default {
         const ap = a.parametric(PATH, { t: [0, 1], color: C.green, width: 4, arrows: 1, visible: false });
         const b = s.plane({ x: 480, y: 420, width: 190, height: 190, range: [-0.2, 1.2, -0.2, 1.2], labels: false, axes: false, visible: false });
         const bR = b.region({ x: [0, 1], y: [0, (x) => 1 - x] }, { color: C.green, visible: false });
+        const bE = b.parametric((t) => (t < 1 ? [t, 0] : t < 2 ? [2 - t, t - 1] : [0, 3 - t]), { t: [0, 3], color: C.red, width: 4, visible: false });
         const bo = bR.orient({ count: 3, color: C.red, visible: false });
         const c = s.space3d({ x: 760, y: 420, size: 190, range: 1.6, ticks: 0, axes: false, visible: false });
         const cS = c.parametric(P.sphere({ r: 1.1 }), { color: C.red, opacity: 0.4, mesh: [10, 5], res: [24, 14], visible: false });
         const cf = cS.flux((x, y, z) => [x, y, z], { n: [8, 4], scale: 0.35, visible: false });
         const next = s.text('Next: the final review', { x: 480, y: 555, size: 30, color: C.muted, visible: false });
-        return { rows, hero, units, a, am, ap, b, bR, bo, c, cS, cf, next };
+        return { rows, hero, units, a, am, ap, b, bR, bE, bo, c, cS, cf, next };
       },
       steps: [
         {
@@ -440,7 +444,7 @@ export default {
           say: 'Work along a path, circulation around a region, flux out of a solid: one idea each time. Next: a final review of the whole course.',
           do: async (s, o) => {
             await s.all(o.a.fadeIn({ shift: [0, 0] }), o.am.draw(), o.ap.draw());
-            await s.all(o.b.fadeIn({ shift: [0, 0] }), o.bR.draw(), o.bo.draw());
+            await s.all(o.b.fadeIn({ shift: [0, 0] }), o.bR.draw(), o.bE.draw(), o.bo.draw());
             await s.all(o.c.draw(), o.cS.grow({ along: 'v' }));
             await o.cf.draw({ lag: 25 });
             await o.next.fadeIn();

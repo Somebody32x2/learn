@@ -177,10 +177,10 @@ export default {
         const row = s.symbols([...pieces, '\\;\\implies\\;', 'P(k + 1)'], { y: 285, size: 38, visible: false });
         const to = s.symbols([...pieces, '\\;\\land\\;', 'P(k + 1)'], { y: 285, size: 38, visible: false });
         const ihText = s.text('the strong IH: $P(j)$ for every $j \\le k$', { x: 480, y: 232, size: 30, color: C.blue, visible: false });
-        const q1 = s.text('$Q(n)$ = “$P(1) \\land \\cdots \\land P(n)$”, so $Q(1) = P(1)$.', { x: 480, y: 410, size: 32, visible: false });
-        const q2 = s.text('$Q(k) \\implies P(k + 1)$, hence $Q(k) \\implies Q(k + 1)$.', { x: 480, y: 458, size: 32, visible: false });
-        const q3 = s.text('Ordinary induction on $Q$ proves every $P(n)$.', { x: 480, y: 505, size: 30, color: C.green, visible: false });
-        const say = s.text('Write: “We proceed by **strong induction** on $n$.”', { x: 480, y: 549, size: 30, color: C.blue, visible: false });
+        const q1 = s.text('$Q(n)$ = “$P(1) \\land \\cdots \\land P(n)$”, so $Q(1) = P(1)$.', { x: 480, y: 418, size: 30, visible: false });
+        const q2 = s.text('$Q(k) \\implies P(k + 1)$, hence $Q(k) \\implies Q(k + 1)$.', { x: 480, y: 460, size: 30, visible: false });
+        const q3 = s.text('Ordinary induction on $Q$ proves every $P(n)$.', { x: 480, y: 502, size: 30, color: C.green, visible: false });
+        const say = s.text('Write: “We proceed by **strong induction** on $n$.”', { x: 480, y: 544, size: 30, color: C.blue, visible: false });
         return { card, row, to, ihText, q1, q2, q3, say };
       },
       steps: [
@@ -223,7 +223,7 @@ export default {
       id: 'factorization',
       title: 'Every $n \\ge 2$ is a product of primes',
       scene(s) {
-        const p = s.proof({ x: 375, y: 26, width: 670, height: 548, size: 30, whyWidth: 130 });
+        const p = s.proof({ x: 380, y: 30, width: 680, height: 540, size: 30 });
         const TX = 832;
         const [A, B] = TREE.kids;
         const node = (v, x, y, color = C.ink) => s.tex(String(v), { x, y, size: 34, color, visible: false });
@@ -240,15 +240,15 @@ export default {
           return e > 1 ? `${p}^{${e}}` : String(p);
         });
         const prod = s.tex(`${TREE.n} = ${powers.join(' \\cdot ')}`, { x: TX - 8, y: 420, size: 30, color: C.green, visible: false });
-        const uniq = s.text('unique?\nlecture 18', { x: TX - 12, y: 490, size: 30, width: 200, color: C.muted, italic: true, visible: false });
+        const uniq = s.text('unique?\nlecture 18', { x: TX - 12, y: 490, size: 30, width: 180, color: C.muted, italic: true, visible: false });
         return { p, root, mid, leafs, e1, e2, prod, uniq };
       },
       steps: [
         {
           say: 'Claim: every integer $n \\ge 2${n at least two} is a product of primes. Base case: two is prime. For the step, let $k \\ge 2${k at least two} be an integer and assume every $j${j} from two up to $k${k} is a product of primes.',
           do: async (s, o) => {
-            await o.p.add('**Proof.** Strong induction. $2$ is prime.', { why: 'base case' });
-            o.ih = o.p.add('Let integer $k \\ge 2$; suppose $2, \\dots, k$ are products of primes.', { kind: 'assume', why: 'strong IH' });
+            await o.p.add('**Base.** $2$ is prime.', { why: 'base case' });
+            o.ih = o.p.add('Let $k \\in \\mathbb{Z}$, $k \\ge 2$; suppose $2, \\dots, k$ are products of primes.', { kind: 'assume', why: 'strong IH' });
             await o.ih;
             await o.root.fadeIn();
           },
@@ -257,7 +257,7 @@ export default {
           say: 'Two cases. If $k + 1${k plus one} is prime, it is a product of one prime and we are done. Otherwise, by the definition of prime, it splits as $a \\cdot b${a times b} with both factors strictly between one and $k + 1${k plus one}, like sixty splitting into six times ten.',
           do: async (s, o) => {
             await o.p.add('If $k + 1$ is prime, done.', { why: 'case 1' });
-            await o.p.add('Else $k + 1 = ab$, $2 \\le a, b \\le k$', { why: 'case 2' });
+            await o.p.add('Else $k + 1 = ab$, $2 \\le a, b \\le k$.', { why: 'case 2' });
             await s.all(...o.e1.map((e) => e.draw({ duration: 500 })));
             await s.all(...o.mid.map((m) => m.fadeIn({ shift: [0, -10] })));
           },
@@ -276,7 +276,7 @@ export default {
         {
           say: 'By strong induction, every $n \\ge 2${n at least two} is a product of primes. Notice that a prime counts as a product of one prime. Whether the product is unique is a harder question, for lecture eighteen.',
           do: async (s, o) => {
-            await o.p.add('Therefore all $n \\ge 2$ are products of primes.', { kind: 'conclude', why: 'induction' });
+            await o.p.add('By strong induction, every $n \\ge 2$ is a product of primes.', { kind: 'conclude', why: 'induction' });
             await o.p.qed();
             await o.prod.write({ duration: 900 });
             await o.uniq.fadeIn();
@@ -329,10 +329,10 @@ export default {
             const x = NX - 50;
             return s.path(`M ${x} ${from.y} C ${x - 55} ${from.y + 30} ${x - 55} ${row.y - 30} ${x} ${row.y}`, { color: C.yellow, width: 3.5, visible: false });
           });
-        const claim = s.text('**Claim.** Every $n \\ge 12$ is $4a + 5b$ with $a, b \\in \\mathbb{Z}_{\\ge 0}$.', { x: 680, y: 95, size: 30, width: 420, visible: false });
-        const step = s.text('Step: $n = (n - 4) + 4$, one more 4-cent stamp.', { x: 680, y: 205, size: 30, width: 420, visible: false });
-        const four = s.text('It reaches back 4, so we need 4 base cases: $12, 13, 14, 15$.', { x: 680, y: 320, size: 30, width: 420, color: C.blue, visible: false });
-        const check = s.text('For $n \\ge 16$: $n - 4 \\ge 12$, so the IH applies.', { x: 680, y: 450, size: 30, width: 420, color: C.yellow, visible: false });
+        const claim = s.text('**Claim.** Every $n \\ge 12$ is $4a + 5b$ with $a, b \\in \\mathbb{Z}_{\\ge 0}$.', { x: 685, y: 100, size: 30, width: 440, visible: false });
+        const step = s.text('Step: $n = (n - 4) + 4$, one more 4-cent stamp.', { x: 685, y: 210, size: 30, width: 440, visible: false });
+        const four = s.text('It reaches back 4, so we need 4 base cases: $12, 13, 14, 15$.', { x: 685, y: 325, size: 30, width: 440, color: C.blue, visible: false });
+        const check = s.text('For $n \\ge 16$: $n - 4 \\ge 12$, so the IH applies.', { x: 685, y: 455, size: 30, width: 440, color: C.yellow, visible: false });
         return { rows, arcs, claim, step, four, check };
       },
       steps: [
@@ -350,7 +350,7 @@ export default {
           },
         },
         {
-          say: 'But the step from $n${n} only works if $n - 4${n minus four} is already covered. Twelve, thirteen, fourteen and fifteen have nothing four rows back, so they are four base cases, each checked by hand.',
+          say: 'But the step from $n${n} only works if $n - 4${n minus four} is already covered. For twelve through fifteen, $n - 4${n minus four} is eight to eleven, below where the claim starts, so the step can’t reach them: they are four base cases, each checked by hand.',
           do: async (s, o) => {
             await o.four.fadeIn();
             await s.stagger(o.rows.slice(1, 5).map((r) => () => r.expr.write({ duration: 600 })), 450);
@@ -398,22 +398,24 @@ export default {
         const fills = [FILL.blue, FILL.teal, FILL.orange, FILL.purple, FILL.blue, FILL.teal];
         const sq = SQUARES.squares.map((q, i) => ({
           r: s.rect(ox + q.x * U, oy + q.y * U, q.s * U, q.s * U, { color: cols[i], fill: fills[i], width: 2.5, radius: 3, visible: false }),
-          t: s.tex(String(q.s), { x: ox + (q.x + q.s / 2) * U, y: oy + (q.y + q.s / 2) * U, size: q.s === 1 ? 30 : 36, visible: false }),
+          t: s.tex(String(q.s), { x: ox + (q.x + q.s / 2) * U, y: oy + (q.y + q.s / 2) * U, size: q.s === 1 ? 24 : 36, visible: false }),
         }));
-        const terms = s.tex(`${FIB.slice(0, 7).join(',\\ ')},\\ \\dots`, { x: 245, y: 470, size: 36, visible: false });
-        const claim = s.text('**Claim.** $F_n < 2^n$ for all $n \\in \\mathbb{N}$.', { x: 700, y: 170, size: 32, visible: false });
-        const b1 = s.tex(`F_1 = ${FIB[0]} < 2, \\quad F_2 = ${FIB[1]} < 4`, { x: 700, y: 222, size: 34, color: C.blue, visible: false });
-        const LX = 520;
-        const s1 = s.tex('F_{k+1} = \\part{a}{F_k} + \\part{b}{F_{k-1}}', { x: LX, y: 330, size: 36, anchor: [0, 0.5], visible: false });
-        const s2 = s.tex('\\phantom{F_{k+1}} < 2^k + 2^{k-1}', { x: LX, y: 395, size: 36, anchor: [0, 0.5], visible: false });
-        const s3 = s.tex('\\phantom{F_{k+1}} < 2^k + 2^k = 2^{k+1}', { x: LX, y: 460, size: 36, anchor: [0, 0.5], visible: false });
-        const kk = s.text('Step: let $k \\ge 2$; IH for $k$ and $k - 1$.', { x: 680, y: 274, size: 30, color: C.blue, visible: false });
-        const two = s.text('two earlier cases, so two base cases', { x: 680, y: 540, size: 30, color: C.yellow, visible: false });
+        const terms = s.tex(`${FIB.slice(0, 7).join(',\\ ')},\\ \\dots`, { x: 245, y: 470, size: 32, visible: false });
+        // right column: x 460–915, centered at RX (the squares end at x 440)
+        const RX = 688;
+        const claim = s.text('**Claim.** $\\forall n \\in \\mathbb{N},\\ F_n < 2^n$.', { x: RX, y: 150, size: 30, visible: false });
+        const b1 = s.tex(`F_1 = ${FIB[0]} < 2, \\quad F_2 = ${FIB[1]} < 4`, { x: RX, y: 205, size: 34, color: C.blue, visible: false });
+        const two = s.text('two back, so two base cases', { x: RX, y: 260, size: 30, color: C.yellow, visible: false });
+        const kk = s.text('Let $k \\ge 2$, so $k - 1 \\ge 1$.', { x: RX, y: 325, size: 30, color: C.blue, visible: false });
+        const LX = 495;
+        const s1 = s.tex('F_{k+1} = \\part{a}{F_k} + \\part{b}{F_{k-1}}', { x: LX, y: 385, size: 36, anchor: [0, 0.5], visible: false });
+        const s2 = s.tex('\\phantom{F_{k+1}} < 2^k + 2^{k-1}', { x: LX, y: 445, size: 36, anchor: [0, 0.5], visible: false });
+        const s3 = s.tex('\\phantom{F_{k+1}} < 2^k + 2^k = 2^{k+1}', { x: LX, y: 505, size: 36, anchor: [0, 0.5], visible: false });
         return { def, sq, terms, claim, b1, kk, s1, s2, s3, two };
       },
       steps: [
         {
-          say: 'A recursive definition is itself an induction. The Fibonacci numbers start with $F_1 = F_2 = 1${F one equals F two equals one}, and each later one is the sum of the two before it: one, one, two, three, five, eight.',
+          say: 'A recursive definition is itself an induction. The Fibonacci numbers start with $F_1 = F_2 = 1${F one equals F two equals one}, and each later one is the sum of the two before it: one, one, two, three, five, eight, thirteen.',
           do: async (s, o) => {
             await o.def.reveal();
             for (const q of o.sq) await s.all(q.r.fadeIn({ shift: [0, 0], duration: 450 }), q.t.fadeIn({ duration: 450 }));
@@ -421,21 +423,21 @@ export default {
           },
         },
         {
-          say: 'Let’s prove $F_n < 2^n${F n is less than two to the n}. Because each term looks back two places, we need two base cases: $F_1 = 1 < 2${F one is one, less than two}, and $F_2 = 1 < 4${F two is one, less than four}.',
+          say: 'Let’s prove $F_n < 2^n${F n is less than two to the n} for every $n${n}. Because each term looks back two places, we need two base cases: $F_1 = 1 < 2${F one is one, less than two}, and $F_2 = 1 < 4${F two is one, less than four}.',
           do: async (s, o) => {
             await o.claim.fadeIn();
             await o.b1.write({ duration: 900 });
+            await o.two.fadeIn();
           },
         },
         {
-          say: 'For the step, let $k \\ge 2${k be at least two}, so that $k - 1${k minus one} is still at least one. Then $F_{k+1} = F_k + F_{k-1}${F k plus one equals F k plus F k minus one}, and the hypothesis is used twice, for $k${k} and for $k - 1${k minus one}: that is strong induction. The sum is less than $2^k + 2^k = 2^{k+1}${two to the k plus two to the k, which is two to the k plus one}.',
+          say: 'For the step, let $k \\ge 2${k be at least two}, so that $k - 1${k minus one} is still at least one. Then $F_{k+1} = F_k + F_{k-1}${F k plus one equals F k plus F k minus one}, and the hypothesis is used twice, for $k${k} and for $k - 1${k minus one}: that is strong induction. So $F_{k+1}${F k plus one} is less than $2^k + 2^{k-1}${two to the k plus two to the k minus one}, which is less than $2^k + 2^k = 2^{k+1}${two to the k plus two to the k, which is two to the k plus one}.',
           do: async (s, o) => {
             await o.kk.fadeIn();
             await o.s1.write({ duration: 700 });
             await s.all(o.s1.color('a', C.blue), o.s1.color('b', C.blue));
             await o.s2.write({ duration: 700 });
             await o.s3.write({ duration: 800 });
-            await o.two.fadeIn();
           },
         },
       ],
@@ -458,10 +460,10 @@ export default {
       id: 'minimal-counterexample',
       title: 'Minimal counterexamples',
       scene(s) {
-        const claim = s.text('**Claim.** Every integer $n \\ge 2$ has a prime divisor.', { y: 48, size: 32, visible: false });
+        const claim = s.text('**Claim.** Every integer $n \\ge 2$ has a prime divisor.', { y: 56, size: 32, visible: false });
         const nl = s.numberLine({ x: 480, y: 124, width: 760, range: [0, 11], ticks: 1, labels: false, size: 30, visible: false });
-        const p = s.proof({ y: 166, width: 880, height: 370, size: 30, whyWidth: 180 });
-        const tag = s.text('the fact Euclid’s proof (lecture 7) borrowed from here', { x: 480, y: 554, size: 30, color: C.yellow, italic: true, visible: false });
+        const p = s.proof({ y: 166, width: 880, height: 360, size: 30, whyWidth: 180 });
+        const tag = s.text('Euclid’s proof (lecture 7) used this fact.', { x: 480, y: 550, size: 30, color: C.yellow, italic: true, visible: false });
         return { claim, nl, p, tag };
       },
       steps: [
@@ -470,14 +472,14 @@ export default {
           do: async (s, o) => {
             await o.claim.fadeIn();
             await o.nl.fadeIn();
-            await o.p.add('**Proof.** Suppose some $n \\ge 2$ has no prime factor.', { kind: 'assume', why: 'assume not' });
+            await o.p.add('**Proof.** Suppose, for contradiction, some $n \\ge 2$ has no prime divisor.', { kind: 'assume', why: 'assume not' });
             o.mpt = o.nl.point(8, { color: 'red', label: 'm' });
             await o.mpt;
             await o.p.add('Let $m$ be the least such integer.', { why: 'well-ordering' });
           },
         },
         {
-          say: 'Now use the fact that everything smaller than $m${m} works. $m${m} isn’t prime, since a prime divides itself, so $m = ab${m equals a b} with $1 < a < m${a between one and m}. And $a${a}, being smaller, has a prime divisor $p${p}.',
+          say: 'Now use the fact that everything smaller than $m${m} works. $m${m} isn’t prime, since a prime would be its own prime divisor, so $m = ab${m equals a b} with $1 < a < m${a between one and m}. And $a${a}, being smaller than $m${m} and at least two, has a prime divisor $p${p}.',
           do: async (s, o) => {
             o.good = [2, 3, 4, 5, 6, 7].map((v) => o.nl.point(v, { color: 'green', label: v === 4 ? 'a' : v === 2 ? '2' : undefined }));
             await Promise.all(o.good);
@@ -503,15 +505,15 @@ export default {
       id: 'strong-pitfalls',
       title: 'A broken strong induction',
       scene(s) {
-        const claim = s.text('**“Claim.”** $5n = 0$ for all $n \\ge 0$.', { y: 50, size: 32, color: C.red, visible: false });
+        const claim = s.text('**“Claim.”** $5n = 0$ for all $n \\ge 0$.', { y: 56, size: 32, color: C.red, visible: false });
         const X = 70;
-        const l1 = s.text('Base: $5 \\cdot 0 = 0$. ✓', { x: X, y: 115, size: 32, anchor: [0, 0.5], visible: false });
+        const l1 = s.text('Base: $5 \\cdot 0 = 0$. ✓', { x: X, y: 118, size: 32, anchor: [0, 0.5], visible: false });
         const l2 = s.text('Step: write $k + 1 = i + j$ with $0 \\le i, j \\le k$.', { x: X, y: 180, size: 32, anchor: [0, 0.5], visible: false });
-        const l3 = s.text('By the strong IH, $5(k + 1) = 5i + 5j = 0 + 0 = 0$.', { x: X, y: 245, size: 32, anchor: [0, 0.5], visible: false });
-        const k0 = s.tex('k = 0:\\quad k + 1 = 1 = i + j \\ \\text{ with } \\ i, j \\in \\{0\\}\\ ?', { x: 480, y: 318, size: 34, color: C.red, visible: false });
-        const k0b = s.tex('0 + 0 = 0 \\ne 1 \\quad \\Rightarrow \\quad \\text{no such } i, j', { x: 480, y: 374, size: 34, color: C.red, visible: false });
-        const st = s.stamp('step fails at $k = 0$', { x: 770, y: 457, size: 30 });
-        const lesson = s.text('Check the step at the first few $k$, and have enough base cases.', { x: 480, y: 546, size: 30, color: C.green, visible: false });
+        const l3 = s.text('By the strong IH, $5(k + 1) = 5i + 5j = 0 + 0 = 0$.', { x: X, y: 242, size: 32, anchor: [0, 0.5], visible: false });
+        const k0 = s.tex('k = 0:\\quad k + 1 = 1 = i + j \\ \\text{ with } \\ i, j \\in \\{0\\}\\ ?', { x: 480, y: 310, size: 34, color: C.red, visible: false });
+        const k0b = s.tex('0 + 0 = 0 \\ne 1 \\quad \\Rightarrow \\quad \\text{no such } i, j', { x: 480, y: 362, size: 34, color: C.red, visible: false });
+        const st = s.stamp('step fails at $k = 0$', { x: 720, y: 438, size: 30 });
+        const lesson = s.text('Check the step at the first few $k$,\nand have enough base cases.', { x: 480, y: 528, size: 30, color: C.green, visible: false });
         return { claim, l1, l2, l3, k0, k0b, st, lesson };
       },
       steps: [

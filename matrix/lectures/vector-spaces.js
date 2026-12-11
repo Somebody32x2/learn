@@ -71,7 +71,7 @@ const NA_SCALE = NUL[0][2].div(NA_NUL[2]);
 /** Beat 7: Col A and a vector not in it. */
 const CA = mat([[1, 2], [0, 1], [1, 3]]);
 const CB = vec([1, 1, 1]);
-const CX = vec([1, 1]);
+const CX = vec([1, -1]);
 const CAX = mulVec(CA, CX);
 const C_AUG = CA.map((row, i) => [...row, CB[i]]);
 const C_RED = rref(C_AUG, { augmented: 1 });
@@ -83,10 +83,12 @@ if (C_BAD < 0 || solve(CA, CB).kind !== 'none') throw new Error('vector-spaces: 
 /** Beat 10: T(p) = (p(0), p(1)) on P_2. */
 const KER = vec([0, -1, 1]); // t² − t
 const TOF = (c) => [polyAt(c, 0), polyAt(c, 1)];
+/** Listed so the arrows from the polynomials miss the other outputs' dots and labels; `at`/`off` place each output's
+ * coordinate label inside one grid cell, clear of its dot. */
 const T_ITEMS = [
-  { c: KER, color: C.yellow },
-  { c: vec([1, 0, 0]), color: C.green },
-  { c: vec([0, 1, 0]), color: C.green },
+  { c: KER, color: C.yellow, at: 'below left', off: [-12, 12] },
+  { c: vec([0, 1, 0]), color: C.green, at: 'above left', off: [-12, -12] },
+  { c: vec([1, 0, 0]), color: C.green, at: 'above right', off: [12, -12] },
 ];
 if (TOF(KER).some((x) => x !== 0)) throw new Error('vector-spaces: t^2 - t should be in the kernel');
 
@@ -170,7 +172,7 @@ const TABLE = [
   ['a subspace of', '$\\mathbb{R}^n$', '$\\mathbb{R}^m$'],
   ['described', 'implicitly: $A\\mathbf{x} = \\mathbf{0}$', 'explicitly: all $A\\mathbf{x}$'],
   ['test $\\mathbf{v}$', 'is $A\\mathbf{v} = \\mathbf{0}$?', 'is $[A \\mid \\mathbf{v}]$ consistent?'],
-  ['trivial / full', '$\\{\\mathbf{0}\\}$ iff one-to-one', '$\\mathbb{R}^m$ iff onto'],
+  ['smallest / largest', '$= \\{\\mathbf{0}\\}$ iff $\\mathbf{x} \\mapsto A\\mathbf{x}$ is one-to-one', '$= \\mathbb{R}^m$ iff $\\mathbf{x} \\mapsto A\\mathbf{x}$ is onto'],
 ];
 
 // ---------------------------------------------------------------- the lecture
@@ -207,9 +209,9 @@ export default {
         const pTex = s.tex(`\\col{blue}{${polyTex(PP)}} + \\col{red}{(${polyTex(PQ)})}`, { x: 480, y: 360, size: 30, visible: false });
         const sTex = s.tex(`= \\col{green}{${polyTex(PS)}}`, { x: 480, y: 410, size: 30, visible: false });
         // matrices
-        const mSum = s.tex(`${texMat(MA)} + ${texMat(MB)}`, { x: 790, y: 180, size: 30, visible: false });
-        const mRes = s.tex(`= \\col{green}{${texMat(MS)}}`, { x: 790, y: 270, size: 30, visible: false });
-        const mScale = s.tex(`2${texMat(MA)} = \\col{green}{${texMat(M2)}}`, { x: 790, y: 380, size: 30, visible: false });
+        const mSum = s.tex(`${texMat(MA)} + ${texMat(MB)}`, { x: 790, y: 175, size: 30, visible: false });
+        const mRes = s.tex(`= \\col{green}{${texMat(MS)}}`, { x: 790, y: 280, size: 30, visible: false });
+        const mScale = s.tex(`2${texMat(MA)} = \\col{green}{${texMat(M2)}}`, { x: 790, y: 395, size: 30, visible: false });
         const heads = [head('\\mathbb{R}^2', 170), head('\\mathbb{P}_2', 480), head('M_{2\\times 2}', 790)];
         const moral = s.text('Anything you can **add** and **scale** by the usual rules is a vector.', { x: 480, y: 515, size: 30, width: 880, visible: false });
         return { pa, u, v, w, u2, aSum, pp, cp, cq, cs, pTex, sTex, mSum, mRes, mScale, heads, moral };
@@ -272,8 +274,9 @@ export default {
           '9.\\ c(d\\mathbf{u}) = (cd)\\mathbf{u}',
           '10.\\ 1\\mathbf{u} = \\mathbf{u}',
         ];
-        const line = (tex, x, k) => s.tex(tex, { x, y: 110 + 60 * k, size: 30, anchor: [0, 0.5], visible: false });
-        const left = L.map((tx, k) => line(tx, 45, k));
+        // row 0 (closure) sits apart so its ring stays clear of the ring around rows 1–4
+        const line = (tex, x, k) => s.tex(tex, { x, y: 112 + 58 * k + (k ? 16 : 0), size: 30, anchor: [0, 0.5], visible: false });
+        const left = L.map((tx, k) => line(tx, 55, k));
         const right = R.map((tx, k) => line(tx, 555, k));
         const head = s.text('For all $\\mathbf{u}, \\mathbf{v}, \\mathbf{w}$ in $V$ and all scalars $c, d$:', { x: 480, y: 52, size: 30, color: C.muted, visible: false });
         const ring = (mobs, color) => s.surround(s.group(...mobs).box(), { color, pad: 8, visible: false });
@@ -281,7 +284,7 @@ export default {
         const rAdd = ring(left.slice(1), C.blue);
         const rScale = ring(right.slice(1), C.red);
         const ex = s.tex('\\mathbb{R}^n,\\quad \\mathbb{P}_n,\\quad M_{m\\times n},\\quad C[a, b]', { x: 480, y: 450, size: 36, color: C.green, visible: false });
-        const note = s.text('In practice: check a **subspace** of a space you already know.', { x: 480, y: 525, size: 30, visible: false });
+        const note = s.text('In practice: check that a set is a **subspace**.', { x: 480, y: 525, size: 30, visible: false });
         return { left, right, head, rClose, rAdd, rScale, ex, note };
       },
       steps: [
@@ -400,12 +403,13 @@ export default {
         });
         const why = s.tex('(a\\mathbf{v}_1 + b\\mathbf{v}_2) + (c\\mathbf{v}_1 + d\\mathbf{v}_2)', { x: 680, y: 285, size: 30, visible: false });
         const why2 = s.tex('= \\col{green}{(a + c)\\mathbf{v}_1 + (b + d)\\mathbf{v}_2}', { x: 680, y: 330, size: 30, visible: false });
+        const hDef = s.tex('H = \\{(a - 2b, b, a) : a, b \\in \\mathbb{R}\\}', { x: 680, y: 300, size: 30, visible: false });
         const par = s.tex(
           `\\begin{bmatrix} a - 2b \\\\ b \\\\ a \\end{bmatrix} = a\\col{blue}{${texVec(SV1)}} + b\\col{red}{${texVec(SV2)}}`,
-          { x: 680, y: 434, size: 30, visible: false },
+          { x: 680, y: 410, size: 30, visible: false },
         );
-        const conc = s.tex('H = \\operatorname{Span}\\{\\col{blue}{\\mathbf{v}_1}, \\col{red}{\\mathbf{v}_2}\\}', { x: 680, y: 535, size: 32, color: C.green, visible: false });
-        return { sp, P, v1, v2, w1, w2, ws, thm, why, why2, par, conc };
+        const conc = s.tex('H = \\operatorname{Span}\\{\\col{blue}{\\mathbf{v}_1}, \\col{red}{\\mathbf{v}_2}\\}', { x: 680, y: 525, size: 32, color: C.green, visible: false });
+        return { sp, P, v1, v2, w1, w2, ws, thm, why, why2, hDef, par, conc };
       },
       steps: [
         {
@@ -425,8 +429,10 @@ export default {
           },
         },
         {
-          say: 'So to show a set is a subspace, it\'s often fastest to write it as a span. The vectors $(a - 2b, b, a)${a minus two b, b, a} are exactly $a\\mathbf{v}_1 + b\\mathbf{v}_2${a v one plus b v two}, so that set is a subspace.',
+          say: 'So to show a set is a subspace, it\'s often fastest to write it as a span. Take $H${H}, the vectors $(a - 2b, b, a)${a minus two b, b, a}. They are exactly $a\\mathbf{v}_1 + b\\mathbf{v}_2${a v one plus b v two}, so $H${H} is a span, and a subspace.',
           do: async (s, o) => {
+            await s.all(o.why.fadeOut(), o.why2.fadeOut());
+            await o.hDef.write();
             await o.par.write({ duration: 1200 });
             await o.conc.write();
           },
@@ -440,18 +446,19 @@ export default {
       title: 'Null space: a condition',
       scene(s) {
         const W = s.tex('W = \\{(a, b, c) : \\col{blue}{a + b - c = 0},\\ \\col{red}{2a - b = 0}\\} = \\operatorname{Nul} A', { x: 480, y: 60, size: 32, visible: false });
-        const mA = s.matrix(NA, { x: 255, y: 195, size: 36, visible: false });
-        const lA = s.tex('A =', { x: 130, y: 195, size: 36, anchor: [1, 0.5], visible: false });
+        const mA = s.matrix(NA, { x: 255, y: 205, size: 36, visible: false });
+        const lA = s.tex('A =', { x: 130, y: 205, size: 36, anchor: [1, 0.5], visible: false });
         const test = s.tex(`A${texVec(NU)} = ${texVec(NAU)}`, { x: 210, y: 370, size: 32, visible: false });
         const ok = s.text('$\\mathbf{u} \\in \\operatorname{Nul} A$', { x: 210, y: 470, size: 30, color: C.green, visible: false });
         const nul = s.tex(`\\operatorname{Nul} A = \\operatorname{Span}\\left\\{${texVec(NUL[0])}\\right\\}`, { x: 690, y: 500, size: 30, color: C.green, visible: false });
-        const opT = s.tex(texRowOp(NA_RED.steps[0]), { x: 230, y: 290, size: 30, color: C.muted, visible: false });
+        // below the matrix even after its rows grow fractions during the reduction
+        const opT = s.tex(texRowOp(NA_RED.steps[0]), { x: 230, y: 345, size: 30, color: C.muted, visible: false });
         const gen = s.tex(`\\mathbf{x} = x_3${texVec(NA_NUL)}`, { x: 230, y: 410, size: 30, visible: false });
         const thm = s.defCard({
-          kind: 'theorem', title: false, x: 245, y: 215, width: 420, visible: false,
+          kind: 'theorem', title: false, x: 255, y: 215, width: 420, visible: false,
           body: '**Theorem 2.** For any $m\\times n$ matrix $A$, $\\operatorname{Nul} A$ is a subspace of $\\mathbb{R}^n$.',
         });
-        const sp = s.space({ x: 690, y: 318, size: 330, range: 3.5, yaw: -35, pitch: 18, visible: false });
+        const sp = s.space({ x: 690, y: 285, size: 300, range: 3.5, yaw: -35, pitch: 18, visible: false });
         const p1 = sp.plane({ normal: NA[0].map(Number), d: 0 }, { color: C.blue, extent: 2, visible: false });
         const p2 = sp.plane({ normal: NA[1].map(Number), d: 0 }, { color: C.red, extent: 2, visible: false });
         const line = sp.line([0, 0, 0], NUL[0].map(Number), { color: C.green, width: 4, visible: false });
@@ -478,7 +485,7 @@ export default {
           say: 'But to describe all of it explicitly, you have to row reduce. Two pivots, so $x_3${x three} is free, and the solutions are all multiples of one vector: the line spanned by $(1, 2, 3)${one, two, three}.',
           do: async (s, o) => {
             await s.all(o.test.fadeOut(), o.ok.fadeOut());
-            await o.opT.fadeIn({ shift: [0, 0] });
+            await s.all(o.opT.fadeIn({ shift: [0, 0] }), o.lA.swap('A \\sim'));
             for (const [k, st] of NA_RED.steps.entries()) {
               if (k) await o.opT.swap(texRowOp(st), { duration: 300 });
               await o.mA.rowOp(st, { note: false });
@@ -515,7 +522,7 @@ export default {
         const sp = s.space({ x: 690, y: 320, size: 340, range: 4, yaw: -40, pitch: 20, visible: false });
         const [c1, c2] = [0, 1].map((j) => CA.map((r) => Number(r[j])));
         const normal = [c1[1] * c2[2] - c1[2] * c2[1], c1[2] * c2[0] - c1[0] * c2[2], c1[0] * c2[1] - c1[1] * c2[0]];
-        const P = sp.plane({ normal, d: 0 }, { color: C.green, extent: 3.8, visible: false });
+        const P = sp.plane({ normal, d: 0 }, { color: C.green, extent: 3.2, visible: false });
         const a1 = sp.vector(CA.map((r) => Number(r[0])), { color: C.blue, label: '\\mathbf{a}_1', visible: false });
         const a2 = sp.vector(CA.map((r) => Number(r[1])), { color: C.red, label: '\\mathbf{a}_2', visible: false });
         const ax = sp.point(CAX.map(Number), { color: C.green, visible: false });
@@ -622,9 +629,11 @@ export default {
         const dom = s.path('M 70 245 A 140 150 0 1 0 350 245 A 140 150 0 1 0 70 245 Z', { color: C.muted, width: 3, fill: soft(C.ink, 5), visible: false });
         const dLab = s.tex('\\mathbb{P}_2', { x: 210, y: 60, size: 36, visible: false });
         const items = T_ITEMS.map(({ c }, k) => s.tex(polyTex(c, { desc: true }), { x: 210, y: 165 + 80 * k, size: 34, color: k === 0 ? C.yellow : C.ink, visible: false }));
-        const pl = s.plane({ x: 720, y: 245, width: 300, range: [-1, 2, -1, 2], names: null, visible: false });
+        // no tick labels: each point carries its coordinates, each label inside one grid cell, clear of the arrows
+        const pl = s.plane({ x: 720, y: 245, width: 320, range: [-1, 2, -1, 2], labels: false, names: null, visible: false });
         const fill = pl.polygon([[-1, -1], [2, -1], [2, 2], [-1, 2]], { color: C.green, fill: soft(C.green, 16), width: 0, visible: false });
-        const pts = T_ITEMS.map(({ c, color }) => pl.point(TOF(c), { color, label: ptTex(TOF(c)), labelColor: color, visible: false }));
+        const pts = T_ITEMS.map(({ c, color }) => pl.point(TOF(c), { color, visible: false }));
+        const lbs = T_ITEMS.map(({ c, color, at, off }) => pl.label(TOF(c), ptTex(TOF(c)), { color, size: 34, anchor: at, offset: off, visible: false }));
         const arrows = T_ITEMS.map(({ c }, k) => {
           const b = items[k].box();
           const [x, y] = pl.toStage(TOF(c));
@@ -636,7 +645,7 @@ export default {
           body: 'A **linear transformation** $T: V \\to W$ satisfies $T(\\mathbf{u} + \\mathbf{v}) = T(\\mathbf{u}) + T(\\mathbf{v})$ and $T(c\\mathbf{u}) = cT(\\mathbf{u})$ for all $\\mathbf{u}, \\mathbf{v}$ in $V$ and all scalars $c$.',
         });
         const kr = s.tex('\\col{yellow}{\\ker T} = \\{p : T(p) = \\mathbf{0}\\},\\quad \\col{green}{\\operatorname{range} T} = \\{T(p)\\}', { x: 480, y: 545, size: 30, visible: false });
-        return { dom, dLab, items, pl, fill, pts, arrows, def, lin, kr };
+        return { dom, dLab, items, pl, fill, pts, lbs, arrows, def, lin, kr };
       },
       steps: [
         {
@@ -649,14 +658,14 @@ export default {
             await o.lin.fadeOut();
             await s.all(o.dom.draw({ duration: 700 }), o.dLab.fadeIn(), o.pl.draw({ duration: 700 }), o.def.write());
             await s.all(o.items.map((m, k) => m.fadeIn({ delay: k * 150 })));
-            for (let k = 0; k < 3; k++) await s.all(o.arrows[k].draw({ duration: 600 }), o.pts[k].draw({ delay: 400 }));
+            for (let k = 0; k < 3; k++) await s.all(o.arrows[k].draw({ duration: 600 }), o.pts[k].draw({ delay: 400 }), o.lbs[k].fadeIn({ delay: 400 }));
             await o.kr.write();
           },
         },
         {
           say: 'The constant $1${one} goes to $(1, 1)${one, one} and $t${t} goes to $(0, 1)${zero, one}. Those two outputs already span the plane, so the range is all of $\\mathbb{R}^2${R two}.',
           do: async (s, o) => {
-            await s.all(o.pts[1].flash({ color: C.green }), o.pts[2].flash({ color: C.green, delay: 200 }));
+            await s.all(o.pts[2].flash({ color: C.green }), o.pts[1].flash({ color: C.green, delay: 200 }));
             await o.fill.fadeIn({ shift: [0, 0] });
           },
         },
@@ -679,7 +688,7 @@ export default {
         const v2 = s.tex('\\begin{bmatrix} 1 \\\\ 2 \\end{bmatrix} \\in \\mathbb{R}^2', { x: 600, y: 210, size: 32, visible: false });
         const v3 = s.tex('\\begin{bmatrix} 1 \\\\ 2 \\\\ 0 \\end{bmatrix} \\in \\mathbb{R}^3', { x: 820, y: 210, size: 32, visible: false });
         const ne = s.tex('\\neq', { x: 710, y: 210, size: 36, color: C.yellow, visible: false });
-        const H = s.tex('H = \\left\\{\\begin{bmatrix} s \\\\ t \\\\ 0 \\end{bmatrix} : s, t \\in \\mathbb{R}\\right\\}', { x: 720, y: 380, size: 32, color: C.green, visible: false });
+        const H = s.tex('H = \\left\\{\\begin{bmatrix} s \\\\ t \\\\ 0 \\end{bmatrix} : s, t \\in \\mathbb{R}\\right\\}', { x: 720, y: 365, size: 32, color: C.green, visible: false });
         const Hn = s.text('a subspace of $\\mathbb{R}^3$ shaped like $\\mathbb{R}^2$', { x: 720, y: 500, size: 30, width: 380, color: C.green, visible: false });
         const sp = s.space({ x: 270, y: 320, size: 380, range: 3, yaw: -35, pitch: 24, visible: false });
         const P = sp.plane([1, 0, 0], [0, 1, 0], { color: C.green, extent: 2.4, visible: false });

@@ -257,11 +257,11 @@ export default {
       title: 'The geometry: project b onto Col A',
       scene(s) {
         const o = colPicture(s);
-        o.l1 = s.tex('A\\mathbf{x} \\in \\operatorname{Col}A', { x: 210, y: 130, size: 38, color: C.teal, visible: false });
-        o.l2 = s.tex('A\\hat{\\mathbf{x}} = \\operatorname{proj}_{\\operatorname{Col}A}\\mathbf{b}', { x: 210, y: 230, size: 34, color: C.green, visible: false });
-        o.l2n = s.tex(`= ${tup(BHAT)}`, { x: 210, y: 290, size: 34, color: C.green, visible: false });
-        o.l3 = s.tex('\\mathbf{b} - A\\hat{\\mathbf{x}} \\perp \\operatorname{Col}A', { x: 210, y: 390, size: 34, color: C.yellow, visible: false });
-        o.l3n = s.tex(`\\mathbf{b} - A\\hat{\\mathbf{x}} = ${tup(RES)}`, { x: 210, y: 450, size: 32, visible: false });
+        o.l1 = s.tex('A\\mathbf{x} \\in \\operatorname{Col}A', { x: 230, y: 130, size: 38, color: C.teal, visible: false });
+        o.l2 = s.tex('A\\hat{\\mathbf{x}} = \\operatorname{proj}_{\\operatorname{Col}A}\\mathbf{b}', { x: 230, y: 230, size: 34, color: C.green, visible: false });
+        o.l2n = s.tex(`= ${tup(BHAT)}`, { x: 230, y: 290, size: 34, color: C.green, visible: false });
+        o.l3 = s.tex('\\mathbf{b} - A\\hat{\\mathbf{x}} \\perp \\operatorname{Col}A', { x: 230, y: 390, size: 34, color: C.yellow, visible: false });
+        o.l3n = s.tex(`\\mathbf{b} - A\\hat{\\mathbf{x}} = ${tup(RES)}`, { x: 230, y: 450, size: 32, visible: false });
         return o;
       },
       steps: [
@@ -298,14 +298,15 @@ export default {
       title: 'The normal equations',
       scene(s) {
         const o = {};
-        o.chain = NORMAL_CHAIN.map((tx, i) => s.tex(tx, { x: 220, y: [100, 235, 355][i], size: i === 2 ? 40 : 32, visible: false }));
-        o.each = s.text('for each column $\\mathbf{a}_j$ of $A$', { x: 220, y: 145, size: 30, color: C.muted, visible: false });
-        o.arrows = [0, 1].map((i) => s.tex('\\Downarrow', { x: 220, y: [192, 292][i], size: 30, color: C.muted, visible: false }));
+        o.chain = NORMAL_CHAIN.map((tx, i) => s.tex(tx, { x: 230, y: [100, 240, 375][i], size: i === 2 ? 40 : 32, visible: false }));
+        o.each = s.text('for each column $\\mathbf{a}_j$ of $A$', { x: 230, y: 147, size: 28, color: C.muted, visible: false });
+        o.arrows = [0, 1].map((i) => s.tex('\\Downarrow', { x: 230, y: [195, 307][i], size: 30, color: C.muted, visible: false }));
         o.box = s.surround(o.chain[2], { color: C.green, visible: false });
         o.nums = s.tex(`A^TA = ${texMat(ATA)},\\quad A^T\\mathbf{b} = ${colTex(ATB)}`, { x: 690, y: 110, size: 30, visible: false });
-        o.m = s.matrix(ATA.map((row, i) => [...row, ATB[i]]), { x: 600, y: 300, size: 42, augment: 2, visible: false });
+        // size 36 at (555, 250): the row-op notes on the right end before x 900, the chips on the left clear the boxed equation by 18 px
+        o.m = s.matrix(ATA.map((row, i) => [...row, ATB[i]]), { x: 555, y: 250, size: 36, augment: 2, visible: false });
         o.xhat = s.tex(`\\hat{\\mathbf{x}} = ${colTex(XHAT)}`, { x: 690, y: 470, size: 38, color: C.green, visible: false });
-        o.line = s.tex(`${lineTex(XHAT)}`, { x: 240, y: 470, size: 38, color: C.green, visible: false });
+        o.line = s.tex(`${lineTex(XHAT)}`, { x: 230, y: 470, size: 38, color: C.green, visible: false });
         return o;
       },
       steps: [
@@ -324,7 +325,7 @@ export default {
           },
         },
         {
-          say: 'Multiply it out and rearrange: $A^TA\\hat{\\mathbf{x}} = A^T\\mathbf{b}${A transpose A x hat equals A transpose b}. These are the normal equations, Theorem 13, and they\'re always a square system, which is always consistent.',
+          say: 'Multiply it out and rearrange: $A^TA\\hat{\\mathbf{x}} = A^T\\mathbf{b}${A transpose A x hat equals A transpose b}. These are the normal equations, Theorem 13: a square system, and it is always consistent.',
           do: async (s, o) => {
             await o.arrows[1].fadeIn();
             await o.chain[2].write();
@@ -334,6 +335,7 @@ export default {
         {
           say: 'For our data, $A^TA${A transpose A} is three, three, three, five, and $A^T\\mathbf{b}${A transpose b} is six, zero. Row reduce, and $\\hat{\\mathbf{x}} = (5, -3)${x hat equals five, minus three}: the line $y = 5 - 3x${y equals five minus three x}.',
           do: async (s, o) => {
+            await s.all(o.chain[0].fadeOut(), o.each.fadeOut(), ...o.arrows.map((a) => a.fadeOut()), o.chain[1].fadeOut());
             await o.nums.write({ duration: 1100 });
             await o.m.fadeIn();
             for (const st of NORMAL_RED.steps) await o.m.rowOp(st);
@@ -352,17 +354,17 @@ export default {
         const o = scatter(s, ['p', 'dots']);
         o.line = fitLine(o.p, XHAT, { color: C.green, width: 4, visible: false });
         o.lineLab = s.tex(lineTex(XHAT), { x: 0, y: 0, size: 32, color: C.green, visible: false });
-        const [lx, ly] = o.at([1.2, -5]);
+        const [lx, ly] = o.at([2.5, 3.5]); // upper right, clear of the line, the points and the residual squares
         o.lineLab.set({ x: lx, y: ly });
         o.res = residuals(s, o, XHAT);
         o.resLabs = o.res.map((r, i) => {
           const [sx, sy0] = o.at(PTS[i]);
           const [, sy1] = o.at([PTS[i][0], PTS[i][1] - r.r]);
-          return s.tex(t(r.r), { x: sx + Math.abs(sy1 - sy0) + 30, y: (sy0 + sy1) / 2, size: 30, color: C.yellow, visible: false });
+          return s.tex(t(r.r), { x: sx + Math.abs(sy1 - sy0) + 30, y: Math.min(sy0, sy1) + 0.4 * Math.abs(sy1 - sy0), size: 30, color: C.yellow, visible: false });
         });
-        o.sum = s.tex(`${RES.map((r) => (r.sign() < 0 ? `(${t(r)})^2` : `${t(r)}^2`)).join(' + ')} = ${t(ERR2)}`, { x: 220, y: 200, size: 36, visible: false });
-        o.err = s.tex(`\\|\\mathbf{b} - A\\hat{\\mathbf{x}}\\| = \\sqrt{${t(ERR2)}}`, { x: 220, y: 330, size: 36, color: C.green, visible: false });
-        o.note = s.text('least-squares error', { x: 220, y: 390, size: 30, color: C.muted, visible: false });
+        o.sum = s.tex(`${RES.map((r) => (r.sign() < 0 ? `(${t(r)})^2` : `${t(r)}^2`)).join(' + ')} = ${t(ERR2)}`, { x: 250, y: 200, size: 32, visible: false });
+        o.err = s.tex(`\\|\\mathbf{b} - A\\hat{\\mathbf{x}}\\| = \\sqrt{${t(ERR2)}}`, { x: 250, y: 330, size: 36, color: C.green, visible: false });
+        o.note = s.text('least-squares error', { x: 250, y: 390, size: 30, color: C.muted, visible: false });
         return o;
       },
       steps: [
@@ -459,16 +461,16 @@ export default {
       scene(s) {
         const o = {};
         o.thm = s.defCard({
-          x: 480, y: 28, anchor: [0.5, 0], width: 900, kind: 'theorem', title: 'Theorem 14',
+          x: 480, y: 34, anchor: [0.5, 0], width: 860, kind: 'theorem', title: 'Theorem 14',
           body: '$A\\mathbf{x} = \\mathbf{b}$ has a **unique** least-squares solution for each $\\mathbf{b}$ $\\iff$ the columns of $A$ are linearly independent $\\iff$ $A^TA$ is invertible. Then $\\hat{\\mathbf{x}} = (A^TA)^{-1}A^T\\mathbf{b}$.',
           visible: false,
         });
-        o.ad = s.tex(`A = ${texMat(AD)},\\ \\mathbf{b} = ${colTex(B)}`, { x: 230, y: 345, size: 32, visible: false });
-        o.bh = s.tex(`A\\hat{\\mathbf{x}} = ${tup(BHAT_D)}`, { x: 230, y: 460, size: 34, color: C.green, visible: false });
-        o.xr = s.tex('\\hat{\\mathbf{x}} = (2, 0)', { x: 230, y: 525, size: 34, color: C.orange, visible: false });
-        o.t15 = s.tex('\\text{Theorem 15: } A = QR \\ \\Rightarrow\\ R\\hat{\\mathbf{x}} = Q^T\\mathbf{b}', { x: 480, y: 335, size: 38, visible: false });
-        o.qrNums = s.tex(`${QR_R_TEX}\\,\\hat{\\mathbf{x}} = ${QR_QTB_TEX} \\ \\Rightarrow\\ \\hat{\\mathbf{x}} = \\col{green}{${tup(QR_X)}}`, { x: 480, y: 465, size: 36, visible: false });
-        o.p = s.plane({ x: 690, y: 420, width: 360, range: [-3, 4, -1.5, 3], names: ['x_1', 'x_2'], visible: false });
+        o.ad = s.tex(`A = ${texMat(AD)},\\ \\mathbf{b} = ${colTex(B)}`, { x: 240, y: 190, size: 32, visible: false });
+        o.bh = s.tex(`A\\hat{\\mathbf{x}} = ${tup(BHAT_D)}`, { x: 230, y: 310, size: 34, color: C.green, visible: false });
+        o.xr = s.tex(`\\hat{\\mathbf{x}} = ${tup(LSD.particular)}`, { x: 230, y: 375, size: 34, color: C.orange, visible: false });
+        o.t15 = s.tex('\\text{Theorem 15: } A = QR \\ \\Rightarrow\\ R\\hat{\\mathbf{x}} = Q^T\\mathbf{b}', { x: 480, y: 370, size: 38, visible: false });
+        o.qrNums = s.tex(`${QR_R_TEX}\\,\\hat{\\mathbf{x}} = ${QR_QTB_TEX} \\ \\Rightarrow\\ \\hat{\\mathbf{x}} = \\col{green}{${tup(QR_X)}}`, { x: 480, y: 480, size: 36, visible: false });
+        o.p = s.plane({ x: 690, y: 260, width: 360, range: [-3, 4, -1.5, 3], names: ['x_1', 'x_2'], visible: false });
         const [p0, d0] = [num(LSD.particular), num(LSD.basis[0])];
         o.sol = o.p.line({ through: p0, dir: d0 }, { color: C.green, width: 4, visible: false });
         o.pt = o.p.point(p0, { color: C.orange, r: 10, visible: false });
@@ -490,23 +492,25 @@ export default {
           },
         },
         {
-          say: 'Not always. Here the second column is twice the first. The projection is $(2, 2, 2)${two, two, two}, but a whole line of $\\hat{\\mathbf{x}}${x hat}\'s produce it.',
+          say: 'Not always. Here the second column is twice the first. The projection is $(2, 2, 2)${two, two, two}, but every $\\hat{\\mathbf{x}}${x hat} on this green line produces it.',
           do: async (s, o) => {
             await o.p.draw();
             await o.sol.draw();
             await s.all(o.pt.draw(), o.xr.fadeIn());
-            await s.clock.tween({ duration: 3500, ease: ease.inOut, update: (k) => o.place(Math.sin(2 * Math.PI * k) * 1.2) });
+            await s.clock.tween({ duration: 3500, ease: ease.inOut, update: (k) => o.place(Math.sin(2 * Math.PI * k) * 0.9) });
             await o.bh.indicate({ color: C.green });
           },
         },
         {
           say: 'That\'s Theorem 14: the least-squares solution is unique exactly when the columns of $A${A} are independent, which is exactly when $A^TA${A transpose A} is invertible. Then $\\hat{\\mathbf{x}}${x hat} is $(A^TA)^{-1}A^T\\mathbf{b}${the inverse of A transpose A, times A transpose b}.',
-          do: (s, o) => o.thm.reveal(),
+          do: async (s, o) => {
+            await s.all(o.ad.fadeOut(), o.bh.fadeOut(), o.xr.fadeOut(), o.p.fadeOut());
+            await o.thm.reveal();
+          },
         },
         {
           say: 'With independent columns there\'s a shortcut. Factor $A = QR${A equals Q R} as in the last lecture, and Theorem 15 says $R\\hat{\\mathbf{x}} = Q^T\\mathbf{b}${R x hat equals Q transpose b}: a triangular system. For our three data points, back substitution gives $(5, -3)${five, minus three} again.',
           do: async (s, o) => {
-            await s.all(o.ad.fadeOut(), o.bh.fadeOut(), o.xr.fadeOut(), o.p.fadeOut());
             await o.t15.write();
             await o.qrNums.write({ duration: 1400 });
           },
@@ -526,10 +530,10 @@ export default {
         const [bx, by] = o.at([1.9, 5]);
         o.badLab.set({ x: bx, y: by });
         o.res = residuals(s, o, DROP, { side: -1 });
-        o.eqs = s.tex('\\begin{aligned} \\beta_0 &= 6 \\\\ \\beta_0 + \\beta_1 &= 0 \\end{aligned}', { x: 220, y: 130, size: 34, visible: false });
-        o.dropped = s.tex('\\beta_0 + 2\\beta_1 = 0', { x: 220, y: 215, size: 34, visible: false });
-        o.cmp1 = s.tex(`\\text{this line: } ${DROP_RES.map((r) => `${t(r)}^2`).join(' + ')} = ${t(DROP_ERR2)}`, { x: 230, y: 330, size: 30, color: C.yellow, visible: false });
-        o.cmp2 = s.tex(`\\text{least squares: } ${t(ERR2)}`, { x: 230, y: 400, size: 30, color: C.green, visible: false });
+        o.eqs = s.tex('\\begin{aligned} \\beta_0 &= 6 \\\\ \\beta_0 + \\beta_1 &= 0 \\end{aligned}', { x: 230, y: 130, size: 34, visible: false });
+        o.dropped = s.tex('\\beta_0 + 2\\beta_1 = 0', { x: 230, y: 215, size: 34, visible: false });
+        o.cmp1 = s.tex(`\\begin{gathered}\\text{this line:}\\\\ ${DROP_RES.map((r) => `${t(r)}^2`).join(' + ')} = ${t(DROP_ERR2)}\\end{gathered}`, { x: 230, y: 330, size: 30, color: C.yellow, visible: false });
+        o.cmp2 = s.tex(`\\text{least squares: } ${t(ERR2)}`, { x: 230, y: 440, size: 30, color: C.green, visible: false });
         return o;
       },
       steps: [
@@ -644,12 +648,12 @@ export default {
       id: 'summary-ls',
       title: 'Summary',
       scene(s) {
-        const a = colPicture(s, [], { x: 250, y: 290, size: 330 });
+        const a = colPicture(s, [], { x: 265, y: 290, size: 330 });
         const b = scatter(s, [], { x: 720, y: 280, width: 300, height: 380 });
         b.line = fitLine(b.p, XHAT, { color: C.green, width: 4, visible: false });
-        const t1 = s.text('Can\'t solve? Project $\\mathbf{b}$ onto Col $A$.', { x: 250, y: 525, size: 30, width: 420, visible: false });
+        const t1 = s.text('Can\'t solve? Project $\\mathbf{b}$ onto $\\operatorname{Col}A$.', { x: 265, y: 525, size: 30, width: 420, visible: false });
         const t2 = s.tex('A^TA\\hat{\\mathbf{x}} = A^T\\mathbf{b}', { x: 720, y: 525, size: 36, color: C.green, visible: false });
-        const t3 = s.tex('\\text{error} = \\|\\mathbf{b} - A\\hat{\\mathbf{x}}\\|', { x: 250, y: 70, size: 32, visible: false });
+        const t3 = s.tex('\\text{error} = \\|\\mathbf{b} - A\\hat{\\mathbf{x}}\\|', { x: 265, y: 70, size: 32, visible: false });
         return { a, b, t1, t2, t3 };
       },
       steps: [

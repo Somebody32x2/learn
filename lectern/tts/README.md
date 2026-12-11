@@ -72,8 +72,10 @@ import keeps its earlier entry, and nothing is deleted that run.
 
 ## Daily run on the Pi (`daily.sh`)
 
-`daily.sh` runs `gen.mjs --gemini 9`, commits the courses' `audio/` folders, copies the public ones to the hub repo
-(`$LEARN_HUB`), runs its tests and pushes both. Cron, after the Gemini quota resets at 03:00 US Eastern:
+`daily.sh` runs `gen.mjs --gemini 9 --max 1000` (`GEMINI_REQUESTS`, `FISH_CLIPS`: at most 1000 Fish clips a night, so
+a large backlog on the free tier is spread over a few nights), commits the courses' `audio/` folders, copies the
+public ones to the hub repo (`$LEARN_HUB`), runs its tests and pushes both. Cron, after the Gemini quota resets at
+03:00 US Eastern:
 
 ```
 15 3 * * * PATH=<node's bin dir>:$PATH ~/Coding/learn-lectern/lectern/tts/daily.sh >> ~/.cache/narration-daily.log 2>&1

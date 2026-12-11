@@ -134,7 +134,7 @@ function fracOf(str) {
 }
 const RAT = ['0.375', '-2.4', '7'].map(fracOf);
 // the first decimal shows both the raw and the reduced fraction (not unique); the others only the reduced one
-const RAT_TEX = RAT.map((f, i) => (f.den === 1 ? `${f.str} = \\frac{${f.num}}{1}` : i === 0 ? `${f.str} = \\frac{${f.num}}{${f.den}} = \\frac{${f.rn}}{${f.rd}}` : `${f.str} = \\frac{${f.rn}}{${f.rd}}`)).join(' \\qquad ');
+const RAT_TEX = RAT.map((f, i) => (f.den === 1 ? `${f.str} = \\frac{${f.num}}{1}` : i === 0 ? `${f.str} = \\frac{${f.num}}{${f.den}} = \\frac{${f.rn}}{${f.rd}}` : `{${f.str}} = \\frac{${f.rn}}{${f.rd}}`)).join(' \\qquad ');
 
 // divides examples
 const DIV = [
@@ -142,7 +142,17 @@ const DIV = [
   [-4, 28],
   [9, 30],
 ].map(([x, y]) => ({ x, y, ok: divides(x, y), k: y / x }));
-const DIV_TEX = DIV.map((d) => (d.ok ? `${d.x} \\mid ${d.y}\\ \\ (k = ${d.k})` : `${d.x} \\nmid ${d.y}`)).join(' \\qquad ');
+// a divisor shows y = kx with its witness k; a non-divisor sits strictly between two consecutive multiples of x
+const DIV_TEX_YES = DIV.filter((d) => d.ok)
+  .map((d) => `{${d.x}} \\mid ${d.y}\\ \\ (${d.y} = ${paren(d.k)} \\cdot ${paren(d.x)})`)
+  .join(' \\qquad ');
+const DIV_TEX_NO = DIV.filter((d) => !d.ok)
+  .map((d) => {
+    const lo = Math.floor(d.y / d.x);
+    must(d.x > 0 && lo * d.x < d.y && d.y < (lo + 1) * d.x, 'non-divisor between multiples');
+    return `${d.x} \\nmid ${d.y}\\ \\ (${lo} \\cdot ${d.x} < ${d.y} < ${lo + 1} \\cdot ${d.x}\\text{, so no integer } k \\text{ works})`;
+  })
+  .join(' \\qquad ');
 const SN = { x: 6, y: 42, ok: divides(6, 42), q: 42 / 6 };
 
 // primes: divisor lists and verdicts
@@ -176,6 +186,7 @@ const POW6 = (() => {
 const bit = (b) => (b ? 1 : 0);
 const XOR_ROWS = [true, false].flatMap((x) => [true, false].map((y) => ({ x, y, xor: x !== y, alg: bit(x) + bit(y) - 2 * bit(x) * bit(y) })));
 must(XOR_ROWS.every((r) => r.alg === bit(r.xor)), 'x-or identity');
+const XOR_ARITH = XOR_ROWS.map((r) => `${bit(r.x)} + ${bit(r.y)} - 2 \\cdot ${bit(r.x)} \\cdot ${bit(r.y)} = ${r.alg}`);
 
 // counterexamples: k threes followed by a 1
 const THREES = [];
@@ -227,18 +238,30 @@ function hunt(a, b) {
   }
   return null;
 }
+// a value v > 1 is prime when no c with 2 ≤ c and c·c ≤ v divides it (if v = cd with 1 < c ≤ d, then c·c ≤ v)
+function primeWhy(v) {
+  const m = Math.floor(Math.sqrt(v));
+  for (let c = 2; c <= m; c++) must(v % c !== 0, `${v} is not prime`);
+  if (m < 2) return `its only positive divisors are $1$ and $${v}$`;
+  if (m === 2) return `$2 \\nmid ${v}$, and $3 \\cdot 3 > ${v}$`;
+  return `no $c$ from $2$ to $${m}$ divides it, and $${m + 1} \\cdot ${m + 1} > ${v}$`;
+}
 function huntItem({ a, b }) {
   const h = hunt(a, b);
   const last = h.rows.at(-1);
   const list = h.rows
-    .map((r) => (r.prime ? `- $n = ${r.n}$: $${r.v}$, prime` : `- $n = ${r.n}$: $${r.v} = ${r.f} \\cdot ${r.v / r.f}$, **not prime**`))
+    .map((r) =>
+      r.prime
+        ? `- $n = ${r.n}$: $${a} \\cdot ${r.n} + ${b} = ${r.v}$, prime: ${primeWhy(r.v)}`
+        : `- $n = ${r.n}$: $${a} \\cdot ${r.n} + ${b} = ${r.v} = ${r.f} \\cdot ${r.v / r.f}$, **not prime**`,
+    )
     .join('\n');
   return {
     prompt: `A loop starts at $${b}$ and adds $${a}$ on every pass, so on pass $n$ it prints $${a}n + ${b}$ ($n = 0, 1, 2, \\dots$). A tester claims: *every number it prints is prime.* Find the smallest $n$ that is a counterexample.`,
     answer: { type: 'number', value: h.n },
     hints: [
-      'Compute the printed values in order and test each one for small prime factors.',
-      'A number $v > 1$ with no prime factor up to $\\sqrt{v}$ is prime, so only small primes need testing.',
+      'Compute the printed values in order and test each one for a divisor other than $1$ and itself.',
+      'If $v = cd$ with $1 < c \\le d$, then $c \\cdot c \\le v$. So only divisors $c \\ge 2$ with $c \\cdot c \\le v$ need testing.',
     ],
     solution: [
       `Check the values in order:\n${list}`,
@@ -262,6 +285,8 @@ const ODD_K_POLY = RK.add(RK.scale(RK.v('k'), 2), RK.num(1));
 const SQ_PLUS = RK.add(RK.mul(ODD_K_POLY, ODD_K_POLY), ODD_K_POLY);
 const SQ_PLUS_W = RK.div(SQ_PLUS, 2);
 const BK = {
+  odd: RK.tex(ODD_K_POLY),
+  square: RK.tex(RK.mul(ODD_K_POLY, ODD_K_POLY)),
   expanded: RK.tex(SQ_PLUS),
   w: RK.tex(SQ_PLUS_W),
   wrong1: RK.tex(RK.add(SQ_PLUS_W, RK.num(1))),
@@ -305,6 +330,7 @@ export default {
         {
           say: 'An integer $n${n} is even if $n = 2k${n equals two k} for some integer $k${k}.',
           do: (s, o) => o.even.reveal(),
+          hold: 2500,
         },
         {
           say: 'It is odd if $n = 2k + 1${n equals two k plus one} for some integer $k${k}. Both definitions say that an integer exists; that integer is called the witness.',
@@ -312,6 +338,7 @@ export default {
             await o.odd.reveal();
             await s.all(s.ring([o.even, 'ex'], { color: 'yellow', shape: 'box' }), s.ring([o.odd, 'ex'], { color: 'yellow', shape: 'box' }));
           },
+          hold: 2500,
         },
         {
           say: 'Zero is even, with witness zero. Minus thirty-seven is odd, with witness minus nineteen, because $2(-19) + 1 = -37${two times minus nineteen, plus one, is minus thirty-seven}.',
@@ -319,6 +346,7 @@ export default {
             await o.ex.write();
             await s.all(s.ring([o.ex, 'w1'], { color: 'blue' }), s.ring([o.ex, 'w2'], { color: 'blue' }));
           },
+          hold: 2500,
         },
         {
           say: 'The parity of an integer is whether it is even or odd. Fourteen and minus thirty-seven have opposite parity; three and minus thirty-seven have the same parity.',
@@ -334,37 +362,44 @@ export default {
       scene(s) {
         const rat = s.defCard({ y: 90, width: 860, title: false, body: 'A real number $r$ is **rational** if $r = x/y$ for some integers $x$ and $y$ with $\\part{nz}{y \\ne 0}$.', visible: false });
         const ratEx = s.tex(RAT_TEX, { y: 200, size: 32, visible: false });
-        const div = s.defCard({ y: 315, width: 860, title: false, body: 'For integers $x$ and $y$: $x \\mid y$ ($x$ **divides** $y$) if $\\part{nz}{x \\ne 0}$ and $y = kx$ for some integer $k$.', visible: false });
-        const divEx = s.tex(DIV_TEX, { y: 420, size: 32, visible: false });
-        const vocab = s.text(`$${SN.y}$ is a **multiple** of $${SN.x}$;  $${SN.x}$ is a **factor** (divisor) of $${SN.y}$.`, { y: 475, size: 30, visible: false });
-        const sn = s.text(`$${SN.x} \\mid ${SN.y}$ is a statement (${SN.ok ? 'true' : 'false'}).   $${SN.y} / ${SN.x}$ is a number ($${SN.q}$).`, { y: 535, size: 30, color: C.yellow, visible: false });
-        return { rat, ratEx, div, divEx, vocab, sn };
+        const div = s.defCard({ y: 90, width: 860, title: false, body: 'For integers $x$ and $y$: $x \\mid y$ ($x$ **divides** $y$) if $\\part{nz}{x \\ne 0}$ and $y = kx$ for some integer $k$.', visible: false });
+        const divYes = s.tex(DIV_TEX_YES, { y: 215, size: 32, visible: false });
+        const divNo = s.tex(DIV_TEX_NO, { y: 280, size: 32, visible: false });
+        const vocab = s.text(`$${SN.y}$ is a **multiple** of $${SN.x}$;  $${SN.x}$ is a **factor** (divisor) of $${SN.y}$.`, { y: 365, size: 30, visible: false });
+        const sn = s.text(`$${SN.x} \\mid ${SN.y}$ is a statement (${SN.ok ? 'true' : 'false'}).   $${SN.y} / ${SN.x}$ is a number ($${SN.q}$).`, { y: 450, size: 30, color: C.yellow, visible: false });
+        return { rat, ratEx, div, divYes, divNo, vocab, sn };
       },
       steps: [
         {
           say: 'A real number $r${r} is rational if it equals $x / y${x over y} for some integers $x${x} and $y${y}, with $y${y} not zero.',
           do: async (s, o) => {
             await o.rat.reveal();
-            await s.ring([o.rat, 'nz'], { color: 'yellow' });
+            o.ratRing = await s.ring([o.rat, 'nz'], { color: 'yellow' });
           },
+          hold: 2500,
         },
         {
           say: 'Decimals that stop are rational: $0.375${zero point three seven five} is three hundred seventy-five thousandths, or three eighths. The fraction is not unique, and every integer is rational, since $7 = 7/1${seven equals seven over one}.',
           do: (s, o) => o.ratEx.write({ duration: 1400 }),
+          hold: 2500,
         },
         {
           say: 'For integers, $x \\mid y${x divides y} means $x${x} is not zero and $y = kx${y equals k x} for some integer $k${k}.',
           do: async (s, o) => {
+            await s.all(o.rat.fadeOut(), o.ratEx.fadeOut(), o.ratRing.fadeOut());
             await o.div.reveal();
             await s.ring([o.div, 'nz'], { color: 'yellow' });
           },
+          hold: 2500,
         },
         {
           say: 'So six divides forty-two, since $42 = 7 \\cdot 6${forty-two equals seven times six}; minus four divides twenty-eight, with witness minus seven; but nine does not divide thirty. We call forty-two a multiple of six, and six a factor, or divisor, of forty-two.',
           do: async (s, o) => {
-            await o.divEx.write({ duration: 1400 });
+            await o.divYes.write({ duration: 1200 });
+            await o.divNo.write({ duration: 1000 });
             await o.vocab.fadeIn();
           },
+          hold: 3000,
         },
         {
           say: 'Careful with the symbols: $6 \\mid 42${six divides forty-two} is a statement, true or false, while $42 / 6${forty-two over six} is a number, seven.',
@@ -392,7 +427,7 @@ export default {
           const verdict = r.kind === 'prime' ? '\\col{green}{\\text{prime}}' : r.kind === 'composite' ? `\\col{red}{\\text{composite}}\\ (${r.m} \\mid ${r.n})` : '\\col{yellow}{\\text{neither}}';
           return {
             n: s.tex(String(r.n), { x: X[0], y, size: 32, visible: false }),
-            ds: s.tex(`\\{${ds}\\}`, { x: X[1], y, size: 32, visible: false }),
+            ds: s.tex(ds, { x: X[1], y, size: 32, visible: false }),
             v: s.tex(verdict, { x: X[2], y, size: 32, visible: false }),
           };
         });
@@ -402,6 +437,7 @@ export default {
         {
           say: 'An integer greater than one is prime when its only positive divisors are one and itself. It is composite when some integer strictly between one and itself divides it.',
           do: (s, o) => o.card.reveal(),
+          hold: 3000,
         },
         {
           say: 'So list the positive divisors. Two has only one and two, and thirty-one has only one and thirty-one: both are prime.',
@@ -462,7 +498,7 @@ export default {
           '\\text{positive: } x > 0 \\qquad \\text{negative: } x < 0',
           '\\text{nonnegative: } x \\ge 0 \\qquad \\text{nonpositive: } x \\le 0',
         ].map((t, i) => s.tex(t, { y: 420 + i * 50, size: 30, visible: false }));
-        const gap = s.tex('n \\in \\mathbb{Z} \\text{ and } n > 0 \\;\\Longrightarrow\\; n \\ge 1', { y: 535, size: 32, color: C.teal, visible: false });
+        const gap = s.tex('n \\text{ an integer and } n > 0 \\;\\Longrightarrow\\; n \\ge 1', { y: 535, size: 32, color: C.teal, visible: false });
         return { nl, lt, eq, gt, nl2, neg, vocab, gap };
       },
       steps: [
@@ -474,6 +510,7 @@ export default {
             await s.all(o.nl.point(CUT, { color: 'teal' }), o.eq.fadeIn());
             await s.all(o.nl.interval(CUT, Infinity, { openA: true, color: 'red' }), o.gt.fadeIn());
           },
+          hold: 2000,
         },
         {
           say: 'So if $x < 4${x less than four} is false, one of the other two holds, and together they say $x \\ge 4${x is at least four}. The negation of a strict inequality is a non-strict one, pointing the other way.',
@@ -483,10 +520,12 @@ export default {
             await o.nl2.fadeIn();
             await s.all(o.nl2.interval(CUT, Infinity, { color: 'green' }), o.neg.fadeIn());
           },
+          hold: 2500,
         },
         {
           say: 'Words matter too. Positive means $x > 0${x greater than zero}, but nonnegative means $x \\ge 0${x at least zero}, so zero is nonnegative without being positive. And not positive means $x \\le 0${x at most zero}, which is weaker than negative.',
           do: (s, o) => s.stagger(o.vocab.map((v) => () => v.fadeIn()), 700),
+          hold: 3000,
         },
         {
           say: 'For integers there is one more fact: no integer lies strictly between $n${n} and $n + 1${n plus one}. So an integer that is positive is at least one.',
@@ -510,7 +549,7 @@ export default {
         });
         const rows = [
           ['Any even integer squared is a multiple of $4$.', '\\forall n\\ (n \\text{ even} \\to 4 \\mid n^2)', 'universal', 'blue'],
-          [`Some power of $2$ ends in the digit $6$.`, `\\exists n \\in \\mathbb{N}\\ (2^n \\text{ ends in } 6) \\qquad 2^{${POW6.n}} = ${POW6.v}`, 'existential', 'teal'],
+          [`Some power of $2$ ends in the digit $6$.`, `\\exists n\\ (2^n \\text{ ends in } 6) \\qquad 2^{${POW6.n}} = ${POW6.v}`, 'existential', 'teal'],
           ['For real $x > 0$ and integer $n \\ge 1$: $x^n > 0$.', '\\forall x\\, \\forall n\\, \\big((x > 0 \\land n \\ge 1) \\to x^n > 0\\big)', 'universal', 'blue'],
         ].map(([en, logic, kind, color], i) => {
           const y = 225 + i * 112;
@@ -526,6 +565,7 @@ export default {
         {
           say: 'A theorem is a statement with a proof: a chain of steps, each one justified by a hypothesis, a definition, an axiom, or an earlier theorem. We open a proof with the word Proof and close it with a small square.',
           do: (s, o) => o.card.reveal(),
+          hold: 3000,
         },
         {
           say: 'This sentence never says "for all", yet it is universal: it makes a claim about every even integer.',
@@ -535,6 +575,7 @@ export default {
             await r.logic.write();
             await r.stamp.slam();
           },
+          hold: 2500,
         },
         {
           say: 'This one is existential: it claims that one example exists. Two to the fourth, sixteen, is one.',
@@ -544,6 +585,7 @@ export default {
             await r.logic.write();
             await r.stamp.slam();
           },
+          hold: 2500,
         },
         {
           say: 'A theorem may range over several domains at once: here $x${x} is any positive real and $n${n} any positive integer. Which kind of statement you have decides how the proof must start.',
@@ -553,6 +595,7 @@ export default {
             await r.logic.write();
             await r.stamp.slam();
           },
+          hold: 2500,
         },
       ],
     },
@@ -562,7 +605,8 @@ export default {
       id: 'exhaustion',
       title: 'Small domains and arbitrary elements',
       scene(s) {
-        const claim = s.text('**Claim.** For all bits $x, y \\in \\{0, 1\\}$:  $x \\oplus y = x + y - 2xy$.', { y: 55, size: 30, visible: false });
+        const claim = s.text('**Claim.** For all bits $x$ and $y$ (each $0$ or $1$):  $x \\oplus y = x + y - 2xy$.', { y: 55, size: 30, visible: false });
+        const xorNote = s.text('$\\oplus$: exclusive or', { y: 98, size: 28, color: C.muted, visible: false });
         const t = s.truthTable({
           x: 320,
           y: 255,
@@ -577,27 +621,33 @@ export default {
           visible: false,
         });
         const side = s.text(`domain: ${XOR_ROWS.length} pairs, so check them all`, { x: 765, y: 190, size: 30, width: 280, visible: false });
-        const stamp = s.stamp('by exhaustion', { x: 765, y: 310, color: 'green', size: 30 });
+        const stamp = s.stamp('by exhaustion', { x: 760, y: 150, color: 'green', size: 30 });
         const ug = leftText(s, '**Proof.** Let $m$ and $n$ be **arbitrary** even integers. We will show $4 \\mid mn$. …', 60, 455, { width: 840 });
         const ugNote = leftText(s, 'assume nothing more: not $m = 2$, not $m = n$', 60, 528, { color: C.muted });
-        return { claim, t, side, stamp, ug, ugNote };
+        return { claim, xorNote, t, side, stamp, ug, ugNote };
       },
       steps: [
         {
           say: 'Here is a claim about bits: $x \\oplus y${x x-or y} equals $x + y - 2xy${x plus y minus two x y}. The domain has only four pairs, so we can simply check every one.',
           do: async (s, o) => {
             await o.claim.fadeIn();
+            await o.xorNote.fadeIn();
             await o.t.fadeIn();
             await o.side.fadeIn();
           },
+          hold: 2500,
         },
         {
           say: 'Compute both sides, row by row. They agree in all four rows.',
           do: async (s, o) => {
-            await o.t.fillColumn('xor', { gap: 200 });
+            await s.all(o.t.fillColumn('xor', { gap: 200 }), o.side.fadeOut());
+            const x0 = 610;
+            o.arith = XOR_ARITH.map((t, i) => s.tex(t, { x: x0, y: o.t.cellBox(i, 0).cy, size: 30, anchor: [0, 0.5], visible: false }));
+            await s.stagger(o.arith.map((a) => () => a.write({ duration: 500 })), 450);
             await o.t.fillColumn('alg', { gap: 200 });
             for (let i = 0; i < XOR_ROWS.length; i++) await o.t.markRow(i, XOR_ROWS[i].alg === bit(XOR_ROWS[i].xor) ? '✓' : '✗');
           },
+          hold: 3000,
         },
         {
           say: 'That is a proof by exhaustion: every element of a finite domain, checked. It is only practical when the domain is small.',
@@ -654,6 +704,7 @@ export default {
             await o.lesson.fadeIn();
             await o.law.write();
           },
+          hold: 3000,
         },
       ],
     },
@@ -664,7 +715,7 @@ export default {
       kind: 'try',
       title: 'Counterexample to a conditional',
       say: 'A counterexample to an if-then claim has a job description. Pick the pair that does the job.',
-      prompt: 'Claim: for all integers $a$ and $b$, if $a$ is odd and $a \\mid b$, then $b$ is odd. Which pair is a **counterexample**?',
+      prompt: 'Claim: for all integers $a$ and $b$, if $a$ is odd and $a \\mid b$, then $b$ is odd. Which pair is a **counterexample**? (Recall: $a \\mid b$ means $a \\ne 0$ and $b = ka$ for some integer $k$.)',
       answer: { type: 'choice', value: TRY_CE_ANSWER.id },
       choices: TRY_CE.map((c) => ({ id: c.id, label: c.label, why: c.why })),
       hint: 'Every hypothesis must be true and the conclusion false.',
@@ -683,11 +734,12 @@ export default {
         const w = s.tex(`${POWPAIR.a}^{${POWPAIR.b}} = ${POWPAIR.v} = ${POWPAIR.b}^{${POWPAIR.a}}`, { y: 120, size: 40, color: C.green, visible: false });
         const note = s.text('one example proves it (constructive); some proofs show existence without naming the object (nonconstructive)', { y: 190, size: 30, width: 860, color: C.muted, visible: false });
         const divider = s.line(60, 248, 900, 248, { color: C.muted, width: 2, visible: false });
-        const c2 = s.text('**Claim.** There is a real number $x$ with $x^2 + 4 < 4x$.', { y: 290, size: 30, visible: false });
-        const negation = s.tex('\\text{to disprove it, prove: }\\ \\forall x\\ \\ (x^2 + 4 \\ge 4x)', { y: 355, size: 32, color: C.blue, visible: false });
-        const pf = s.tex('(x - 2)^2 \\ge 0 \\;\\Longrightarrow\\; x^2 - 4x + 4 \\ge 0 \\;\\Longrightarrow\\; x^2 + 4 \\ge 4x', { y: 435, size: 32, visible: false });
-        const stamp = s.stamp('the claim is false', { x: 480, y: 515, color: 'red', size: 30 });
-        return { c1, w, note, divider, c2, negation, pf, stamp };
+        const c2 = s.text('**Claim.** There is a real number $x$ with $x^2 + 4 < 4x$.', { y: 285, size: 30, visible: false });
+        const neg1 = s.tex('\\text{prove the negation: }\\ \\neg\\,\\exists x\\,(x^2 + 4 < 4x)', { y: 337, size: 32, color: C.blue, visible: false });
+        const neg2 = s.tex('\\equiv\\; \\forall x\\;\\neg(x^2 + 4 < 4x) \\;\\equiv\\; \\forall x\\;(x^2 + 4 \\ge 4x)', { y: 390, size: 32, color: C.blue, visible: false });
+        const pf = s.tex('(x - 2)^2 \\ge 0 \\;\\Longrightarrow\\; x^2 - 4x + 4 \\ge 0 \\;\\Longrightarrow\\; x^2 + 4 \\ge 4x', { y: 455, size: 32, visible: false });
+        const stamp = s.stamp('the claim is false', { x: 480, y: 530, color: 'red', size: 30 });
+        return { c1, w, note, divider, c2, neg1, neg2, pf, stamp };
       },
       steps: [
         {
@@ -708,8 +760,10 @@ export default {
           say: 'To disprove an existence claim, one failed example is not enough. By De Morgan, not exists becomes for all not: every real $x${x} must fail.',
           do: async (s, o) => {
             await o.c2.fadeIn();
-            await o.negation.write();
+            await o.neg1.write();
+            await o.neg2.write();
           },
+          hold: 3000,
         },
         {
           say: 'And every one does. A square is never negative, so $(x - 2)^2 \\ge 0${x minus two, squared, is at least zero}; expanding and adding $4x${four x} gives $x^2 + 4 \\ge 4x${x squared plus four is at least four x}, for every $x${x}.',
@@ -717,6 +771,7 @@ export default {
             await o.pf.write({ duration: 1500 });
             await o.stamp.slam();
           },
+          hold: 3000,
         },
       ],
     },
@@ -762,6 +817,7 @@ export default {
         {
           say: 'Every step of a proof needs a reason. Besides definitions and earlier theorems, these basic facts may be used without proof in this course.',
           do: (s, o) => s.stagger(o.tools.map((t) => () => t.fadeIn({ shift: [-12, 0] })), 350),
+          hold: 4000,
         },
         {
           say: 'Here is a model proof that if $r${r} is rational, then $3r - 1${three r minus one} is rational. Let introduces each variable before it is used, and we will show tells the reader where the proof is going.',
@@ -777,11 +833,12 @@ export default {
             await o.p.add('**By definition**, $r = \\dfrac{a}{b}$ for some integers $a$ and $b$ with $b \\ne 0$.', { why: 'definition of rational' });
             await o.p.add('Substituting **gives** $3r - 1 = \\dfrac{3a}{b} - \\dfrac{b}{b} = \\dfrac{3a - b}{b}$.', { why: 'algebra' });
           },
+          hold: 3000,
         },
         {
           say: 'Since reminds the reader of a fact already established, right before it is used.',
           do: async (s, o) => {
-            o.since = o.p.add('**Since** $a$ and $b$ are integers, $3a - b$ is an integer, and $b \\ne 0$.', { why: 'closure of $\\mathbb{Z}$' });
+            o.since = o.p.add('**Since** $a$ and $b$ are integers, $3a - b$ is an integer, and $b \\ne 0$.', { why: 'closure of the integers' });
             await o.since;
             await o.p.highlight(o.since, 'yellow');
           },
@@ -802,7 +859,8 @@ export default {
       id: 'errors',
       title: 'Four ways to get it wrong',
       scene(s) {
-        const thm = s.text('**Theorem.** If $m$ and $n$ are even integers, then $4 \\mid mn$.', { y: 50, size: 30, visible: false });
+        const thm = s.text('**Theorem.** If $m$ and $n$ are even integers, then $4 \\mid mn$.', { y: 46, size: 30, visible: false });
+        const divNote = s.text('$x \\mid y$: $x \\ne 0$ and $y = kx$ for some integer $k$', { y: 86, size: 28, color: C.muted, visible: false });
         const [e1, e2] = ERR_EX;
         const frags = [
           [`$${e1.m} \\cdot ${e1.n} = 4 \\cdot ${e1.q}$, $${e2.m} \\cdot ${e2.n} = 4 \\cdot ${e2.q}$, so $4 \\mid mn$.`, 'just examples'],
@@ -810,18 +868,19 @@ export default {
           ['Let $mn = 4j$ for some integer $j$. So $4 \\mid mn$.', 'circular'],
           ['$m = 2a$ and $n = 2b$. Therefore $4 \\mid mn$.', 'skipped steps'],
         ].map(([f, why], i) => {
-          const y = 125 + i * 75;
+          const y = 140 + i * 75;
           return { frag: leftText(s, f, 60, y), why: rightText(s, why, 905, y, { color: C.red }) };
         });
-        const fix = s.tex('\\text{Fix: } m = 2a,\\ n = 2b \\;\\Rightarrow\\; mn = 4ab', { y: 455, size: 32, color: C.green, visible: false });
-        const fixNote = s.tex('ab \\in \\mathbb{Z} \\text{ and } 4 \\ne 0 \\;\\Rightarrow\\; 4 \\mid mn', { y: 515, size: 32, color: C.green, visible: false });
-        return { thm, frags, fix, fixNote };
+        const fix = s.tex('\\text{Fix: } m = 2a,\\ n = 2b \\;\\Rightarrow\\; mn = (2a)(2b) = 4ab', { y: 455, size: 32, color: C.green, visible: false });
+        const fixNote = s.tex('ab \\text{ is an integer and } 4 \\ne 0 \\;\\Rightarrow\\; 4 \\mid mn', { y: 515, size: 32, color: C.green, visible: false });
+        return { thm, divNote, frags, fix, fixNote };
       },
       steps: [
         {
           say: 'Here are four attempts at this theorem, all wrong. The first checks two examples and declares victory, but examples cannot prove a claim about every even integer.',
           do: async (s, o) => {
             await o.thm.fadeIn();
+            await o.divNote.fadeIn();
             const f = o.frags[0];
             await f.frag.fadeIn();
             await f.why.fadeIn();
@@ -861,6 +920,7 @@ export default {
             await o.fix.write({ duration: 1000 });
             await o.fixNote.write({ duration: 900 });
           },
+          hold: 3000,
         },
       ],
     },
@@ -878,15 +938,16 @@ export default {
           { id: 'def', chips: ['\\text{Clearly}', '\\text{By assumption}', '\\text{By definition}'], answer: '\\text{By definition}', hint: 'The equation comes from the meaning of odd.' },
           ',\\ n = 2',
           { id: 'w', chips: ['n', 'k', 'n^2'], answer: 'k', hint: 'The letter $n$ is already taken.' },
-          '{} + 1 \\text{ for some } k \\in \\mathbb{Z}.',
+          '{} + 1 \\text{ for some integer } k.',
         ],
-        ['\\text{Then } n^2 + n = ' + BK.expanded + ' = 2(', { id: 'f', chips: [BK.wrong1, BK.w, BK.wrong2], answer: BK.w, hint: 'Halve every term, the constant too.' }, ').'],
+        [`\\text{Then } n^2 + n = (${BK.odd})^2 + (${BK.odd}) = (${BK.square}) + (${BK.odd})`],
+        ['{} = ' + BK.expanded + ' = 2(', { id: 'f', chips: [BK.wrong1, BK.w, BK.wrong2], answer: BK.w, hint: 'Halve every term, the constant too.' }, ').'],
         [{ id: 'since', chips: ['\\text{Suppose}', '\\text{Let}', '\\text{Since}'], answer: '\\text{Since}', hint: 'This word recalls a known fact before using it.' }, '\\ \\text{that factor is an integer, } n^2 + n \\text{ is even.}\\ \\blacksquare'],
       ],
       solution: [
-        '**Proof.** Let $n$ be an odd integer. By definition, $n = 2k + 1$ for some $k \\in \\mathbb{Z}$ (a new letter: $n = 2n + 1$ would say something false about $n$).',
-        `Then $n^2 + n = (2k + 1)^2 + (2k + 1) = ${BK.expanded} = 2(${BK.w})$.`,
-        `Since $${BK.w}$ is an integer (closure of $\\mathbb{Z}$), $n^2 + n$ is even. ∎`,
+        '**Proof.** Let $n$ be an odd integer. By definition, $n = 2k + 1$ for some integer $k$ (a new letter: $n = 2n + 1$ would say something false about $n$).',
+        `Then $n^2 + n = (${BK.odd})^2 + (${BK.odd}) = (${BK.square}) + (${BK.odd}) = ${BK.expanded} = 2(${BK.w})$.`,
+        `Since $${BK.w}$ is an integer (sums and products of integers are integers), $n^2 + n$ is even. ∎`,
       ],
     },
 

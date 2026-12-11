@@ -33,6 +33,17 @@ function curl(F, p) {
 const PTS = linspace(-1.3, 1.1, 4).flatMap((x) => linspace(-0.9, 1.4, 4).flatMap((y) => [[x, y, 0.3], [x, y, 1.7]]));
 /** True when curl F equals G(x, y, z) at the sample points. */
 const curlIs = (F, G) => PTS.every((p) => curl(F, p).every((c, i) => close(c, G(...p)[i], 1e-5)));
+/** curl F at p written out term by term, ⟨R_y − Q_z, P_z − R_x, Q_x − P_y⟩, for a field whose first partials are constant. */
+function curlExpandTex(F, p) {
+  const J = jacobian(F, p);
+  const n = (v) => {
+    const r = Math.round(v);
+    assert(close(v, r, 1e-5), `curlExpandTex: ${v} is not an integer`);
+    return r < 0 ? `(${r})` : String(r);
+  };
+  return `\\langle ${n(J[2][1])} - ${n(J[1][2])},\\ ${n(J[0][2])} - ${n(J[2][0])},\\ ${n(J[1][0])} - ${n(J[0][1])}\\rangle`;
+}
+const CURL_RULE = '\\operatorname{curl}\\vec F = \\langle R_y - Q_z,\\ P_z - R_x,\\ Q_x - P_y\\rangle';
 /** value = (p/q)·π as typed text ('pi', '3pi', '9pi/2'), checked against the computed value. */
 function piText(value) {
   const x = value / PI;
@@ -66,6 +77,10 @@ const CIRC3 = lineIntegral(F3, circleAt(1), 0, TAU);
 assert(close(FLUX3, TAU, 1e-6) && close(CIRC3, TAU, 1e-9), 'disk example: both sides 2π');
 assert(linspace(0, 6, 7).every((t) => close(F3(...circleAt(1)(t))[0] * -Math.sin(t) + F3(...circleAt(1)(t))[1] * Math.cos(t), 1, 1e-12)), 'F·r′ = 1');
 const CURL3_DOT_N = CURL3[2];
+const CURL3_EXPAND = curlExpandTex(F3, [0.3, -0.2, 1]);
+assert(CURL3_EXPAND === '\\langle 1 - 0,\\ 0 - 1,\\ 1 - (-1)\\rangle', 'curl F3 written out');
+// on the rim r(t) = ⟨cos t, sin t, 1⟩: F(r(t)) = ⟨−sin t, cos t, cos t + sin t⟩, r′(t) = ⟨−sin t, cos t, 0⟩
+assert(linspace(0, 6, 7).every((t) => F3(...circleAt(1)(t)).every((c, i) => close(c, [-Math.sin(t), Math.cos(t), Math.cos(t) + Math.sin(t)][i], 1e-12))), 'F3(r(t))');
 
 /** Beat 5: F = ⟨−y, x, 0⟩, curl ⟨0, 0, 2⟩; caps over the fixed unit circle, as Φ(θ, s), s = 0 at the top, 1 on the rim. */
 const F5 = field(['-y', 'x', '0']);
@@ -84,11 +99,18 @@ CAP_FLUX.forEach((v, i) => assert(close(v, CIRC5, 1e-5), `cap ${CAPS[i].name}: c
 assert(close(CIRC5, TAU, 1e-9), 'circulation 2π');
 const HEMI_DIRECT = integrate2((ph) => 2 * Math.cos(ph) * Math.sin(ph), 0, PI / 2, 0, TAU);
 assert(close(HEMI_DIRECT, TAU, 1e-8), 'hemisphere by hand: ∫∫ 2 cos φ sin φ = 2π');
+// the inner integral: ∫_0^{π/2} 2 sin φ cos φ dφ = [sin² φ]_0^{π/2} = 1, then ∫_0^{2π} 1 dθ = 2π
+assert(close(integrate2((ph) => 2 * Math.cos(ph) * Math.sin(ph), 0, PI / 2, 0, 1), Math.sin(PI / 2) ** 2 - Math.sin(0) ** 2, 1e-8), 'inner integral = 1');
 
 /** Beats 6, 9, 10: F = ⟨−y², x, z²⟩ around the ellipse y + z = 2 ∩ x² + y² = 1, counterclockwise from above. */
 const F6 = field(['-y^2', 'x', 'z^2']);
 const CURL_F6 = (x, y) => [0, 0, 1 + 2 * y];
 assert(curlIs(F6, CURL_F6), 'curl F6 = ⟨0, 0, 1 + 2y⟩');
+// written out: ⟨R_y − Q_z, P_z − R_x, Q_x − P_y⟩ = ⟨0 − 0, 0 − 0, 1 − (−2y)⟩
+assert(PTS.every((p) => {
+  const J = jacobian(F6, p);
+  return [J[2][1], J[1][2], J[0][2], J[2][0], J[1][0], J[0][1]].every((v, i) => close(v, [0, 0, 0, 0, 1, -2 * p[1]][i], 1e-5));
+}), 'curl F6 written out');
 const PLANE6 = (x, y) => 2 - y;
 const ELLIPSE = (t) => [Math.cos(t), Math.sin(t), PLANE6(Math.cos(t), Math.sin(t))];
 const ELLIPSE_CW = (t) => ELLIPSE(-t);
@@ -100,6 +122,8 @@ const FLUX6 = flux(CURL_F6, PIECE6, 0, 1, 0, TAU);
 const CIRC6 = lineIntegral(F6, ELLIPSE, 0, TAU);
 const CIRC6_CW = lineIntegral(F6, ELLIPSE_CW, 0, TAU);
 assert(close(FLUX6, PI, 1e-6) && close(CIRC6, PI, 1e-9) && close(CIRC6_CW, -PI, 1e-9), 'plane-cylinder: π both ways, −π clockwise');
+// split: ∬_D 1 dA = π (the area) and ∬_D 2y dA = 0
+assert(close(flux(() => [0, 0, 1], PIECE6, 0, 1, 0, TAU), PI, 1e-6) && Math.abs(flux((x, y) => [0, 0, 2 * y], PIECE6, 0, 1, 0, TAU)) < 1e-6, 'plane-cylinder split: π + 0');
 const N6 = [0, 1, 1];
 
 /** Beat 7: F = ⟨z, x, y⟩ through the upper unit hemisphere (upward). */
@@ -110,6 +134,9 @@ const HEMI = (ph, th) => [Math.sin(ph) * Math.cos(th), Math.sin(ph) * Math.sin(t
 const FLUX7 = flux(CURL_F7, HEMI, 0, PI / 2, 0, TAU, { tol: 1e-7 });
 const CIRC7 = lineIntegral(F7, circleAt(0), 0, TAU);
 assert(close(FLUX7, PI, 1e-6) && close(CIRC7, PI, 1e-9), 'fill-stokes: π');
+/** Beat 4 (try): the lower hemisphere with the outward (downward) normal induces the clockwise rim. */
+const LOWER_FLUX = flux(CURL_F5, HEMI, PI / 2, PI, 0, TAU, { tol: 1e-7 });
+assert(close(LOWER_FLUX, lineIntegral(F5, (t) => circleAt(0)(-t), 0, TAU), 1e-5) && close(LOWER_FLUX, -TAU, 1e-5), 'try: lower hemisphere outward ↔ clockwise rim');
 const KEY7 = piText(CIRC7);
 
 /** Beat 8: F = ⟨y, z, x⟩ (curl ⟨−1, −1, −1⟩) and a unit sphere with a hole around the north pole that closes up. */
@@ -166,7 +193,7 @@ function stokesItem({ k, a, n, c, m, axis, R }) {
     solution: [
       `$\\operatorname{curl}\\vec F = \\langle R_y - Q_z,\\ P_z - R_x,\\ Q_x - P_y\\rangle = \\langle 0 - 0,\\ 0 - 0,\\ ${a} - (-${2 * k === 1 ? '' : 2 * k}y)\\rangle = ${curlTex}$.`,
       `For $S$ take the flat piece of the plane inside the cylinder: the graph $z = ${c} - ${mTex}${axis}$ over the disk $D$: $x^2 + y^2 \\le ${R2}$. Its upward normal is $\\langle -g_x, -g_y, 1\\rangle = ${N}$, and counterclockwise from above is the boundary direction that goes with upward (right hand: thumb up).`,
-      `$\\operatorname{curl}\\vec F\\cdot\\vec N = ${a} + ${2 * k === 1 ? '' : 2 * k}y$, so $$\\oint_C \\vec F\\cdot d\\vec r = \\iint_D (${a} + ${2 * k === 1 ? '' : 2 * k}y)\\,dA = ${a}\\cdot\\pi\\cdot ${R2} + 0 = ${texNum(a * PI * R2)},$$ because $y$ is odd and $D$ is symmetric about the $x$-axis.`,
+      `$\\operatorname{curl}\\vec F\\cdot\\vec N = ${a} + ${2 * k === 1 ? '' : 2 * k}y$ (only the curl's $z$-component is nonzero, and it meets the $1$ in $\\vec N$). With $d\\vec S = \\vec N\\,dA$: $$\\oint_C \\vec F\\cdot d\\vec r = \\iint_S \\operatorname{curl}\\vec F\\cdot d\\vec S = \\iint_D (${a} + ${2 * k === 1 ? '' : 2 * k}y)\\,dA = ${a}\\iint_D 1\\,dA + \\iint_D ${2 * k === 1 ? '' : 2 * k}y\\,dA = ${a}\\cdot\\pi\\cdot ${R2} + 0 = ${texNum(a * PI * R2)},$$ because $\\iint_D 1\\,dA$ is the disk's area $\\pi\\cdot ${R2}$, and $y$ is odd while $D$ is symmetric about the $x$-axis.`,
       `Check directly: with $\\vec r(t) = \\langle ${R === 1 ? '' : R}\\cos t,\\ ${R === 1 ? '' : R}\\sin t,\\ ${c} - ${m * R === 1 ? '' : m * R}${axis === 'y' ? '\\sin t' : '\\cos t'}\\rangle$ the line integral, computed numerically, is $\\approx ${direct.toPrecision(6)}$: the same.`,
     ],
   };
@@ -202,19 +229,20 @@ export default {
       id: 'cancel-cells',
       title: 'Little circulations add up',
       scene(s) {
-        const p = s.plane({ x: 480, y: 250, width: 780, height: 420, range: [-3, 3, -1.6, 1.6], names: ['u', 'v'], labels: false, visible: false });
+        const p = s.plane({ x: 480, y: 228, width: 720, height: 390, range: [-3, 3, -1.6, 1.6], names: ['u', 'v'], labels: false, visible: false });
         const cells = p.circulation(CELL_F, { x: [-2.4, 2.4], y: [-1.2, 1.2], n: [5, 3], visible: false });
-        const each = s.tex('\\text{each cell:}\\ \\ \\oint \\approx (\\operatorname{curl}\\vec F\\cdot\\hat n)\\,\\Delta S', { x: 480, y: 505, size: 32, visible: false });
-        const sum = s.tex('\\oint_{\\partial S} \\vec F\\cdot d\\vec r = \\iint_S \\operatorname{curl}\\vec F\\cdot d\\vec S', { x: 480, y: 515, size: 38, color: C.green, visible: false });
-        return { p, cells, each, sum };
+        const each = s.tex('\\text{each cell:}\\ \\ \\oint \\approx (\\operatorname{curl}\\vec F\\cdot\\hat n)\\,\\Delta S', { x: 480, y: 485, size: 32, visible: false });
+        const sum = s.tex('\\oint_{\\partial S} \\vec F\\cdot d\\vec r = \\iint_S \\operatorname{curl}\\vec F\\cdot d\\vec S', { x: 480, y: 476, size: 36, color: C.green, visible: false });
+        const note = s.tex('\\hat n:\\ \\text{unit normal};\\ \\ \\Delta S:\\ \\text{the cell\'s area}', { x: 480, y: 550, size: 28, color: C.muted, visible: false });
+        return { p, cells, each, sum, note };
       },
       steps: [
         {
-          say: 'Take a surface, flattened out here, and cut it into tiny cells. Walk once around each cell: that little circulation is about $\\operatorname{curl}\\vec F\\cdot\\hat n${curl F dot n hat} times the cell\'s area. Blue cells spin one way, red the other.',
+          say: 'Take a surface, flattened out here, and cut it into tiny cells. Walk once around each cell, counterclockwise: that little circulation is about $\\operatorname{curl}\\vec F\\cdot\\hat n${curl F dot n hat} times the cell\'s area. On blue cells it is positive, on red cells negative.',
           do: async (s, o) => {
             await o.p.draw({ duration: 700 });
             await o.cells.draw();
-            await o.each.write();
+            await s.all(o.each.write(), o.note.fadeIn({ delay: 300 }));
             await o.cells.spin(3000);
           },
         },
@@ -226,8 +254,9 @@ export default {
         },
         {
           say: 'What survives is the outer edge. The circulation around the boundary equals the total curl through the surface. That\'s Stokes\' theorem.',
+          hold: 3000,
           do: async (s, o) => {
-            await o.each.fadeOut();
+            await s.all(o.each.fadeOut(), o.note.swap('\\partial S:\\ \\text{the boundary curve of } S;\\ \\ d\\vec S = \\hat n\\,dS = \\vec N\\,du\\,dv'));
             await o.sum.write({ duration: 1400 });
           },
         },
@@ -244,7 +273,7 @@ export default {
         const row = rowAt(s, 45, 32);
         const thumb = row('\\text{thumb: } \\col{purple}{\\vec N}', 300);
         const fingers = row('\\text{fingers: direction of } \\col{red}{\\partial S}', 360);
-        const walk = s.text('Walk along the edge with your head pointing along N: the surface stays on your left.', { x: 230, y: 475, size: 30, width: 380, visible: false });
+        const walk = s.text('Walk the edge with your head along N: the surface stays on your left.', { x: 255, y: 475, size: 30, width: 440, visible: false });
         const sp = s.space3d({ x: 700, y: 405, size: 300, range: [[-1.8, 1.8], [-1.8, 1.8], [-0.3, 1.9]], ticks: 0, floor: true, yaw: CAM[0], pitch: 24, visible: false });
         const S = sp.parametric(P.sphere({ r: 1.4, phi: [0, PI / 2] }), { color: C.blue, opacity: 0.55, mesh: [10, 4], res: [28, 10], visible: false });
         const normals = S.normals({ n: [8, 3], length: 0.5, color: C.purple, visible: false });
@@ -255,6 +284,7 @@ export default {
       steps: [
         {
           say: 'Here is the theorem. The work done by $\\vec F${F} around the boundary of $S${S} equals the flux of the curl of $\\vec F${F} through $S${S}, for a smooth enough surface with a nice boundary curve and a field with continuous partial derivatives.',
+          hold: 3000,
           do: async (s, o) => {
             await o.card.reveal();
             await s.all(o.hyp.fadeIn(), o.sp.draw());
@@ -262,7 +292,7 @@ export default {
           },
         },
         {
-          say: 'The two orientations must match. Point your right thumb along the normal; your fingers curl in the direction to walk the boundary. For a hemisphere with outward normals, that\'s counterclockwise seen from above.',
+          say: 'The two orientations must match. Point your right thumb along the normal; your fingers curl in the direction to walk the boundary. For this upper hemisphere with outward normals, that\'s counterclockwise seen from above.',
           do: async (s, o) => {
             await s.all(o.normals.draw({ lag: 30 }), o.thumb.write());
             await s.all(o.rim.draw({ duration: 1600 }), o.fingers.write());
@@ -286,43 +316,61 @@ export default {
         const row = rowAt(s, 45, 31);
         const rows = [
           row(`\\vec F = ${F3.tex}`, 65),
-          row(`\\operatorname{curl}\\vec F = ${texVec(CURL3)}`, 130, { color: C.purple }),
-          row(`\\vec N = \\langle 0, 0, 1\\rangle:\\ \\ \\operatorname{curl}\\vec F\\cdot\\vec N = ${texNum(CURL3_DOT_N)}`, 195),
-          row(`\\iint_S ${texNum(CURL3_DOT_N)}\\,dS = ${texNum(CURL3_DOT_N)}\\cdot\\pi = \\col{green}{${texNum(FLUX3)}}`, 270),
-          row('\\vec r(t) = \\langle \\cos t, \\sin t, 1\\rangle', 365, { color: C.red }),
-          row("\\vec F\\cdot\\vec r\\,' = \\sin^2 t + \\cos^2 t = 1", 430),
-          row(`\\oint_{\\partial S} \\vec F\\cdot d\\vec r = \\int_0^{2\\pi} 1\\,dt = \\col{green}{${texNum(CIRC3)}}\\ \\checkmark`, 510),
+          row(CURL_RULE, 120, { size: 28, color: C.muted }),
+          row(`= ${CURL3_EXPAND} = ${texVec(CURL3)}`, 172, { x: 70, size: 30, color: C.purple }),
+          row('S:\\ z = 1 \\text{ over } D:\\ x^2 + y^2 \\le 1', 235),
+          row(`\\vec N = \\langle 0, 0, 1\\rangle:\\ \\ \\operatorname{curl}\\vec F\\cdot\\vec N = ${texNum(CURL3_DOT_N)}`, 295),
+          row(`\\iint_S \\operatorname{curl}\\vec F\\cdot d\\vec S = \\iint_D ${texNum(CURL3_DOT_N)}\\,dA`, 370),
+          row(`= ${texNum(CURL3_DOT_N)}\\cdot\\operatorname{area}(D) = ${texNum(CURL3_DOT_N)}\\cdot\\pi = \\col{green}{${texNum(FLUX3)}}`, 445, { x: 70 }),
+          row('d\\vec S = \\vec N\\,dA \\text{ here, since } |\\vec N| = 1', 515, { size: 28, color: C.muted }),
         ];
-        const sp = s.space3d({ x: 720, y: 300, size: 320, range: [[-1.5, 1.5], [-1.5, 1.5], [0, 2.6]], ticks: 1, floor: true, yaw: CAM[0], pitch: 22, visible: false });
+        const line = [
+          row(`\\iint_S \\operatorname{curl}\\vec F\\cdot d\\vec S = \\col{green}{${texNum(FLUX3)}}`, 135),
+          row('\\vec r(t) = \\langle \\cos t, \\sin t, 1\\rangle,\\ \\ 0 \\le t \\le 2\\pi', 210, { color: C.red }),
+          row("\\vec r\\,'(t) = \\langle -\\sin t, \\cos t, 0\\rangle", 270),
+          row('\\vec F(\\vec r(t)) = \\langle -\\sin t,\\ \\cos t,\\ \\cos t + \\sin t\\rangle', 330),
+          row("\\vec F\\cdot\\vec r\\,' = \\sin^2 t + \\cos^2 t + 0 = 1", 395),
+          row(`\\oint_{\\partial S} \\vec F\\cdot d\\vec r = \\int_0^{2\\pi} 1\\,dt = \\col{green}{${texNum(CIRC3)}}\\ \\checkmark`, 480),
+        ];
+        const sp = s.space3d({ x: 765, y: 300, size: 270, range: [[-1.5, 1.5], [-1.5, 1.5], [0, 2.6]], ticks: 1, floor: true, yaw: CAM[0], pitch: 22, visible: false });
         const S = sp.surface(() => 1, { domain: { disk: 1 }, color: C.blue, opacity: 0.55, mesh: 6, res: 20, visible: false });
         const curls = sp.group3d({ visible: false });
         for (const q of [[0, 0], [0.55, 0.2], [-0.4, 0.5], [-0.2, -0.6], [0.45, -0.5]]) sp.vector(CURL3.map((c) => c * 0.3), { tail: [q[0], q[1], 1], color: C.purple, width: 4, parent: curls });
         const N = sp.vector([0, 0, 0.8], { tail: [0.75, 0.55, 1], color: C.ink, label: '\\vec N', labelSize: 30, visible: false });
         const rim = sp.curve(circleAt(1), { t: [0, TAU], color: C.red, width: 5, arrows: 4, visible: false });
-        return { rows, sp, S, curls, N, rim };
+        return { rows, line, sp, S, curls, N, rim };
       },
       steps: [
         {
           say: 'Check it on an example. $\\vec F = \\langle -y, x, x + y\\rangle${F equals the field minus y, x, x plus y}, and $S${S} is the flat unit disk at height one, facing up. The curl is one, minus one, two, and dotted with the upward normal it\'s two.',
+          hold: 2500,
           do: async (s, o) => {
             await s.all(o.sp.draw(), o.rows[0].write());
             await o.S.grow();
-            await s.all(o.rows[1].write(), o.curls.fadeIn());
-            await s.all(o.N.grow(), o.rows[2].write());
+            await s.all(o.rows[1].fadeIn(), o.curls.fadeIn());
+            await o.rows[2].write();
+            await o.rows[3].write();
+            await s.all(o.N.grow(), o.rows[4].write());
           },
         },
         {
           say: 'A constant two over a disk of area pi: the curl flux is two pi.',
+          hold: 2500,
           do: async (s, o) => {
-            await o.rows[3].write();
+            await o.rows[5].write();
+            await s.all(o.rows[6].write(), o.rows[7].fadeIn({ delay: 400 }));
           },
         },
         {
           say: 'Now the other side. The boundary is the unit circle at height one, counterclockwise. The dot product with the velocity is one at every instant, so the circulation is two pi as well.',
+          hold: 3000,
           do: async (s, o) => {
-            await s.all(o.rim.draw({ duration: 1500 }), o.rows[4].write());
-            await o.rows[5].write();
-            await o.rows[6].write();
+            await s.all(...o.rows.slice(1).map((r) => r.fadeOut()), o.line[0].fadeIn({ delay: 300, shift: [0, 0] }));
+            await s.all(o.rim.draw({ duration: 1500 }), o.line[1].write());
+            await o.line[2].write();
+            await o.line[3].write();
+            await o.line[4].write();
+            await o.line[5].write();
             await o.sp.orbit(30, 3000);
           },
         },
@@ -335,24 +383,25 @@ export default {
       kind: 'try',
       title: 'Your turn',
       say: 'Your turn. Use your right hand.',
-      prompt: '$S$ is the upper unit hemisphere with the outward (upward) normal. For Stokes\' theorem, $\\partial S$, the unit circle in the $xy$-plane, is traversed:',
+      prompt: '$S$ is the lower unit hemisphere ($z \\le 0$) with the outward (downward) normal. For Stokes\' theorem, $\\partial S$, the unit circle in the $xy$-plane, is traversed:',
       figure(s) {
-        const sp = s.space3d({ x: 480, y: 320, size: 640, range: [[-1.4, 1.4], [-1.4, 1.4], [-0.2, 1.4]], ticks: 0, floor: true, yaw: CAM[0], pitch: 26 });
-        const S = sp.parametric(P.sphere({ r: 1, phi: [0, PI / 2] }), { color: C.blue, opacity: 0.55, mesh: [10, 4], res: [28, 10] });
+        const sp = s.space3d({ x: 480, y: 300, size: 640, range: [[-1.4, 1.4], [-1.4, 1.4], [-1.4, 0.2]], ticks: 0, floor: false, yaw: CAM[0], pitch: 26 });
+        const S = sp.parametric(P.sphere({ r: 1, phi: [PI / 2, PI] }), { color: C.blue, opacity: 0.55, mesh: [10, 4], res: [28, 10] });
         S.normals({ n: [8, 3], length: 0.4, color: C.purple, width: 5 });
         sp.curve(circleAt(0), { t: [0, TAU], color: C.red, width: 7 });
       },
-      answer: { type: 'choice', value: 'ccw' },
+      answer: { type: 'choice', value: 'cw' },
       choices: [
-        { id: 'ccw', label: 'Counterclockwise, seen from above', why: 'Right: thumb along the outward (upward) normal, and your fingers curl counterclockwise seen from above. Walking that way with your head up, the hemisphere is on your left.' },
-        { id: 'cw', label: 'Clockwise, seen from above', why: 'That goes with the inward (downward) normal. With your thumb up, your fingers curl counterclockwise.' },
+        { id: 'ccw', label: 'Counterclockwise, seen from above', why: 'That goes with an upward normal, like the upper hemisphere. Here the outward normal points down: thumb down, and your fingers curl clockwise seen from above.' },
+        { id: 'cw', label: 'Clockwise, seen from above', why: 'Right: outward on the lower hemisphere means down. Thumb down, and your fingers curl clockwise seen from above. Walking that way with your head along the normal, the bowl stays on your left.' },
         { id: 'either', label: 'Either way: it doesn\'t matter', why: 'It matters: reversing the boundary flips the sign of the line integral, so only one direction makes the two sides equal.' },
       ],
-      hint: 'Point your right thumb up, along the normal. Which way do your fingers curl, seen from above?',
+      hint: 'Which way does the outward normal of the lower hemisphere point? Put your right thumb that way and look at your fingers from above.',
       solution: [
         'Stokes\' theorem needs the boundary oriented by the right-hand rule: thumb along $\\vec N$, fingers along $\\partial S$.',
-        'Here $\\vec N$ points outward, which on the upper hemisphere means up-ish, so the fingers curl **counterclockwise** seen from above.',
-        'Check with the walking rule: on the circle, head pointing out of the hemisphere, walking counterclockwise keeps the hemisphere on your left.',
+        'Here $\\vec N$ points outward, which on the lower hemisphere means down-ish, so the fingers curl **clockwise** seen from above (the opposite of the upper hemisphere).',
+        'Check with the walking rule: at $(1, 0, 0)$ the normal is $\\langle 1, 0, 0\\rangle$; walking clockwise means heading in the $-y$ direction, and with your head along $+x$ your left is $\\vec N\\times\\vec T = \\langle 0, 0, -1\\rangle$: down, where the bowl is.',
+        'Numerically: with $\\vec F = \\langle -y, x, 0\\rangle$ the curl flux through this bowl is $-2\\pi$. That is the circulation clockwise: with $\\vec r(t) = \\langle \\cos t, -\\sin t, 0\\rangle$, $\\vec F(\\vec r(t)) = \\langle \\sin t, \\cos t, 0\\rangle$ and $\\vec r\\,\'(t) = \\langle -\\sin t, -\\cos t, 0\\rangle$, so $\\vec F\\cdot\\vec r\\,\' = -\\sin^2 t - \\cos^2 t = -1$ and $\\int_0^{2\\pi} (-1)\\,dt = -2\\pi$.',
       ],
     },
 
@@ -363,17 +412,24 @@ export default {
       scene(s) {
         const row = rowAt(s, 45, 32);
         const rows = [
-          row(`\\vec F = ${F5.tex}`, 65),
-          row('\\operatorname{curl}\\vec F = \\langle 0, 0, 2\\rangle', 125, { color: C.purple }),
-          row(`\\oint_{\\partial S} \\vec F\\cdot d\\vec r = ${texNum(CIRC5)}`, 198, { color: C.red }),
+          row(`\\vec F = ${F5.tex}`, 60),
+          row('\\operatorname{curl}\\vec F = \\langle 0, 0, 2\\rangle', 118, { color: C.purple }),
+          row(`\\oint_{\\partial S} \\vec F\\cdot d\\vec r = \\int_0^{2\\pi} 1\\,dt = ${texNum(CIRC5)}`, 190, { color: C.red }),
         ];
-        const head = row('\\iint_S \\operatorname{curl}\\vec F\\cdot d\\vec S\\,:', 290, { size: 30 });
-        const reads = CAPS.map(({ name }, i) => row(`\\text{${name}:}\\ \\ \\col{green}{${texNum(CAP_FLUX[i])}}`, 352 + 48 * i, { size: 32 }));
-        const hemi = row(`\\int_0^{2\\pi}\\!\\!\\int_0^{\\pi/2} 2\\cos\\varphi\\,\\sin\\varphi\\,d\\varphi\\,d\\theta = ${texNum(HEMI_DIRECT)}`, 518, { size: 30, color: C.muted });
-        const sp = s.space3d({ x: 720, y: 300, size: 340, range: [[-1.6, 1.6], [-1.6, 1.6], [-0.2, 2.3]], ticks: 0, floor: true, yaw: CAM[0], pitch: 22, visible: false });
+        const head = row('\\iint_S \\operatorname{curl}\\vec F\\cdot d\\vec S\\,:', 276, { size: 30 });
+        const reads = CAPS.map(({ name }, i) => row(`\\text{${name}:}\\ \\ ${i === 0 ? `${texNum(CURL_F5()[2])}\\cdot\\pi = ` : ''}\\col{green}{${texNum(CAP_FLUX[i])}}`, 348 + 48 * i, { size: 32 }));
+        const hand = [
+          row('\\Phi = \\langle \\sin\\varphi\\cos\\theta,\\ \\sin\\varphi\\sin\\theta,\\ \\cos\\varphi\\rangle', 115, { size: 30 }),
+          row('\\vec N = \\Phi_\\varphi\\times\\Phi_\\theta = \\sin\\varphi\\,\\Phi', 170, { size: 30 }),
+          row('\\operatorname{curl}\\vec F\\cdot\\vec N = 2\\sin\\varphi\\cos\\varphi', 225, { size: 30 }),
+          row('\\int_0^{2\\pi}\\!\\!\\int_0^{\\pi/2} 2\\sin\\varphi\\cos\\varphi\\,d\\varphi\\,d\\theta', 300, { size: 30 }),
+          row('= \\int_0^{2\\pi} \\big[\\sin^2\\varphi\\big]_0^{\\pi/2}\\,d\\theta', 395, { x: 70, size: 30 }),
+          row(`= \\int_0^{2\\pi} 1\\,d\\theta = \\col{green}{${texNum(HEMI_DIRECT)}}`, 490, { x: 70, size: 30 }),
+        ];
+        const sp = s.space3d({ x: 720, y: 280, size: 340, range: [[-1.6, 1.6], [-1.6, 1.6], [-0.2, 2.3]], ticks: 0, floor: true, yaw: CAM[0], pitch: 22, visible: false });
         const S = sp.parametric(CAPS[0].fn, { u: [0, TAU], v: [0, 1], res: [32, 12], edges: ['v1'], flip: true, color: C.blue, opacity: 0.6, mesh: [12, 5], clip: false, visible: false });
         const rim = sp.curve(circleAt(0), { t: [0, TAU], color: C.red, width: 5, arrows: 4, visible: false });
-        return { rows, head, reads, hemi, sp, S, rim };
+        return { rows, head, reads, hand, sp, S, rim };
       },
       steps: [
         {
@@ -387,18 +443,31 @@ export default {
           },
         },
         {
-          say: 'Now balloon the surface into a hemisphere, then a tall bulb, with the rim held fixed. The curl flux can\'t change: it always equals the same line integral around the same rim. Two pi every time.',
+          say: 'Now balloon the surface into a hemisphere, then a tall bulb, with the rim held fixed. The curl flux can\'t change: it always equals the same line integral around the same rim.',
           do: async (s, o) => {
             await o.S.setFn(CAPS[1].fn, { duration: 1800 });
-            await s.all(o.reads[1].write(), o.hemi.fadeIn());
+            await o.reads[1].write();
             await o.S.setFn(CAPS[2].fn, { duration: 1800 });
             await o.reads[2].write();
           },
         },
         {
+          say: 'Check the hemisphere by hand. With the sphere\'s outward normal $\\sin\\varphi\\,\\Phi${sine phi times capital phi}, curl dot normal is $2\\sin\\varphi\\cos\\varphi${two sine phi cosine phi}. The inner integral gives $\\sin^2\\varphi${sine squared phi}, which is one at the equator, so the total is $2\\pi${two pi} again.',
+          hold: 3500,
+          do: async (s, o) => {
+            await s.all(o.S.setFn(CAPS[1].fn, { duration: 1400 }), o.rows[0].fadeOut(), o.rows[1].shift(0, -58), o.rows[2].fadeOut(), o.head.fadeOut(), ...o.reads.map((r) => r.fadeOut()));
+            await s.all(o.hand[0].write(), o.hand[1].write({ delay: 700 }));
+            await o.hand[2].write();
+            await o.hand[3].write();
+            await o.hand[4].write();
+            await o.hand[5].write();
+          },
+        },
+        {
           say: 'So when you need a curl flux, you may swap the surface for the easiest one with the same boundary, as long as the orientation matches. Usually that\'s something flat.',
           do: async (s, o) => {
-            await o.S.setFn(CAPS[0].fn, { duration: 1800 });
+            await s.all(...o.hand.map((h) => h.fadeOut()));
+            await s.all(o.S.setFn(CAPS[0].fn, { duration: 1800 }), o.rows[0].fadeIn({ shift: [0, 0] }), o.rows[1].shift(0, 58), o.rows[2].fadeIn({ shift: [0, 0] }), o.head.fadeIn({ shift: [0, 0] }), ...o.reads.map((r) => r.fadeIn({ shift: [0, 0] })));
             await s.ring(o.reads[0], { color: 'green' });
             await o.sp.orbit(30, 3000);
           },
@@ -449,17 +518,26 @@ export default {
       scene(s) {
         const row = rowAt(s, 45, 31);
         const rows = [
-          row('C:\\ \\ y + z = 2\\ \\cap\\ x^2 + y^2 = 1', 70, { color: C.red }),
-          row(`\\vec F = ${F6.tex}`, 135),
-          row('\\operatorname{curl}\\vec F = \\langle 0, 0, 1 + 2y\\rangle', 200, { color: C.purple }),
-          row('S:\\ z = 2 - y,\\ \\ \\vec N = \\langle 0, 1, 1\\rangle', 285),
-          row('\\operatorname{curl}\\vec F\\cdot\\vec N = 1 + \\part{y}{2y}', 350),
-          row(`\\iint_{x^2 + y^2 \\le 1} (1 + 2y)\\,dA = \\pi + 0 = \\col{green}{${texNum(FLUX6)}}`, 435),
-          row(`\\text{direct: } \\oint_C \\vec F\\cdot d\\vec r = ${texNum(CIRC6)}\\ \\checkmark`, 520, { size: 30, color: C.muted }),
+          row('C:\\ \\ y + z = 2\\ \\cap\\ x^2 + y^2 = 1', 65, { color: C.red }),
+          row(`\\vec F = ${F6.tex}`, 125),
+          row(CURL_RULE, 180, { size: 28, color: C.muted }),
+          row('= \\langle 0 - 0,\\ 0 - 0,\\ 1 - (-2y)\\rangle', 230, { x: 70, size: 30, color: C.purple }),
+          row('= \\langle 0, 0, 1 + 2y\\rangle', 285, { x: 70, size: 30, color: C.purple }),
+          row('S:\\ z = 2 - y \\text{ over } D:\\ x^2 + y^2 \\le 1', 350),
+          row('\\vec N = \\langle -g_x, -g_y, 1\\rangle = \\langle 0, 1, 1\\rangle', 415),
         ];
-        const { sp, cyl, piece, N } = ellipseSpace(s, { x: 735, y: 290, size: 350 });
+        const side = [
+          row('\\operatorname{curl}\\vec F = \\langle 0, 0, 1 + 2y\\rangle', 65, { color: C.purple }),
+          row('\\operatorname{curl}\\vec F\\cdot\\vec N = 1 + \\part{y}{2y}', 185),
+          row('\\iint_S \\operatorname{curl}\\vec F\\cdot d\\vec S = \\iint_D (1 + 2y)\\,dA', 255),
+          row('= \\iint_D 1\\,dA + \\iint_D 2y\\,dA', 345, { x: 70 }),
+          row(`= \\pi + 0 = \\col{green}{${texNum(FLUX6)}}`, 420, { x: 70 }),
+          row('2y \\text{ odd},\\ D \\text{ symmetric about the } x\\text{-axis}', 466, { size: 28, color: C.muted }),
+          row(`\\text{direct: } \\oint_C \\vec F\\cdot d\\vec r = ${texNum(CIRC6)}\\ \\checkmark`, 528, { size: 30, color: C.muted }),
+        ];
+        const { sp, cyl, piece, N } = ellipseSpace(s, { x: 750, y: 290, size: 305 });
         const C1 = sp.curve(ELLIPSE, { t: [0, TAU], color: C.red, width: 5, arrows: 4, visible: false });
-        return { rows, sp, cyl, piece, N, C1 };
+        return { rows, side, sp, cyl, piece, N, C1 };
       },
       steps: [
         {
@@ -472,19 +550,26 @@ export default {
         },
         {
           say: 'So use Stokes. The curl is zero, zero, one plus two y. For the surface, take the flat piece of the plane inside the cylinder. Its upward normal, zero, one, one, matches counterclockwise from above.',
+          hold: 2500,
           do: async (s, o) => {
-            await o.rows[2].write();
-            await o.piece.grow();
-            await s.all(o.N.grow(), o.rows[3].write());
+            await o.rows[2].fadeIn();
+            await o.rows[3].write();
+            await o.rows[4].write();
+            await s.all(o.piece.grow(), o.rows[5].write());
+            await s.all(o.N.grow(), o.rows[6].write());
           },
         },
         {
           say: 'Curl dot normal is one plus two y. Over the unit disk, the two y part cancels by symmetry, leaving the area: pi. Grinding out the line integral directly gives pi too.',
+          hold: 3500,
           do: async (s, o) => {
-            await o.rows[4].write();
-            await s.ring([o.rows[4], 'y'], { color: 'muted' });
-            await o.rows[5].write();
-            await o.rows[6].fadeIn();
+            await s.all(...o.rows.slice(0, 6).map((r) => r.fadeOut()), o.rows[6].shift(0, 125 - 415), o.side[0].fadeIn({ delay: 200, shift: [0, 0] }));
+            await o.side[1].write();
+            await s.ring([o.side[1], 'y'], { color: 'muted' });
+            await o.side[2].write();
+            await o.side[3].write();
+            await s.all(o.side[4].write(), o.side[5].fadeIn({ delay: 300 }));
+            await o.side[6].fadeIn();
             await o.sp.orbit(30, 3000);
           },
         },
@@ -508,9 +593,9 @@ export default {
         ['\\iint_S \\operatorname{curl}\\vec F\\cdot d\\vec S = \\oint_C \\vec F\\cdot d\\vec r = ', { id: 'value', answer: { type: 'number', value: KEY7 }, hint: 'On the boundary circle $z = 0$, so only $\\int x\\,dy$ survives. Or use the flat unit disk instead of the hemisphere.' }],
       ],
       solution: [
-        '$\\operatorname{curl}\\vec F = \\langle R_y - Q_z,\\ P_z - R_x,\\ Q_x - P_y\\rangle = \\langle 1 - 0,\\ 1 - 0,\\ 1 - 0\\rangle = \\langle 1, 1, 1\\rangle$.',
-        `Boundary side: $\\vec r(t) = \\langle \\cos t, \\sin t, 0\\rangle$ counterclockwise. Then $\\vec F = \\langle 0, \\cos t, \\sin t\\rangle$, $\\vec r\\,' = \\langle -\\sin t, \\cos t, 0\\rangle$, and $\\int_0^{2\\pi} \\cos^2 t\\,dt = ${texNum(CIRC7)}$.`,
-        `Or swap the hemisphere for the flat unit disk with $\\vec N = \\hat k$: $\\iint \\langle 1,1,1\\rangle\\cdot\\hat k\\,dA = \\text{area} = \\pi$. All three agree: $${texNum(FLUX7)}$.`,
+        '$\\operatorname{curl}\\vec F = \\langle R_y - Q_z,\\ P_z - R_x,\\ Q_x - P_y\\rangle = \\langle 1 - 0,\\ 1 - 0,\\ 1 - 0\\rangle = \\langle 1, 1, 1\\rangle$ (here $P = z$, $Q = x$, $R = y$).',
+        `Boundary side: $\\partial S$ is the unit circle $\\vec r(t) = \\langle \\cos t, \\sin t, 0\\rangle$, $0 \\le t \\le 2\\pi$, counterclockwise (thumb up). Then $\\vec F(\\vec r(t)) = \\langle 0, \\cos t, \\sin t\\rangle$ and $\\vec r\\,'(t) = \\langle -\\sin t, \\cos t, 0\\rangle$, so $\\vec F\\cdot\\vec r\\,' = 0 + \\cos^2 t + 0$ and $$\\oint_C \\vec F\\cdot d\\vec r = \\int_0^{2\\pi} \\cos^2 t\\,dt = \\int_0^{2\\pi} \\frac{1 + \\cos 2t}{2}\\,dt = \\Big[\\frac t2 + \\frac{\\sin 2t}{4}\\Big]_0^{2\\pi} = ${texNum(CIRC7)}.$$`,
+        `Or swap the hemisphere for the flat unit disk $D$ (same boundary, same orientation) with $\\vec N = \\hat k = \\langle 0, 0, 1\\rangle$: $$\\iint_D \\langle 1,1,1\\rangle\\cdot\\hat k\\,dA = \\iint_D 1\\,dA = \\operatorname{area}(D) = \\pi.$$ All three agree: $${texNum(FLUX7)}$.`,
       ],
     },
 
@@ -521,18 +606,21 @@ export default {
       scene(s) {
         const row = rowAt(s, 45, 32);
         const rows = [
-          row(`\\vec F = ${F8.tex}`, 80),
-          row('\\operatorname{curl}\\vec F = \\langle -1, -1, -1\\rangle', 145, { color: C.purple }),
+          row(`\\vec F = ${F8.tex}`, 75),
+          row('\\operatorname{curl}\\vec F = \\langle -1, -1, -1\\rangle', 140, { color: C.purple }),
         ];
-        const read = row(`\\oint_{\\text{edge}} \\vec F\\cdot d\\vec r ${holeTex(0)}`, 245, { color: C.red });
-        const zero = row('\\iint_{S \\text{ closed}} \\operatorname{curl}\\vec F\\cdot d\\vec S = 0', 345, { color: C.green }); // asserted above: |SPHERE_FLUX8| < 1e-6
-        const div = row('\\operatorname{div}(\\operatorname{curl}\\vec F) = 0', 455, { color: C.muted });
+        const read = row(`\\oint_{\\text{edge}} \\vec F\\cdot d\\vec r ${holeTex(0)}`, 230, { color: C.red });
+        const zero = row('\\iint_{S \\text{ closed}} \\operatorname{curl}\\vec F\\cdot d\\vec S = 0', 230, { color: C.green }); // asserted above: |SPHERE_FLUX8| < 1e-6
+        const dot = row('\\operatorname{curl}\\vec F\\cdot\\hat n = -x - y - z', 315);
+        const nNote = row('\\hat n = \\langle x, y, z\\rangle \\text{ on the unit sphere}', 366, { size: 28, color: C.muted });
+        const sph = row('\\iint_{\\text{sphere}} (-x - y - z)\\,dS = 0', 442);
+        const div = row('\\operatorname{div}(\\operatorname{curl}\\vec F) = 0', 522, { color: C.muted });
         const sp = s.space3d({ x: 715, y: 300, size: 380, range: 1.5, ticks: 0, yaw: CAM[0], pitch: 22, visible: false });
         const S = sp.parametric(holed(HOLES[0]), { u: [0, TAU], v: [0, 1], res: [32, 16], edges: ['v0'], flip: true, color: C.blue, opacity: 0.55, mesh: [10, 6], clip: false, visible: false });
         const rim = sp.curve(rimOf(HOLES[0]), { t: [0, TAU], color: C.red, width: 5, arrows: 3, visible: false });
         const whole = sp.parametric(P.sphere({ r: 1 }), { visible: false });
         const arrows = whole.flux(CURL_F8, { n: [10, 6], scale: 0.3, visible: false });
-        return { rows, read, zero, div, sp, S, rim, arrows };
+        return { rows, read, zero, dot, nNote, sph, div, sp, S, rim, arrows };
       },
       steps: [
         {
@@ -549,14 +637,17 @@ export default {
         },
         {
           say: 'So the flux of any curl through a closed surface is zero. Here the curl is the constant vector minus one, minus one, minus one: it enters one half of the sphere and leaves the other, and the two cancel exactly.',
+          hold: 3000,
           do: async (s, o) => {
-            await s.all(o.rim.fadeOut(), o.arrows.draw({ lag: 20 }));
+            await s.all(o.rim.fadeOut(), o.read.fadeOut(), o.arrows.draw({ lag: 20 }));
             await o.zero.write();
+            await s.all(o.dot.write(), o.nNote.fadeIn({ delay: 400 }));
+            await o.sph.write();
             await o.sp.orbit(50, 4000);
           },
         },
         {
-          say: 'The divergence theorem will say the same thing another way: the divergence of a curl is always zero.',
+          say: 'It fits an identity you already know: the divergence of a curl is always zero. A later lecture ties those two facts together.',
           do: async (s, o) => {
             await o.div.write();
           },
@@ -569,11 +660,11 @@ export default {
       id: 'mistake-orientation',
       title: 'The trap: mismatched orientations',
       scene(s) {
-        const row = rowAt(s, 45, 32);
+        const row = rowAt(s, 55, 32);
         const up = row('\\vec N = \\langle 0, 1, 1\\rangle \\text{ (up)}:\\ \\ \\iint_S \\operatorname{curl}\\vec F\\cdot d\\vec S = ' + texNum(FLUX6), 90, { size: 30 });
         const bad = row(`C \\text{ clockwise}:\\ \\ \\oint_C \\vec F\\cdot d\\vec r = ${texNum(CIRC6_CW)}`, 175, { color: C.yellow });
         const neq = row(`${texNum(CIRC6_CW)} \\ne ${texNum(FLUX6)}`, 250, { color: C.red });
-        const rule = s.text('Right hand first: choose N, read the boundary direction off your fingers, then compute.', { x: 245, y: 400, size: 30, width: 400, visible: false });
+        const rule = s.text('Choose N first, read the direction of C off your right hand, then compute.', { x: 265, y: 400, size: 30, width: 430, visible: false });
         const good = row(`C \\text{ counterclockwise}:\\ \\ ${texNum(CIRC6)}\\ \\col{green}{\\checkmark}`, 530, { size: 30 });
         const { sp, cyl, piece, N } = ellipseSpace(s, { x: 745, y: 320, size: 340 });
         const cw = sp.curve(ELLIPSE_CW, { t: [0, TAU], color: C.yellow, width: 5, arrows: 4, visible: false });
@@ -583,6 +674,7 @@ export default {
       steps: [
         {
           say: 'Here\'s the trap: choosing the normal and the boundary direction separately. Keep the plane-cylinder example with the normal up, but walk the ellipse clockwise. The line integral comes out minus pi, and Stokes seems to fail.',
+          hold: 2500,
           do: async (s, o) => {
             await s.all(o.sp.draw(), o.cyl.fadeIn({ shift: [0, 0] }), o.piece.fadeIn({ shift: [0, 0] }));
             await s.all(o.N.grow(), o.up.write());
@@ -594,7 +686,7 @@ export default {
         {
           say: 'It doesn\'t fail; the orientations don\'t match. Thumb up means fingers counterclockwise. Right hand first, then compute, and both sides give pi.',
           do: async (s, o) => {
-            await s.strike(o.bad, { color: 'red' });
+            await s.all(s.strike(o.bad, { color: 'red' }), o.neq.fadeOut());
             await o.rule.fadeIn();
             await s.all(o.cw.fadeOut(), o.ccw.draw({ duration: 1600 }));
             await o.good.write();
@@ -642,7 +734,7 @@ export default {
       id: 'summary-stokes',
       title: 'What you have now',
       scene(s) {
-        const p = s.plane({ x: 175, y: 250, width: 260, height: 170, range: [-3, 3, -1.9, 1.9], names: null, labels: false, grid: false, visible: false });
+        const p = s.plane({ x: 200, y: 250, width: 260, height: 170, range: [-3, 3, -1.9, 1.9], names: null, labels: false, grid: false, visible: false });
         const cells = p.circulation(CELL_F, { x: [-2.4, 2.4], y: [-1.2, 1.2], n: [4, 2], visible: false });
         const A = s.space3d({ x: 480, y: 250, size: 240, range: [[-1.6, 1.6], [-1.6, 1.6], [-0.2, 1.6]], ticks: 0, axes: false, yaw: CAM[0], pitch: 24, visible: false });
         const cap = A.parametric(P.sphere({ r: 1.2, phi: [0, PI / 2] }), { color: C.blue, opacity: 0.55, mesh: [8, 3], res: [24, 8], visible: false });
@@ -651,7 +743,7 @@ export default {
         const B = s.space3d({ x: 785, y: 250, size: 240, range: [[-1.6, 1.6], [-1.6, 1.6], [-0.2, 2.3]], ticks: 0, axes: false, yaw: CAM[0], pitch: 22, visible: false });
         const swap = B.parametric(CAPS[2].fn, { u: [0, TAU], v: [0, 1], res: [28, 10], edges: ['v1'], flip: true, color: C.blue, opacity: 0.5, mesh: [10, 4], clip: false, visible: false });
         const rimB = B.curve(circleAt(0), { t: [0, TAU], color: C.red, width: 4, arrows: 3, visible: false });
-        const caps = ['circulation = curl flux', 'right-hand rule', 'swap surfaces'].map((t, i) => s.text(t, { x: [175, 480, 785][i], y: 430, size: 30, visible: false }));
+        const caps = ['circulation = curl flux', 'right-hand rule', 'swap surfaces'].map((t, i) => s.text(t, { x: [200, 480, 785][i], y: 430, size: 30, visible: false }));
         const next = s.text("Next: the flat case, Green's theorem", { x: 480, y: 520, size: 32, color: C.muted, visible: false });
         return { p, cells, A, cap, nrm, rimA, B, swap, rimB, caps, next };
       },

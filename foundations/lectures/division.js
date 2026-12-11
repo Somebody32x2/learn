@@ -48,7 +48,7 @@ function qrItem({ a, b }) {
     hints: [`Find the largest multiple of ${b} that is $\\le ${a}$.`, `$${b} \\cdot ${paren(x.q)} = ${b * x.q}$.`],
     solution: [
       `The largest multiple of $${b}$ at or below $${a}$ is $${b} \\cdot ${paren(x.q)} = ${b * x.q}$, so $q = ${x.q}$.`,
-      `Then $r = ${a} - (${b * x.q}) = ${x.r}$, and $${eqTex(x)}$ with $0 \\le ${x.r} < ${b}$.`,
+      `Then $r = ${a} - ${paren(b * x.q)} = ${x.r}$, and $${eqTex(x)}$ with $0 \\le ${x.r} < ${b}$.`,
     ],
   };
 }
@@ -82,23 +82,23 @@ export default {
           ['a \\mid b,\\ b \\ne 0 \\implies \\lvert a \\rvert \\le \\lvert b \\rvert', '$b = ak$ with $k \\ne 0$, so $\\lvert b \\rvert = \\lvert a \\rvert \\lvert k \\rvert \\ge \\lvert a \\rvert$.'],
           ['a \\mid b,\\ b \\mid a \\implies a = \\pm b', 'if $b \\ne 0$, then $a \\ne 0$, so $\\lvert a \\rvert \\le \\lvert b \\rvert \\le \\lvert a \\rvert$ and $a = \\pm b$; if $b = 0$, then $a = 0 = b$.'],
         ].map(([tex, sketch], i) => ({
-          fact: s.tex(tex, { x: X, y: 50 + i * 112, size: 34, anchor: [0, 0.5], visible: false }),
-          sketch: s.text(sketch, { x: X + 30, y: i === 3 ? 130 + i * 112 : 108 + i * 112, size: 30, anchor: [0, 0.5], width: 800, align: 'left', color: C.muted, visible: false }),
+          fact: s.tex(tex, { x: X, y: 56 + i * 110, size: 34, anchor: [0, 0.5], visible: false }),
+          sketch: s.text(sketch, { x: X + 30, y: i === 3 ? 466 : 114 + i * 110, size: 30, anchor: [0, 0.5], width: 800, align: 'left', color: C.muted, visible: false }),
         }));
-        const ex = s.tex('3 \\mid 12,\\ 3 \\mid 9 \\implies 3 \\mid 2 \\cdot 12 - 1 \\cdot 9 = 15', { x: 480, y: 547, size: 34, color: C.yellow, visible: false });
+        const ex = s.tex('3 \\mid 12,\\ 3 \\mid 9 \\implies 3 \\mid 2 \\cdot 12 - 9, \\text{ i.e. } 3 \\mid 15', { x: 480, y: 547, size: 34, color: C.yellow, visible: false });
         const pnote = s.text('So $p \\mid 1$ would force $\\lvert p \\rvert \\le 1$: no prime divides $1$.', { x: 480, y: 547, size: 30, color: C.yellow, visible: false });
         return { facts, ex, pnote };
       },
       steps: [
         {
-          say: 'A handful of facts follow from the definition of divides in a line or two each. One divides everything, everything divides zero, and so on: each proof is just a witness.',
+          say: 'A handful of facts follow from the definition of divides in a line or two each. Each sketch writes the multiple out with a witness, as in $b = ak${b equals a k}, and reads the fact off.',
           do: async (s, o) => {
             await s.stagger(o.facts.map((f) => () => f.fact.fadeIn({ shift: [-12, 0] })), 400);
             await s.stagger(o.facts.map((f) => () => f.sketch.fadeIn()), 400);
           },
         },
         {
-          say: 'The one we use most: if $a${a} divides both $b${b} and $c${c}, it divides every combination $bx + cy${b x plus c y}. For example, three divides twelve and nine, so it divides $2 \\cdot 12 - 9 = 15${two times twelve minus nine, which is fifteen}.',
+          say: 'The one we use most: if $a${a} divides both $b${b} and $c${c}, it divides every combination $bx + cy${b x plus c y}. For example, three divides twelve and nine, so it divides $2 \\cdot 12 - 9${two times twelve minus nine}, which is fifteen.',
           do: async (s, o) => {
             o.r1 = s.ring(o.facts[1].fact, { color: 'yellow', shape: 'box', pad: 8 });
             await o.r1;
@@ -123,7 +123,7 @@ export default {
       scene(s) {
         const card = s.defCard({
           y: 116, width: 880, title: 'The division algorithm',
-          body: 'For $a \\in \\mathbb{Z}$ and $b \\in \\mathbb{N}$ there are unique $q, r \\in \\mathbb{Z}$ with $a = bq + r$ and $0 \\le r < b$.',
+          body: 'For $a \\in \\mathbb{Z}$, $b \\in \\mathbb{N}$ there are unique $q, r \\in \\mathbb{Z}$ with $a = bq + r$, $0 \\le r < b$.',
           visible: false,
         });
         const nl = s.numberLine({ x: 480, y: 290, width: 820, range: [-22, 22], ticks: 1, labels: (v) => (v % 5 === 0 ? minus(v) : null), size: 30, visible: false });
@@ -132,7 +132,7 @@ export default {
         const b1 = brace(POS.b * POS.q, POS.a, `r = ${POS.r}`);
         const b2 = brace(NEG.b * NEG.q, NEG.a, `r = ${NEG.r}`);
         const e1 = s.tex(eqTex(POS), { x: 730, y: 462, size: 36, visible: false });
-        const bad = s.tex(`${NEG.a} = ${NEG.b} \\cdot ${paren(NEG.q + 1)} + (${NEG.r - NEG.b}) \\quad \\text{✗: } r < 0`, { x: 300, y: 455, size: 30, color: C.red, visible: false });
+        const bad = s.tex(`${NEG.a} = ${NEG.b} \\cdot ${paren(NEG.q + 1)} + (${NEG.r - NEG.b}) \\quad \\text{but } r < 0`, { x: 300, y: 455, size: 28, color: C.red, visible: false });
         const e2 = s.tex(eqTex(NEG), { x: 300, y: 503, size: 36, visible: false });
         const down = s.text('$q$ rounds down, so $r \\ge 0$', { x: 300, y: 550, size: 30, color: C.yellow, visible: false });
         return { card, nl, b1, b2, e1, bad, e2, down };
@@ -190,7 +190,7 @@ export default {
         { id: `r${i + 1}`, answer: { type: 'number', value: x.r } },
       ]),
       solution: [
-        ...FILL_QR.map((x) => `$${x.a}$: the largest multiple of $${x.b}$ at or below it is $${x.b * x.q}$, so $q = ${x.q}$ and $r = ${x.a} - (${x.b * x.q}) = ${x.r}$.`),
+        ...FILL_QR.map((x) => `$${x.a}$: the largest multiple of $${x.b}$ at or below it is $${x.b * x.q}$, so $q = ${x.q}$ and $r = ${x.a} - ${paren(x.b * x.q)} = ${x.r}$.`),
         'In each case choose $q$ so that $0 \\le a - bq < b$.',
       ],
     },
@@ -200,11 +200,11 @@ export default {
       id: 'existence',
       title: 'Why $q$ and $r$ exist',
       scene(s) {
-        const cap = s.text(`With $a = ${POS.a}$, $b = ${POS.b}$: $S = \\{${[0, 1, 2, 3, 4].map((j) => POS.r + POS.b * j).join(', ')}, \\dots\\}$`, { y: 48, size: 30, color: C.muted, visible: false });
+        const cap = s.text(`With $a = ${POS.a}$, $b = ${POS.b}$: $S = \\{${[0, 1, 2, 3, 4].map((j) => POS.r + POS.b * j).join(', ')}, \\dots\\}$`, { y: 52, size: 30, color: C.muted, visible: false });
         const nl = s.numberLine({ x: 480, y: 120, width: 820, range: [0, 30], ticks: 1, labels: (v) => (v % 5 === 0 ? String(v) : null), size: 30, visible: false });
         const X = (v) => 480 + nl.toX(v);
         const back = s.arrow(X(POS.r + POS.b), 85, X(POS.r) + 6, 85, { color: C.red, width: 4, visible: false });
-        const p = s.proof({ y: 180, width: 880, height: 394, size: 30, whyWidth: 180 });
+        const p = s.proof({ y: 180, width: 880, height: 386, size: 28, whyWidth: 260 });
         return { cap, nl, X, back, p };
       },
       steps: [
@@ -215,7 +215,7 @@ export default {
             await o.nl.fadeIn();
             o.S = [0, 1, 2, 3, 4, 5].map((j) => o.nl.point(POS.r + POS.b * j, { color: 'blue' }));
             await Promise.all(o.S);
-            await o.p.add('**Proof.** Let $a \\in \\mathbb{Z}$, $b \\in \\mathbb{N}$, $S = \\{a - bk \\ge 0 : k \\in \\mathbb{Z}\\}$.', { why: 'define $S$' });
+            await o.p.add('**Proof.** Let $S = \\{a - bk : k \\in \\mathbb{Z},\\ a - bk \\ge 0\\}$.', { kind: 'assume', why: 'define $S$' });
           },
         },
         {
@@ -228,11 +228,11 @@ export default {
           },
         },
         {
-          say: 'Could $r${r} be $b${b} or more? Then subtracting one more $b${b} would leave a smaller element of $S${S}, contradicting minimality. So $0 \\le r < b${r is between zero and b}, and $a = bq + r${a equals b q plus r}.',
+          say: 'Could $r${r} be $b${b} or more? Then $r - b${r minus b} is still at least zero, so it is in $S${S}, and it is smaller than $r${r}; on the line, one more step of five back from seven lands on two. That contradicts minimality, so $0 \\le r < b${r is between zero and b}, and $a = bq + r${a equals b q plus r}.',
           do: async (s, o) => {
             await o.back.draw({ duration: 600 });
             await o.p.add('If $r \\ge b$: $r - b = a - b(q + 1) \\in S$.', { kind: 'contradiction', why: '$r - b < r$' });
-            await o.p.add('So $0 \\le r < b$ and $a = bq + r$.', { kind: 'conclude', why: '$r$ least in $S$' });
+            await o.p.add('Therefore $a = bq + r$ with $0 \\le r < b$.', { kind: 'conclude', why: '$r \\in S$; line 4' });
             await o.p.qed();
           },
         },
@@ -244,9 +244,9 @@ export default {
       id: 'uniqueness',
       title: 'Why they are unique',
       scene(s) {
-        const p = s.proof({ y: 26, width: 900, height: 364, size: 30, whyWidth: 230 });
+        const p = s.proof({ y: 30, width: 900, height: 396, size: 30, whyWidth: 280 });
         const lab = { '-10': '−2b', '-5': '−b', 0: '0', 5: 'b', 10: '2b' };
-        const nl = s.numberLine({ x: 480, y: 458, width: 760, range: [-12, 12], ticks: 5, labels: (v) => lab[v] ?? null, size: 30, visible: false });
+        const nl = s.numberLine({ x: 480, y: 468, width: 760, range: [-12, 12], ticks: 5, labels: (v) => lab[v] ?? null, size: 30, visible: false });
         const cap = s.text('the only multiple of $b$ strictly between $-b$ and $b$ is $0$', { x: 480, y: 550, size: 30, color: C.green, visible: false });
         return { p, nl, cap };
       },
@@ -254,14 +254,14 @@ export default {
         {
           say: 'Now uniqueness. Suppose $a${a} has two representations, $bq + r${b q plus r} and $bq\' + r\'${b q prime plus r prime}, both with remainders in the allowed range.',
           do: async (s, o) => {
-            await o.p.add('**Proof.** Let $q, q\', r, r\' \\in \\mathbb{Z}$ with $bq + r = bq\' + r\'$ and $0 \\le r, r\' < b$.', { kind: 'assume', why: 'assume' });
+            await o.p.add('**Proof.** Suppose $a = bq + r = bq\' + r\'$ with $q, q\', r, r\' \\in \\mathbb{Z}$ and $0 \\le r, r\' < b$.', { kind: 'assume', why: 'two representations' });
           },
         },
         {
           say: 'Rearranging, $b(q - q\') = r\' - r${b times q minus q prime equals r prime minus r}. The left side is a multiple of $b${b}, and the right side is strictly between $-b${minus b} and $b${b}.',
           do: async (s, o) => {
             await o.p.add('Then $b(q - q\') = r\' - r$.', { why: 'algebra' });
-            o.mid = o.p.add('$-b < r\' - r < b$, and $b \\mid r\' - r$.', { why: 'ranges of $r, r\'$' });
+            o.mid = o.p.add('$-b < r\' - r < b$, and $b \\mid r\' - r$.', { why: 'ranges; line 2' });
             await o.mid;
             await o.p.highlight(o.mid, 'yellow');
             await o.nl.fadeIn();
@@ -277,7 +277,7 @@ export default {
             o.zero = o.nl.point(0, { color: 'green' });
             await o.zero;
             await o.cap.fadeIn();
-            await o.p.add('So $r = r\'$, and $q = q\'$ since $b \\ne 0$.', { kind: 'conclude', why: 'only multiple of $b$ in $(-b, b)$ is $0$' });
+            await o.p.add('Therefore $r\' - r = 0$, so $r = r\'$; and $q = q\'$ since $b \\ne 0$.', { kind: 'conclude', why: 'only multiple of $b$ in $(-b, b)$ is $0$' });
             await o.p.qed();
           },
         },
@@ -304,8 +304,8 @@ export default {
       id: 'remainder-cases',
       title: 'Cases by remainder',
       scene(s) {
-        const claim = s.text('**Claim.** For every $n \\in \\mathbb{Z}$, $3 \\mid n^3 - n$.', { y: 48, size: 32, visible: false });
-        const fac = s.tex('n^3 - n = (n - 1)\\,n\\,(n + 1)', { x: 480, y: 105, size: 38, visible: false });
+        const claim = s.text('**Claim.** For every $n \\in \\mathbb{Z}$, $3 \\mid n^3 - n$.', { y: 52, size: 32, visible: false });
+        const fac = s.tex('n^3 - n = (n - 1)\\,n\\,(n + 1)', { x: 480, y: 115, size: 38, visible: false });
         const cases = ['n = 3q', 'n = 3q + 1', 'n = 3q + 2'].map((t, i) => s.tex(t, { x: 90, y: 190 + i * 72, size: 34, anchor: [0, 0.5], color: C.blue, visible: false }));
         const prods = [
           '(3q - 1)\\,\\part{m}{(3q)}\\,(3q + 1)',
@@ -313,7 +313,7 @@ export default {
           '(3q + 1)\\,(3q + 2)\\,\\part{m}{3(q + 1)}',
         ].map((t) => s.tex(t, { x: 590, y: 0, size: 34, visible: false }));
         prods.forEach((m, i) => m.set({ y: 190 + i * 72 }));
-        const ghosts = prods.map((m) => s.tex('(n - 1)\\,n\\,(n + 1)', { x: 480, y: 105, size: 38, visible: false }));
+        const ghosts = prods.map((m) => s.tex('(n - 1)\\,n\\,(n + 1)', { x: 480, y: 115, size: 38, visible: false }));
         const N = 12, X0 = 150, DX = 60, Y = 430;
         const ints = Array.from({ length: N }, (_, i) => s.tex(String(i + 1), { x: X0 + i * DX, y: Y, size: 32, color: (i + 1) % 3 === 0 ? C.yellow : C.muted, visible: false }));
         const win = s.rect(X0 - 28, Y - 28, 3 * DX - 4, 56, { color: C.green, width: 3, radius: 10, visible: false });
@@ -337,7 +337,7 @@ export default {
           },
         },
         {
-          say: 'In every row, one of the three factors is a multiple of three. That is just the fact that among any three consecutive integers, one is divisible by three. So three divides the product in all three cases.',
+          say: 'In every row, one of the three factors is a multiple of three, highlighted in yellow. On the integers below, any window of three consecutive integers catches exactly one multiple of three. So three divides the product in every case, and the three cases cover every integer.',
           do: async (s, o) => {
             await s.all(...o.prods.map((p) => p.color('m', C.yellow)));
             await s.all(...o.ints.map((t, i) => t.fadeIn({ delay: i * 40 })));
@@ -358,9 +358,10 @@ export default {
         const top = s.tex('n = 2q + r, \\qquad r \\in \\{0, 1\\} \\ \\text{unique}', { x: 480, y: 60, size: 38, visible: false });
         const nl = s.numberLine({ x: 480, y: 200, width: 780, range: [-5, 5], ticks: 1, size: 30, visible: false });
         const leg = s.text('blue: $r = 0$ (even)  ·  orange: $r = 1$ (odd)', { x: 480, y: 290, size: 30, visible: false });
-        const note = s.text('Lectures 6–8 assumed “not even ⇒ odd”. Now it is a theorem: by uniqueness of $r$.', { x: 480, y: 385, size: 30, width: 820, color: C.yellow, visible: false });
+        const note = s.text('Lectures 6–8 assumed “not even $\\Rightarrow$ odd”. Now it is a theorem: $r$ exists, so not even means $r = 1$; $r$ is unique, so never both.', { x: 480, y: 385, size: 30, width: 820, color: C.yellow, visible: false });
         const any = s.text('Any $b \\in \\mathbb{N}$: every integer has exactly one remainder in $\\{0, 1, \\dots, b - 1\\}$.', { x: 480, y: 510, size: 30, width: 820, color: C.green, visible: false });
-        return { top, nl, leg, note, any };
+        const leg3 = s.text('blue: $r = 0$  ·  orange: $r = 1$  ·  teal: $r = 2$', { x: 480, y: 290, size: 30, visible: false });
+        return { top, nl, leg, leg3, note, any };
       },
       steps: [
         {
@@ -374,15 +375,16 @@ export default {
           },
         },
         {
-          say: 'Back then we used “not even, so odd” without proof. Now it is a theorem: an integer that isn’t $2q${two q} has remainder one, so it is odd, and no integer is both.',
+          say: 'Back then we used “not even, so odd” without proof. Now it is a theorem: the remainder exists, so an integer that isn’t $2q${two q} has remainder one and is odd; the remainder is unique, so no integer is both.',
           do: (s, o) => o.note.fadeIn(),
         },
         {
           say: 'The same holds for any modulus. With $b = 3${b equals three} the integers fall into three classes, and each one lands in exactly one of them.',
           do: async (s, o) => {
-            await s.all(...o.pts.map((p) => p.fadeOut()), o.leg.fadeOut());
+            await s.all(...o.pts.map((p) => p.fadeOut()), o.leg.fadeOut(), o.note.fadeOut());
             o.pts3 = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map((v) => o.nl.point(v, { color: ['blue', 'orange', 'teal'][((v % 3) + 3) % 3] }));
             await Promise.all(o.pts3);
+            await o.leg3.fadeIn();
             await o.top.swap('n = 3q + r, \\qquad r \\in \\{0, 1, 2\\} \\ \\text{unique}');
             await o.any.fadeIn();
           },
@@ -445,7 +447,7 @@ export default {
       },
       steps: [
         {
-          say: 'Every positive integer has a base-$b${b} expansion, and the division algorithm finds it. Divide 2026 by seven, then divide the quotient by seven, and keep going until the quotient is zero.',
+          say: 'For any base $b \\ge 2${b at least two}, every positive integer has a base-$b${b} expansion, and the division algorithm finds it. Divide 2026 by seven, then divide the quotient by seven, and keep going until the quotient is zero.',
           do: (s, o) => s.stagger(o.rows.map((r) => () => r.write({ duration: 700 })), 800),
         },
         {

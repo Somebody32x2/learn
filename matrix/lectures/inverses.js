@@ -30,7 +30,8 @@ const Q_DET = det(Q);
 const Q_ADJ = mat([[Q[1][1], Q[0][1].neg()], [Q[1][0].neg(), Q[0][0]]]);
 
 /** Beats 5, 6, 15: the [A | I] algorithm. */
-const A3 = mat([[1, 2, 0], [0, 1, 1], [2, 4, 1]]);
+const A3_ROWS = [[1, 2, 0], [0, 1, 1], [2, 4, 1]];
+const A3 = mat(A3_ROWS);
 const I3 = identity(3);
 const AI = A3.map((row, i) => [...row, ...I3[i]]);
 const AI_RED = rref(AI, { augmented: 3 });
@@ -128,18 +129,19 @@ const IMT = [
 /** IMT statements in two columns around the "n pivots" hub. */
 function imtLayout(s, visible) {
   const cy = 280;
-  const hub = s.tex('n \\text{ pivots}', { x: 480, y: cy, size: 34, color: C.yellow, visible });
+  const hub = s.tex('n \\text{ pivots}', { x: 480, y: cy, size: 30, color: C.yellow, visible });
   const ring = s.circle(480, cy, 88, { color: C.yellow, width: 4, visible });
-  const square = s.text('Let $A$ be a **square** $n \\times n$ matrix. These are equivalent:', { x: 480, y: 552, size: 30, color: C.muted, visible });
+  const square = s.text('If $A$ is **square** ($n \\times n$), these are equivalent:', { x: 480, y: 552, size: 30, color: C.muted, visible });
   const items = IMT.map(([id, tx], k) => {
     const left = k < 6;
     const y = 65 + (k % 6) * 86;
-    const mob = s.tex(`\\text{(${id})}\\ ${tx}`, { x: left ? 40 : 920, y, size: 30, anchor: [left ? 0 : 1, 0.5], visible });
+    const mob = s.tex(`\\text{(${id})}\\ ${tx}`, { x: left ? 40 : 905, y, size: 30, anchor: [left ? 0 : 1, 0.5], visible });
     return { id, mob, left, y };
   });
-  const arrows = items.map(({ mob, left, y }) => {
+  const arrows = items.map(({ mob, left, y }, k) => {
     const b = mob.box();
     const ex = left ? b.x + b.w + 12 : b.x - 12;
+    if (k % 6 === 5) return s.line(left ? 464 : 496, cy + 91, ex, y, { color: C.muted, width: 2, visible });
     const ang = Math.atan2(y - cy, ex - 480);
     return s.line(480 + 92 * Math.cos(ang), cy + 92 * Math.sin(ang), ex, y, { color: C.muted, width: 2, visible });
   });
@@ -178,7 +180,7 @@ export default {
       },
       steps: [
         {
-          say: 'Some maps can be undone. This matrix $A${A} stretches and shears the F. Is there a matrix that puts every point back where it started?',
+          say: 'Some maps can be undone. This matrix $A${A} stretches and shears the F, nearly flattening it, but it doesn\'t collapse. Is there a matrix that puts every point back where it started?',
           do: async (s, o) => {
             await s.all(o.p.draw(), o.shape.draw({ delay: 300 }), o.At.write());
             await o.p.applyMatrix(A2, { duration: 1800 });
@@ -213,9 +215,9 @@ export default {
         const frac = s.tex('\\frac{1}{ad - bc}', { x: 540, y: 130, size: 40, color: C.yellow, visible: false });
         const m = s.matrix([['a', 'b'], ['c', 'd']], { x: 730, y: 130, size: 40, visible: false });
         const det0 = s.tex('ad - bc = 0 \\;\\Rightarrow\\; \\text{no inverse}', { x: 480, y: 250, size: 34, color: C.yellow, visible: false });
-        const num = s.tex(`A = ${texMat(A2)}`, { x: 160, y: 380, size: 36, visible: false });
-        const nfrac = s.tex(`\\frac{1}{${pf(A2[0][0])}${pf(A2[1][1])} - ${pf(A2[0][1])}${pf(A2[1][0])}} = \\frac{1}{${t(A2_DET)}}`, { x: 455, y: 380, size: 32, color: C.yellow, visible: false });
-        const nm = s.matrix(A2, { x: 770, y: 380, size: 40, visible: false });
+        const num = s.tex(`A = ${texMat(A2)}`, { x: 150, y: 380, size: 34, visible: false });
+        const nfrac = s.tex(`A^{-1} = \\frac{1}{${pf(A2[0][0])}${pf(A2[1][1])} - ${pf(A2[0][1])}${pf(A2[1][0])}} = \\frac{1}{${t(A2_DET)}}`, { x: 470, y: 380, size: 30, color: C.yellow, visible: false });
+        const nm = s.matrix(A2, { x: 790, y: 380, size: 40, visible: false });
         const check = s.tex(`${texMat(A2)}${texMat(A2_INV)} = \\col{green}{${texMat(mul(A2, A2_INV))}}`, { x: 480, y: 520, size: 32, visible: false });
         return { sym, arrow, frac, m, det0, num, nfrac, nm, check };
       },
@@ -263,11 +265,11 @@ export default {
       title: 'Solving with the inverse (Theorem 5)',
       scene(s) {
         const lines = [
-          s.tex('A\\mathbf{x} = \\mathbf{b}', { x: 230, y: 90, size: 40, visible: false }),
-          s.tex('\\col{green}{A^{-1}}A\\mathbf{x} = \\col{green}{A^{-1}}\\mathbf{b}', { x: 230, y: 170, size: 40, visible: false }),
-          s.tex('\\mathbf{x} = A^{-1}\\mathbf{b}', { x: 230, y: 250, size: 44, visible: false }),
+          s.tex('A\\mathbf{x} = \\mathbf{b}', { x: 210, y: 90, size: 40, visible: false }),
+          s.tex('\\col{green}{A^{-1}}A\\mathbf{x} = \\col{green}{A^{-1}}\\mathbf{b}', { x: 210, y: 170, size: 40, visible: false }),
+          s.tex('\\mathbf{x} = A^{-1}\\mathbf{b}', { x: 210, y: 250, size: 44, visible: false }),
         ];
-        const uniq = s.text('one solution, for every $\\mathbf{b}$', { x: 230, y: 330, size: 30, color: C.muted, visible: false });
+        const uniq = s.text('one solution, for every $\\mathbf{b}$', { x: 210, y: 330, size: 30, color: C.muted, visible: false });
         const ex = s.tex(`\\mathbf{x} = ${texMat(A2_INV)}${texVec(B2)} = \\col{green}{${texVec(X2)}}`, { x: 670, y: 150, size: 34, visible: false });
         const ck = A2.map((row, i) => s.tex(`${t(row[0])}${pf(X2[0])} + ${t(row[1])}${pf(X2[1])} = ${t(B2[i])}\\ \\col{green}{\\checkmark}`, { x: 690, y: 280 + 60 * i, size: 32, visible: false }));
         const cost = s.text('In practice: row reduce $[A \\mid \\mathbf{b}]$. It is faster and more accurate than computing $A^{-1}$.', { x: 480, y: 500, size: 30, width: 760, color: C.muted, visible: false });
@@ -326,7 +328,7 @@ export default {
         const lA = s.tex('A', { x: m.colBox(1).cx, y: m.box().y - 32, size: 36, color: C.muted, visible: false });
         const lI = s.tex('I', { x: m.colBox(4).cx, y: m.box().y - 32, size: 36, color: C.muted, visible: false });
         const done = s.tex('[\\,I \\mid \\col{green}{A^{-1}}\\,]', { x: 790, y: 220, size: 40, visible: false });
-        const fail = s.text('If $A$ does not reduce to $I$, then $A$ is not invertible.', { x: 480, y: 470, size: 30, color: C.yellow, visible: false });
+        const fail = s.text('If $A$ doesn\u2019t reduce to $I$, $A$ is not invertible.', { x: 480, y: 470, size: 30, color: C.yellow, visible: false });
         const check = s.tex(`A${texVec(col(A3_INV, 0))} = ${texVec(A3_CHECK)} = \\mathbf{e}_1\\ \\col{green}{\\checkmark}`, { x: 480, y: 470, size: 32, visible: false });
         return { m, lA, lI, done, fail, check };
       },
@@ -344,6 +346,7 @@ export default {
             await o.m.clearHighlights();
             for (const st of AI_RED.steps) await o.m.rowOp(st, { duration: 800 });
             await o.m.note();
+            await s.all(o.lA.moveTo(o.m.colBox(1).cx, o.m.box().y - 32), o.lI.moveTo(o.m.colBox(4).cx, o.m.box().y - 32));
             await s.all([3, 4, 5].map((j) => o.m.highlightCol(j, C.green)), o.done.write(), o.lA.swap('I'), o.lI.swap('\\col{green}{A^{-1}}'));
           },
         },
@@ -371,10 +374,10 @@ export default {
       tool: 'rref',
       hide: ['presets', 'notes', 'rows', 'cols', 'aug', 'stop', 'inv'],
       example: {
-        values: { M: '1 2 0\n0 1 1\n2 4 1', rows: 3, cols: 3, aug: false, stop: 'rref', inv: true },
+        values: { M: A3_ROWS.map((r) => r.join(' ')).join('\n'), rows: 3, cols: 3, aug: false, stop: 'rref', inv: true },
         steps: [
-          { note: 'Open **Row-reducing $[A \\mid I]$** under the results: the left half reaches $I$, so the right half is $A^{-1} = \\begin{bmatrix} -3 & -2 & 2 \\\\ 2 & 1 & -1 \\\\ -2 & 0 & 1 \\end{bmatrix}$, the matrix from the board.' },
-          { note: 'Under **Bases, $\\det A$ and $A^{-1}$**: $\\det A = 1$, which is why $A^{-1}$ has whole-number entries. A missing pivot on the left would mean no inverse.' },
+          { note: `Open **Row-reducing $[A \\mid I]$** under the results: the left half reaches $I$, so the right half is $A^{-1} = ${texMat(A3_INV)}$, the matrix from the board.` },
+          { note: `Under **Bases, $\\det A$ and $A^{-1}$**: $\\det A = ${t(det(A3))}$, which is why $A^{-1}$ has whole-number entries. A missing pivot on the left would mean no inverse.` },
         ],
       },
       task: {
@@ -384,7 +387,7 @@ export default {
           if (r.error) return r.error;
           if (typeof r.rank !== 'number') return false;
           const M = labMatrix(snap.values.M, h);
-          const A = [[1, 2, 0], [0, 1, 1], [2, 4, 1]];
+          const A = A3_ROWS;
           if (M.length !== 3 || M.some((row) => row.length !== 3)) return 'Keep $A$ square: three rows of three numbers.';
           const changed = A.flat().filter((x, k) => M[Math.floor(k / 3)][k % 3] !== x).length;
           if (changed > 1) return `You changed ${changed} entries; change just one of them.`;
@@ -405,13 +408,14 @@ export default {
         const Em = s.matrix(I3, { x: 150, y: 215, size: 34, visible: false });
         const lE = s.tex('E', { x: 150, y: 70, size: 36, color: C.muted, visible: false });
         const Am = s.matrix(A3, { x: 390, y: 215, size: 34, visible: false });
+        const lA = s.tex('A', { x: 390, y: 70, size: 36, color: C.muted, visible: false });
         const eq = s.tex('=', { x: 520, y: 215, size: 40, visible: false });
         const EAm = s.matrix(E1A, { x: 660, y: 215, size: 34, visible: false });
         const lEA = s.tex('EA', { x: 660, y: 70, size: 36, color: C.muted, visible: false });
         const op = s.tex(`\\text{same as } ${texRowOp(STEP1)}`, { x: 660, y: 352, size: 30, color: C.yellow, visible: false });
         const chain = s.tex('E_k \\cdots E_2E_1\\,A = I', { x: 480, y: 430, size: 38, visible: false });
         const inv = s.tex('A^{-1} = E_k \\cdots E_2E_1 = E_k \\cdots E_2E_1\\,\\col{green}{I}', { x: 480, y: 515, size: 38, visible: false });
-        return { Em, lE, Am, eq, EAm, lEA, op, chain, inv };
+        return { Em, lE, Am, lA, eq, EAm, lEA, op, chain, inv };
       },
       steps: [
         {
@@ -419,7 +423,7 @@ export default {
           do: async (s, o) => {
             await s.all(o.Em.fadeIn(), o.lE.fadeIn());
             await o.Em.rowOp(STEP1, { note: false });
-            await s.all(o.Am.fadeIn(), o.eq.fadeIn(), o.lEA.fadeIn());
+            await s.all(o.Am.fadeIn(), o.lA.fadeIn(), o.eq.fadeIn(), o.lEA.fadeIn());
             await o.EAm.fadeIn();
             await s.all(o.EAm.highlightRow(STEP1.i, C.yellow), o.Em.highlightRow(STEP1.i, C.yellow), o.op.fadeIn());
           },
@@ -467,10 +471,10 @@ export default {
         const shape = p.polygon(LETTER.map(([a, b]) => [a * 1.5, b * 1.5]), { color: C.blue, visible: false });
         const doA = s.tex(`\\text{socks: } A = ${texMat(SA)}`, { x: 230, y: 75, size: 30, visible: false });
         const doB = s.tex(`\\text{shoes: } B = ${texMat(RB)}`, { x: 230, y: 170, size: 30, visible: false });
-        const undoB = s.tex('\\text{off: } B^{-1} \\text{ first, then } A^{-1}', { x: 230, y: 250, size: 30, color: C.green, visible: false });
+        const undoB = s.tex('\\text{off: } B^{-1}, \\text{ then } A^{-1}', { x: 230, y: 250, size: 30, color: C.green, visible: false });
         const rule = s.tex('(BA)^{-1} = A^{-1}B^{-1}', { x: 230, y: 315, size: 34, color: C.green, visible: false });
         const card = s.defCard({
-          x: 690, y: 300, kind: 'theorem', title: 'Theorem 6 (A, B invertible n × n)',
+          x: 690, y: 300, kind: 'theorem', title: 'Theorem 6 (A, B invertible)',
           tex: '\\begin{aligned} &\\text{(a) } (A^{-1})^{-1} = A \\\\ &\\text{(b) } \\part{b}{(AB)^{-1} = B^{-1}A^{-1}} \\\\ &\\text{(c) } \\part{c}{(A^T)^{-1} = (A^{-1})^T} \\end{aligned}',
           visible: false,
         });
@@ -513,7 +517,7 @@ export default {
       id: 'wo-inverse',
       kind: 'workout',
       title: 'Work it out',
-      say: 'Grab some paper. Row reduce A next to the identity, and check your answer by multiplying.',
+      say: 'Grab some paper. Row reduce $A${A} next to the identity, and check your answer by multiplying.',
       prompt: WO.prompt,
       answer: WO.answer,
       hints: WO.hints,
@@ -661,14 +665,14 @@ export default {
       title: 'Summary',
       scene(s) {
         const m = bigAug(s, AI, { x: 290, y: 200, size: 34 });
-        const hub = s.tex('n \\text{ pivots}', { x: 760, y: 200, size: 36, color: C.yellow, visible: false });
+        const hub = s.tex('n \\text{ pivots}', { x: 760, y: 200, size: 30, color: C.yellow, visible: false });
         const ring = s.circle(760, 200, 84, { color: C.yellow, width: 4, visible: false });
         const words = ['invertible', 'one-to-one', 'onto'].map((w, k) => s.text(w, { x: 760, y: 330 + 50 * k, size: 30, visible: false }));
         const items = [
           s.tex('A^{-1}A = I = AA^{-1}', { x: 290, y: 350, size: 34, visible: false }),
           s.tex('[A \\mid I] \\sim [I \\mid A^{-1}]', { x: 290, y: 420, size: 34, visible: false }),
         ];
-        const thm9 = s.tex('\\begin{gathered}\\text{Theorem 9: } T \\text{ invertible} \\Leftrightarrow A \\text{ invertible} \\\\ T^{-1}(\\mathbf{x}) = A^{-1}\\mathbf{x}\\end{gathered}', { x: 480, y: 515, size: 30, color: C.green, visible: false });
+        const thm9 = s.tex('\\begin{gathered}\\text{Theorem 9: } T(\\mathbf{x}) = A\\mathbf{x} \\text{ invertible} \\Leftrightarrow A \\text{ invertible} \\\\ T^{-1}(\\mathbf{x}) = A^{-1}\\mathbf{x}\\end{gathered}', { x: 480, y: 515, size: 30, color: C.green, visible: false });
         return { m, hub, ring, words, items, thm9 };
       },
       steps: [

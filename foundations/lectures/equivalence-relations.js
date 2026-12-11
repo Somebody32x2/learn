@@ -80,11 +80,11 @@ export default {
           b: s.tex(b, { x, y: 175, size: 34, visible: false }),
         });
         const cols = [
-          col(170, 'same parity', '\\col{blue}{3 \\sim 7 \\sim -5}', '\\col{green}{2 \\sim 10}'),
+          col(180, 'same parity', '\\col{blue}{3 \\sim 7 \\sim -5}', '\\col{green}{2 \\sim 10}'),
           col(480, 'same birthday', '\\text{Ada} \\sim \\text{Ben}', '\\text{(both March 3)}'),
-          col(790, 'mod 3 remainder', '\\col{green}{4 \\sim 1 \\sim 7}', '\\col{orange}{2 \\sim 5}'),
+          col(780, 'mod 3 remainder', '\\col{green}{4 \\sim 1 \\sim 7}', '\\col{orange}{2 \\sim 5}'),
         ];
-        const card = s.defCard({ y: 335, width: 860, body: 'An **equivalence relation** on $A$ is a relation $\\sim$ that is **reflexive** ($a \\sim a$), **symmetric** ($a \\sim b \\implies b \\sim a$) and **transitive** ($a \\sim b \\land b \\sim c \\implies a \\sim c$).', visible: false });
+        const card = s.defCard({ y: 335, width: 860, body: 'An **equivalence relation** on $A$ is a relation $\\sim$ that is **reflexive** $(a \\sim a)$, **symmetric** $(a \\sim b \\implies b \\sim a)$ and **transitive** $(a \\sim b \\land b \\sim c \\implies a \\sim c)$.', visible: false });
         const eq = s.tex('a \\sim b \\iff a = b: \\ \\text{the extreme case}', { y: 520, size: 36, visible: false });
         return { cols, card, eq };
       },
@@ -110,7 +110,7 @@ export default {
       title: 'Same remainder mod 3',
       scene(s) {
         const head = s.tex('\\text{On } \\mathbb{Z}: \\quad a \\sim b \\iff 3 \\mid (a - b)', { y: 50, size: 34, visible: false });
-        const p = s.proof({ y: 84, width: 900, height: 490, size: 30 });
+        const p = s.proof({ y: 80, width: 900, height: 490, size: 28 });
         return { head, p };
       },
       steps: [
@@ -131,7 +131,7 @@ export default {
             o.t1 = o.p.add('So $a - b = 3k$, $b - c = 3\\ell$ ($k, \\ell \\in \\mathbb{Z}$).', { why: 'def. of divides' });
             await o.t1;
             await o.p.highlight(o.t1, 'yellow');
-            await o.p.add('Then $a - c = 3(k + \\ell)$, so $a \\sim c$.', { why: 'add; $k + \\ell \\in \\mathbb{Z}$' });
+            await o.p.add('Adding, $a - c = 3(k + \\ell)$, so $a \\sim c$.', { why: '$k + \\ell \\in \\mathbb{Z}$' });
           },
         },
         {
@@ -152,10 +152,10 @@ export default {
       id: 'classes',
       title: 'Equivalence classes',
       scene(s) {
-        const card = s.defCard({ y: 66, title: false, tex: '[a]_\\sim = \\{x \\in A : x \\sim a\\}', visible: false });
+        const card = s.defCard({ y: 72, title: false, tex: '[a]_\\sim = \\{x \\in A : x \\sim a\\}', visible: false });
         const nl = s.numberLine({ x: 480, y: 290, width: 840, range: RANGE, size: 30, visible: false });
         const lines = [1, 0, 2].map((k, i) => s.tex(classTex(k), { y: 400 + i * 55, size: 32, color: CLASS_COLORS[k], visible: false }));
-        const same = s.tex('[4] = [1] = [-2]', { y: 150, size: 40, color: C.green, visible: false });
+        const same = s.tex('[4] = [1] = [-2]', { y: 160, size: 40, color: C.green, visible: false });
         return { card, nl, lines, same };
       },
       steps: [
@@ -224,14 +224,14 @@ export default {
         const regions = cutBlob(480, 290, 330, 150, 370, 590).map((d, k) => s.path(d, { color: CLASS_COLORS[k], fill: CLASS_FILLS[k], width: 3, visible: false }));
         const names = ['[a]', '[b]', '[c]'].map((t, k) => s.tex(t, { x: [265, 480, 695][k], y: 240, size: 36, color: CLASS_COLORS[k], visible: false }));
         const dots = [[230, 320], [300, 300], [260, 370], [440, 320], [520, 345], [480, 395], [650, 320], [730, 340]].map(([x, y]) => s.dot(x, y, { r: 8, color: C.ink, visible: false }));
-        const refl = s.text('Reflexivity: $a \\in [a]$. No class is empty; every element lies in one.', { y: 500, size: 30, visible: false });
+        const refl = s.text('By reflexivity, $a \\in [a]$: no class is empty, and every element lies in a class.', { y: 500, size: 30, width: 800, visible: false });
         const pics = [
           { x: 200, cap: 'disjoint', ok: true, c: [[-36, 0], [36, 0]], r: 30 },
           { x: 480, cap: 'equal', ok: true, c: [[0, 0]], r: 36 },
           { x: 760, cap: 'partly overlapping', ok: false, c: [[-20, 0], [20, 0]], r: 34 },
         ].map((q) => ({
-          shapes: q.c.map(([dx, dy], i) => s.circle(q.x + dx, 490 + dy, q.r, { color: q.ok ? C.green : C.red, fill: q.ok ? FILL.green : FILL.red, width: 3, visible: false })),
-          cap: s.text(q.cap, { x: q.x, y: 555, size: 30, color: q.ok ? C.green : C.red, visible: false }),
+          shapes: q.c.map(([dx, dy], i) => s.circle(q.x + dx, 480 + dy, q.r, { color: q.ok ? C.green : C.red, fill: q.ok ? FILL.green : FILL.red, width: 3, visible: false })),
+          cap: s.text(q.cap, { x: q.x, y: 545, size: 30, color: q.ok ? C.green : C.red, visible: false }),
           ok: q.ok,
         }));
         return { thm, outline, regions, names, dots, refl, pics };
@@ -251,7 +251,7 @@ export default {
           say: 'The real content: two classes that share even one element are equal. If $c${c} is in both $[a]${the class of a} and $[b]${the class of b}, symmetry and transitivity give $a \\sim b${a equivalent to b}, and a lemma you will fill in next gives $[a] = [b]${the class of a equals the class of b}.',
           do: async (s, o) => {
             await s.all([o.outline, ...o.regions, ...o.names, ...o.dots, o.refl].map((m) => m.fadeOut({ duration: 400 })));
-            o.p = s.proof({ y: 92, width: 900, height: 360, size: 30 });
+            o.p = s.proof({ y: 92, width: 900, height: 330, size: 30 });
             await o.p.add('**Proof.** Let $a, b \\in A$; suppose $c \\in [a] \\cap [b]$.', { kind: 'assume', why: 'a shared element' });
             await o.p.add('Then $c \\sim a$ and $c \\sim b$.', { why: 'def. of class' });
             await o.p.add('So $a \\sim c$,', { why: 'symmetry' });
@@ -280,8 +280,8 @@ export default {
       say: 'Fill in the justifications in the lemma the partition proof used.',
       prompt: 'Lemma: if $a \\sim b$ then $[a] = [b]$. Fill in the property used at each step.',
       lines: [
-        ['\\text{Let } x \\in [a]. \\text{ Then } x \\sim a. \\text{ Since } a \\sim b, \\text{ by } ', { id: 't', chips: ['\\text{reflexivity}', '\\text{symmetry}', '\\text{transitivity}'], answer: '\\text{transitivity}', hint: 'Two links $x \\sim a$, $a \\sim b$ make a chain.' }, '\\ x \\sim b, \\text{ so } x \\in [b].'],
-        ['\\text{Conversely, from } a \\sim b \\text{ we get } b \\sim a \\text{ by } ', { id: 's', chips: ['\\text{reflexivity}', '\\text{symmetry}', '\\text{transitivity}'], answer: '\\text{symmetry}', hint: 'The hypothesis has to be turned around.' }, ',\\ \\text{and the same argument gives } [b] \\subseteq [a].'],
+        ['\\text{Let } x \\in [a]. \\text{ Then } x \\sim a. \\text{ Since } a \\sim b, \\text{ by } ', { id: 't', chips: ['\\text{reflexivity}', '\\text{symmetry}', '\\text{transitivity}'], answer: '\\text{transitivity}', hint: 'Two links $x \\sim a$, $a \\sim b$ make a chain.' }, '\\ x \\sim b, \\text{ so } x \\in [b]. \\text{ Hence } [a] \\subseteq [b].'],
+        ['\\text{Conversely, from } a \\sim b \\text{ we get } b \\sim a \\text{ by } ', { id: 's', chips: ['\\text{reflexivity}', '\\text{symmetry}', '\\text{transitivity}'], answer: '\\text{symmetry}', hint: 'The hypothesis has to be turned around.' }, ',\\ \\text{and the same argument gives } [b] \\subseteq [a]. \\text{ So } [a] = [b].'],
       ],
       solution: [
         'This is a double inclusion. $[a] \\subseteq [b]$: from $x \\sim a$ and $a \\sim b$, transitivity gives $x \\sim b$.',
@@ -382,10 +382,10 @@ export default {
         const big = CX.map((x, k) => s.circle(x, 320, 42, { color: CLASS_COLORS[k], fill: CLASS_FILLS[k], width: 3, visible: false }));
         const lab = CX.map((x, k) => s.tex(`[${k}]`, { x, y: 320, size: 34, color: CLASS_COLORS[k], visible: false }));
         const q = s.tex('\\mathbb{Z}/{\\sim} = \\{[0], [1], [2]\\}', { y: 425, size: 40, visible: false });
-        const def = s.tex('[a] + [b] := [a + b]', { y: 318, size: 40, color: C.purple, visible: false });
-        const chk = SUMS.map(([sum, r], i) => s.tex(`[${REPS[i][0]}] + [${REPS[i][1]}] = [${sum}] = \\part{r}{[${r}]}`, { y: 385 + i * 52, size: 34, visible: false }));
-        const same = s.text(`same classes: $[${REPS[0][0]}] = [${REPS[1][0]}]$, $[${REPS[0][1]}] = [${REPS[1][1]}]$; same answer`, { y: 487, size: 30, color: C.muted, visible: false });
-        const gen = s.tex("(a + b) - (a' + b') = \\part{d}{(a - a') + (b - b')}", { y: 545, size: 32, visible: false });
+        const def = s.tex('[a] + [b] := [a + b]', { y: 295, size: 40, color: C.purple, visible: false });
+        const chk = SUMS.map(([sum, r], i) => s.tex(`[${REPS[i][0]}] + [${REPS[i][1]}] = [${sum}] = \\part{r}{[${r}]}`, { y: 360 + i * 52, size: 34, visible: false }));
+        const same = s.text(`same classes: $[${REPS[0][0]}] = [${REPS[1][0]}]$, $[${REPS[0][1]}] = [${REPS[1][1]}]$; same answer`, { y: 470, size: 30, color: C.muted, visible: false });
+        const gen = s.tex("(a + b) - (a' + b') = (a - a') + (b - b') = \\part{d}{3(k + \\ell)}", { y: 540, size: 32, visible: false });
         return { nl, dots, CX, big, lab, q, def, chk, same, gen };
       },
       steps: [
@@ -403,7 +403,7 @@ export default {
           say: 'To add two classes, pick a representative from each, add those, and take the class of the sum.',
           do: async (s, o) => {
             await o.nl.fadeOut();
-            await s.all(o.big.map((c) => c.shift(0, -170, { duration: 800 })), o.lab.map((l) => l.shift(0, -170, { duration: 800 })), o.q.moveTo(480, 240, { duration: 800 }));
+            await s.all(o.big.map((c) => c.shift(0, -190, { duration: 800 })), o.lab.map((l) => l.shift(0, -190, { duration: 800 })), o.q.moveTo(480, 215, { duration: 800 }));
             await o.def.write();
           },
         },
@@ -419,7 +419,7 @@ export default {
           },
         },
         {
-          say: 'In general, if $a \\sim a\'${a is equivalent to a prime} and $b \\sim b\'${b is equivalent to b prime}, the difference of the two sums is a sum of two multiples of three, so it is a multiple of three. The addition is well-defined.',
+          say: 'In general, if $a \\sim a\'${a is equivalent to a prime} and $b \\sim b\'${b is equivalent to b prime}, then $a - a\' = 3k${a minus a prime equals three k} and $b - b\' = 3\\ell${b minus b prime equals three ell}, so the two sums differ by $3(k + \\ell)${three times k plus ell}, a multiple of three. The addition is well-defined.',
           do: async (s, o) => {
             await o.gen.write({ duration: 1200 });
             await o.gen.color('d', C.green);
@@ -443,14 +443,14 @@ export default {
         const ex = R('(1, 2) \\sim (2, 4) \\sim (-3, -6)', 125, { color: C.yellow });
         const name = R('1/2 \\text{ is our name for } [(1, 2)]', 185, { color: C.green });
         const tr = [
-          R('\\text{want: } (a,b) \\sim (e,f), \\text{ i.e. } af = be', 240, { color: C.muted }),
-          R('ad = bc,\\ \\ cf = de', 290),
+          R('\\text{want: } (a,b) \\sim (e,f), \\text{ i.e. } af = be', 240, { color: C.green }),
+          R('\\text{have: } ad = bc,\\ \\ cf = de', 290, { color: C.blue }),
           R('\\Rightarrow adf = bcf = bde', 334),
           R('\\Rightarrow d\\,(af - be) = 0', 378),
-          R('\\Rightarrow af = be \\quad \\text{since } \\part{d}{d \\ne 0}', 422),
+          R('\\Rightarrow af = be \\quad \\text{since}\\ \\ \\part{d}{d \\ne 0}', 422),
         ];
         const z1 = R('(a, b) \\sim (c, d) \\iff a + d = b + c', 495, { color: C.teal, size: 30 });
-        const z2 = s.text('$\\mathbb{Z}$ from $\\mathbb{N}^2$: $(a, b)$ means $a - b$', { x: 675, y: 545, size: 30, color: C.teal, visible: false });
+        const z2 = s.text('$\\mathbb{Z}$ from $\\mathbb{N}^2$: $(a, b)$ means $a - b$', { x: 660, y: 545, size: 30, color: C.teal, visible: false });
         return { p, bz, pts, ln, axis, rel, ex, name, tr, z1, z2 };
       },
       steps: [
@@ -514,8 +514,8 @@ export default {
       id: 'well-defined-ops',
       title: 'Well-defined operations',
       scene(s) {
-        const def = s.tex('[(a, b)] + [(c, d)] := [(ad + bc,\\ bd)]', { y: 54, size: 36, visible: false });
-        const q = s.tex("\\begin{gathered}\\text{If } (a,b) \\sim (a',b') \\text{ and } (c,d) \\sim (c',d'), \\\\ \\text{is } (ad + bc,\\ bd) \\sim (a'd' + b'c',\\ b'd')\\,?\\end{gathered}", { y: 142, size: 30, visible: false });
+        const def = s.tex('[(a, b)] + [(c, d)] := [(ad + bc,\\ bd)]', { y: 50, size: 36, visible: false });
+        const q = s.tex("\\begin{gathered}\\text{If } (a,b) \\sim (a',b') \\text{ and } (c,d) \\sim (c',d'), \\\\ \\text{is } (ad + bc,\\ bd) \\sim (a'd' + b'c',\\ b'd')\\,?\\end{gathered}", { y: 150, size: 30, visible: false });
         const box = s.surround(q, { color: C.yellow, pad: 10, visible: false });
         const v = [
           s.tex("(ad + bc)\\,b'd' = (ab')\\,dd' + (cd')\\,bb'", { x: 160, y: 240, size: 30, anchor: [0, 0.5], visible: false }),
@@ -569,7 +569,7 @@ export default {
         '**Proof.** *Reflexive:* for $a \\in \\mathbb{Z}$, $3a + a = 4a$, so $4 \\mid (3a + a)$ and $a \\sim a$.',
         '*Symmetric:* suppose $3a + b = 4k$ with $k \\in \\mathbb{Z}$. Then $b = 4k - 3a$, so $3b + a = 3(4k - 3a) + a = 12k - 8a = 4(3k - 2a)$, and $3k - 2a \\in \\mathbb{Z}$. So $b \\sim a$.',
         '*Transitive:* suppose $3a + b = 4k$ and $3b + c = 4\\ell$ with $k, \\ell \\in \\mathbb{Z}$. Adding, $3a + c = 4k + 4\\ell - 4b = 4(k + \\ell - b)$, so $a \\sim c$. Hence $\\sim$ is an equivalence relation.',
-        `*Classes:* $3a + b = 4a + (b - a)$, so $4 \\mid (3a + b) \\iff 4 \\mid (b - a)$: $\\sim$ is congruence mod $4$. There are exactly **${WO_CLASSES}** classes, $[0], [1], [2], [3]$: every integer has remainder $0, 1, 2$ or $3$ on division by $4$, and these four classes are distinct because $0, 1, 2, 3$ differ pairwise by less than $4$. ∎`,
+        `*Classes:* $3a + b = 4a + (b - a)$, so $4 \\mid (3a + b) \\iff 4 \\mid (b - a)$: $\\sim$ is congruence mod $4$. There are exactly **${WO_CLASSES}** classes, $[0], [1], [2], [3]$. They cover $\\mathbb{Z}$: dividing $a$ by $4$ leaves a remainder $r \\in \\{0, 1, 2, 3\\}$ with $4 \\mid (a - r)$, so $a \\in [r]$. They are distinct: two of $0, 1, 2, 3$ differ by $1$, $2$ or $3$, which $4$ does not divide. ∎`,
       ],
       rubric: [
         'All three properties proved for arbitrary integers, each with an explicit witness (or the properties verified for the equivalent relation $4 \\mid (b - a)$, with that equivalence justified).',

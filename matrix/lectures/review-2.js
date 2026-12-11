@@ -146,10 +146,10 @@ export default {
       id: 'map-ch4-5',
       title: 'The map of chapters 4 and 5',
       scene(s) {
-        const ch4 = s.text('Chapter 4: choosing a description', { x: 480, y: 45, size: 30, color: C.blue, weight: 600, visible: false });
+        const ch4 = s.text('Chapter 4: choosing a description', { x: 480, y: 52, size: 30, color: C.blue, weight: 600, visible: false });
         const row1 = nodeRow(s, ['Vector space', 'Basis', 'Coordinates', 'Change of basis'], 120, 40, 920, { color: C.blue });
         const ch5 = s.text('Chapter 5: the best basis for $A$', { x: 40, y: 215, size: 30, color: C.purple, weight: 600, anchor: [0, 0.5], visible: false });
-        const row2 = nodeRow(s, ['Eigenbasis', 'Diagonal: $A = PDP^{-1}$'], 300, 240, 900, { color: C.purple });
+        const row2 = nodeRow(s, ['Eigenbasis', 'Diagonal: $A = PDP^{-1}$'], 300, 280, 900, { color: C.purple });
         const row3 = nodeRow(s, ['Powers $A^k$', 'Markov chains', "$\\mathbf{x}' = A\\mathbf{x}$"], 470, 80, 880, { color: C.green });
         const a1 = row1.slice(1).map((n, k) => arrowLR(s, row1[k], n, C.blue));
         const down = s.arrow(row1[3].b.x + row1[3].b.w / 2, row1[3].b.y + row1[3].b.h + 6, row2[0].b.x + row2[0].b.w * 0.8, row2[0].b.y - 6, { color: C.purple, width: 3, visible: false });
@@ -272,17 +272,17 @@ export default {
           ['enough vectors?', C.yellow],
           ['$P$ and $D$', C.green],
           ['$A^k = PD^kP^{-1}$', C.green],
-        ].map(([str, color], k) => node(s, str, X, 85 + 105 * k, { color }));
+        ].map(([str, color], k) => node(s, str, X, 80 + 108 * k, { color }));
         const arrows = steps.slice(1).map((n, k) => arrowDown(s, steps[k], n));
         const R = (tex, y, opts = {}) => s.tex(tex, { x: 410, y, size: 30, anchor: [0, 0.5], visible: false, ...opts });
         const w = [
-          R(`A = ${texMat(RE)}:\\ ${polyTex(RE_POLY)} = 0`, 85),
-          R(RE_EIG.map((e, j) => `\\lambda_${j + 1} = ${t(e.value)}:\\ ${tup(e.v)}`).join(';\\quad '), 195, { color: C.purple }),
-          s.text('two independent eigenvectors ✓', { x: 410, y: 295, size: 30, anchor: [0, 0.5], visible: false }),
-          R(`P = ${texMat(RE_P)},\\ \\ D = ${texMat(RE_D)}`, 400, { color: C.green }),
-          R(`A^k = P${texMat(RE_D.map((r, i) => r.map((x, j) => (i === j ? `${t(x)}^k` : '0'))))}P^{-1}`, 505, { color: C.green }),
+          R(`A = ${texMat(RE)}:\\ ${polyTex(RE_POLY)} = 0`, 80),
+          R(RE_EIG.map((e) => `\\lambda = ${t(e.value)}:\\ ${tup(e.v)}`).join(';\\quad '), 194, { color: C.purple }),
+          s.text('two independent eigenvectors ✓', { x: 410, y: 296, size: 30, anchor: [0, 0.5], visible: false }),
+          R(`P = ${texMat(RE_P)},\\ \\ D = ${texMat(RE_D)}`, 404, { color: C.green }),
+          R(`A^k = P${texMat(RE_D.map((r, i) => r.map((x, j) => (i === j ? `${t(x)}^k` : '0'))))}P^{-1}`, 512, { color: C.green }),
         ];
-        const trap = s.text('from $A$ itself, not an echelon form', { x: 410, y: 152, size: 30, color: C.yellow, anchor: [0, 0.5], visible: false });
+        const trap = s.text('from $A$ itself, not an echelon form', { x: 410, y: 148, size: 28, color: C.yellow, anchor: [0, 0.5], visible: false });
         return { steps, arrows, w, trap };
       },
       steps: [
@@ -297,6 +297,7 @@ export default {
         {
           say: 'Then, for each eigenvalue, find the eigenspace: the null space of $A - \\lambda I${A minus lambda I}. Here five gives $(1, 1)${one, one} and two gives $(1, -2)${one, minus two}.',
           do: async (s, o) => {
+            await o.trap.fadeOut({ duration: 250 });
             await o.arrows[0].draw({ duration: 350 });
             await o.steps[1].show();
             await o.w[1].write({ duration: 1100 });
@@ -364,7 +365,7 @@ export default {
       prompt: `$A = ${texMat(CX)}$. The iterates $A^k\\mathbf{x}_0$ (for $\\mathbf{x}_0 \\neq \\mathbf{0}$) …`,
       answer: { type: 'choice', value: 'a' },
       choices: [
-        { id: 'a', label: `spiral outward ($r = ${CX_R}$)`, why: `Right: $${polyTex(CX_POLY)} = 0$ gives $\\lambda = \\pm ${CX_R}i$, so each step rotates by $90^\\circ$ and stretches by $|\\lambda| = ${CX_R}$.` },
+        { id: 'a', label: 'spiral outward', why: `Right: $${polyTex(CX_POLY)} = 0$ gives $\\lambda = \\pm ${CX_R}i$, so each step rotates by $90^\\circ$ and stretches by $|\\lambda| = ${CX_R}$.` },
         { id: 'b', label: 'spiral inward', why: `$|\\lambda| = |\\pm ${CX_R}i| = ${CX_R} > 1$: lengths double every step.` },
         { id: 'c', label: 'converge to an eigenvector', why: 'There are no real eigenvectors: every direction gets rotated.' },
         { id: 'd', label: 'stay on a circle', why: 'That needs $r = 1$; here $r = 2$.' },
@@ -444,8 +445,8 @@ export default {
           'Check an eigenvector by multiplying: $A\\mathbf{v} = \\lambda\\mathbf{v}$',
           'Check $P$ and $D$ with $AP = PD$ (no inverse needed)',
           'Normalize a steady state so its entries add to $1$',
-        ].map((str, k) => s.text(str, { x: 110, y: 75 + 62 * k, size: 30, anchor: [0, 0.5], visible: false }));
-        const ticks = items.map((it, k) => s.tex('\\checkmark', { x: 75, y: 75 + 62 * k, size: 36, color: C.green, visible: false }));
+        ].map((str, k) => s.text(str, { x: 100, y: 75 + 62 * k, size: 30, anchor: [0, 0.5], visible: false }));
+        const ticks = items.map((it, k) => s.tex('\\checkmark', { x: 65, y: 75 + 62 * k, size: 36, color: C.green, visible: false }));
         const ex = s.tex(`A\\mathbf{v}_1 = ${texMat(RE)}${texMat(RE_EIG[0].v.map((x) => [x]))} = ${texMat(RE_AV.map((x) => [x]))} = ${t(RE_EIG[0].value)}${texMat(RE_EIG[0].v.map((x) => [x]))}`, { x: 440, y: 440, size: 36, visible: false });
         const ck = s.tex('\\checkmark', { x: 830, y: 440, size: 44, color: C.green, visible: false });
         const box = s.surround({ x: 110, y: 380, w: 760, h: 120 }, { color: C.green, visible: false });

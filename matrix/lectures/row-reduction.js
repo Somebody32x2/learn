@@ -37,7 +37,7 @@ const ECHELON_CONDS = [
 const REDUCED_CONDS = '(4) The leading entry in each nonzero row is 1. (5) Each leading 1 is the only nonzero entry in its column.';
 const PIVOT_DEF =
   'A **pivot position** in a matrix $A$ is a location in $A$ that corresponds to a leading 1 in the reduced echelon form of $A$. A **pivot column** is a column of $A$ that contains a pivot position.';
-const SHAPE_X = 270;
+const SHAPE_X = 260;
 const CARD_X = 705;
 const CARD_W = 430;
 
@@ -200,7 +200,8 @@ function cardStack(s, specs, { top = 40, gap = 14, kind } = {}) {
     return c;
   });
 }
-const algMatrix = (s, rows) => s.matrix(rows, { x: 360, y: 290, size: 44, augment: 4 });
+// Left edge < 150 px puts rowOp chips right of the note; at x 310, size 40 note + chip still end inside x 920.
+const algMatrix = (s, rows) => s.matrix(rows, { x: 310, y: 290, size: 40, augment: 4 });
 
 /** A flowchart node: ink text in a rounded box of the given color. */
 function node(s, str, x, y, { color = C.ink, fill } = {}) {
@@ -272,7 +273,7 @@ export default {
         LEAD.forEach(([i, j]) => m.pivot(i, j));
         const stairs = s.path(staircase(m, LEAD), { color: C.yellow, width: 4 });
         const card = (o) => s.defCard({ x: CARD_X, y: 280, width: CARD_W, visible: false, ...o });
-        const red = card({ title: 'Reduced echelon form: also', body: REDUCED_CONDS });
+        const red = card({ title: 'Reduced form adds', body: REDUCED_CONDS });
         const thm = card({ kind: 'theorem', title: 'Theorem 1 (Uniqueness)', body: 'Each matrix is row equivalent to one and only one reduced echelon matrix.' });
         const piv = card({ body: PIVOT_DEF });
         const label = s.text('pivot positions', { x: SHAPE_X, y: 540, size: 32, color: C.blue, visible: false });
@@ -313,10 +314,10 @@ export default {
       prompt: 'Which matrix is in **reduced** echelon form?',
       figure(s) {
         Object.entries(CANDS).forEach(([k, rows], idx) => {
-          const x = idx % 2 ? 690 : 250;
-          const y = idx < 2 ? 150 : 450;
-          s.text(`(${k})`, { x: x - 190, y, size: 48, weight: 600 });
-          s.matrix(rows, { x: x + 20, y, size: 50 });
+          const x = idx % 2 ? 690 : 260;
+          const y = idx < 2 ? 165 : 435;
+          s.text(`(${k})`, { x: x - 170, y, size: 48, weight: 600 });
+          s.matrix(rows, { x: x + 30, y, size: 48, rowHeight: 54 });
         });
       },
       answer: { type: 'choice', value: REDUCED[0] },
@@ -381,7 +382,7 @@ export default {
       scene(s) {
         const m = algMatrix(s, ALG_RED.echelon);
         ALG_RED.pivots.forEach(([i, j]) => m.pivot(i, j));
-        const cols = s.tex(`\\text{pivot columns: } ${ALG_PIVCOLS.map((c) => c + 1).join(',\\ ')}`, { x: 360, y: 510, size: 36, color: C.blue, visible: false });
+        const cols = s.tex(`\\text{pivot columns: } ${ALG_PIVCOLS.map((c) => c + 1).join(',\\ ')}`, { x: 310, y: 500, size: 36, color: C.blue, visible: false });
         return { m, cols };
       },
       steps: [
@@ -480,12 +481,12 @@ export default {
       title: 'When is a system consistent?',
       scene(s) {
         const thm = s.defCard({
-          kind: 'theorem', title: 'Theorem 2 (Existence and Uniqueness)', x: 480, y: 28, anchor: [0.5, 0], width: 880, visible: false,
+          kind: 'theorem', title: 'Theorem 2 (Existence and Uniqueness)', x: 480, y: 34, anchor: [0.5, 0], width: 880, visible: false,
           body: 'A linear system is consistent if and only if the rightmost column of its augmented matrix is *not* a pivot column.',
         });
-        const m = s.matrix(BAD, { x: 380, y: 334, size: 40, augment: 4, visible: false });
-        const uniq = s.tex('\\text{consistent, no free variable} \\;\\Rightarrow\\; \\text{exactly one solution}', { x: 480, y: 500, size: 32, visible: false });
-        const inf = s.tex('\\text{consistent, a free variable} \\;\\Rightarrow\\; \\text{infinitely many}', { x: 480, y: 552, size: 32, visible: false });
+        const m = s.matrix(BAD, { x: 420, y: 334, size: 40, augment: 4, visible: false });
+        const uniq = s.tex('\\text{consistent, no free variable} \\;\\Rightarrow\\; \\text{unique solution}', { x: 480, y: 494, size: 32, visible: false });
+        const inf = s.tex('\\text{consistent, a free variable} \\;\\Rightarrow\\; \\text{infinitely many}', { x: 480, y: 542, size: 32, visible: false });
         return { thm, m, uniq, inf };
       },
       steps: [
@@ -575,7 +576,7 @@ export default {
     // 10
     {
       id: 'mistake-zero-row',
-      title: 'The trap: zero rows, and "free" means zero',
+      title: 'Two traps: zero rows, and setting free variables to zero',
       scene(s) {
         const ok = s.matrix([[1, 2, -1, 4], [0, 0, 0, 0]], { x: 250, y: 150, size: 40, augment: 3, visible: false });
         const no = s.matrix([[1, 2, -1, 4], [0, 0, 0, 5]], { x: 710, y: 150, size: 40, augment: 3, visible: false });
@@ -604,6 +605,7 @@ export default {
         {
           say: 'Second: it\'s tempting to set the free variables to zero and call that the answer. But that\'s just one solution among infinitely many.',
           do: async (s, o) => {
+            await s.all(o.no.fadeOut(), o.noL.fadeOut());
             await o.wrong.write();
             await o.box.draw();
             await s.strike(o.wrong, { color: 'yellow' });
@@ -626,7 +628,7 @@ export default {
         const brace = s.brace(a.x - 4, a.y - 14, c.x + c.w + 4, a.y - 14, { label: '3\\text{ unknowns}', side: 'above', visible: false });
         const zero = s.tex('0 = 1', { x: 400, y: 420, size: 44, color: C.yellow, visible: false });
         const freeLab = s.text('no pivot: free', { x: 400, y: 420, size: 30, color: C.yellow, visible: false });
-        const rule = s.text('Consistent **and** more unknowns than equations ⇒ a free variable ⇒ infinitely many.', { x: 480, y: 530, size: 30, width: 820, visible: false });
+        const rule = s.text('Consistent **and** more unknowns than equations $\\Rightarrow$ a free variable $\\Rightarrow$ infinitely many.', { x: 480, y: 515, size: 30, width: 820, visible: false });
         return { m, brace, zero, freeLab, rule };
       },
       steps: [
@@ -648,7 +650,7 @@ export default {
         {
           say: 'Now take a consistent system of the same size, three unknowns and two equations, and reduce it. Two equations give at most two pivots, so at least one column gets none.',
           do: async (s, o) => {
-            await s.all(o.zero.fadeOut(), o.m.clearHighlights(), o.m.note());
+            await s.all(o.zero.fadeOut(), o.brace.fadeOut(), o.m.clearHighlights(), o.m.note());
             await o.m.setRows(WIDE_OK);
             for (const st of WIDE_OK_RED.steps) await o.m.rowOp(st);
             await s.all(o.m.note(), WIDE_OK_RED.pivots.map(([i, j]) => o.m.pivot(i, j)));
@@ -719,25 +721,30 @@ export default {
       id: 'summary-rref',
       title: 'The recipe',
       scene(s) {
-        const X0 = 500;
-        const n0 = node(s, 'Row reduce $[A \\mid \\mathbf{b}]$', X0, 60);
-        const q1 = node(s, 'Bad row $[0 \\cdots 0 \\mid b]$, $b \\neq 0$?', X0, 190, { color: C.yellow });
-        const none = node(s, 'No solution', 130, 190, { color: C.red });
-        const q2 = node(s, 'Free variable?', X0, 330, { color: C.yellow });
-        const inf = node(s, 'Infinitely many', 795, 330, { color: C.green });
-        const one = node(s, 'Exactly one', X0, 460, { color: C.green });
+        // Main column on the right; both "yes" exits go left to the terminals, "no" continues down.
+        const X0 = 575;
+        const LX = 185;
+        const n0 = node(s, 'Row reduce $[A \\mid \\mathbf{b}]$', X0, 64);
+        const q1 = node(s, 'Bad row $[0 \\cdots 0 \\mid b \\neq 0]$?', X0, 182, { color: C.yellow });
+        const none = node(s, 'No solution', LX, 182, { color: C.red });
+        const q2 = node(s, 'Free variable?', X0, 300, { color: C.yellow });
+        const inf = node(s, 'Infinitely many', LX, 300, { color: C.green });
+        const one = node(s, 'Exactly one', X0, 418, { color: C.green });
         const down = (a, b) => s.arrow(X0, a.b.y + a.b.h + 4, X0, b.b.y - 6, { color: C.muted, visible: false });
+        const left = (q, end) => s.arrow(q.b.x - 6, q.b.y + q.b.h / 2, end.b.x + end.b.w + 6, q.b.y + q.b.h / 2, { color: C.muted, visible: false });
         const a1 = down(n0, q1);
-        const a2 = s.arrow(q1.b.x - 6, 190, none.b.x + none.b.w + 6, 190, { color: C.muted, visible: false });
+        const a2 = left(q1, none);
         const a3 = down(q1, q2);
-        const a4 = s.arrow(q2.b.x + q2.b.w + 6, 330, inf.b.x - 6, 330, { color: C.muted, visible: false });
+        const a4 = left(q2, inf);
         const a5 = down(q2, one);
         const lab = (str, x, y) => s.text(str, { x, y, size: 30, color: C.muted, visible: false });
-        const yes1 = lab('yes', (q1.b.x + none.b.x + none.b.w) / 2, 158);
-        const no1 = lab('no', X0 + 32, 262);
-        const yes2 = lab('yes', (q2.b.x + q2.b.w + inf.b.x) / 2, 298);
-        const no2 = lab('no', X0 + 32, 397);
-        const next = s.text('Next: “is there a solution?” becomes “is $\\mathbf{b}$ in a span?”', { x: 480, y: 545, size: 30, color: C.muted, visible: false });
+        const yes = (q, end) => lab('yes', (q.b.x + end.b.x + end.b.w) / 2, q.b.y + q.b.h / 2 - 28);
+        const no = (a, b) => lab('no', X0 + 34, (a.b.y + a.b.h + b.b.y) / 2);
+        const yes1 = yes(q1, none);
+        const no1 = no(q1, q2);
+        const yes2 = yes(q2, inf);
+        const no2 = no(q2, one);
+        const next = s.text('Next: “is there a solution?” becomes “is $\\mathbf{b}$ in a span?”', { x: 480, y: 520, size: 30, width: 820, color: C.muted, visible: false });
         return { n0, q1, none, q2, inf, one, a1, a2, a3, a4, a5, yes1, no1, yes2, no2, next };
       },
       steps: [

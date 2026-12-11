@@ -4,7 +4,7 @@
  */
 import { C, FILL } from '../../lectern/src/core/stage.js';
 import { F } from '../../lectern/src/core/frac.js';
-import { mat, rref, det, minor, inverse, applyRowOp, texMat } from '../../lectern/src/core/linalg.js';
+import { mat, rref, det, minor, inverse, applyRowOp, texMat, texRowOp } from '../../lectern/src/core/linalg.js';
 
 // ---------------------------------------------------------------- data
 
@@ -48,10 +48,10 @@ const TRY_TRI = mat([[2, 7, -1, 4], [0, -3, 5, 1], [0, 0, 1, 9], [0, 0, 0, 2]]);
 const BASE = mat([[2, 0], [0, 1]]);
 const OPS = [
   { name: 'Replacement', step: { op: 'add', i: 0, j: 1, k: F(1) }, rule: 'det unchanged' },
-  { name: 'Interchange', step: { op: 'swap', i: 0, j: 1 }, rule: 'det changes sign' },
-  { name: 'Scaling', step: { op: 'scale', i: 1, k: F(3) }, rule: 'det times k' },
+  { name: 'Interchange', step: { op: 'swap', i: 0, j: 1 }, rule: 'det flips sign' },
+  { name: 'Scaling', step: { op: 'scale', i: 1, k: F(3) }, rule: 'det times $k$' },
 ].map((o) => ({ ...o, after: applyRowOp(BASE, o.step) }));
-const OP_TEX = ['R_1 \\to R_1 + R_2', 'R_1 \\leftrightarrow R_2', 'R_2 \\to 3R_2'];
+const OP_TEX = OPS.map((o) => texRowOp(o.step));
 const rowsPoly = (M) => {
   const [r1, r2] = num(M);
   return [[0, 0], r1, [r1[0] + r2[0], r1[1] + r2[1]], r2];
@@ -141,20 +141,26 @@ function generateDet4(rand) {
 
 
 /** The unit-square plane of beats 1–2 (room for the singular map's image up to (3, 6)). */
-function areaPlane(s, { visible = false } = {}) {
+function areaPlane(s, { visible = false, span } = {}) {
   const p = s.plane({ x: 650, y: 300, width: 340, range: [-1, 4, -1, 6], labels: false, visible });
+  // An optional span line is created first so the basis arrows and their tip labels draw over it.
+  const line = span && p.span(span, { color: C.yellow, width: 3, transform: false, visible: false });
   const basis = p.basis({ visible });
   const sq = p.polygon(SQUARE, { color: C.yellow, fill: FILL.yellow, visible });
   const al = p.label([0.5, 0.5], '1', { size: 34, color: C.ink, visible });
-  return { p, basis, sq, al };
+  return { p, line, basis, sq, al };
 }
 
-/** A curved orientation arrow (î toward ĵ) as a thin closed band with a head, in plane coordinates. */
+/**
+ * A curved orientation arrow (î toward ĵ) as a thin closed band with a head, in plane coordinates. It runs outside
+ * the unit square (radius 1.5 clears the corner at √2) so it never crosses the area label at (0.5, 0.5), and its
+ * ends stay off the î and ĵ tip labels.
+ */
 function orientArrow(p, opts) {
   const pt = (r, deg) => [r * Math.cos((deg * Math.PI) / 180), r * Math.sin((deg * Math.PI) / 180)];
-  const outer = [15, 30, 45, 60].map((g) => pt(0.62, g));
-  const inner = [60, 45, 30, 15].map((g) => pt(0.52, g));
-  return p.polygon([...outer, pt(0.7, 60), pt(0.57, 82), pt(0.44, 60), ...inner], { color: C.orange, fill: C.orange, width: 1, ...opts });
+  const outer = [22, 35, 48, 62].map((g) => pt(1.62, g));
+  const inner = [62, 48, 35, 22].map((g) => pt(1.52, g));
+  return p.polygon([...outer, pt(1.7, 62), pt(1.57, 76), pt(1.44, 62), ...inner], { color: C.orange, fill: C.orange, width: 1, ...opts });
 }
 
 // ---------------------------------------------------------------- the lecture
@@ -222,11 +228,14 @@ export default {
       id: 'sign-zero',
       title: 'Negative and zero',
       scene(s) {
-        const o = areaPlane(s, { visible: true });
-        o.or = orientArrow(o.p);
+        const o = areaPlane(s, { visible: true, span: num(SING).map((row) => row[0]) });
+        o.span = o.line;
+        o.or = orientArrow(o.p, { visible: false });
         o.m = s.tex(`A = ${texMat(FLIP)}`, { x: 220, y: 200, size: 40, visible: false });
         o.dt = s.tex(`\\det A = ${t(det(FLIP))}`, { x: 220, y: 320, size: 40, color: C.green, visible: false });
-        o.span = o.p.span(num(SING).map((row) => row[0]), { color: C.yellow, width: 5, transform: false, visible: false });
+        // The flattened square's area, beside the line it collapses onto (not on the thick yellow stroke).
+        const mid = num(SING).map((row) => (row[0] + row[1]) / 2);
+        o.zero = o.p.label(mid, t(det(SING)), { size: 34, anchor: 'below right', offset: [10, 10], transform: false, visible: false });
         o.flat = s.text('flattened onto a line: not invertible', { x: 220, y: 450, size: 30, width: 330, color: C.yellow, visible: false });
         return o;
       },
@@ -246,7 +255,7 @@ export default {
             await s.all(o.p.applyMatrix(num(FLIP), { duration: 900 }), o.or.fadeOut(), o.dt.fadeOut());
             await o.m.swap(`A = ${texMat(SING)}`);
             await o.p.applyMatrix(num(SING));
-            await s.all(o.span.draw(), o.al.label.swap('0'));
+            await s.all(o.span.draw(), o.al.fadeOut(), o.zero.draw());
             await o.dt.swap(`\\det A = ${t(det(SING))}`);
             await s.all(o.dt.fadeIn({ shift: [0, 0] }), o.flat.fadeIn());
           },
@@ -293,7 +302,7 @@ export default {
       id: 'formula-2x2',
       title: 'The 2×2 formula',
       scene(s) {
-        const p = s.plane({ x: 650, y: 300, width: 420, range: [-0.6, 4.4, -0.6, 3.4], labels: false, visible: false });
+        const p = s.plane({ x: 650, y: 300, width: 420, range: [-0.6, 4.4, -0.6, 3.4], grid: false, labels: false, visible: false });
         const u = p.vector([a, c], { color: C.blue, visible: false });
         const v = p.vector([b, d], { color: C.red, visible: false });
         const par4 = p.polygon([[0, 0], [a, c], [a + b, c + d], [b, d]], { color: C.green, fill: FILL.green, visible: false });
@@ -330,7 +339,7 @@ export default {
           },
         },
         {
-          say: 'Put it in a box of size $a + b${a plus b} by $c + d${c plus d}. The box minus the parallelogram is two triangles of area $ac${a c} together, two of area $bd${b d}, and two rectangles of area $bc${b c}.',
+          say: 'Put it in a box of size $a + b${a plus b} by $c + d${c plus d}. Take away two triangles that make $ac${a c} together, two that make $bd${b d}, and two rectangles of $bc${b c} each.',
           do: async (s, o) => {
             await s.all(o.rect.draw(), o.edge.map((e) => e.draw({ delay: 300 })));
             await o.f1.write();
@@ -358,7 +367,7 @@ export default {
         const m = s.matrix(CF, { x: 200, y: 185, size: 44, visible: false });
         const signs = s.matrix([['+', '-', '+'], ['-', '+', '-'], ['+', '-', '+']], { x: 200, y: 450, size: 34, color: C.muted, visible: false });
         const def = s.tex('C_{ij} = (-1)^{i+j}\\det A_{ij}', { x: 650, y: 55, size: 34, color: C.blue, visible: false });
-        const exp = s.tex('\\det A = a_{11}C_{11} + a_{12}C_{12} + a_{13}C_{13}', { x: 650, y: 108, size: 32, color: C.blue, visible: false });
+        const exp = s.tex('\\det A = a_{11}C_{11} + a_{12}C_{12} + a_{13}C_{13}', { x: 640, y: 108, size: 32, color: C.blue, visible: false });
         const terms = ROW1.map((r, k) =>
           s.tex(`${r.sign < 0 ? '-' : '+'}\\,${t(r.a)}\\cdot\\det ${texMat(r.M)} = ${t(r.prod)}`, { x: 650, y: 195 + 98 * k, size: 32, visible: false }),
         );
@@ -403,7 +412,7 @@ export default {
       scene(s) {
         const thm = s.defCard({ kind: 'theorem', title: 'Theorem 1', body: 'For $A$ $n \\times n$: $\\det A = a_{i1}C_{i1} + \\cdots + a_{in}C_{in}$ (any row $i$) $= a_{1j}C_{1j} + \\cdots + a_{nj}C_{nj}$ (any column $j$).', x: 480, y: 118, width: 880, visible: false });
         const m = s.matrix(CF, { x: 220, y: 360, size: 44 });
-        const e1 = s.tex(`\\det A = (+1)\\cdot ${t(COL2.a)}\\cdot\\det ${texMat(COL2.M)}`, { x: 650, y: 320, size: 34, visible: false });
+        const e1 = s.tex(`\\det A = (${COL2.sign > 0 ? '+1' : '-1'})\\cdot ${t(COL2.a)}\\cdot\\det ${texMat(COL2.M)}`, { x: 650, y: 320, size: 34, visible: false });
         const e2 = s.tex(`= ${t(COL2.a)}\\,(${t(COL2.M[0][0])}\\cdot ${par(COL2.M[1][1])} - ${par(COL2.M[0][1])}\\cdot ${par(COL2.M[1][0])}) = ${t(COL2.value)}`, { x: 650, y: 420, size: 34, color: C.green, visible: false });
         const thm2 = s.defCard({ kind: 'theorem', title: 'Theorem 2', body: 'If $A$ is triangular, $\\det A$ is the product of the entries on the main diagonal.', x: 480, y: 118, width: 860, visible: false });
         const tri = s.matrix(TRI, { x: 260, y: 370, size: 44, visible: false });
@@ -461,8 +470,8 @@ export default {
       title: 'Row operations and det (Theorem 3)',
       scene(s) {
         const cards = OPS.map((op, k) => {
-          const x = 170 + 310 * k;
-          const frame = s.rect(x - 140, 40, 280, 520, { color: C.line, radius: 16, visible: false });
+          const x = 180 + 300 * k;
+          const frame = s.rect(x - 135, 40, 270, 520, { color: C.line, radius: 16, visible: false });
           const name = s.text(op.name, { x, y: 72, size: 30, weight: 600, visible: false });
           const m = s.tex(texMat(BASE), { x, y: 136, size: 32, visible: false });
           const p = s.plane({ x, y: 348, width: 220, range: [-0.5, 3.5, -0.5, 3.5], labels: false, visible: false });
@@ -486,7 +495,7 @@ export default {
           do: (s, o) => o.thm.reveal(),
         },
         {
-          say: 'Since a matrix and its transpose have the same determinant, rows work as well as columns. So picture the two rows as arrows: the signed area of their parallelogram is the determinant. A replacement is a shear, so that area doesn\'t change.',
+          say: 'A matrix and its transpose have the same determinant (we\'ll see that shortly), so rows work as well as columns. So picture the two rows as arrows: the signed area of their parallelogram is the determinant. A replacement is a shear, so that area doesn\'t change.',
           do: async (s, o) => {
             await o.thm.fadeOut();
             await s.all(o.cards.map((cd, k) => s.all(cd.frame.draw({ delay: k * 150 }), cd.name.fadeIn({ delay: k * 150 }), cd.m.fadeIn({ delay: k * 150 }), cd.p.draw({ delay: k * 150 }), cd.dt.fadeIn({ delay: k * 150 }))));
@@ -513,8 +522,8 @@ export default {
         const m = s.matrix(RD, { x: 330, y: 240, size: 44 });
         const keep = s.tex('\\text{replacements only: }\\det\\text{ never changes}', { x: 480, y: 430, size: 32, color: C.muted, visible: false });
         const res = s.tex(`\\det A = \\det U = ${RD_U.map((row, i) => par(row[i])).join('\\cdot ')} = ${t(RD_DET)}`, { x: 480, y: 510, size: 38, color: C.green, visible: false });
-        const rule = s.tex('\\det A = (-1)^r\\cdot(\\text{product of the diagonal entries of } U)', { x: 480, y: 425, size: 30, visible: false });
-        const rn = s.text('U: echelon form from replacements and r interchanges (no scaling). A zero on its diagonal means det A = 0.', { x: 480, y: 505, size: 30, width: 760, color: C.muted, visible: false });
+        const rule = s.tex('\\det A = (-1)^r\\cdot(\\text{product of the diagonal entries of } U)', { x: 480, y: 405, size: 30, visible: false });
+        const rn = s.text('$U$: echelon form via replacements and $r$ interchanges (no scaling). A zero on its diagonal gives $\\det A = 0$.', { x: 480, y: 500, size: 30, width: 860, color: C.muted, visible: false });
         return { m, keep, res, rule, rn };
       },
       steps: [
@@ -558,7 +567,7 @@ export default {
       },
       lines: [
         ['\\text{swap two rows: }\\det = ', { id: 'swap', answer: { type: 'number', value: String(D5.neg()) } }],
-        ['\\text{multiply row 2 by } 3:\\ \\det = ', { id: 'scale', answer: { type: 'number', value: String(D5.mul(3)) } }],
+        ['\\text{multiply row 2 by } 3\\text{:}\\ \\det = ', { id: 'scale', answer: { type: 'number', value: String(D5.mul(3)) } }],
         ['\\det(2A) = ', { id: 'twoA', answer: { type: 'number', value: String(D5.mul(2 ** 3)) }, hint: 'Every one of the 3 rows gets multiplied by 2.' }],
       ],
       solution: [
@@ -570,12 +579,12 @@ export default {
     // 10
     {
       id: 'properties',
-      title: 'det A ≠ 0 iff invertible; products; transposes',
+      title: 'Invertibility, transposes, products',
       scene(s) {
         const L = (str, y) => s.text(str, { x: 50, y, size: 30, align: 'left', anchor: [0, 0.5], visible: false });
-        const t4 = L('**Theorem 4.** A square matrix $A$ is invertible $\\iff \\det A \\neq 0$.', 60);
+        const t4 = L('**Theorem 4.** A square $A$ is invertible $\\iff \\det A \\neq 0$.', 60);
         const t5 = L('**Theorem 5.** If $A$ is $n \\times n$, then $\\det A^T = \\det A$.', 108);
-        const t6 = L('**Theorem 6.** If $A, B$ are $n \\times n$, then $\\det AB = (\\det A)(\\det B)$.', 156);
+        const t6 = L('**Theorem 6.** For $n \\times n$ $A, B$: $\\det AB = (\\det A)(\\det B)$.', 156);
         const sg = s.tex(`\\det ${texMat(SING)} = ${t(det(SING))} \\;\\Rightarrow\\; \\text{no inverse}`, { x: 290, y: 300, size: 32, color: C.yellow, visible: false });
         const tr = s.tex(`\\det ${texMat(TR_EX)} = \\det ${texMat(TR_EX[0].map((_, j) => TR_EX.map((row) => row[j])))} = ${t(det(TR_EX))}`, { x: 295, y: 300, size: 32, visible: false });
         const p = s.plane({ x: 730, y: 370, width: 280, range: [-1, 4, -1, 4], labels: false, visible: false });
@@ -634,8 +643,8 @@ export default {
         const al = p.label([0.5, 0.5], '1', { size: 32 });
         const wrong = s.tex('\\det(2A) = 2\\det A', { x: 240, y: 170, size: 40, visible: false });
         const m = s.tex(`2I = ${texMat(TWO_I)}`, { x: 240, y: 290, size: 36, visible: false });
-        const right = s.tex('\\det(kA) = k^n\\det A', { x: 255, y: 420, size: 44, color: C.green, visible: false });
-        const ex = s.tex(`n = 2:\\ \\det(2I) = 2^2 = ${t(det(TWO_I))}`, { x: 255, y: 500, size: 32, visible: false });
+        const right = s.tex('\\det(kA) = k^n\\det A', { x: 265, y: 420, size: 44, color: C.green, visible: false });
+        const ex = s.tex(`n = 2\\text{:}\\ \\det(2I) = 2^2 = ${t(det(TWO_I))}`, { x: 255, y: 500, size: 32, visible: false });
         return { p, sq, al, wrong, m, right, ex };
       },
       steps: [
@@ -715,10 +724,10 @@ export default {
         const al = p.label([0.5, 0.5], '1', { size: 32, visible: false });
         const M = mat([[2, 1], [0, 1]]);
         const r = [
-          s.text('replacement: det unchanged', { x: 700, y: 170, size: 30, color: C.green, visible: false }),
-          s.text('interchange: det × (−1)', { x: 700, y: 230, size: 30, color: C.yellow, visible: false }),
-          s.text('scale a row by k: det × k', { x: 700, y: 290, size: 30, color: C.yellow, visible: false }),
-          s.text('or expand along a row or column full of zeros', { x: 700, y: 360, size: 30, width: 400, color: C.muted, visible: false }),
+          s.text('replacement: det unchanged', { x: 680, y: 170, size: 30, color: C.green, visible: false }),
+          s.text('interchange: det × (−1)', { x: 680, y: 230, size: 30, color: C.yellow, visible: false }),
+          s.text('scale a row by $k$: det × $k$', { x: 680, y: 290, size: 30, color: C.yellow, visible: false }),
+          s.text('or expand along a row or column full of zeros', { x: 680, y: 360, size: 30, width: 400, color: C.muted, visible: false }),
         ];
         const inv = s.tex('\\det A \\neq 0 \\iff A \\text{ is invertible}', { x: 480, y: 510, size: 40, color: C.green, visible: false });
         return { p, sq, al, M, r, inv };

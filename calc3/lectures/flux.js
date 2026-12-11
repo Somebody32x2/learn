@@ -141,7 +141,7 @@ function fluxItem({ kind, a, R, c }) {
       solution: [
         `Parametrize the sphere: $\\Phi(\\varphi, \\theta) = \\langle ${aTex(R)}\\sin\\varphi\\cos\\theta,\\ ${aTex(R)}\\sin\\varphi\\sin\\theta,\\ ${aTex(R)}\\cos\\varphi\\rangle$, $0 \\le \\varphi \\le \\pi$, $0 \\le \\theta \\le 2\\pi$. Its normal $\\vec N = \\Phi_\\varphi\\times\\Phi_\\theta = ${aTex(R)}\\sin\\varphi\\,\\Phi$ is a positive multiple of $\\Phi$, so it points outward: no sign change.`,
         `On the sphere $\\vec F = ${aTex(a)}\\Phi$, so $\\vec F\\cdot\\vec N = ${aTex(a * R)}\\sin\\varphi\\,|\\Phi|^2 = ${aTex(a * R * R2)}\\sin\\varphi$.`,
-        `$$\\iint_S \\vec F\\cdot d\\vec S = \\int_0^{2\\pi}\\!\\!\\int_0^{\\pi} ${aTex(a * R * R2)}\\sin\\varphi\\,d\\varphi\\,d\\theta = ${texNum(a * R * R2)}\\cdot 2\\cdot 2\\pi = ${texNum(value)}.$$`,
+        `$$\\iint_S \\vec F\\cdot d\\vec S = \\int_0^{2\\pi}\\!\\!\\int_0^{\\pi} ${aTex(a * R * R2)}\\sin\\varphi\\,d\\varphi\\,d\\theta = \\int_0^{2\\pi}\\Big[-${aTex(a * R * R2)}\\cos\\varphi\\Big]_0^{\\pi}\\,d\\theta = \\int_0^{2\\pi} ${texNum(2 * a * R * R2)}\\,d\\theta = ${texNum(value)}.$$`,
         `Check another way: on the sphere $\\vec F$ is parallel to the outward unit normal with $\\vec F\\cdot\\hat n = ${texNum(a * R)}$, so the flux is $${texNum(a * R)}\\cdot\\text{area} = ${texNum(a * R)}\\cdot 4\\pi\\cdot ${R2} = ${texNum(value)}$.`,
       ],
     };
@@ -162,7 +162,7 @@ function fluxItem({ kind, a, R, c }) {
     solution: [
       `Parametrize as a graph, $\\Phi(x, y) = \\langle x, y, ${c} - x^2 - y^2\\rangle$ over the disk $x^2 + y^2 \\le ${c}$ (where $z \\ge 0$). Then $\\vec N = \\Phi_x\\times\\Phi_y = \\langle 2x, 2y, 1\\rangle$: its $z$-component is positive, so it points up.`,
       `On the surface, $\\vec F\\cdot\\vec N = ${aTex(a)}\\big(2x^2 + 2y^2 + (${c} - x^2 - y^2)\\big) = ${aTex(a)}(${c} + x^2 + y^2)$.`,
-      `In polar coordinates: $$\\int_0^{2\\pi}\\!\\!\\int_0^{${rTex}} ${aTex(a)}(${c} + r^2)\\,r\\,dr\\,d\\theta = ${texNum(2 * a)}\\pi\\Big[\\frac{${c}r^2}{2} + \\frac{r^4}{4}\\Big]_0^{${rTex}} = ${texNum(2 * a)}\\pi\\cdot ${texNum((3 * c * c) / 4)} = ${texNum(value)}.$$`,
+      `In polar coordinates ($x^2 + y^2 = r^2$, $dA = r\\,dr\\,d\\theta$; the disk is $0 \\le r \\le ${rTex}$, $0 \\le \\theta \\le 2\\pi$): $$\\iint_S \\vec F\\cdot d\\vec S = \\iint_D ${aTex(a)}(${c} + x^2 + y^2)\\,dA = \\int_0^{2\\pi}\\!\\!\\int_0^{${rTex}} ${aTex(a)}(${c} + r^2)\\,r\\,dr\\,d\\theta$$ $$= \\int_0^{2\\pi} ${aTex(a)}\\Big[\\frac{${c}r^2}{2} + \\frac{r^4}{4}\\Big]_0^{${rTex}}\\,d\\theta = \\int_0^{2\\pi} ${texNum((3 * a * c * c) / 4)}\\,d\\theta = ${texNum(value)}.$$`,
       `Check: computed numerically from the parametrization, the flux is $\\approx ${value.toPrecision(6)}$, the same as $${texNum(value)}$.`,
     ],
   };
@@ -203,7 +203,7 @@ export default {
       id: 'through',
       title: 'How much crosses?',
       scene(s) {
-        const sp = s.space3d({ x: 640, y: 300, size: 430, range: [[-1.6, 1.6], [-1.6, 1.6], [0, 2.4]], ticks: 0, floor: true, yaw: CAM[0], pitch: 16, visible: false });
+        const sp = s.space3d({ x: 680, y: 300, size: 400, range: [[-1.6, 1.6], [-1.6, 1.6], [0, 2.4]], ticks: 0, floor: true, yaw: CAM[0], pitch: 16, visible: false });
         const flow = sp.field(UP, { grid: [4, 4, 3], bounds: [[-1.3, 1.3], [-1.3, 1.3], [0.35, 2.05]], scale: 0.42, color: C.muted, width: 2.5, visible: false });
         const S = sp.parametric(tilt(0), { u: [-1, 1], v: [-1, 1], res: [6, 6], color: C.blue, opacity: 0.55, mesh: 4, clip: false, visible: false });
         const shadow = sp.parametric(shadowOf(0), { u: [-1, 1], v: [-1, 1], res: [4, 4], color: C.yellow, opacity: 0.5, mesh: false, clip: false, shade: false, visible: false });
@@ -244,13 +244,14 @@ export default {
             await o.read.swap(`\\alpha = ${TILT_DEG[1]}:\\ \\ \\text{flux} = ${texNum(TILT_FLUX[1])}`);
             await s.all(o.formula.write(), o.shade.fadeIn());
           },
+          hold: 2500,
         },
         {
           say: 'Turn it edge-on and the flow slides right past it. Nothing crosses: the flux is zero.',
           do: async (s, o) => {
             await s.all(o.S.setFn(tilt(TILTS[2]), { duration: 1600 }), o.shadow.setFn(shadowOf(TILTS[2]), { duration: 1600 }), o.N.slide([0, 0], { duration: 1600 }));
             await o.read.swap(`\\alpha = ${TILT_DEG[2]}:\\ \\ \\text{flux} = ${texNum(TILT_FLUX[2])}`);
-            await o.sp.orbit(40, 3500);
+            await s.all(o.sp.orbit(40, 3500), o.flow.animate({ opacity: 0.4 }));
           },
         },
       ],
@@ -276,7 +277,7 @@ export default {
       },
       steps: [
         {
-          say: 'Most surfaces have two sides, a Möbius strip famously doesn\'t, and flux needs you to pick one: the direction that counts as through. You pick it with normals, one at every point, changing smoothly.',
+          say: 'These surfaces have two sides, and flux needs you to pick one: the direction that counts as through. (A Möbius strip has only one side, so flux through it makes no sense.) You pick the side with normals, one at every point, changing smoothly.',
           do: async (s, o) => {
             await s.all(o.L.draw(), o.R.draw());
             await s.all(o.ball.grow(), o.cup.grow());
@@ -288,6 +289,7 @@ export default {
           do: async (s, o) => {
             await o.card.reveal();
           },
+          hold: 3000,
         },
         {
           say: 'Swap to the other side and nothing about the surface changes, but every flux through it changes sign. Flow that counted as out now counts as in.',
@@ -308,15 +310,16 @@ export default {
         const card = s.defCard({ kind: 'theorem', title: 'Flux integral', x: 480, y: 95, tex: '\\iint_S \\vec F\\cdot d\\vec S = \\iint_D \\vec F(\\Phi(u,v))\\cdot\\vec N\\,du\\,dv', visible: false });
         const row = rowAt(s, 45, 34);
         const cross = row('\\vec N = \\Phi_u\\times\\Phi_v', 215, { color: C.purple });
+        const partials = s.tex('\\Phi_u = \\partial\\Phi/\\partial u', { x: 335, y: 215, size: 28, color: C.muted, anchor: [0, 0.5], visible: false });
         const vec = row('d\\vec S = \\part{N}{\\vec N}\\,du\\,dv = \\hat n\\,dS', 285, { color: C.purple });
         const sca = row('dS = \\part{L}{|\\vec N|}\\,du\\,dv', 350, { color: C.muted });
-        const note = s.text('Dot with N itself: its length is already the area of the little patch.', { x: 250, y: 450, size: 30, width: 400, visible: false });
+        const note = s.text('Dot with N itself: |N| du dv is already the patch\u2019s area.', { x: 250, y: 450, size: 30, width: 440, visible: false });
         const flip = row('\\vec N \\text{ the wrong way?} \\;\\Rightarrow\\; \\times(-1)', 545, { size: 30, color: C.yellow });
         const { sp, S } = domeSpace(s, { x: 705, y: 355, size: 260 });
-        const tile = S.patch(0.6, 1.0, 0.4, 0.8, { visible: false });
-        const T = S.tangentsAt(0.8, 0.6, { scale: 0.7, labels: ['\\Phi_u', '\\Phi_v'], colors: [C.orange, C.teal], visible: false });
-        const N = S.normalAt(0.8, 0.6, { unit: false, length: 0.45, color: C.purple, label: '\\vec N', visible: false });
-        return { card, cross, vec, sca, note, flip, sp, S, tile, T, N };
+        const tile = S.patch(0.7, 1.1, 0.7, 1.1, { visible: false });
+        const T = S.tangentsAt(0.9, 0.9, { scale: 0.7, labels: ['\\Phi_u', '\\Phi_v'], colors: [C.orange, C.teal], visible: false });
+        const N = S.normalAt(0.9, 0.9, { unit: false, length: 0.45, color: C.purple, label: '\\vec N', visible: false });
+        return { card, cross, partials, vec, sca, note, flip, sp, S, tile, T, N };
       },
       steps: [
         {
@@ -332,11 +335,12 @@ export default {
           do: async (s, o) => {
             await o.tile.fadeIn({ shift: [0, 0] });
             await s.all(o.T.du.grow(), o.T.dv.grow());
-            await s.all(o.N.grow(), o.cross.write());
+            await s.all(o.N.grow(), o.cross.write(), o.partials.fadeIn({ shift: [0, 0] }));
             await o.vec.write();
             await o.sca.write();
             await o.note.fadeIn();
           },
+          hold: 3000,
         },
         {
           say: 'One more check: does $\\vec N${N} point the way the problem asks? If it points the wrong way, flip the sign of the answer.',
@@ -354,43 +358,57 @@ export default {
       id: 'sphere-flux',
       title: 'Out of a sphere',
       scene(s) {
-        const row = rowAt(s, 45, 32);
-        const rows = [
-          row('\\vec F = \\langle x, y, z\\rangle, \\quad \\rho = 2', 75),
-          row('\\Phi = 2\\langle \\sin\\varphi\\cos\\theta,\\ \\sin\\varphi\\sin\\theta,\\ \\cos\\varphi\\rangle', 145),
-          row('\\vec N = \\Phi_\\varphi\\times\\Phi_\\theta = 2\\sin\\varphi\\,\\Phi', 215, { color: C.purple }),
-          row('\\vec F\\cdot\\vec N = 2\\sin\\varphi\\,|\\Phi|^2', 300),
-          row('= 8\\sin\\varphi', 360),
-          row(`\\int_0^{2\\pi}\\!\\!\\int_0^{\\pi} 8\\sin\\varphi\\,d\\varphi\\,d\\theta = \\col{green}{${texNum(SPH_FLUX)}}`, 460),
-        ];
-        const sp = s.space3d({ x: 735, y: 300, size: 340, range: 3, ticks: 1, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const row = rowAt(s, 45, 30);
+        const r = {
+          given: row('S:\\ \\rho = 2,\\ \\text{outward}; \\quad \\vec F = \\langle x, y, z\\rangle', 66),
+          phi: row('\\Phi = 2\\langle \\sin\\varphi\\cos\\theta,\\ \\sin\\varphi\\sin\\theta,\\ \\cos\\varphi\\rangle', 113),
+          dom: row('D:\\ 0 \\le \\varphi \\le \\pi,\\ \\ 0 \\le \\theta \\le 2\\pi', 160),
+          N: row('\\vec N = \\Phi_\\varphi\\times\\Phi_\\theta = 2\\sin\\varphi\\,\\Phi', 209, { color: C.purple }),
+          out: row('2\\sin\\varphi \\ge 0:\\ \\text{along } \\Phi\\text{, outward } \\col{green}{\\checkmark}', 253, { size: 28, color: C.muted }),
+          onS: row('\\text{on } S:\\ \\vec F = \\Phi,\\ \\ |\\Phi|^2 = 4', 297),
+          fn: row('\\vec F\\cdot\\vec N = 2\\sin\\varphi\\,|\\Phi|^2 = 8\\sin\\varphi', 342),
+          set: row('\\iint_S \\vec F\\cdot d\\vec S = \\int_0^{2\\pi}\\!\\!\\int_0^{\\pi} 8\\sin\\varphi\\,d\\varphi\\,d\\theta', 412),
+          ev: row(`= \\int_0^{2\\pi} \\big[-8\\cos\\varphi\\big]_0^{\\pi}\\,d\\theta = \\int_0^{2\\pi} 16\\,d\\theta = \\col{green}{${texNum(SPH_FLUX)}}`, 507),
+        };
+        const sp = s.space3d({ x: 780, y: 200, size: 250, range: 3, ticks: 1, yaw: CAM[0], pitch: CAM[1], visible: false });
         const S = sp.parametric(P.sphere({ r: SPH_R }), { color: C.blue, opacity: 0.45, mesh: [10, 6], res: [28, 16], visible: false });
         const arrows = S.flux(radial, { n: [10, 6], scale: 0.32, visible: false });
-        const keep = s.text('keep it: 32π', { x: 735, y: 545, size: 30, color: C.muted, visible: false });
-        return { rows, sp, S, arrows, keep };
+        const keep = s.text('keep it: 32π', { x: 780, y: 380, size: 30, color: C.muted, visible: false });
+        return { r, sp, S, arrows, keep };
       },
       steps: [
         {
           say: 'The sphere of radius two, oriented outward, in the radial field $\\vec F = \\langle x, y, z\\rangle${F equals the field x, y, z}. On the sphere, every arrow points straight out, parallel to the normal.',
           do: async (s, o) => {
-            await s.all(o.sp.draw(), o.rows[0].write());
+            await s.all(o.sp.draw(), o.r.given.write());
             await o.S.grow({ duration: 1200 });
             await o.arrows.draw({ lag: 25 });
-            await o.rows[1].write();
+            await o.r.phi.write();
+            await o.r.dom.write();
           },
+          hold: 2500,
         },
         {
           say: 'The normal $\\Phi_\\varphi \\times \\Phi_\\theta${phi sub phi cross phi sub theta} is $2\\sin\\varphi${two sine phi} times $\\Phi${phi}, pointing outward. On the sphere $\\vec F${F} is just $\\Phi${phi}, with length two, so the dot product is eight sine phi.',
           do: async (s, o) => {
-            await o.rows[2].write();
-            await o.rows[3].write();
-            await o.rows[4].write();
+            await o.r.N.write();
+            await o.r.out.fadeIn();
+            await o.r.onS.write();
+            await o.r.fn.write();
           },
+          hold: 3000,
         },
         {
-          say: 'Integrate over the whole sphere: thirty-two pi. Keep that number; the divergence theorem will get it without parametrizing anything.',
+          say: 'Now write the flux as an iterated integral over the parameter rectangle: $\\varphi${phi} from $0${zero} to $\\pi${pi}, and $\\theta${theta} from $0${zero} to $2\\pi${two pi}.',
           do: async (s, o) => {
-            await o.rows[5].write({ duration: 1200 });
+            await o.r.set.write({ duration: 1200 });
+          },
+          hold: 2500,
+        },
+        {
+          say: 'The inner integral, $-8\\cos\\varphi${minus eight cosine phi} from $0${zero} to $\\pi${pi}, is $16${sixteen}; around the full circle, that\'s $32\\pi${thirty-two pi}. Keep that number: a later lecture gets it without parametrizing anything.',
+          do: async (s, o) => {
+            await o.r.ev.write({ duration: 1200 });
             await o.keep.fadeIn();
             await o.sp.orbit(50, 4000);
           },
@@ -403,46 +421,74 @@ export default {
       id: 'graph-flux',
       title: 'Through a dome',
       scene(s) {
-        const row = rowAt(s, 45, 31);
-        const rows = [
-          row('z = 4 - x^2 - y^2,\\ \\ z \\ge 0, \\quad \\vec F = \\langle y, x, z\\rangle', 70),
-          row('\\vec N = \\langle -g_x, -g_y, 1\\rangle = \\langle 2x, 2y, 1\\rangle', 140, { color: C.purple }),
-          row('\\vec F\\cdot\\vec N = 2xy + 2xy + \\part{z}{z}', 215),
-          row('= \\part{xy}{4xy} + 4 - x^2 - y^2', 275),
-          row('= \\iint_{x^2 + y^2 \\le 4} (4xy + 4 - x^2 - y^2)\\,dA', 370, { size: 30 }),
-          row(`= 0 + \\int_0^{2\\pi}\\!\\!\\int_0^2 (4 - r^2)\\,r\\,dr\\,d\\theta = \\col{green}{${texNum(DOME_FLUX)}}`, 465, { size: 30 }),
-        ];
-        const { sp, S } = domeSpace(s, { x: 735, y: 315, size: 300 });
+        const row = rowAt(s, 45, 30);
+        const r = {
+          given: row('S:\\ z = 4 - x^2 - y^2,\\ z \\ge 0,\\ \\text{up}; \\quad \\vec F = \\langle y, x, z\\rangle', 70),
+          phi: row('\\Phi(x, y) = \\langle x,\\ y,\\ 4 - x^2 - y^2\\rangle', 125),
+          dom: row('D:\\ x^2 + y^2 \\le 4 \\ \\ (\\text{where } z \\ge 0)', 178),
+          N: row('\\vec N = \\langle -g_x, -g_y, 1\\rangle = \\langle 2x, 2y, 1\\rangle', 235, { color: C.purple }),
+          up: row('g_x = -2x,\\ g_y = -2y;\\ \\ z\\text{-part } 1 > 0:\\ \\text{up } \\col{green}{\\checkmark}', 282, { size: 28, color: C.muted }),
+          fn1: row('\\vec F\\cdot\\vec N = y(2x) + x(2y) + \\part{z}{z}(1)', 345),
+          fn2: row('= 4xy + 4 - x^2 - y^2', 400),
+          // the evaluation, once the setup is cleared
+          set: row('\\iint_S \\vec F\\cdot d\\vec S = \\iint_D (\\part{xy}{4xy} + 4 - x^2 - y^2)\\,dA', 140),
+          pol: row('= \\int_0^{2\\pi}\\!\\!\\int_0^2 (4r^2\\cos\\theta\\sin\\theta + 4 - r^2)\\,r\\,dr\\,d\\theta', 235),
+          zero: row('4xy\\text{ part: } \\int_0^2 4r^3\\,dr\\cdot\\Big[\\frac12\\sin^2\\theta\\Big]_0^{2\\pi} = 16\\cdot 0 = 0', 330, { color: C.muted }),
+          rest: row('= \\int_0^{2\\pi}\\!\\!\\int_0^2 (4r - r^3)\\,dr\\,d\\theta = \\int_0^{2\\pi}\\Big[2r^2 - \\frac{r^4}{4}\\Big]_0^2\\,d\\theta', 425),
+          ans: row(`= \\int_0^{2\\pi} (8 - 4)\\,d\\theta = \\int_0^{2\\pi} 4\\,d\\theta = \\col{green}{${texNum(DOME_FLUX)}}`, 520),
+        };
+        const remind = s.tex('dA = r\\,dr\\,d\\theta', { x: 915, y: 235, size: 28, color: C.muted, anchor: [1, 0.5], visible: false });
+        const { sp, S } = domeSpace(s, { x: 765, y: 285, size: 230 });
         const arrows = S.flux(F5, { n: 7, scale: 0.28, visible: false });
         const normals = S.normals({ n: 5, length: 0.6, color: C.purple, visible: false });
-        return { rows, sp, S, arrows, normals };
+        return { r, remind, sp, S, arrows, normals };
       },
       steps: [
         {
           say: 'Now a dome: $z = 4 - x^2 - y^2${z equals four minus x squared minus y squared} above the floor, oriented upward. For any graph $z = g(x, y)${z equals g of x, y}, the upward normal is $\\langle -g_x, -g_y, 1\\rangle${the vector minus g sub x, minus g sub y, one}. Here, two x, two y, one.',
           do: async (s, o) => {
-            await s.all(o.sp.draw(), o.rows[0].write());
+            await s.all(o.sp.draw(), o.r.given.write());
             await o.S.grow();
+            await s.all(o.r.phi.write(), o.r.dom.write());
             await o.normals.draw({ lag: 40 });
-            await o.rows[1].write();
+            await o.r.N.write();
+            await o.r.up.fadeIn();
           },
+          hold: 3000,
         },
         {
-          say: 'Take $\\vec F = \\langle y, x, z\\rangle${F equals the field y, x, z}. Dot it with the normal, and replace $z${z} by $4 - x^2 - y^2${four minus x squared minus y squared}: everything must be on the surface. Where the arrows are red, the field crosses downward and counts against the flux.',
+          say: 'Take $\\vec F = \\langle y, x, z\\rangle${F equals the field y, x, z}. Dot it with the normal, and replace $z${z} by $4 - x^2 - y^2${four minus x squared minus y squared}: everything must be on the surface. Where the arrows are red, the field crosses against the upward normal and counts against the flux.',
           do: async (s, o) => {
             await s.all(o.normals.fadeOut(), o.arrows.draw({ lag: 25 }));
-            await o.rows[2].write();
-            await s.ring([o.rows[2], 'z'], { color: 'yellow' });
-            await o.rows[3].write();
+            await o.r.fn1.write();
+            o.ringZ = await s.ring([o.r.fn1, 'z'], { color: 'yellow', pad: 3 });
+            await o.r.fn2.write();
           },
+          hold: 2500,
         },
         {
-          say: 'The shadow is a disk of radius two, so switch to polar. The $4xy${four x y} term integrates to zero over the full circle, and what\'s left gives eight pi.',
+          say: 'Now the integral. The flux is a double integral over the shadow, a disk of radius two, so switch to polar: $x = r\\cos\\theta${x equals r cos theta}, $y = r\\sin\\theta${y equals r sine theta}, and $dA = r\\,dr\\,d\\theta${d A equals r d r d theta}.',
           do: async (s, o) => {
-            await s.ring([o.rows[3], 'xy'], { color: 'muted' });
-            await o.rows[4].write({ duration: 1200 });
-            await o.rows[5].write();
-            await o.sp.orbit(50, 4000);
+            const { r } = o;
+            await s.all(o.sp.fadeOut(), o.ringZ.fadeOut(), ...[r.phi, r.dom, r.N, r.up, r.fn1, r.fn2].map((m) => m.fadeOut()));
+            await r.set.write();
+            await s.all(r.pol.write({ duration: 1200 }), o.remind.fadeIn({ shift: [0, 0] }));
+          },
+          hold: 3000,
+        },
+        {
+          say: 'The $4xy${four x y} term integrates to zero: cosine times sine, over a full turn, gives nothing.',
+          do: async (s, o) => {
+            await s.ring([o.r.set, 'xy'], { color: 'muted', pad: 3 });
+            await o.r.zero.write({ duration: 1200 });
+          },
+          hold: 2500,
+        },
+        {
+          say: 'What\'s left is $4r - r^3${four r minus r cubed}. Its integral from $0${zero} to $2${two} is four, and four around the full circle is eight pi.',
+          do: async (s, o) => {
+            await o.r.rest.write({ duration: 1200 });
+            await o.r.ans.write();
           },
         },
       ],
@@ -481,7 +527,7 @@ export default {
           return h.near(r.flux, 8 * Math.PI, 1e-4) || `The flux is $${r.flux.toFixed(3)}$; check the surface and its orientation.`;
         },
         hint: 'Pick the Paraboloid preset ($u$ is the radius, so the height is $u^2$), then check which way the normals point.',
-        solution: { values: { Phi: ['u cos v', 'u sin v', 'u^2'], U: ['0', '2'], V: ['0', '2pi'], F: ['x', 'y', 'z'], flip: true }, note: 'The Paraboloid preset with the radial field. $\\Phi_u\\times\\Phi_v = \\langle -2u^2\\cos v, -2u^2\\sin v, u\\rangle$ points up into the cup, so flip it. Then $\\vec F\\cdot\\vec N = u^3$ and the flux is $\\int_0^{2\\pi}\\!\\int_0^2 u^3\\,du\\,dv = 8\\pi$.' },
+        solution: { values: { Phi: ['u cos v', 'u sin v', 'u^2'], U: ['0', '2'], V: ['0', '2pi'], F: ['x', 'y', 'z'], flip: true }, note: 'The Paraboloid preset, $\\Phi(u, v) = \\langle u\\cos v, u\\sin v, u^2\\rangle$ on $0 \\le u \\le 2$, $0 \\le v \\le 2\\pi$, with the radial field. $\\Phi_u\\times\\Phi_v = \\langle -2u^2\\cos v, -2u^2\\sin v, u\\rangle$ points up into the cup, so flip it: $\\vec N = \\langle 2u^2\\cos v, 2u^2\\sin v, -u\\rangle$. Then $\\vec F\\cdot\\vec N = 2u^3 - u^3 = u^3$ and $\\iint_S \\vec F\\cdot d\\vec S = \\int_0^{2\\pi}\\!\\int_0^2 u^3\\,du\\,dv = \\int_0^{2\\pi} 4\\,dv = 8\\pi$.' },
         success: '**$8\\pi$ outward.** The parametrization hands you one of the two normals; checking its direction against the question is what decides the sign.',
       },
     },
@@ -494,7 +540,7 @@ export default {
       say: 'Your turn. Which normal points up?',
       prompt: 'The graph $z = g(x, y)$ is parametrized by $\\Phi(x, y) = \\langle x, y, g(x, y)\\rangle$. Which is its **upward** normal $\\Phi_x\\times\\Phi_y$?',
       figure(s) {
-        const sp = s.space3d({ x: 480, y: 320, size: 520, range: [[-2.1, 2.1], [-2.1, 2.1], [0, 4.2]], ticks: 0, floor: true, yaw: CAM[0], pitch: 24 });
+        const sp = s.space3d({ x: 480, y: 300, size: 440, range: [[-2.1, 2.1], [-2.1, 2.1], [0, 4.2]], ticks: 0, floor: true, yaw: CAM[0], pitch: 24 });
         const S = sp.surface(DOME_G, { domain: { disk: 2 }, color: C.blue, opacity: 0.65, mesh: 8, res: 24 });
         S.tangentsAt(1.0, -0.6, { scale: 0.75, labels: ['\\Phi_x', '\\Phi_y'], colors: [C.orange, C.teal], labelSize: 52, width: 8 });
       },
@@ -518,42 +564,58 @@ export default {
       id: 'cylinder-flux',
       title: "Through a cylinder's side",
       scene(s) {
-        const row = rowAt(s, 45, 32);
-        const rows = [
-          row('x^2 + y^2 = 4,\\ \\ 0 \\le z \\le 3, \\quad \\vec F = \\langle x, y, z\\rangle', 75, { size: 30 }),
-          row('\\Phi(\\theta, z) = \\langle 2\\cos\\theta, 2\\sin\\theta, z\\rangle', 150),
-          row('\\vec N = \\Phi_\\theta\\times\\Phi_z = \\langle 2\\cos\\theta, 2\\sin\\theta, \\part{0}{0}\\rangle', 220, { color: C.purple }),
-          row('\\vec F\\cdot\\vec N = 4\\cos^2\\theta + 4\\sin^2\\theta = 4', 310),
-          row(`\\int_0^{3}\\!\\!\\int_0^{2\\pi} 4\\,d\\theta\\,dz = 4\\cdot 2\\pi\\cdot 3 = \\col{green}{${texNum(CYL_FLUX)}}`, 410),
-        ];
-        const sp = s.space3d({ x: 750, y: 300, size: 280, range: [[-2.6, 2.6], [-2.6, 2.6], [0, 3.4]], ticks: 1, floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const row = rowAt(s, 45, 30);
+        const r = {
+          given: row('S:\\ x^2 + y^2 = 4,\\ \\ 0 \\le z \\le 3,\\ \\ \\text{outward}', 70),
+          F: row('\\vec F = \\langle x, y, z\\rangle', 120),
+          phi: row('\\Phi(\\theta, z) = \\langle 2\\cos\\theta, 2\\sin\\theta, z\\rangle', 175),
+          dom: row('D:\\ 0 \\le \\theta \\le 2\\pi,\\ \\ 0 \\le z \\le 3', 227),
+          tan: row('\\Phi_\\theta = \\langle -2\\sin\\theta, 2\\cos\\theta, 0\\rangle,\\ \\ \\Phi_z = \\langle 0, 0, 1\\rangle', 282),
+          N: row('\\vec N = \\Phi_\\theta\\times\\Phi_z = \\langle 2\\cos\\theta, 2\\sin\\theta, \\part{0}{0}\\rangle', 337, { color: C.purple }),
+          out: row('\\text{away from the axis: outward } \\col{green}{\\checkmark}', 384, { size: 28, color: C.muted }),
+          fn: row('\\vec F\\cdot\\vec N = 4\\cos^2\\theta + 4\\sin^2\\theta + z\\cdot 0 = 4', 437),
+          set: row('\\iint_S \\vec F\\cdot d\\vec S = \\int_0^{3}\\!\\!\\int_0^{2\\pi} 4\\,d\\theta\\,dz', 515),
+          ev: row(`= \\int_0^{3} 8\\pi\\,dz = \\col{green}{${texNum(CYL_FLUX)}}`, 515, { x: 500 }),
+        };
+        const sp = s.space3d({ x: 780, y: 210, size: 220, range: [[-2.6, 2.6], [-2.6, 2.6], [0, 3.4]], ticks: 1, floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
         const S = sp.parametric(CYL, { u: [0, TAU], v: [0, CYL_H], res: [28, 6], edges: ['v0', 'v1'], color: C.blue, opacity: 0.45, mesh: [12, 3], visible: false });
         const normals = S.normals({ n: [8, 3], length: 0.7, color: C.purple, visible: false });
         const arrows = S.flux(radial, { n: [10, 3], scale: 0.3, visible: false });
-        return { rows, sp, S, normals, arrows };
+        return { r, sp, S, normals, arrows };
       },
       steps: [
         {
-          say: 'The side of a cylinder of radius two, from height zero to three, oriented outward. Parametrize it by the angle and the height. The normal $\\Phi_\\theta \\times \\Phi_z${phi sub theta cross phi sub z} is horizontal, pointing straight out.',
+          say: 'The side of a cylinder of radius two, from height zero to three, oriented outward. Parametrize it by the angle and the height: $\\theta${theta} all the way around, $z${z} from $0${zero} to $3${three}.',
           do: async (s, o) => {
-            await s.all(o.sp.draw(), o.rows[0].write());
+            await s.all(o.sp.draw(), o.r.given.write(), o.r.F.write());
             await o.S.grow({ along: 'u' });
-            await o.rows[1].write();
-            await s.all(o.normals.draw({ lag: 30 }), o.rows[2].write());
+            await o.r.phi.write();
+            await o.r.dom.write();
           },
+          hold: 2500,
+        },
+        {
+          say: 'The tangent vectors are $\\Phi_\\theta${phi sub theta} and $\\Phi_z${phi sub z}. Their cross product is horizontal, pointing straight out, away from the axis: outward, as asked.',
+          do: async (s, o) => {
+            await o.r.tan.write();
+            await s.all(o.normals.draw({ lag: 30 }), o.r.N.write());
+            await o.r.out.fadeIn();
+          },
+          hold: 3000,
         },
         {
           say: 'So the vertical part of the field doesn\'t matter: it runs along the wall, not through it. Only $x${x} and $y${y} count, and the dot product is four, everywhere.',
           do: async (s, o) => {
             await s.all(o.normals.fadeOut(), o.arrows.draw({ lag: 25 }));
-            await s.ring([o.rows[2], '0'], { color: 'yellow' });
-            await o.rows[3].write();
+            await s.ring([o.r.N, '0'], { color: 'yellow', pad: 3 });
+            await o.r.fn.write();
           },
         },
         {
           say: 'A constant four, over a parameter rectangle two pi by three: twenty-four pi.',
           do: async (s, o) => {
-            await o.rows[4].write();
+            await o.r.set.write();
+            await o.r.ev.write();
             await o.sp.orbit(50, 4000);
           },
         },
@@ -568,7 +630,7 @@ export default {
       say: 'Fill these in. The surface is a flat triangle, so this one is quick.',
       prompt: 'Compute the flux of $\\vec F = \\langle x, y, z\\rangle$ upward through the triangle cut from the plane $x + y + z = 1$ by the first octant, using $\\Phi(x, y) = \\langle x, y, 1 - x - y\\rangle$. Type the vector like `<1, 2, 3>`.',
       figure(s) {
-        const sp = s.space3d({ x: 480, y: 320, size: 500, range: [[0, 1.3], [0, 1.3], [0, 1.3]], ticks: 0, floor: true, yaw: CAM[0], pitch: 24 });
+        const sp = s.space3d({ x: 480, y: 300, size: 440, range: [[0, 1.3], [0, 1.3], [0, 1.3]], ticks: 0, floor: true, yaw: CAM[0], pitch: 24 });
         sp.planeIntercepts(1, 1, 1, { color: C.blue, labels: false });
         sp.vector([1, 1, 1].map((c) => c * 0.5), { tail: [1 / 3, 1 / 3, 1 / 3], color: C.purple, label: '\\vec N', labelSize: 52, width: 8 });
         sp.label3d([1.05, 0, 0.12], '1', { size: 44 });
@@ -577,13 +639,13 @@ export default {
       },
       lines: [
         ['\\vec N = \\Phi_x\\times\\Phi_y = ', { id: 'N', answer: { type: 'vector', value: TRI_N.map((c) => String(Math.round(c))) }, hint: '$\\langle -g_x, -g_y, 1\\rangle$ with $g = 1 - x - y$.' }],
-        ['\\vec F\\cdot\\vec N = x + y + z = ', { id: 'FN', answer: { type: 'number', value: String(TRI_FN) }, hint: 'On the triangle, $x + y + z$ is fixed by the plane\'s equation.' }],
+        ['\\vec F\\cdot\\vec N = x + y + z = ', { id: 'FN', answer: { type: 'number', value: keyed('1', TRI_FN, 'triangle F·N') }, hint: 'On the triangle, $x + y + z$ is fixed by the plane\'s equation.' }],
         ['\\iint_S \\vec F\\cdot d\\vec S = ', { id: 'flux', answer: { type: 'number', value: keyed('1/2', TRI_FLUX, 'triangle flux') }, hint: 'A constant times the area of the shadow, the triangle $x, y \\ge 0$, $x + y \\le 1$.' }],
       ],
       solution: [
         '$\\Phi_x = \\langle 1, 0, -1\\rangle$ and $\\Phi_y = \\langle 0, 1, -1\\rangle$, so $\\vec N = \\langle 1, 1, 1\\rangle$: its $z$-component is positive, so it points up.',
         'On the triangle, $\\vec F\\cdot\\vec N = x + y + z = 1$, because every point of the triangle lies on the plane $x + y + z = 1$.',
-        `So the flux is $\\iint_D 1\\,dA$ over the shadow $D$ (the triangle with corners $(0,0)$, $(1,0)$, $(0,1)$): its area, $${texNum(TRI_FLUX)}$.`,
+        `So $$\\iint_S \\vec F\\cdot d\\vec S = \\iint_D 1\\,dA = \\int_0^1\\!\\!\\int_0^{1 - x} 1\\,dy\\,dx = \\int_0^1 (1 - x)\\,dx = \\Big[x - \\frac{x^2}{2}\\Big]_0^1 = ${texNum(TRI_FLUX)},$$ the area of the shadow $D$ (the triangle with corners $(0,0)$, $(1,0)$, $(0,1)$; for each $x$, $y$ runs from $0$ up to the line $x + y = 1$).`,
       ],
     },
 
@@ -592,46 +654,79 @@ export default {
       id: 'bowl',
       title: 'A sideways bowl, outward',
       scene(s) {
-        const row = rowAt(s, 45, 32);
-        const rows = [
-          row('y = x^2 + z^2,\\ \\ 0 \\le y \\le 1', 70),
-          row('\\Phi(u, v) = \\langle u,\\ u^2 + v^2,\\ v\\rangle', 140),
-          row('\\vec N = \\Phi_u\\times\\Phi_v = \\langle 2u,\\ \\part{y}{-1},\\ 2v\\rangle', 210, { color: C.purple }),
-          row('\\vec F = \\langle 0, y, -z\\rangle:', 300),
-          row('\\vec F\\cdot\\vec N = -u^2 - 3v^2', 360),
-          row(`\\iint_{u^2 + v^2 \\le 1} (-u^2 - 3v^2)\\,du\\,dv = \\col{green}{${texNum(BOWL_FLUX)}}`, 450, { size: 30 }),
-        ];
-        const { sp, S } = bowlSpace(s, { x: 745, y: 300, size: 340 });
+        const row = rowAt(s, 45, 30);
+        const r = {
+          given: row('S:\\ y = x^2 + z^2,\\ \\ 0 \\le y \\le 1,\\ \\ \\text{outward}', 70),
+          phi: row('\\Phi(u, v) = \\langle u,\\ u^2 + v^2,\\ v\\rangle', 125),
+          tan: row('\\Phi_u = \\langle 1, 2u, 0\\rangle,\\ \\ \\Phi_v = \\langle 0, 2v, 1\\rangle', 180),
+          N: row('\\vec N = \\Phi_u\\times\\Phi_v = \\langle 2u,\\ \\part{y}{-1},\\ 2v\\rangle', 237, { color: C.purple }),
+          out: row('\\text{out the bottom, away from the axis } \\col{green}{\\checkmark}', 284, { size: 28, color: C.muted }),
+          onS: row('\\text{on } S:\\ \\vec F = \\langle 0, y, -z\\rangle = \\langle 0,\\ u^2 + v^2,\\ -v\\rangle', 345),
+          fn1: row('\\vec F\\cdot\\vec N = -(u^2 + v^2) - 2v^2 = -u^2 - 3v^2', 405),
+          // the evaluation, once the setup is cleared
+          fn: row('\\vec F\\cdot\\vec N = -u^2 - 3v^2', 140),
+          set: row('\\iint_S \\vec F\\cdot d\\vec S = \\iint_{u^2 + v^2 \\le 1} (-u^2 - 3v^2)\\,du\\,dv', 228),
+          pol: row('= \\int_0^{2\\pi}\\!\\!\\int_0^1 -r^2(\\cos^2\\theta + 3\\sin^2\\theta)\\,r\\,dr\\,d\\theta', 322),
+          inner: row('= -\\frac14\\int_0^{2\\pi} (\\cos^2\\theta + 3\\sin^2\\theta)\\,d\\theta', 417),
+          ans: row(`= -\\frac14(\\pi + 3\\pi) = \\col{green}{${texNum(BOWL_FLUX)}}`, 512),
+        };
+        const note = (t, y) => s.tex(t, { x: 915, y, size: 28, color: C.muted, anchor: [1, 0.5], visible: false });
+        const n = {
+          polar: note('u = r\\cos\\theta,\\ v = r\\sin\\theta', 140),
+          r4: note('\\int_0^1 r^3\\,dr = 1/4', 417),
+          trig: note('\\int_0^{2\\pi}\\cos^2\\theta\\,d\\theta = \\int_0^{2\\pi}\\sin^2\\theta\\,d\\theta = \\pi', 512),
+        };
+        const { sp, S } = bowlSpace(s, { x: 780, y: 240, size: 290 });
         const normals = S.normals({ n: [3, 8], length: 0.45, color: C.purple, visible: false });
         const arrows = S.flux(F9, { n: [3, 10], scale: 0.45, visible: false });
-        return { rows, sp, S, normals, arrows };
+        return { r, n, sp, S, normals, arrows };
       },
       steps: [
         {
           say: 'A bowl lying on its side: $y = x^2 + z^2${y equals x squared plus z squared}, opening along the y-axis, oriented outward, away from the axis. It\'s a graph over the xz-plane, so let $u${u} be $x${x} and $v${v} be $z${z}.',
           do: async (s, o) => {
-            await s.all(o.sp.draw(), o.rows[0].write());
+            await s.all(o.sp.draw(), o.r.given.write());
             await o.S.grow({ along: 'u' });
-            await o.rows[1].write();
+            await o.r.phi.write();
           },
         },
         {
-          say: 'The cross product gives $\\langle 2u, -1, 2v\\rangle${the vector two u, minus one, two v}. Check its direction before going on. The y-component is negative, so at the bottom of the bowl it points backward, out of the bowl. And toward the rim, its sideways part, two u and two v, points away from the y-axis. That\'s outward, as asked.',
+          say: 'The cross product gives $\\langle 2u, -1, 2v\\rangle${the vector two u, minus one, two v}. Check its direction before going on. The y-component is negative, so at the bottom of the bowl it points toward negative y, out through the bottom. And toward the rim, its sideways part, two u and two v, points away from the y-axis. That\'s outward, as asked.',
           do: async (s, o) => {
-            await o.rows[2].write();
-            await s.ring([o.rows[2], 'y'], { color: 'yellow' });
-            await o.normals.draw({ lag: 30 });
+            await o.r.tan.write();
+            await o.r.N.write();
+            o.ringY = await s.ring([o.r.N, 'y'], { color: 'yellow' });
+            await s.all(o.normals.draw({ lag: 30 }), o.r.out.fadeIn());
             await o.sp.rotate(-80, 18, { duration: 1400 });
           },
+          hold: 2500,
         },
         {
-          say: 'The field $\\langle 0, y, -z\\rangle${zero, y, minus z} dotted with it is $-u^2 - 3v^2${minus u squared minus three v squared}: never positive, so the arrows are all red. Over the unit disk in polar coordinates, the flux is minus pi: a net flow into the bowl.',
+          say: 'On the bowl, the field $\\langle 0, y, -z\\rangle${zero, y, minus z} is $\\langle 0, u^2 + v^2, -v\\rangle${zero, u squared plus v squared, minus v}. Dotted with the normal, that\'s $-u^2 - 3v^2${minus u squared minus three v squared}: never positive, so the arrows are all red.',
           do: async (s, o) => {
             await s.all(o.normals.fadeOut(), o.arrows.draw({ lag: 25 }));
-            await o.rows[3].write();
-            await o.rows[4].write();
-            await o.rows[5].write();
+            await o.r.onS.write();
+            await o.r.fn1.write();
             await o.sp.rotate(...CAM, { duration: 1400 });
+          },
+          hold: 2500,
+        },
+        {
+          say: 'The parameters fill the unit disk, since $y = u^2 + v^2${y equals u squared plus v squared} stops at one. Set up the double integral over that disk, then switch to polar coordinates.',
+          do: async (s, o) => {
+            const { r } = o;
+            await s.all(o.sp.fadeOut(), o.ringY.fadeOut(), ...[r.phi, r.tan, r.N, r.out, r.onS, r.fn1].map((m) => m.fadeOut()));
+            await r.fn.fadeIn({ shift: [0, 0] });
+            await s.all(r.set.write(), o.n.polar.fadeIn({ shift: [0, 0] }));
+            await r.pol.write({ duration: 1200 });
+          },
+          hold: 3000,
+        },
+        {
+          say: 'The $r${r} integral gives a quarter, and over a full turn, $\\cos^2\\theta${cosine squared theta} and $\\sin^2\\theta${sine squared theta} each integrate to $\\pi${pi}. So the flux is $-\\pi${minus pi}: a net flow into the bowl.',
+          do: async (s, o) => {
+            await s.all(o.r.inner.write(), o.n.r4.fadeIn({ shift: [0, 0] }));
+            await s.all(o.r.ans.write(), o.n.trig.fadeIn({ shift: [0, 0] }));
           },
         },
       ],
@@ -645,17 +740,17 @@ export default {
         const row = rowAt(s, 45, 32);
         const t1 = row('\\text{The dome, with } \\part{L}{|\\vec N|} \\text{ thrown in:}', 75, { color: C.muted, size: 30 });
         const bad1 = row(`\\iint_D (\\vec F\\cdot\\vec N)\\,\\part{L}{|\\vec N|}\\,dA \\approx ${WRONG_TEX}`, 150, { color: C.yellow });
-        const good1 = row(`\\iint_D \\vec F\\cdot\\vec N\\,dA = ${texNum(DOME_FLUX)} \\approx ${Number(DOME_FLUX.toPrecision(4))}\\ \\col{green}{\\checkmark}`, 240);
-        const t2 = row('\\text{The bowl, with the inward normal:}', 335, { color: C.muted, size: 30 });
-        const bad2 = row('\\langle -2u, 1, -2v\\rangle \\;\\Rightarrow\\; +\\pi', 400, { color: C.yellow });
-        const good2 = row(`\\langle 2u, -1, 2v\\rangle \\;\\Rightarrow\\; ${texNum(BOWL_FLUX)}\\ \\col{green}{\\checkmark}`, 470);
+        const good1 = row(`\\iint_S \\vec F\\cdot d\\vec S = \\iint_D \\vec F\\cdot\\vec N\\,dA \\approx ${Number(DOME_FLUX.toPrecision(4))}\\ \\col{green}{\\checkmark}`, 255);
+        const t2 = row('\\text{The bowl, with the inward normal:}', 350, { color: C.muted, size: 30 });
+        const bad2 = row(`\\langle -2u, 1, -2v\\rangle \\;\\Rightarrow\\; +${texNum(-BOWL_FLUX)}`, 420, { color: C.yellow });
+        const good2 = row(`\\langle 2u, -1, 2v\\rangle \\;\\Rightarrow\\; ${texNum(BOWL_FLUX)}\\ \\col{green}{\\checkmark}`, 490);
         const { sp, S } = bowlSpace(s, { x: 760, y: 420, size: 270 });
         const wrongN = sp.parametric(BOWL_P, { u: [0, 1], v: [0, TAU], flip: true, visible: false }).normals({ n: [2, 8], length: 0.45, color: C.yellow, visible: false });
         return { t1, bad1, good1, t2, bad2, good2, sp, S, wrongN };
       },
       steps: [
         {
-          say: 'Here\'s the trap: multiplying by the length of the normal, as you would for a surface area. The dot product with $\\vec N${N} already includes that length. Counted twice, the dome\'s flux comes out about two and a half times too big.',
+          say: `Here's the trap: multiplying by the length of the normal, as you would for a surface area. The dot product with $\\vec N\${N} already includes that length. Counted twice, the dome's flux comes out about ${(DOME_WRONG / DOME_FLUX).toFixed(1)} times too big: ${WRONG_TEX} instead of ${Number(DOME_FLUX.toPrecision(4))}.`,
           do: async (s, o) => {
             await o.t1.fadeIn();
             await o.bad1.write();
@@ -670,7 +765,7 @@ export default {
             await s.all(o.t2.fadeIn(), o.sp.draw());
             await o.S.grow({ duration: 900 });
             await s.all(o.bad2.write(), o.wrongN.draw({ lag: 30 }));
-            await s.strike(o.bad2, { color: 'red' });
+            await s.ring(o.bad2, { color: 'red' });
             await o.good2.write();
           },
         },
@@ -714,8 +809,8 @@ export default {
         const ball = sp.parametric(P.sphere({ r: 1.15 }), { color: C.blue, opacity: 0.55, mesh: [10, 6], res: [28, 16], visible: false });
         const out = ball.normals({ n: [8, 5], length: 0.55, color: C.purple, visible: false });
         const recipe = [
-          s.tex('\\text{orient: pick } \\vec N', { x: 600, y: 95, size: 32, visible: false }),
-          s.tex('\\iint_S \\vec F\\cdot d\\vec S = \\iint_D \\vec F(\\Phi)\\cdot\\vec N\\,du\\,dv', { x: 600, y: 170, size: 32, visible: false }),
+          s.tex('\\text{orient: pick } \\vec N', { x: 330, y: 95, size: 32, anchor: [0, 0.5], visible: false }),
+          s.tex('\\iint_S \\vec F\\cdot d\\vec S = \\iint_D \\vec F(\\Phi)\\cdot\\vec N\\,du\\,dv', { x: 330, y: 170, size: 32, anchor: [0, 0.5], visible: false }),
         ];
         const table = [
           ['\\text{graph } z = g', '\\langle -g_x, -g_y, 1\\rangle'],

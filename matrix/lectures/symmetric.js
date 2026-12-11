@@ -96,9 +96,10 @@ function ellipseScene(s, { x = 640, width = 460, visible = false, mapped = false
   const spans = [V1, V2].map((v) => p.span(nums(v), { color: C.purple, dash: '8 6', transform: false, visible: false }));
   const ra = rightAngle(p, u1, u2, 0.45, { transform: false, visible: false });
   const l1 = Number(L1), l2 = Number(L2);
+  // each label sits just past its axis tip, beside the dashed eigen-line and outside the ellipse
   const labs = [
-    p.label([l1 * u1[0], l1 * u1[1]], `\\times ${t(L1)}`, { color: C.purple, size: 34, offset: [30, -14], transform: false, visible: false }),
-    p.label([l2 * u2[0], l2 * u2[1]], `\\times ${t(L2)}`, { color: C.purple, size: 34, offset: [34, 14], transform: false, visible: false }),
+    p.label([(l1 + 0.4) * u1[0], (l1 + 0.4) * u1[1]], `\\times ${t(L1)}`, { color: C.purple, size: 34, offset: [-26, -26], transform: false, visible: false }),
+    p.label([(l2 + 0.9) * u2[0], (l2 + 0.9) * u2[1]], `\\times ${t(L2)}`, { color: C.purple, size: 34, offset: [26, -26], transform: false, visible: false }),
   ];
   if (mapped) p.applyMatrix(A.map(nums), { duration: 0 });
   return { p, circle, dots, spans, ra, labs };
@@ -141,7 +142,7 @@ export default {
         const m = s.matrix(A, { x: 240, y: 140, size: 44, visible: false });
         const sym = s.tex('A^T = A', { x: 190, y: 285, size: 44, color: C.blue, visible: false });
         const facts = EIG.map((ev, k) =>
-          s.tex(`\\mathbf{v}_${k + 1} = ${rowTex(ev.v)},\\ \\lambda_${k + 1} = ${t(ev.value)}`, { x: 210, y: 380 + 70 * k, size: 32, color: C.purple, visible: false }),
+          s.tex(`\\mathbf{v}_${k + 1} = ${rowTex(ev.v)},\\ \\lambda_${k + 1} = ${t(ev.value)}`, { x: 225, y: 380 + 70 * k, size: 32, color: C.purple, visible: false }),
         );
         return { ...e, aEq, m, sym, facts };
       },
@@ -237,14 +238,14 @@ export default {
       id: 'orth-diag',
       title: 'A = PDPᵀ',
       scene(s) {
-        const p = s.plane({ x: 800, y: 160, width: 240, range: [-1.6, 1.6, -1.6, 1.6], labels: false, visible: false });
+        const p = s.plane({ x: 800, y: 150, width: 220, range: [-1.6, 1.6, -1.6, 1.6], grid: false, labels: false, visible: false });
         const ring = p.polygon(circlePts(), { color: C.muted, fill: 'none', width: 2, dash: '6 5', visible: false });
         const vs = [V1, V2].map((v, k) => p.vector(nums(v), { color: C.purple, label: `\\mathbf{v}_${k + 1}`, labelSize: 32, visible: false }));
         const us = [V1, V2].map((v, k) =>
-          s.tex(`\\mathbf{u}_${k + 1} = \\frac{\\mathbf{v}_${k + 1}}{\\|\\mathbf{v}_${k + 1}\\|} = ${unitTex(v)}`, { x: 300, y: 78 + 106 * k, size: 32, color: C.purple, visible: false }),
+          s.tex(`\\mathbf{u}_${k + 1} = \\frac{\\mathbf{v}_${k + 1}}{\\|\\mathbf{v}_${k + 1}\\|} = ${unitTex(v)}`, { x: 300, y: 88 + 104 * k, size: 32, color: C.purple, visible: false }),
         );
-        const eq = s.tex(`A = \\part{P}{${P_TEX}}\\part{D}{${texMat(DIAG)}}\\part{PT}{${P_T_TEX}}`, { x: 480, y: 318, size: 36, visible: false });
-        const inv = s.tex('P^TP = I \\;\\Longrightarrow\\; \\part{inv}{P^{-1} = P^T}', { x: 480, y: 405, size: 38, visible: false });
+        const eq = s.tex(`A = \\part{P}{${P_TEX}}\\part{D}{${texMat(DIAG)}}\\part{PT}{${P_T_TEX}}`, { x: 480, y: 325, size: 36, visible: false });
+        const inv = s.tex('P^TP = I \\;\\Longrightarrow\\; \\part{inv}{P^{-1} = P^T}', { x: 480, y: 418, size: 38, visible: false });
         const thm = s.defCard({ kind: 'theorem', title: false, body: '**Theorem 2.** An $n \\times n$ matrix $A$ is orthogonally diagonalizable $\\iff$ $A$ is symmetric.', x: 480, y: 510, width: 880, size: 30, visible: false });
         return { p, ring, vs, us, eq, inv, thm };
       },
@@ -303,16 +304,17 @@ export default {
       title: 'The Spectral Theorem',
       scene(s) {
         const head = s.text('**Spectral Theorem.** For a symmetric $n \\times n$ matrix $A$:', { x: 480, y: 55, size: 32, width: 880, align: 'left', visible: false });
+        // single-line items, left-anchored, so they end (and item (d)'s ring stays) left of the trap column at x ≥ 606
         const items = [
-          '(a) $n$ real eigenvalues (with multiplicity)',
-          '(b) dim of each eigenspace = multiplicity',
-          '(c) eigenspaces mutually orthogonal',
-          '(d) $A$ is orthogonally diagonalizable',
-        ].map((tx, i) => s.text(tx, { x: 345, y: 170 + 95 * i, size: 30, width: 610, align: 'left', visible: false }));
+          '(a) all $n$ eigenvalues are real',
+          '(b) $\\dim$ eigenspace = multiplicity',
+          '(c) eigenspaces are orthogonal',
+          '(d) $A = PDP^T$, $P$ orthogonal',
+        ].map((tx, i) => s.text(tx, { x: 50, y: 170 + 95 * i, size: 30, anchor: [0, 0.5], visible: false }));
         const traps = ['complex eigenvalues', 'too few eigenvectors', 'slanted eigenvectors'].map((tx, i) =>
-          s.text(tx, { x: 770, y: 170 + 95 * i, size: 30, color: C.yellow, visible: false }),
+          s.text(tx, { x: 760, y: 170 + 95 * i, size: 28, color: C.yellow, visible: false }),
         );
-        const trapHead = s.text('what could block $PDP^T$', { x: 735, y: 115, size: 30, color: C.muted, visible: false });
+        const trapHead = s.text('what can go wrong', { x: 760, y: 115, size: 28, color: C.muted, visible: false });
         return { head, items, traps, trapHead };
       },
       steps: [
@@ -339,7 +341,7 @@ export default {
             await o.items[2].write();
             await s.strike(o.traps[2], { color: 'green' });
             await o.items[3].write();
-            await s.all(o.items[3].recolor(C.green), s.ring(o.items[3], { color: 'green', shape: 'box' }));
+            await s.all(o.items[3].recolor(C.green), s.ring(o.items[3], { color: 'green', shape: 'box', pad: 8 }));
           },
         },
       ],
@@ -350,10 +352,11 @@ export default {
       id: 'spectral-decomp',
       title: 'Spectral decomposition',
       scene(s) {
-        const p = s.plane({ x: 700, y: 245, width: 380, range: [-1.5, 3.5, -1.5, 2.5], names: ['x_1', 'x_2'], visible: false });
+        const p = s.plane({ x: 680, y: 245, width: 380, range: [-1.5, 3.5, -1.5, 2.5], names: ['x_1', 'x_2'], visible: false });
         const spans = [V1, V2].map((v) => p.span(nums(v), { color: C.purple, dash: '8 6', visible: false }));
         const x = [1, 0];
         const xv = p.vector(x, { color: C.blue, label: '\\mathbf{x}', visible: false });
+        xv.labelGap = 22; // clear of the "1" tick label just right of the tip
         const pr = [unit(V1), unit(V2)].map((u) => {
           const k = u[0] * x[0] + u[1] * x[1];
           return [k * u[0], k * u[1]];
@@ -367,8 +370,8 @@ export default {
         const t1 = s.tex(`\\mathbf{u}_1\\mathbf{u}_1^T = ${N1.inv().tex()}${texMat(outer(V1))}`, { x: 250, y: 110, size: 34, color: C.purple, visible: false });
         const t2 = s.tex('\\mathbf{u}_1\\mathbf{u}_1^T\\mathbf{x} = \\operatorname{proj}_{\\mathbf{u}_1}\\mathbf{x}', { x: 250, y: 215, size: 34, visible: false });
         const t3 = s.tex(`A\\mathbf{x} = ${t(L1)}\\operatorname{proj}_{\\mathbf{u}_1}\\mathbf{x} + ${t(L2)}\\operatorname{proj}_{\\mathbf{u}_2}\\mathbf{x}`, { x: 255, y: 315, size: 30, visible: false });
-        const dec = s.tex(`A = ${t(L1)}\\mathbf{u}_1\\mathbf{u}_1^T + ${t(L2)}\\mathbf{u}_2\\mathbf{u}_2^T`, { x: 255, y: 420, size: 36, visible: false });
-        const big = s.tex(`= ${texMat(W1)} + ${texMat(W2)} = \\part{A}{${texMat(SUM)}}`, { x: 480, y: 515, size: 36, visible: false });
+        const dec = s.tex(`A = ${t(L1)}\\mathbf{u}_1\\mathbf{u}_1^T + ${t(L2)}\\mathbf{u}_2\\mathbf{u}_2^T`, { x: 255, y: 415, size: 36, visible: false });
+        const big = s.tex(`= ${texMat(W1)} + ${texMat(W2)} = \\part{A}{${texMat(SUM)}}`, { x: 480, y: 510, size: 36, visible: false });
         return { p, spans, xv, pv, drops, Ax, pr, t1, t2, t3, dec, big };
       },
       steps: [
@@ -428,19 +431,24 @@ export default {
       id: 'repeated',
       title: 'A repeated eigenvalue',
       scene(s) {
-        const mB = s.tex(`A = ${texMat(B)}`, { x: 220, y: 100, size: 34, visible: false });
-        const e4 = s.tex(`\\lambda = ${t(BIG)}:\\ \\operatorname{Span}\\{${rowTex(BV)}\\}`, { x: 220, y: 215, size: 30, color: C.purple, visible: false });
-        const e1 = s.tex(`\\lambda = ${t(SMALL)}:\\ x_1 + x_2 + x_3 = 0`, { x: 220, y: 275, size: 30, color: C.purple, visible: false });
-        const bad = s.tex(`\\mathbf{w}_1\\cdot\\mathbf{w}_2 = ${t(dot(BASIS1[0], BASIS1[1]))} \\neq 0`, { x: 220, y: 355, size: 32, color: C.yellow, visible: false });
+        const mB = s.tex(`A = ${texMat(B)}`, { x: 220, y: 112, size: 34, visible: false });
+        const e4 = s.tex(`\\lambda = ${t(BIG)}:\\ \\operatorname{Span}\\{${rowTex(BV)}\\}`, { x: 220, y: 228, size: 30, color: C.purple, visible: false });
+        const e1 = s.tex(`\\lambda = ${t(SMALL)}:\\ x_1 + x_2 + x_3 = 0`, { x: 220, y: 285, size: 30, color: C.purple, visible: false });
+        const bad = s.tex(`\\mathbf{w}_1\\cdot\\mathbf{w}_2 = ${t(dot(BASIS1[0], BASIS1[1]))} \\neq 0`, { x: 220, y: 360, size: 32, color: C.yellow, visible: false });
         const gs = s.tex(`\\mathbf{w}_2 - ${dot(BASIS1[1], BASIS1[0]).div(dot(BASIS1[0], BASIS1[0])).tex().replace(/\\frac/g, '\\dfrac')}\\,\\mathbf{w}_1 = \\left(${GS[1].map((x) => x.tex().replace(/\\frac/g, '\\dfrac')).join(', ')}\\right)`, { x: 252, y: 455, size: 30, color: C.green, visible: false });
-        const norm = s.text('then divide each by its length', { x: 230, y: 555, size: 30, color: C.muted, visible: false });
+        const norm = s.text('then divide each by its length', { x: 50, y: 548, size: 30, color: C.muted, anchor: [0, 0.5], visible: false });
         const sp = s.space({ x: 690, y: 320, size: 400, range: 2, yaw: -65, pitch: 18, visible: false });
-        const line = sp.line([0, 0, 0], nums(BV), { color: C.purple, width: 4, visible: false });
-        const plane = sp.plane({ normal: nums(BV), d: 0 }, { color: C.purple, extent: 1.25, visible: false });
-        const w = BASIS1.map((v, k) => sp.vector(nums(v), { color: k ? C.red : C.blue, label: `\\mathbf{w}_${k + 1}`, labelSize: 32, visible: false }));
-        // angle marks, in stage coordinates (the camera stays put while they show)
         const a = unit(BASIS1[0]);
         const g = unit(GS[1]);
+        // only the half of the λ = 4 line above the plane, so it visibly stands out of it (the view is near face-on)
+        const line = sp.segment([0, 0, 0], nums(BV).map((x) => 2 * x), { color: C.purple, width: 4, visible: false });
+        const perp = sp.rightAngle([0, 0, 0], nums(BV), a, { size: 0.4, color: C.purple, width: 3, visible: false });
+        // patch with edges along w1 and its Gram–Schmidt partner, shifted toward the vectors: it holds every w tip,
+        // the λ = 4 segment leaves it across its left edge, and the x2 axis name stays clear of its border
+        const plane = sp.plane(a, g, { color: C.purple, extent: 1.2, center: [0, 1, 2].map((k) => 0.4 * a[k] + 0.2 * g[k]), visible: false });
+        const w = BASIS1.map((v, k) => sp.vector(nums(v), { color: k ? C.red : C.blue, label: `\\mathbf{w}_${k + 1}`, labelSize: 32, visible: false }));
+        w.forEach((v) => { v.labelGap = 30; }); // labels just outside the patch's border
+        // angle marks, in stage coordinates (the camera stays put while they show)
         const r = 0.55;
         const th = (ANGLE * Math.PI) / 180;
         const arcPts = Array.from({ length: 25 }, (_, i) => {
@@ -453,7 +461,7 @@ export default {
         const k0 = 0.3;
         const sq = [[k0, 0], [k0, k0], [0, k0]].map(([p, q]) => sp.toStage([0, 1, 2].map((k) => p * a[k] + q * g[k])));
         const right = s.path(`M ${sq.map((p) => p.join(' ')).join(' L ')}`, { color: C.green, width: 3, visible: false });
-        return { mB, e4, e1, bad, gs, norm, sp, line, plane, w, arc, deg, right };
+        return { mB, e4, e1, bad, gs, norm, sp, line, perp, plane, w, arc, deg, right };
       },
       steps: [
         {
@@ -462,6 +470,7 @@ export default {
             await s.all(o.mB.write(), o.sp.draw());
             await s.all(o.e4.write(), o.line.draw());
             await s.all(o.e1.write(), o.plane.fadeIn({ shift: [0, 0] }));
+            await o.perp.fadeIn({ shift: [0, 0] });
           },
         },
         {
@@ -488,14 +497,14 @@ export default {
       id: 'mistake-normalize',
       title: 'The trap: forgetting to normalize',
       scene(s) {
-        const divider = s.line(480, 60, 480, 540, { color: C.line, width: 2, visible: false });
+        const divider = s.line(480, 60, 480, 455, { color: C.line, width: 2, visible: false });
         const pL = s.tex(`P = ${texMat(PBAD)}`, { x: 250, y: 110, size: 36, visible: false });
         const ptpL = s.tex(`P^TP = ${texMat(PTP)} = ${t(PTP[0][0])}I`, { x: 250, y: 250, size: 36, visible: false });
-        const conseq = s.tex(`PDP^T = ${texMat(PDPT)} \\neq A`, { x: 250, y: 390, size: 36, visible: false });
-        const pR = s.tex(`P = ${P_TEX}`, { x: 715, y: 110, size: 36, color: C.green, visible: false });
-        const ptpR = s.tex('P^TP = I', { x: 715, y: 250, size: 38, color: C.green, visible: false });
-        const okR = s.tex(`PDP^T = ${texMat(A)} = A`, { x: 715, y: 390, size: 36, color: C.green, visible: false });
-        const rule = s.text('Orthogonal columns aren\'t enough: they must be **unit** vectors.', { x: 480, y: 520, size: 30, visible: false });
+        const conseq = s.tex(`PDP^T = ${texMat(PDPT)} \\neq A`, { x: 250, y: 390, size: 34, visible: false });
+        const pR = s.tex(`P = ${P_TEX}`, { x: 705, y: 110, size: 36, color: C.green, visible: false });
+        const ptpR = s.tex('P^TP = I', { x: 705, y: 250, size: 38, color: C.green, visible: false });
+        const okR = s.tex(`PDP^T = ${texMat(A)} = A`, { x: 705, y: 390, size: 36, color: C.green, visible: false });
+        const rule = s.text('Orthogonal columns aren\'t enough:\nthey must be **unit** vectors.', { x: 480, y: 512, size: 30, visible: false });
         return { divider, pL, ptpL, conseq, pR, ptpR, okR, rule };
       },
       steps: [
@@ -579,7 +588,7 @@ export default {
           ['A^T = A \\iff A = PDP^T', C.blue],
           ['P^{-1} = P^T', C.green],
           ['A = \\lambda_1\\mathbf{u}_1\\mathbf{u}_1^T + \\cdots + \\lambda_n\\mathbf{u}_n\\mathbf{u}_n^T', C.purple],
-        ].map(([tx, c], i) => s.tex(tx, { x: 250, y: 150 + 110 * i, size: i === 2 ? 30 : 32, color: c, visible: false }));
+        ].map(([tx, c], i) => s.tex(tx, { x: 260, y: 150 + 110 * i, size: i === 2 ? 30 : 32, color: c, visible: false }));
         const next = s.text('Next: quadratic forms.', { x: 480, y: 555, size: 30, color: C.muted, visible: false });
         return { ...e, lines, next };
       },

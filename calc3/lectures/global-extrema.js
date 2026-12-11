@@ -51,14 +51,19 @@ function bruteCheck(f, inside, box, hi, lo, what, rim) {
 }
 const circle = (R) => (t) => [R * Math.cos(TAU * t), R * Math.sin(TAU * t)];
 
-/** Camera conventions (PLAN): the default view. */
+/** Camera conventions (PLAN): the default view. The saddle panels turn 50° further: from the default view the x-axis name sits on a minimum. */
 const CAM = [-35, 20];
+const SADDLE_YAW = CAM[0] + 50;
 
 // ---------------------------------------------------------------- data
 
 /** Beat 1: three domains. */
 const BOWL = fn('x^2 + y^2');
 const HALF_BOWL = fn('(x^2 + y^2)/2');
+/** The unbounded panel is cut at height HALF_TOP; its dot climbs the diagonal to just under the cut. */
+const HALF_TOP = 2.2;
+const HALF_DOT = Math.sqrt(0.95 * HALF_TOP);
+assert(HALF_BOWL(HALF_DOT, HALF_DOT) < HALF_TOP, 'unbounded panel dot under the cut');
 const SADDLE = fn('x^2 - y^2');
 const EVT_MAX = [[1, 0], [-1, 0]];
 const EVT_MIN = [[0, 1], [0, -1]];
@@ -86,6 +91,15 @@ const DISK_MIN_P = RIM(RIM_MIN_T).map((v) => Math.round(v)); // (2, 0)
 const DISK_TOP = RIM(Math.PI / 2).map((v) => Math.round(v)); // (0, 2)
 bruteCheck(DISK_F, (x, y) => x * x + y * y <= 4, [-2, 2, -2, 2], RIM_HI, DISK_IN, 'disk example', circle(DISK_R));
 assert(near(DISK_F(...DISK_MAX_P), RIM_HI) && RIM_LO > DISK_IN, 'disk example extremes');
+/** ∇f is linear (f is quadratic): each partial is its Hessian row · (x, y) plus the gradient at the origin. */
+const DISK_H = hessian(DISK_F, [0, 0]).map((r) => r.map((v) => Math.round(v)));
+const DISK_G0 = gradient(DISK_F, [0, 0]).map((v) => Math.round(v));
+assert([[0, 0], [1, -2], [-1.5, 0.5]].every((p) => gradient(DISK_F, p).every((g, i) => near(g, DISK_H[i][0] * p[0] + DISK_H[i][1] * p[1] + DISK_G0[i], 1e-5))), 'disk gradient is linear');
+const DISK_GRAD_TEX = `\\langle ${DISK_G0.map((g, i) => toTex(parse(poly([[DISK_H[i][0], 'x'], [DISK_H[i][1], 'y'], [g, '']]), { vars: XY }))).join(',\\ ')} \\rangle`;
+const RIM_TEX = `\\langle ${n(DISK_R)}\\cos t,\\ ${n(DISK_R)}\\sin t \\rangle`;
+/** The rim function's derivative: 4 − 4 cos t gives k sin t, k read off at t = π/2. */
+const RIM_D = fn(poly([[Math.round(diff(RIM_G, Math.PI / 2)), 'sin(t)']]), ['t']);
+assert(linspace(0, TAU, 25).every((t) => near(diff(RIM_G, t), RIM_D(t), 1e-5)), 'rim derivative is k sin t');
 
 /** Beats 5, 6, 8: f = x² + y² − 2x − 4y on [0, 3]². */
 const SQ_F = fn('x^2 + y^2 - 2x - 4y');
@@ -113,6 +127,9 @@ bruteCheck(SQ_F, () => true, [0, 3, 0, 3], SQ_EXT.hi, SQ_EXT.lo, 'square example
 const SQ_MAX_P = SQ_EXT.his[0];
 assert(SQ_EXT.his.length === 1 && SQ_EXT.los.length === 1 && near(SQ_EXT.lo, SQ_IN), 'square: one max, interior min');
 const EDGE0 = SQ_EDGES[1]; // x = 0: the blanks beat
+/** Its derivative 2y − 2s (g is a monic quadratic with vertex s), and the completed square (y − s)² + g(s), with g(s) < 0. */
+const EDGE0_D = toTex(parse(poly([[2, 'y'], [-2 * EDGE0.s, '']]), { vars: ['y'] }));
+assert([0, 1, 3].every((y) => near(diff(EDGE0.g, y), 2 * y - 2 * EDGE0.s, 1e-5)) && EDGE0.val < 0 && [0, 1, 3].every((y) => near(EDGE0.g(y), (y - EDGE0.s) ** 2 + EDGE0.val)), 'x = 0 edge: derivative and completed square');
 
 /** Beat 7: f = xy − x − y + 3 on the triangle (0,0), (4,0), (0,4). */
 const TRI_F = fn('xy - x - y + 3');
@@ -125,7 +142,7 @@ assert(near(TRI_D, -1, 1e-5), 'triangle Hessian D = −1');
 const TRI_EDGES = [
   { name: 'y = 0', g: fn('3 - x', ['x']), at: (s) => [s, 0] },
   { name: 'x = 0', g: fn('3 - y', ['y']), at: (s) => [0, s] },
-  { name: 'y = 4 - x', g: fn('-x^2 + 4x - 1', ['x']), at: (s) => [s, TRI_N - s] },
+  { name: `y = ${TRI_N} - x`, g: fn('-x^2 + 4x - 1', ['x']), at: (s) => [s, TRI_N - s] },
 ];
 TRI_EDGES.forEach((e) => assert(linspace(0, 4, 9).every((s) => near(TRI_F(...e.at(s)), e.g(s))), `triangle edge ${e.name}`));
 const HYP_S = vertex(TRI_EDGES[2].g, 0, TRI_N);
@@ -249,21 +266,21 @@ export default {
       title: 'When must a max exist?',
       scene(s) {
         const mk = (x, range, extra = {}) => s.space3d({ x, y: 185, size: 230, range, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false, ...extra });
-        const A = mk(185, [[-1.2, 1.2], [-1.2, 1.2], [0, 1.3]]);
+        const A = mk(170, [[-1.2, 1.2], [-1.2, 1.2], [0, 1.3]]);
         const open = A.surface(BOWL, { domain: { disk: 0.995 }, color: C.blue, opacity: 0.35, mesh: false, outline: false, res: 24, visible: false });
         const ghost = open.ghostLines({ n: [8, 5], color: C.blue, visible: false });
         const rim = A.path(linspace(0, TAU, 65).map((t) => [Math.cos(t), Math.sin(t), 1]), { color: C.yellow, width: 3, dash: true, visible: false });
         const dotA = open.point(0.3, 0, { color: C.yellow, visible: false });
-        const tagA = A.label3d([0, 1, 1], 'f \\to 1', { size: 30, color: C.yellow, anchor: 'right', backing: true, visible: false });
-        const B = mk(480, [[-2, 2], [-2, 2], [0, 2.2]]);
+        const tagA = A.label3d([-1, 0, 1], 'f \\to 1', { size: 30, color: C.yellow, anchor: 'above right', backing: true, visible: false });
+        const B = mk(480, [[-2, 2], [-2, 2], [0, HALF_TOP]]);
         const up = B.surface(HALF_BOWL, { domain: [-2, 2, -2, 2], color: C.blue, opacity: 0.6, mesh: 6, res: 24, visible: false });
         const dotB = up.point(0.2, 0.15, { color: C.yellow, visible: false });
-        const Cc = mk(775, [[-1.2, 1.2], [-1.2, 1.2], [-1.2, 1.2]], { y: 200, size: 215 });
+        const Cc = mk(775, [[-1.2, 1.2], [-1.2, 1.2], [-1.2, 1.2]], { y: 200, size: 215, yaw: SADDLE_YAW });
         const closed = Cc.surface(SADDLE, { domain: { disk: 1 }, color: C.blue, opacity: 0.8, mesh: 6, res: 24, visible: false });
         const hi = EVT_MAX.map(([x, y]) => Cc.point([x, y, SADDLE(x, y)], { color: C.green, r: 7, visible: false }));
         const lo = EVT_MIN.map(([x, y]) => Cc.point([x, y, SADDLE(x, y)], { color: C.red, r: 7, visible: false }));
         const caps = [
-          ['open disk: no max', 185],
+          ['open disk: no max', 170],
           ['unbounded: no max', 480],
           ['closed and bounded', 775],
         ].map(([t, x]) => s.text(t, { x, y: 350, size: 30, visible: false }));
@@ -293,7 +310,7 @@ export default {
             await o.B.draw();
             await s.all(o.up.grow({ duration: 1400 }), o.caps[1].fadeIn({ delay: 400 }));
             await o.dotB.fadeIn();
-            await o.dotB.slide([1.95, 1.95], { duration: 2400 });
+            await o.dotB.slide([HALF_DOT, HALF_DOT], { duration: 2400 });
           },
         },
         {
@@ -309,7 +326,7 @@ export default {
           say: 'That\'s the extreme value theorem. Continuous on a closed and bounded set, and the global max and min both exist. Our job today is finding them.',
           do: async (s, o) => {
             await o.card.reveal();
-            await o.Cc.orbit(50, 4000);
+            await o.Cc.orbit(360, 6000);
           },
         },
       ],
@@ -325,14 +342,14 @@ export default {
         const rows = [
           ['1. Interior: solve $\\nabla f = \\vec 0$', C.blue],
           ['2. Boundary: one variable', C.orange],
-          ['    (ends and corners too)', C.orange],
+          ['(ends and corners too)', C.orange, 36],
           ['3. Compare every value', C.green],
-        ].map(([t, c], i) => s.text(t, { ...L, y: 175 + 62 * i, size: 32, color: c, visible: false }));
+        ].map(([t, c, dx = 0], i) => s.text(t, { ...L, x: L.x + dx, y: 175 + 62 * i, size: 32, color: c, visible: false }));
         const note = s.text('largest = max, smallest = min', { ...L, y: 445, size: 30, color: C.muted, visible: false });
         const p = s.plane({ x: 745, y: 300, width: 340, range: [-2.2, 2.2, -2.2, 2.2], labels: false, names: ['x', 'y'], visible: false });
-        const blob = (th) => 1.7 + 0.22 * Math.cos(3 * th);
+        const blob = (th) => 1.55 - 0.2 * Math.cos(3 * th);
         const R = p.region({ theta: [0, TAU], r: [blob] }, { color: C.blue, visible: false });
-        const cp = p.critical([-0.7, -0.5], 'min', { label: '\\nabla f = \\vec 0', visible: false });
+        const cp = p.critical([-0.7, -0.9], 'min', { label: '\\nabla f = \\vec 0', visible: false });
         const edge = p.parametric((t) => [blob(t) * Math.cos(t), blob(t) * Math.sin(t)], { t: [0, TAU], color: C.orange, width: 6, visible: false });
         const m = p.mover(edge, { t: 0.4, velocity: false, color: C.orange, visible: false });
         return { head, rows, note, p, R, cp, edge, m };
@@ -372,9 +389,9 @@ export default {
         const L = { x: 45, anchor: [0, 0.5] };
         const hero = s.tex(`f = ${DISK_F.tex},\\ \\ x^2 + y^2 \\le ${DISK_R * DISK_R}`, { ...L, y: 70, size: 30, visible: false });
         const rows = [
-          '\\nabla f = \\langle 2x - 2,\\ 2y \\rangle = \\vec 0',
+          `${DISK_GRAD_TEX} = \\vec 0`,
           `\\col{blue}{${pt(DISK_CP)}}:\\ \\ f = ${n(DISK_IN)}`,
-          `\\vec r(t) = \\langle 2\\cos t,\\ 2\\sin t \\rangle`,
+          `\\vec r(t) = ${RIM_TEX}`,
           `\\col{orange}{f(\\vec r(t)) = ${RIM_G.tex}}`,
           `\\col{green}{\\text{max } {${n(RIM_HI)}} \\text{ at } ${pt(DISK_MAX_P)}}`,
           `\\col{red}{\\text{min } {${n(DISK_IN)}} \\text{ at } ${pt(DISK_CP)}}`,
@@ -392,7 +409,7 @@ export default {
         const ticks = [
           ax.label([Math.PI, 0], '\\pi', { size: 30, anchor: 'below', visible: false }),
           ax.label([TAU, 0], '2\\pi', { size: 30, anchor: 'below left', visible: false }),
-          ax.label([Math.PI, RIM_HI], n(RIM_HI), { size: 30, anchor: 'left', color: C.green, offset: [-24, 0], visible: false }),
+          ax.label([Math.PI, RIM_HI], n(RIM_HI), { size: 30, anchor: 'above left', offset: [-12, -10], color: C.green, visible: false }),
         ];
         return { hero, rows, sp, S, cpDot, rimC, mk, hiDot, loDot, ax, gr, km, ticks };
       },
@@ -433,13 +450,13 @@ export default {
       kind: 'try',
       title: 'Your turn',
       say: 'Which points on that boundary circle are candidates?',
-      prompt: `For $f = ${DISK_F.tex}$ on $x^2 + y^2 \\le ${DISK_R * DISK_R}$, the boundary gives $f(\\vec r(t)) = ${RIM_G.tex}$ with $\\vec r(t) = \\langle 2\\cos t, 2\\sin t\\rangle$. Select **all** the points the boundary contributes as candidates.`,
+      prompt: `For $f = ${DISK_F.tex}$ on $x^2 + y^2 \\le ${DISK_R * DISK_R}$, the boundary gives $f(\\vec r(t)) = ${RIM_G.tex}$ with $\\vec r(t) = ${RIM_TEX}$. Select **all** the points the boundary contributes as candidates.`,
       figure(s) {
         const p = s.plane({ x: 480, y: 310, width: 880, height: 540, range: [-5.2, 5.2, -3, 3.4], labels: false });
         p.parametric((t) => RIM(t), { t: [0, TAU], color: C.orange, width: 5 });
-        [[DISK_MIN_P, 'right'], [DISK_MAX_P, 'left'], [DISK_TOP, 'above right'], [DISK_CP, 'above left']].forEach(([q, anchor]) => {
+        [[DISK_MIN_P, 'above right'], [DISK_MAX_P, 'above left'], [DISK_TOP, 'above right'], [DISK_CP, 'below', [-10, 8]]].forEach(([q, anchor, offset]) => {
           p.point(q, { color: C.ink, r: 10 });
-          p.label(q, pt(q), { size: 60, anchor });
+          p.label(q, pt(q), { size: 52, anchor, offset });
         });
       },
       answer: { type: 'multi', value: ['20', 'm20'] },
@@ -449,9 +466,9 @@ export default {
         { id: '02', label: `$${pt(DISK_TOP)}$`, why: `$f = ${n(DISK_F(...DISK_TOP))}$ there: $t = \\pi/2$ is neither the max nor the min of $${RIM_G.tex}$.` },
         { id: '10', label: `$${pt(DISK_CP)}$`, why: 'That point is a candidate, but it comes from the interior, not from the boundary.' },
       ],
-      hint: `Where is $${RIM_G.tex}$ largest and smallest on $[0, 2\\pi]$? Its derivative is $4\\sin t$.`,
+      hint: `Where is $${RIM_G.tex}$ largest and smallest on $[0, 2\\pi]$? Its derivative is $${RIM_D.tex}$.`,
       solution: [
-        `On the circle $f(\\vec r(t)) = ${RIM_G.tex}$. Its derivative $4\\sin t$ is zero at $t = 0$ and $t = \\pi$ (the ends $0$ and $2\\pi$ are the same point).`,
+        `On the circle $f(\\vec r(t)) = ${RIM_G.tex}$. Its derivative $${RIM_D.tex}$ is zero at $t = 0$ and $t = \\pi$ (the ends $0$ and $2\\pi$ are the same point).`,
         `$t = 0$ is $${pt(DISK_MIN_P)}$ with $f = ${n(RIM_LO)}$; $t = \\pi$ is $${pt(DISK_MAX_P)}$ with $f = ${n(RIM_HI)}$. Those are the boundary candidates.`,
         `$${pt(DISK_CP)}$ is a candidate too, but from the interior. All together: global max $${n(RIM_HI)}$, global min $${n(DISK_IN)}$.`,
       ],
@@ -470,9 +487,9 @@ export default {
         const edgeRows = SQ_EDGES.map((e, i) => s.tex(`\\col{orange}{${e.name}}:\\ ${e.g.tex} \\to ${n(e.val)}`, { ...L, y: 240 + 54 * i, size: 30, visible: false }));
         const cornerRow = s.tex(`\\col{teal}{\\text{corners}}:\\ ${SQ_CORNERS.map((c) => (near(SQ_F(...c), SQ_EXT.hi) ? `\\part{mx}{${n(SQ_F(...c))}}` : n(SQ_F(...c)))).join(',\\ ')}`, { ...L, y: 465, size: 30, visible: false });
         const result = s.tex(`\\col{green}{\\text{max } {${n(SQ_EXT.hi)}} \\text{ at } ${pt(SQ_MAX_P)}},\\ \\col{red}{\\text{min } {${n(SQ_EXT.lo)}}}`, { ...L, y: 535, size: 32, visible: false });
-        const vlabels = SQ_EDGES.map((e) => q.p.label(e.p, n(e.val), { size: 30, color: C.orange, anchor: e.p[1] === 0 ? 'below' : e.p[1] === SQ_N ? 'above' : e.p[0] === 0 ? 'left' : 'right', visible: false }));
+        const vlabels = SQ_EDGES.map((e) => q.p.label(e.p, n(e.val), { size: 30, color: C.orange, anchor: e.p[1] === 0 ? 'below right' : e.p[1] === SQ_N ? 'above right' : e.p[0] === 0 ? 'above left' : 'above right', visible: false }));
         const clabels = SQ_CORNERS.map((c) => q.p.label(c, n(SQ_F(...c)), { size: 30, color: C.teal, anchor: `${c[1] === 0 ? 'below' : 'above'} ${c[0] === 0 ? 'left' : 'right'}`, visible: false }));
-        const cpLabel = q.p.label(SQ_CP, n(SQ_IN), { size: 30, color: C.blue, anchor: 'right', offset: [8, 0], visible: false });
+        const cpLabel = q.p.label(SQ_CP, n(SQ_IN), { size: 30, color: C.blue, anchor: 'above right', offset: [12, -12], visible: false });
         return { ...q, hero, sub, inRow, edgeRows, cornerRow, result, vlabels, clabels, cpLabel };
       },
       steps: [
@@ -518,15 +535,15 @@ export default {
         ],
         [
           '\\text{minimum } ',
-          { id: 'min', answer: { type: 'number', value: n(EDGE0.val) }, hint: 'Complete the square, or set the derivative $2y - 4$ to zero.' },
+          { id: 'min', answer: { type: 'number', value: n(EDGE0.val) }, hint: `Complete the square, or set the derivative $${EDGE0_D}$ to zero.` },
           '\\ \\text{ at } y = ',
           { id: 'y', answer: { type: 'number', value: n(EDGE0.s) }, hint: 'Where is the derivative zero?' },
         ],
       ],
       solution: [
         `With $x = 0$ the terms $x^2$ and $-2x$ vanish: $f(0, y) = ${EDGE0.g.tex}$ for $0 \\le y \\le ${SQ_N}$.`,
-        `Its derivative $2y - 4$ is zero at $y = ${n(EDGE0.s)}$, where $f = ${n(EDGE0.val)}$. The endpoints give $f(0, 0) = ${n(SQ_F(0, 0))}$ and $f(0, ${SQ_N}) = ${n(SQ_F(0, SQ_N))}$, both larger.`,
-        `Check by completing the square: $${EDGE0.g.tex} = (y - 2)^2 - 4$, smallest when $y = 2$.`,
+        `Its derivative $${EDGE0_D}$ is zero at $y = ${n(EDGE0.s)}$, where $f = ${n(EDGE0.val)}$. The endpoints give $f(0, 0) = ${n(SQ_F(0, 0))}$ and $f(0, ${SQ_N}) = ${n(SQ_F(0, SQ_N))}$, both larger.`,
+        `Check by completing the square: $${EDGE0.g.tex} = (y - ${n(EDGE0.s)})^2 - ${n(-EDGE0.val)}$, smallest when $y = ${n(EDGE0.s)}$.`,
       ],
     },
 
@@ -537,16 +554,16 @@ export default {
       scene(s) {
         const L = { x: 45, anchor: [0, 0.5] };
         const hero = s.tex(`f = ${TRI_F.tex}`, { ...L, y: 70, size: 36, visible: false });
-        const sub = s.text('on the triangle (0,0), (4,0), (0,4)', { ...L, y: 118, size: 30, color: C.muted, visible: false });
+        const sub = s.text(`on the triangle ${TRI_CORNERS.map((c) => `(${c.map(n).join(',')})`).join(', ')}`, { ...L, y: 118, size: 30, color: C.muted, visible: false });
         const rows = [
           `\\col{purple}{${pt(TRI_CP)}}:\\ f = ${n(TRI_IN)},\\ D = ${n(Math.round(TRI_D))}`,
           `\\col{orange}{y = 0}:\\ ${TRI_EDGES[0].g.tex}`,
           `\\col{orange}{x = 0}:\\ ${TRI_EDGES[1].g.tex}`,
-          `\\col{orange}{y = 4 - x}:\\ ${TRI_EDGES[2].g.tex}`,
+          `\\col{orange}{${TRI_EDGES[2].name}}:\\ ${TRI_EDGES[2].g.tex}`,
           `\\col{green}{\\text{max } {${n(TRI_EXT.hi)}}}:\\ ${TRI_EXT.his.map(pt).join(',\\ ')}`,
           `\\col{red}{\\text{min } {${n(TRI_EXT.lo)}}}:\\ ${TRI_EXT.los.map(pt).join(',\\ ')}`,
         ].map((t, i) => s.tex(t, { ...L, y: 185 + 62 * i, size: 30, visible: false }));
-        const sp = s.space3d({ x: 715, y: 315, size: 310, range: [[0, 4.4], [0, 4.4], [-1.4, 3.6]], floor: true, ticks: 1, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 700, y: 315, size: 310, range: [[0, 4.4], [0, 4.4], [-1.4, 3.6]], floor: true, ticks: 1, yaw: CAM[0], pitch: CAM[1], visible: false });
         const S = sp.surface(TRI_F, { domain: { x: [0, TRI_N], y: [0, (x) => TRI_N - x] }, color: C.blue, opacity: 0.65, mesh: 6, res: 28, visible: false });
         const shadow = sp.region({ x: [0, TRI_N], y: [0, (x) => TRI_N - x] }, { color: C.blue, opacity: 0.18, visible: false });
         const tp = sp.tangentPlane(S, TRI_CP, { extent: 0.8, color: C.purple, lines: false, visible: false });
@@ -592,16 +609,16 @@ export default {
         const L = { x: 45, anchor: [0, 0.5] };
         const bad = s.tex(`\\nabla f = \\vec 0:\\ ${pt(SQ_CP)},\\ f = ${n(SQ_IN)}`, { ...L, y: 150, size: 32, visible: false });
         const claim = s.tex(`\\text{so max} = \\text{min} = {${n(SQ_IN)}}\\,?`, { ...L, y: 225, size: 34, color: C.yellow, visible: false });
-        const fix = s.text('The max is on the boundary, where the gradient is not zero.', { ...L, y: 360, size: 30, width: 400, visible: false });
+        const fix = s.text('The max is on the boundary, where the gradient is not zero.', { ...L, y: 360, size: 30, width: 430, align: 'left', visible: false });
         const good = s.tex(`\\col{green}{\\text{max } {${n(SQ_EXT.hi)}} \\text{ at } ${pt(SQ_MAX_P)}}`, { ...L, y: 470, size: 34, visible: false });
         const hiDot = q.p.point(SQ_MAX_P, { color: C.green, r: 10, visible: false });
-        const hiLab = q.p.label(SQ_MAX_P, n(SQ_EXT.hi), { size: 32, color: C.green, anchor: 'above left', visible: false });
+        const hiLab = q.p.label(SQ_MAX_P, n(SQ_EXT.hi), { size: 32, color: C.green, anchor: 'below left', visible: false });
         const gHere = q.p.vector(gradient(SQ_F, SQ_MAX_P).map((v) => v / 8), { tail: SQ_MAX_P, color: C.purple, visible: false });
         return { ...q, bad, claim, fix, good, hiDot, hiLab, gHere };
       },
       steps: [
         {
-          say: 'Here\'s the trap: you find the one critical point, compute minus five, and stop. One point can\'t be both the max and the min.',
+          say: 'Here\'s the trap: you find the one critical point, compute minus five, and stop. Then minus five would be both the max and the min, as if $f${f} were constant. It isn\'t.',
           do: async (s, o) => {
             await o.bad.write();
             await o.claim.write();
@@ -636,7 +653,7 @@ export default {
       ],
       hint: 'Picture the examples: the disk (min inside, max on the rim) and the square (one interior critical point).',
       solution: [
-        '**(a) True.** Both happen: on the disk the min $-1$ was interior, the max $8$ on the boundary.',
+        `**(a) True.** Both happen: on the disk the min $${n(DISK_IN)}$ was interior, the max $${n(RIM_HI)}$ on the boundary.`,
         `**(b) False.** Boundary values can be larger: the square's interior value was $${n(SQ_IN)}$ but its max was $${n(SQ_EXT.hi)}$ at a corner.`,
         '**(c) True.** An interior absolute extremum is also a local extremum, so the tangent plane is horizontal: $\\nabla f = \\vec 0$.',
         '**(d) True.** The extreme value theorem says both exist; by (c) they can\'t be at interior points that aren\'t critical, so both lie on the boundary.',
@@ -673,12 +690,12 @@ export default {
       id: 'summary-global',
       title: 'What you have now',
       scene(s) {
-        const sp = s.space3d({ x: 250, y: 250, size: 300, range: [[-1.2, 1.2], [-1.2, 1.2], [-1.2, 1.2]], floor: true, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 250, y: 250, size: 300, range: [[-1.2, 1.2], [-1.2, 1.2], [-1.2, 1.2]], floor: true, ticks: 0, yaw: SADDLE_YAW, pitch: CAM[1], visible: false });
         const S = sp.surface(SADDLE, { domain: { disk: 1 }, color: C.blue, opacity: 0.8, mesh: 6, res: 24, visible: false });
         const dots = [...EVT_MAX.map((q) => [q, C.green]), ...EVT_MIN.map((q) => [q, C.red])].map(([[x, y], c]) => sp.point([x, y, SADDLE(x, y)], { color: c, r: 7, visible: false }));
         const q = squareScene(s, { x: 710, y: 250, width: 300 });
         const caps = [
-          ['EVT: compact sets', 250],
+          ['EVT: closed and bounded', 250],
           ['interior, boundary, compare', 710],
         ].map(([t, x]) => s.text(t, { x, y: 450, size: 30, visible: false }));
         const next = s.text('Next: optimizing on a curve without parametrizing it', { x: 480, y: 530, size: 30, color: C.muted, visible: false });
@@ -699,7 +716,7 @@ export default {
             await s.all(o.q.p.draw({ duration: 600 }), o.caps[1].fadeIn());
             await s.all(o.q.R.draw({ duration: 700 }), o.q.map.draw({ duration: 900 }));
             await s.all(o.q.cp.draw(), ...o.q.verts.map((v) => v.draw()), ...o.q.corners.map((c) => c.draw()));
-            await s.all(o.next.fadeIn(), o.sp.orbit(45, 4000));
+            await s.all(o.next.fadeIn(), o.sp.orbit(360, 6000));
           },
         },
       ],

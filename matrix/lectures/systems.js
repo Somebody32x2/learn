@@ -226,8 +226,8 @@ export default {
         );
         const line = p.line({ a: 1, b: 1, c: 3 }, { color: C.blue, visible: false });
         const def = s.defCard({
-          x: 207, y: 340, width: 340, visible: false,
-          body: 'A **linear equation** in $x_1, \\dots, x_n$ has the form $a_1x_1 + \\cdots + a_nx_n = b$.',
+          x: 214, y: 340, width: 340, visible: false,
+          body: 'A **linear equation** in $x_1, \\dots, x_n$ has the form $a_1x_1 + \\cdots$ ${}+ a_nx_n = b$.',
         });
         return { eq, p, dots, checks, line, def };
       },
@@ -264,12 +264,14 @@ export default {
         const p = bigPlane(s, true);
         p.line({ a: 1, b: 1, c: 3 }, { color: C.blue });
         const l2 = p.line({ a: 1, b: -1, c: 1 }, { color: C.red, visible: false });
-        const pt = p.point([2, 1], { color: C.green, label: '(2, 1)', r: 11, visible: false });
+        // The label sits right of the point, in the wedge between the two lines (above-right, the red line crosses it).
+        const pt = p.point([2, 1], { color: C.green, r: 11, visible: false });
+        const ptLab = p.label([2, 1], '(2, 1)', { color: C.green, size: 34, anchor: 'right', offset: [28, 0], visible: false });
         const sol = s.tex('x_1 = 2,\\ x_2 = 1', { x: 190, y: 310, size: 40, color: C.green, visible: false });
         const checks = [[1, 1, 3], [1, -1, 1]].map((row, i) =>
           checked(s, substTex(row, [2, 1]).tex, { x: 190, y: 400 + 64 * i, size: 36, color: i ? C.red : C.blue, visible: false }),
         );
-        return { eq1, eq2, p, l2, pt, sol, checks };
+        return { eq1, eq2, p, l2, pt, ptLab, sol, checks };
       },
       steps: [
         {
@@ -283,7 +285,7 @@ export default {
           say: 'A solution of the system has to satisfy both equations at once, so it has to lie on both lines. That\'s exactly where they cross: $x_1 = 2${x one equals two} and $x_2 = 1${x two equals one}.',
           do: async (s, o) => {
             await s.wait(1200);
-            await o.pt.draw();
+            await s.all(o.pt.draw(), o.ptLab.draw());
             await s.all(o.pt.flash({ color: C.green }), o.sol.fadeIn());
           },
         },
@@ -300,7 +302,7 @@ export default {
       title: 'None, one, or infinitely many',
       scene(s) {
         const def = s.defCard({
-          x: 480, y: 412, width: 880, title: false, visible: false,
+          x: 480, y: 405, width: 880, title: false, visible: false,
           body: 'A system is **consistent** if it has at least one solution, and **inconsistent** if it has none.',
         });
         return { panels: casePanels(s), def };
@@ -334,12 +336,13 @@ export default {
       id: 'planes',
       title: 'Three unknowns: planes',
       scene(s) {
-        const sp = s.space({ x: 640, y: 390, size: 380, range: 3.5, yaw: -30, pitch: 18, visible: false });
+        const sp = s.space({ x: 640, y: 375, size: 380, range: 3.5, yaw: -30, pitch: 22, visible: false });
         const colors = [C.blue, C.red, C.teal];
-        const planes = SYS.map((row, i) => planeAt(sp, row.slice(0, 3).map(Number), SOL.map(Number), 1.9, { color: colors[i], visible: false }));
+        const planes = SYS.map((row, i) => planeAt(sp, row.slice(0, 3).map(Number), SOL.map(Number), 1.6, { color: colors[i], visible: false }));
         const eqs = SYS.map((row, i) => s.tex(eqTex(row), { x: 50, y: 170 + 70 * i, size: 36, color: colors[i], anchor: [0, 0.5], visible: false }));
-        const pt = sp.point(SOL.map(Number), { color: C.green, r: 11, label: `(${SOL.join(', ')})`, labelColor: C.green, visible: false });
-        return { sp, planes, eqs, pt };
+        const pt = sp.point(SOL.map(Number), { color: C.green, r: 11, visible: false });
+        const ptLab = sp.label(SOL.map(Number), `(${SOL.join(', ')})`, { color: C.green, size: 30, anchor: [0.5, 1], offset: [0, -120], visible: false });
+        return { sp, planes, eqs, pt, ptLab };
       },
       steps: [
         {
@@ -353,7 +356,7 @@ export default {
           say: 'Three planes usually meet in a single point. Here that point is $(1, 2, 3)${one, two, three}, and in a few minutes we\'ll find it with algebra alone.',
           do: async (s, o) => {
             for (const k of [1, 2]) await s.all(o.eqs[k].write({ duration: 700 }), o.planes[k].fadeIn({ shift: [0, 0], duration: 700 }));
-            await o.pt.draw();
+            await s.all(o.pt.draw(), o.ptLab.fadeIn({ delay: 200 }));
             await o.pt.flash({ color: C.green });
           },
         },
@@ -410,8 +413,8 @@ export default {
         const a = m.colBox(0), c = m.colBox(2), bb = m.colBox(3);
         const yb = a.y + a.h + 14;
         const brace = s.brace(a.x - 6, yb, c.x + c.w + 6, yb, { label: 'A', side: 'below', labelColor: C.blue, color: C.blue, visible: false });
-        const bBox = s.surround(bb, { color: C.green, pad: 8, visible: false });
-        const bLab = s.tex('\\mathbf{b}', { x: bb.cx, y: yb + 50, size: 36, color: C.green, visible: false });
+        const bBox = s.surround(bb, { color: C.orange, pad: 6, visible: false });
+        const bLab = s.tex('\\mathbf{b}', { x: bb.cx, y: yb + 50, size: 36, color: C.orange, visible: false });
         return { sys, m, nums, zero, gapBox, title, brace, bBox, bLab };
       },
       steps: [
@@ -460,9 +463,11 @@ export default {
           '\\text{Interchange: } R_i \\leftrightarrow R_j',
           '\\text{Scaling: } R_i \\to kR_i,\\ \\part{nz}{k \\neq 0}',
         ].map((tx, i) => s.tex(tx, { x: 60, y: 80 + 66 * i, size: 36, anchor: [0, 0.5], visible: false }));
-        const m = s.matrix(DEMO, { x: 330, y: 420, size: 44, visible: false });
+        const m = s.matrix(DEMO, { x: 380, y: 420, size: 44, visible: false });
+        const ghost = s.matrix(DEMO, { x: 130, y: 420, size: 44, color: C.muted, visible: false });
+        const sim = s.tex('\\sim', { x: 253, y: 420, size: 44, color: C.muted, visible: false });
         const eqv = s.tex('\\text{row equivalent} \\;\\Rightarrow\\; \\text{same solution set}', { x: 480, y: 540, size: 36, color: C.green, visible: false });
-        return { ops, m, eqv };
+        return { ops, m, ghost, sim, eqv };
       },
       steps: [
         {
@@ -486,14 +491,13 @@ export default {
           do: async (s, o) => {
             await o.ops[2].write();
             await o.m.rowOp({ op: 'scale', i: 0, k: '1/2' });
-            await o.m.rowOp({ op: 'scale', i: 0, k: 2 });
             await o.ops[2].color('nz', C.yellow);
           },
         },
         {
           say: 'Each move can be undone by another move of the same kind. So the new system has exactly the same solutions as the old one, and Lay calls the two matrices row equivalent.',
           do: async (s, o) => {
-            await s.all(o.m.note(), o.ops.map((op, i) => op.indicate({ color: C.green, delay: i * 250 })));
+            await s.all(o.ghost.fadeIn(), o.sim.fadeIn({ delay: 200 }), o.ops.map((op, i) => op.indicate({ color: C.green, delay: i * 250 })));
             await o.eqv.write();
           },
         },
@@ -505,7 +509,7 @@ export default {
       id: 'fill-ops',
       kind: 'blanks',
       title: 'Fill in the blanks',
-      say: 'Fill in the blanks. The matrix is the one we just built.',
+      say: 'Fill in the blanks. The matrix is the augmented matrix we built a moment ago.',
       figure(s) {
         const m = s.matrix(SYS, { x: 480, y: 300, size: 60, augment: 3 });
         m.highlightCell(2, 0, C.yellow);
@@ -564,9 +568,10 @@ export default {
       scene(s) {
         const m = bigMatrix(s, FWD.at(-1).after);
         [0, 1, 2].forEach((i) => m.pivot(i, i));
-        const sp = s.space({ x: 730, y: 320, size: 360, range: 3.5, yaw: -30, pitch: 18, visible: false });
+        const sp = s.space({ x: 700, y: 320, size: 360, range: 3.5, yaw: -30, pitch: 18, visible: false });
         const planes = SYS.map((row, i) => planeAt(sp, row.slice(0, 3).map(Number), SOL.map(Number), 1.5, { color: [C.blue, C.red, C.teal][i], visible: false }));
-        const pt = sp.point(SOL.map(Number), { color: C.green, r: 10, label: `(${SOL.join(', ')})`, labelColor: C.green, visible: false });
+        const pt = sp.point(SOL.map(Number), { color: C.green, r: 10, visible: false });
+        const ptLab = sp.label(SOL.map(Number), `(${SOL.join(', ')})`, { color: C.green, size: 30, anchor: [0.5, 1], offset: [60, -100], visible: false });
         const ans = s.tex(`(x_1, x_2, x_3) = (${SOL.join(', ')})`, { x: 260, y: 520, size: 40, color: C.green, visible: false });
         const checks = SYS.map((row, i) => {
           const sub = substTex(row, SOL);
@@ -577,7 +582,7 @@ export default {
           kind: 'note', title: 'Two questions about any linear system', x: 480, y: 450, width: 860, visible: false,
           body: '**Existence:** is the system consistent, with at least one solution? **Uniqueness:** if so, is there only one?',
         });
-        return { m, sp, planes, pt, ans, checks, inc, twoQ };
+        return { m, sp, planes, pt, ptLab, ans, checks, inc, twoQ };
       },
       steps: [
         {
@@ -595,7 +600,7 @@ export default {
           do: async (s, o) => {
             await s.all(o.m.note(), o.m.highlightCol(3, C.green), o.m.shift(-140, 0));
             await s.all(o.ans.write(), o.sp.draw(), o.planes.map((P, k) => P.fadeIn({ shift: [0, 0], delay: 300 + k * 200 })));
-            await o.pt.draw();
+            await s.all(o.pt.draw(), o.ptLab.fadeIn({ delay: 200 }));
             await o.pt.flash({ color: C.green });
           },
         },
@@ -634,7 +639,8 @@ export default {
         const stray = s.tex(`\\mathbf{x} = (${STRAY.join(', ')})`, { x: 480, y: 340, size: 36, visible: false });
         const newOk = checked(s, `\\text{new: } ${new1.tex},\\ ${new2.tex}`, { x: 480, y: 410, size: 34, visible: false });
         const oldNo = s.tex(`\\text{old: } ${old1.tex} \\neq ${t(TRAP[0][3])}`, { x: 480, y: 470, size: 34, color: C.yellow, visible: false });
-        return { m, notes, both, box, stray, newOk, oldNo };
+        const oneAtATime = s.text('One at a time: R₁ first, then R₂ from the new R₁.', { x: 480, y: 340, size: 30, color: C.muted, visible: false });
+        return { m, notes, both, box, stray, newOk, oldNo, oneAtATime };
       },
       steps: [
         {
@@ -661,7 +667,7 @@ export default {
             await o.m.setRows(TRAP);
             await o.m.rowOp({ op: 'add', i: 0, j: 1, k: -1 });
             await o.m.rowOp({ op: 'add', i: 1, j: 0, k: -1 });
-            await o.m.note(1, `${texRowOp({ op: 'add', i: 1, j: 0, k: F(-1) })}\\ \\checkmark`, { color: C.green });
+            await s.all(o.m.note(1, `${texRowOp({ op: 'add', i: 1, j: 0, k: F(-1) })}\\ \\checkmark`, { color: C.green }), o.oneAtATime.fadeIn({ delay: 200 }));
           },
         },
       ],
@@ -726,7 +732,7 @@ export default {
           '\\begin{aligned} &\\text{replacement, interchange, scaling}\\\\ &\\Rightarrow \\text{same solution set} \\end{aligned}',
           { x: 650, y: 425, size: 30, visible: false },
         );
-        const next = s.text('Next: row reduction, a recipe that tells you which case you are in.', { x: 480, y: 548, size: 30, color: C.muted, visible: false });
+        const next = s.text('Next: row reduction tells you which case you\'re in.', { x: 480, y: 548, size: 30, color: C.muted, visible: false });
         return { panels, m, list, next };
       },
       steps: [

@@ -24,8 +24,8 @@ function ratText(x) {
 const vtex = (v) => `\\langle ${v.map(texNum).join(', ')} \\rangle`;
 /** (a)(b), every factor parenthesized: '(1)(-2)'. */
 const prod = (a, b) => `(${a})(${b})`;
-/** The projection beats' camera: looking straight at the plane of A and B (along −A×B), so proj and orth separate. */
-const PROJ_CAM = [142, 20];
+/** The projection beats' camera: looking nearly along −A×B at the plane of A and B, so proj and orth separate. */
+const PROJ_CAM = [130, 20];
 const dotTex = (u, v) => u.map((x, i) => prod(x, v[i])).join(' + ');
 function sqrtParts(n) {
   assert(Number.isInteger(n) && n > 0, `sqrt of ${n}`);
@@ -59,6 +59,8 @@ const bmat = (M) => `\\begin{bmatrix} ${M.map((r) => r.join(' & ')).join(' \\\\ 
 const dfrac = (t) => t.replaceAll('\\frac', '\\dfrac');
 
 const CAM = [-35, 20];
+/** Beats 2 and 15: looking nearly straight down A×B, so the angle between A and B shows at its true size. */
+const ANGLE_CAM = [115, 40];
 const L = { x: 50, anchor: [0, 0.5] };
 
 // ---------------------------------------------------------------- data
@@ -114,6 +116,9 @@ const COMP6 = D6 / Math.sqrt(NA6);
 const P6 = scale(D6 / NA6, A6);
 const O6 = sub(B6, P6);
 assert(D6 === 3 && NA6 === 9 && near(COMP6, 1) && same(P6, scale(1 / 3, A6)) && same(O6, [11 / 3, 1 / 3, 20 / 3]) && near(dot(O6, A6), 0), 'beat 6 projection');
+/** orth · A over the common denominator 3: −22 + 2 + 20. */
+const ORTH_NUM6 = O6.map((x, i) => Math.round(3 * x * A6[i]));
+assert(same(ORTH_NUM6, O6.map((x, i) => 3 * x * A6[i])) && ORTH_NUM6.reduce((a, b) => a + b) === 0, 'beat 6 check');
 const Q8 = scale(D6 / NB6, B6); // proj_B A
 const WRONG8 = scale(D6 / Math.sqrt(NA6), A6); // divided by |A| once
 assert(NB6 === 59 && same(WRONG8, A6) && near(norm(WRONG8), 3) && near(norm(P6), 1), 'beat 8 traps');
@@ -190,7 +195,7 @@ function drawPair(rand) {
 
 /** Beat 2's space with A, B, the arc and its label. */
 function angleSpace(s, opts = {}) {
-  const sp = s.space3d({ x: 690, y: 300, size: 420, range: 4.2, yaw: CAM[0], pitch: CAM[1], visible: false, ...opts });
+  const sp = s.space3d({ x: 690, y: 300, size: 420, range: 4.2, yaw: ANGLE_CAM[0], pitch: ANGLE_CAM[1], visible: false, ...opts });
   const A = sp.vector(A1, { color: C.blue, label: '\\vec A', visible: false });
   const B = sp.vector(B1, { color: C.red, label: '\\vec B', visible: false });
   const arc = sp.path(arcAt(TH1), { color: C.yellow, width: 4, visible: false });
@@ -205,7 +210,7 @@ function projSpace(s, opts = {}) {
   const line = sp.line([0, 0, 0], A6, { color: C.blue, width: 2, dash: true, visible: false });
   const P = sp.vector(P6, { color: C.green, width: 7, visible: false });
   const O = sp.vector(O6, { tail: P6, color: C.purple, visible: false });
-  O.tag = sp.label3d(add(P6, scale(0.72, O6)), '\\operatorname{orth}', { color: C.purple, size: 30, anchor: 'right', backing: true, visible: false });
+  O.tag = sp.label3d(add(P6, scale(0.3, O6)), '\\operatorname{orth}', { color: C.purple, size: 30, anchor: 'left', backing: true, visible: false });
   const ra = sp.rightAngle(P6, scale(-1, A6), O6, { size: 0.35, color: C.ink, visible: false });
   return { sp, A, B, line, P, O, ra };
 }
@@ -264,7 +269,7 @@ export default {
           },
         },
         {
-          say: 'The result is a number, not a vector. And a vector dotted with itself is its length squared: here twenty-one.',
+          say: 'The result is a number, not a vector. A vector dotted with itself is its length squared, here twenty-one, and the dot product commutes and distributes like ordinary multiplication.',
           do: async (s, o) => {
             await o.hero.fadeOut();
             await o.self.write();
@@ -329,7 +334,7 @@ export default {
           do: async (s, o) => {
             await s.all(o.mood.fadeOut(), o.cos.write());
             await s.all(o.deg.write(), o.arc.indicate());
-            await o.sp.orbit(45, 4000);
+            await o.sp.orbit(20, 4000);
           },
         },
       ],
@@ -340,7 +345,8 @@ export default {
       id: 'clean-angle',
       title: 'An exact angle',
       scene(s) {
-        const sp = s.space3d({ x: 690, y: 300, size: 400, range: 1.6, yaw: CAM[0], pitch: CAM[1], visible: false });
+        // Looking down u×w = ⟨1, −1, 1⟩, so the 60° angle shows at its true size.
+        const sp = s.space3d({ x: 670, y: 300, size: 400, range: 1.6, yaw: 35, pitch: 30, visible: false });
         const u = sp.vector(U3, { color: C.blue, label: '\\vec u', visible: false });
         const w = sp.vector(W3, { color: C.red, label: '\\vec w', visible: false });
         const arc = sp.angleArc(U3, W3, { r: 0.6, label: `${Math.round(deg(Math.acos(COS3)))}^\\circ`, color: C.green, size: 34, visible: false });
@@ -366,7 +372,7 @@ export default {
           do: async (s, o) => {
             await o.rows[2].write();
             await s.all(o.arc.draw(), o.rows[3].write());
-            await o.sp.orbit(50, 4500);
+            await o.sp.orbit(20, 3000);
           },
         },
       ],
@@ -392,14 +398,17 @@ export default {
       id: 'projection',
       title: 'How much of B points along A?',
       scene(s) {
-        const p = s.plane({ x: 700, y: 300, width: 440, range: [-1.7, 3.3, -1, 4], labels: false, names: ['x', 'y'], visible: false });
+        const p = s.plane({ x: 735, y: 300, width: 370, range: [-1.7, 3.3, -1, 4], labels: false, names: ['x', 'y'], visible: false });
         const q = (pt) => p.toStage(pt);
-        const rays = [-1, -0.2, 0.6, 1.4, 2.2, 3].map((x) => {
+        // Rays skip x = 2, where the dashed drop from B's tip will fall, and stay clear of B's label.
+        const rays = [-1.2, -0.4, 0.4, 1.2, 2.8].map((x) => {
           const [x1, y1] = q([x, 3.9]);
           const [, y2] = q([x, 0]);
           return s.line(x1, y1, x1, y2, { color: C.yellow, width: 2, dash: '4 8', opacity: 0.55, visible: false });
         });
-        const A = p.vector(A5, { color: C.blue, label: '\\vec A', visible: false });
+        const A = p.vector(A5, { color: C.blue, visible: false });
+        // A's label sits under its shaft: at the tip it would land on the green projection, which runs past A.
+        A.tag = p.label(scale(0.5, A5), '\\vec A', { color: C.blue, size: 36, anchor: 'below', visible: false });
         const B = p.vector(B5, { color: C.red, label: '\\vec B', visible: false });
         const [bx, by] = q(B5);
         const [sx, sy] = q(P5);
@@ -410,15 +419,15 @@ export default {
         const [c3x, c3y] = q([P5[0], k]);
         const mark = s.path(`M ${c1x} ${c1y} L ${c2x} ${c2y} L ${c3x} ${c3y}`, { color: C.ink, width: 2.5, visible: false });
         const P = p.vector(P5, { color: C.green, width: 7, visible: false });
-        P.tag = p.label([0.4, 0], '\\operatorname{proj}', { color: C.green, size: 30, anchor: 'below', visible: false });
+        P.tag = p.label([1.4, 0], '\\operatorname{proj}', { color: C.green, size: 30, anchor: 'below', visible: false });
         const O = p.vector(O5, { tail: P5, color: C.purple, visible: false });
         O.tag = p.label(add(P5, scale(0.5, O5)), '\\operatorname{orth}', { color: C.purple, size: 30, anchor: 'right', visible: false });
         const card = s.defCard({
           kind: 'definition',
           title: 'Projections',
-          x: 245,
+          x: 277,
           y: 300,
-          width: 440,
+          width: 470,
           tex: '\\begin{aligned} \\operatorname{comp}_{\\vec A}\\vec B &= \\frac{\\vec A\\cdot\\vec B}{|\\vec A|} \\\\[4pt] \\operatorname{proj}_{\\vec A}\\vec B &= \\frac{\\vec A\\cdot\\vec B}{|\\vec A|^2}\\,\\vec A \\\\[4pt] \\part{orth}{\\operatorname{orth}_{\\vec A}\\vec B} &= \\vec B - \\operatorname{proj}_{\\vec A}\\vec B \\end{aligned}',
           visible: false,
         });
@@ -429,7 +438,7 @@ export default {
           say: 'How much of B points along A? Shine a light straight down onto the line of A, and drop a perpendicular from the tip of B. The shadow of B on that line is the projection.',
           do: async (s, o) => {
             await s.all(o.p.fadeIn({ shift: [0, 0] }), o.p.draw());
-            await s.all(o.A.grow(), o.B.grow({ delay: 250 }));
+            await s.all(o.A.grow(), o.A.tag.fadeIn({ shift: [0, 0], delay: 300 }), o.B.grow({ delay: 250 }));
             await s.stagger(o.rays.map((r) => () => r.fadeIn({ shift: [0, 0] })), 120);
             await o.drop.draw({ duration: 700 });
             await s.all(o.mark.fadeIn({ shift: [0, 0] }), o.P.grow({ duration: 1000 }), o.P.tag.fadeIn({ shift: [0, 0], delay: 700 }));
@@ -468,7 +477,7 @@ export default {
       scene(s) {
         const o = projSpace(s);
         const uni = (v) => `⟨${v.map((x) => String(x).replace('-', '−')).join(', ')}⟩`;
-        o.pad = s.scratch({ x: 30, y: 40, w: 480, h: 520, title: `A = ${uni(A6)},  B = ${uni(B6)}`, visible: false });
+        o.pad = s.scratch({ x: 40, y: 40, w: 460, h: 520, title: `A = ${uni(A6)},  B = ${uni(B6)}`, visible: false });
         return o;
       },
       steps: [
@@ -492,9 +501,9 @@ export default {
         {
           say: 'Subtract to get the orthogonal part, and check it: its dot product with A is zero. B is the projection plus the orthogonal part, meeting at a right angle.',
           do: async (s, o) => {
-            await o.pad.add(dfrac(`\\operatorname{orth} = ${vtex(O6)}`), { tex: true });
+            await o.pad.add(dfrac(`\\operatorname{orth} = \\vec B - \\operatorname{proj} = ${vtex(O6)}`), { tex: true });
             await s.all(o.O.grow({ duration: 1000 }), o.O.tag.fadeIn({ shift: [0, 0], delay: 600 }));
-            await s.all(o.ra.fadeIn({ shift: [0, 0] }), o.pad.add(`\\operatorname{orth}\\cdot\\vec A = 0\\ \\col{green}{\\checkmark}`, { tex: true, color: 'green' }));
+            await s.all(o.ra.fadeIn({ shift: [0, 0] }), o.pad.add(`\\operatorname{orth}\\cdot\\vec A = \\dfrac{${ORTH_NUM6.join(' + ').replaceAll('+ -', '- ')}}{3} = 0\\ \\col{green}{\\checkmark}`, { tex: true, color: 'green' }));
             await o.sp.orbit(-20, 3500);
           },
         },
@@ -532,23 +541,25 @@ export default {
         [o.A, o.B, o.line, o.P].forEach((m) => m.show());
         o.Plab = o.sp.label3d(scale(1.7, P6), '\\operatorname{proj}_{\\vec A}\\vec B', { color: C.green, size: 30, anchor: 'below left', backing: true, visible: false });
         o.Q = o.sp.vector(Q8, { color: C.yellow, width: 8, visible: false });
-        o.Qlab = o.sp.label3d(scale(0.3, B6), '\\operatorname{proj}_{\\vec B}\\vec A', { color: C.yellow, size: 30, anchor: 'right', backing: true, visible: false });
+        o.Qdot = o.sp.point(Q8, { color: C.yellow, r: 8, visible: false });
+        o.Qlab = o.sp.label3d(scale(0.18, B6), '\\operatorname{proj}_{\\vec B}\\vec A', { color: C.yellow, size: 30, anchor: 'right', backing: true, visible: false });
         o.W = o.sp.vector(WRONG8, { color: C.yellow, width: 8, visible: false });
         o.rows = [
           `\\operatorname{proj}_{\\vec A}\\vec B = \\frac{${D6}}{${NA6}}\\vec A = \\col{green}{${vtex(P6)}}`,
           `\\operatorname{proj}_{\\vec B}\\vec A = \\frac{${D6}}{${NB6}}\\vec B = \\col{yellow}{${vtex(Q8)}}`,
           `\\frac{\\vec A\\cdot\\vec B}{|\\vec A|}\\,\\vec A = \\frac{${D6}}{${rootTex(NA6)}}\\vec A = \\vec A`,
-          `\\text{length } ${texNum(norm(WRONG8))}\\text{, not } ${texNum(norm(P6))}`,
+          `\\text{length } |\\vec A| = ${texNum(norm(WRONG8))},\\ \\text{not } ${texNum(norm(P6))}`,
         ].map((t, i) => s.tex(t, { ...L, y: [90, 190, 330, 420][i], size: 30, visible: false }));
         return o;
       },
       steps: [
         {
-          say: 'Here\'s the first trap: order. Projecting A onto B lands on the line of B, so it is a different arrow: three fifty-ninths of B, not a third of A.',
+          say: 'Here\'s the first trap: order. Projecting A onto B lands on the line of B, so it is a different arrow: a tiny arrow, three fifty-ninths of B, not a third of A.',
           do: async (s, o) => {
             await s.all(o.rows[0].write(), o.Plab.fadeIn({ shift: [0, 0] }));
             await o.rows[1].write();
-            await s.all(o.Q.grow(), o.Qlab.fadeIn({ shift: [0, 0], delay: 500 }));
+            await s.all(o.Q.grow(), o.Qdot.fadeIn(), o.Qlab.fadeIn({ shift: [0, 0], delay: 500 }));
+            await o.Qdot.indicate();
           },
         },
         {
@@ -592,7 +603,8 @@ export default {
       id: 'work',
       title: 'Work: force along the motion',
       scene(s) {
-        const sp = s.space3d({ x: 690, y: 305, size: 420, range: [[-0.5, 6.5], [-0.5, 3.5], [0, 4.5]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
+        // Looking across the plane of F and d (its normal F×d is horizontal), so d runs long and the angle shows.
+        const sp = s.space3d({ x: 690, y: 320, size: 380, range: [[-0.5, 6.5], [-0.5, 3.5], [0, 4.5]], floor: true, yaw: 40, pitch: 25, visible: false });
         const h = 0.3;
         const c0 = [0, 0, h];
         const crateAt = (k) => {
@@ -610,7 +622,7 @@ export default {
           `W = \\vec F\\cdot\\vec d`,
           `= ${dotTex(F10, D10)}`,
           `= \\col{green}{${W10}}`,
-        ].map((t, i) => s.tex(t, { ...L, y: [150, 260, 340, 420][i], size: 34, visible: false }));
+        ].map((t, i) => s.tex(t, { ...L, y: [150, 260, 340, 420][i], size: 30, visible: false }));
         return { sp, crate, crateAt, path, d, F, P, drop, rows };
       },
       steps: [
@@ -755,7 +767,7 @@ export default {
         o.pP = o.p.vector(P5, { color: C.green, width: 7, visible: false });
         o.pO = o.p.vector(O5, { tail: P5, color: C.purple, visible: false });
         o.mm = s.matrix(R11, { x: 775, y: 250, size: 40, visible: false });
-        o.caps = ['\\vec A\\cdot\\vec B\\ \\text{and}\\ \\theta', '\\operatorname{comp},\\ \\operatorname{proj},\\ \\operatorname{orth}', '\\text{rows}\\cdot\\text{columns}'].map((t, i) => s.tex(t, { x: [185, 480, 775][i], y: 450, size: 30, visible: false }));
+        o.caps = ['\\vec A\\cdot\\vec B\\ \\text{and}\\ \\theta', '\\operatorname{comp},\\ \\operatorname{proj},\\ \\operatorname{orth}', '\\text{rows}\\cdot\\text{columns}'].map((t, i) => s.tex(t, { x: [185, 470, 790][i], y: 450, size: 30, visible: false }));
         o.next = s.text('Next: the cross product builds perpendicular vectors', { x: 480, y: 535, size: 30, color: C.muted, visible: false });
         return o;
       },
@@ -782,7 +794,7 @@ export default {
           do: async (s, o) => {
             await s.all(o.mm.fadeIn(), o.caps[2].write());
             await o.next.fadeIn();
-            await o.sp.orbit(45, 4000);
+            await o.sp.orbit(30, 4000);
           },
         },
       ],

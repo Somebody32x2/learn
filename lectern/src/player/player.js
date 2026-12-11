@@ -43,7 +43,10 @@ import { micButton, insertText } from '../tutor/voice.js';
 import { imageAttach } from '../tutor/attach.js';
 
 const FADE_MS = 320;
-
+// The pause after a step, at 1× (CONTRACT.md, "Scene beat"): time to read what it drew before the voice goes on;
+// longer after a beat's last step, before the slide changes. A step's own `hold` (ms) replaces it.
+const STEP_HOLD_MS = 1200;
+const BEAT_HOLD_MS = 2000;
 
 export class LecturePlayer {
   constructor(root, { course, entry, next = null, store, bridge = null, shell = null }) {
@@ -623,7 +626,7 @@ export class LecturePlayer {
       input.style.height = `${Math.min(input.scrollHeight + 2, 168)}px`;
       if (!input.value.trim()) spoken = false;
     });
-    const first = el('div', { class: 'lx-ask-first' }, el('div', { class: 'tt-reply' }, attach?.tray, input, attach?.button, mic?.node, sendBtn), mic?.strip, again);
+    const first = el('div', { class: 'lx-ask-first' }, el('div', { class: 'tt-reply' }, attach?.tray, input, attach?.button, attach?.drawButton, mic?.node, sendBtn), mic?.strip, again);
     attach?.listen(first);
     const close = el('button', { class: 'ix-btn ix-btn-icon lx-ask-close', type: 'button', 'aria-label': 'Close', title: 'Close (Esc)' }, tutorIcon('close'));
     close.addEventListener('click', () => this.closeAsk());
@@ -700,6 +703,11 @@ export class LecturePlayer {
     this.narrator.preload(beat.steps[k + 1]?.say ?? firstSay(this.beats[this.b + 1]));
     const [heard] = await Promise.all([this.narrator.say(step.say), runDo(step, stage, refs)]);
     if (my !== this.loopId || epoch !== this.epoch || !heard) return false;
+    // a moment to take in what the step showed before the next one talks (stage clock: paused with the lecture,
+    // scaled by the speed, cut short by a seek); still `running`, so a pause here resumes into the same wait
+    const hold = holdMs(step, k === beat.steps.length - 1);
+    if (hold > 0) await stage.wait(hold);
+    if (my !== this.loopId || epoch !== this.epoch) return false;
     this.running = false;
     this.n = k + 1;
     this.markSeen(this.b);
@@ -894,6 +902,11 @@ function runDo(step, stage, refs) {
     console.error(err);
     return Promise.resolve();
   }
+}
+
+/** The pause after a step (its `hold`, else the default for a step or a beat's last step), in ms at 1×. */
+function holdMs(step, last) {
+  return Number.isFinite(step?.hold) ? Math.max(0, step.hold) : last ? BEAT_HOLD_MS : STEP_HOLD_MS;
 }
 
 const firstSay = (beat) => (beat ? (isInterlude(beat) ? beat.say : beat.steps?.[0]?.say) : null);

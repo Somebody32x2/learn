@@ -36,9 +36,9 @@ export default {
           texCard(s, 'n \\in \\mathbb{Z} \\text{ is } \\textbf{even} \\iff n = 2k \\text{ for } \\part{ex}{\\text{some } k \\in \\mathbb{Z}}', 70),
           texCard(s, 'n \\in \\mathbb{Z} \\text{ is } \\textbf{odd} \\iff n = 2k + 1 \\text{ for } \\part{ex}{\\text{some } k \\in \\mathbb{Z}}', 165),
           texCard(s, 'a, b \\in \\mathbb{Z}:\\quad \\part{bar}{a \\mid b} \\iff b = ak \\text{ for } \\part{ex}{\\text{some } k \\in \\mathbb{Z}}', 260),
-          texCard(s, 'x \\text{ is } \\textbf{rational} \\iff x = p/q \\text{ for } \\part{ex}{\\text{some } p, q \\in \\mathbb{Z}},\\ q \\ne 0', 355),
+          texCard(s, 'x \\text{ is } \\textbf{rational} \\iff x = p/q \\text{ for } \\part{ex}{\\text{some } p, q \\in \\mathbb{Z},}\\ q \\ne 0', 355),
         ];
-        const stmt = s.tex('3 \\mid 12 \\text{ is a statement: true or false}', { x: 480, y: 470, size: 34, visible: false });
+        const stmt = s.tex('3 \\mid 12 \\text{ is a statement (here a true one)}', { x: 480, y: 470, size: 34, visible: false });
         const num = s.tex('12 / 3 \\text{ is a number (it equals } 4)', { x: 480, y: 540, size: 34, visible: false });
         return { cards, stmt, num };
       },
@@ -62,11 +62,11 @@ export default {
         {
           say: 'Notice that every one of them is an existential statement: there is an integer $k${k} that does the job. That integer is called a witness.',
           do: async (s, o) => {
-            await s.all(o.cards.map((c) => s.ring([c, 'ex'], { color: 'yellow', shape: 'box' })));
+            await s.all(o.cards.map((c) => s.ring([c, 'ex'], { color: 'yellow', shape: 'box', pad: 3 })));
           },
         },
         {
-          say: 'One warning about notation. $a \\mid b${a divides b} is a statement, true or false, while $a / b${a over b} is a number. Never write one where you mean the other.',
+          say: 'One warning about notation. $a \\mid b${a divides b} is a statement, true or false: $3 \\mid 12${three divides twelve} is true. But $12 / 3${twelve over three} is a number, four. Never write one where you mean the other.',
           do: async (s, o) => {
             await s.ring([o.cards[2], 'bar'], { color: 'blue' });
             await o.stmt.fadeIn();
@@ -178,7 +178,7 @@ export default {
           do: async (s, o) => {
             const a = o.p.insertAfter(o.first, 'Unpack $P(n)$: an equation with a witness.', { why: 'definition' });
             await a;
-            await o.p.insertAfter(a, 'Compute with it.', { why: 'algebra, earlier lines' });
+            await o.p.insertAfter(a, 'Compute with it.', { why: 'algebra' });
           },
         },
         {
@@ -216,7 +216,7 @@ export default {
       title: 'Finding the proof',
       scene(s) {
         const thm = s.text('**Theorem.** If $n$ is an odd integer, then $n^2$ is odd.', { y: 52, size: 32, visible: false });
-        const pane = s.scratch({ x: 40, y: 88, w: 880, h: 484, size: 36, visible: false });
+        const pane = s.scratch({ x: 40, y: 88, w: 880, h: 480, size: 36, visible: false });
         return { thm, pane };
       },
       steps: [
@@ -318,12 +318,13 @@ export default {
       id: 'same-k-error',
       title: 'The same-$k$ mistake',
       scene(s) {
-        const head = s.text('A wrong proof that the sum of two odd integers is even:', { y: 48, size: 30, color: C.muted, visible: false });
-        const a = s.tex('\\text{Let } m = 2\\part{k1}{k} + 1 \\text{ and } n = 2\\part{k2}{k} + 1.', { x: 375, y: 110, size: 36, visible: false });
-        const b = s.tex('\\text{Then } m + n = 4k + 2 = 2(2k + 1).', { x: 375, y: 170, size: 36, visible: false });
-        const why = s.text('one $k$ for both forces $m = n$: it never covers $3 + 5$', { x: 400, y: 235, size: 30, color: C.red, visible: false });
-        const ex = s.text('“Proof”: $3 + 5 = 8$, which is even.', { x: 400, y: 335, size: 34, visible: false });
-        const exWhy = s.text('one example says nothing about all odd integers', { x: 400, y: 395, size: 30, color: C.red, visible: false });
+        const head = s.text('Two wrong proofs that the sum of two odds is even', { y: 48, size: 30, color: C.muted, visible: false });
+        const left = { anchor: [0, 0.5], visible: false };
+        const a = s.tex('\\text{Let } m = 2\\part{k1}{k} + 1 \\text{ and } n = 2\\part{k2}{k} + 1.', { x: 60, y: 110, size: 36, ...left });
+        const b = s.tex('\\text{Then } m + n = 4k + 2 = 2(2k + 1).', { x: 60, y: 170, size: 36, ...left });
+        const why = s.text('one $k$ for both forces $m = n$: it never covers $3 + 5$', { x: 60, y: 235, size: 30, color: C.red, ...left });
+        const ex = s.text('“Proof”: $3 + 5 = 8$ is even.', { x: 60, y: 335, size: 34, ...left });
+        const exWhy = s.text('one example says nothing about all odd integers', { x: 60, y: 395, size: 30, color: C.red, ...left });
         const s1 = s.stamp('not a proof', { x: 822, y: 140, color: 'red', size: 30 });
         const s2 = s.stamp('not a proof', { x: 822, y: 335, color: 'red', size: 30 });
         const fix = s.tex('\\text{Fix: } m = 2\\part{a}{a} + 1,\\ \\ n = 2\\part{b}{b} + 1 \\quad (\\text{fresh letters})', { y: 510, size: 34, color: C.green, visible: false });
@@ -331,7 +332,7 @@ export default {
       },
       steps: [
         {
-          say: 'Here is a proof that looks fine at first glance. Read it carefully: the same letter $k${k} names both witnesses.',
+          say: 'Here are two wrong proofs; the first looks fine at first glance. Read it carefully: the same letter $k${k} names both witnesses.',
           do: async (s, o) => {
             await o.head.fadeIn();
             await o.a.write();
@@ -371,7 +372,7 @@ export default {
       id: 'divides-transitive',
       title: 'Divisibility is transitive',
       scene(s) {
-        const thm = s.text('**Theorem.** For $a, b, c \\in \\mathbb{Z}$: if $a \\mid b$ and $b \\mid c$, then $a \\mid c$.', { y: 50, size: 32, visible: false });
+        const thm = s.text('**Theorem.** For $a, b, c \\in \\mathbb{Z}$: if $a \\mid b$ and $b \\mid c$, then $a \\mid c$.', { y: 50, size: 30, visible: false });
         const pad = s.scratch({ x: 40, y: 85, w: 880, h: 330, visible: false });
         const strip = s.tex('\\text{scratch: } c = (ak)\\ell = a(k\\ell)', { y: 95, size: 30, color: C.muted, visible: false });
         const p = s.proof({ y: 130, width: 900, height: 440, size: 31, visible: false });
@@ -491,8 +492,8 @@ export default {
           lines: lines.map((tex, i) => s.tex(tex, { x, y: 160 + i * 60, size: 34, visible: false })),
         });
         const L = col(245, 'from the claim', ['a^2 + b^2 \\ge 2ab', '\\Rightarrow a^2 - 2ab + b^2 \\ge 0', '\\Rightarrow (a - b)^2 \\ge 0 \\ \\checkmark'], C.red);
-        const R = col(715, 'from a true fact', ['\\text{Let } a, b \\in \\mathbb{R}.\\ (a - b)^2 \\ge 0', '\\Rightarrow a^2 - 2ab + b^2 \\ge 0', '\\Rightarrow a^2 + b^2 \\ge 2ab \\ \\blacksquare'], C.green);
-        const lNote = s.text('proves only: claim ⇒ true', { x: 245, y: 345, size: 30, color: C.red, visible: false });
+        const R = col(715, 'from a true fact', ['\\text{Let } a, b \\in \\mathbb{R}.', '(a - b)^2 \\ge 0', '\\Rightarrow a^2 - 2ab + b^2 \\ge 0', '\\Rightarrow a^2 + b^2 \\ge 2ab \\ \\blacksquare'], C.green);
+        const lNote = s.text('only shows: claim ⇒ true', { x: 245, y: 345, size: 30, color: C.red, visible: false });
         const divider = s.line(480, 90, 480, 370, { color: C.line, width: 2, visible: false });
         const list = [
           '✗  a variable used before it is introduced',
@@ -512,7 +513,7 @@ export default {
           },
         },
         {
-          say: 'But starting from the claim and reaching something true shows only that the claim implies something true. That proves the converse direction, not the claim.',
+          say: 'But starting from the claim and reaching something true shows only that the claim implies a true statement, and a false claim can do that too. The arrows point the wrong way.',
           do: async (s, o) => {
             await o.lNote.fadeIn();
             await s.all(o.L.lines.map((l) => s.strike(l)));
@@ -532,7 +533,7 @@ export default {
           do: async (s, o) => {
             await o.R.head.fadeIn();
             for (const l of o.R.lines) await l.write({ duration: 700 });
-            await o.R.lines[2].indicate({ color: C.green });
+            await o.R.lines.at(-1).indicate({ color: C.green });
           },
         },
         {
@@ -575,7 +576,7 @@ export default {
       prompt: 'What is the difference between scratch work and the written proof? Why can’t the written proof start from the statement you want to prove?',
       points: [
         'Scratch work explores in both directions and may guess; the written proof goes from the hypotheses to the conclusion, every step justified.',
-        'Starting from the conclusion and deriving something true only shows the conclusion implies something true: it proves the converse, not the claim.',
+        'Starting from the conclusion and deriving something true only shows the conclusion implies something true; a false statement can do that too, so the arrows point the wrong way.',
         'Every variable is introduced with its type (“Let $n \\in \\mathbb{Z}$”).',
         'Each witness gets a fresh name.',
       ],

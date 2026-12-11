@@ -173,8 +173,8 @@ export default {
         const x = s.tex(`\\mathbf{x} = ${pair(X1)}`, { x: 200, y: 250, size: 40, color: C.blue, visible: false });
         const ax = s.tex(`A\\mathbf{x} = ${pair(AX1)}`, { x: 200, y: 320, size: 40, color: C.green, visible: false });
         const map = s.tex('T : \\mathbb{R}^2 \\to \\mathbb{R}^2', { x: 200, y: 410, size: 40, visible: false });
-        const rules = s.text('straight · parallel · evenly spaced · $\\mathbf{0}$ fixed', { x: 480, y: 550, size: 30, color: C.muted, visible: false });
-        const p = s.plane({ x: 660, y: 290, width: 440, range: [-4, 4, -3, 3], names: ['x_1', 'x_2'], visible: false });
+        const rules = s.text('straight · parallel · evenly spaced · $\\mathbf{0}$ fixed', { x: 480, y: 525, size: 30, color: C.muted, visible: false });
+        const p = s.plane({ x: 660, y: 290, width: 440, range: [-4, 4, -3, 4], names: ['x_1', 'x_2'], visible: false });
         const ghostX = p.vector(nums(X1), { color: C.blue, label: '\\mathbf{x}', visible: false });
         const out = p.vector(nums(AX1), { color: C.green, label: 'A\\mathbf{x}', transform: false, visible: false });
         const origin = p.point([0, 0], { color: C.yellow, r: 10, transform: false, visible: false });
@@ -218,8 +218,8 @@ export default {
         const cod = s.circle(710, 300, 160, { color: C.muted, width: 3, fill: FILL.ink, visible: false });
         const domL = s.tex('\\mathbb{R}^n', { x: 250, y: 300, size: 44, color: C.blue, visible: false });
         const domN = s.text('domain: inputs', { x: 250, y: 480, size: 32, color: C.blue, visible: false });
-        const codL = s.tex('\\mathbb{R}^m', { x: 800, y: 175, size: 40, color: C.muted, visible: false });
-        const codN = s.text('codomain: where outputs live', { x: 710, y: 500, size: 30, color: C.muted, visible: false });
+        const codL = s.tex('\\mathbb{R}^m', { x: 710, y: 190, size: 44, color: C.muted, visible: false });
+        const codN = s.text('codomain: outputs', { x: 710, y: 500, size: 32, color: C.muted, visible: false });
         const range = s.circle(680, 330, 78, { color: C.green, width: 3, fill: FILL.green, visible: false });
         const rangeN = s.text('range', { x: 680, y: 330, size: 32, color: C.green, weight: 600, visible: false });
         const ins = [[200, 250], [300, 290], [230, 380]];
@@ -227,8 +227,8 @@ export default {
         const dots = ins.map(([a, b]) => s.dot(a, b, { color: C.blue, r: 9, visible: false }));
         const hits = outs.map(([a, b]) => s.dot(a, b, { color: C.green, r: 9, visible: false }));
         const arrs = ins.map(([a, b], k) => s.arrow(a + 12, b, outs[k][0] - 14, outs[k][1], { color: C.ink, width: 3, head: 14, visible: false }));
-        const miss = s.dot(790, 410, { color: C.yellow, r: 10, visible: false });
-        const missL = s.tex('\\mathbf{b}\\ ?', { x: 832, y: 410, size: 36, color: C.yellow, visible: false });
+        const miss = s.dot(790, 300, { color: C.yellow, r: 10, visible: false });
+        const missL = s.tex('\\mathbf{b}\\ ?', { x: 832, y: 300, size: 36, color: C.yellow, visible: false });
         const rangeTex = s.tex('\\text{range} = \\{A\\mathbf{x}\\} = \\operatorname{Span}\\{\\mathbf{a}_1, \\dots, \\mathbf{a}_n\\}', { x: 480, y: 543, size: 32, color: C.green, visible: false });
         return { head, dom, cod, domL, domN, codL, codN, range, rangeN, dots, hits, arrs, miss, missL, rangeTex };
       },
@@ -274,7 +274,7 @@ export default {
         const bad = s.tex('T(x_1, x_2) = (x_1 + 1,\\ x_2)', { x: 50, y: 370, size: 34, anchor: [0, 0.5], visible: false });
         const badZ = s.tex('T(\\mathbf{0}) = (1, 0) \\neq \\mathbf{0}', { x: 50, y: 440, size: 34, anchor: [0, 0.5], color: C.yellow, visible: false });
         const badN = s.text('not linear', { x: 50, y: 505, size: 32, weight: 600, color: C.yellow, anchor: [0, 0.5], visible: false });
-        const p = s.plane({ x: 700, y: 320, width: 340, range: [-2, 4, -1, 3], names: ['x_1', 'x_2'], visible: false });
+        const p = s.plane({ x: 725, y: 320, width: 340, range: [-2, 5, -1, 3], names: ['x_1', 'x_2'], visible: false });
         const u = p.vector(nums(LU), { color: C.blue, label: '\\mathbf{u}', visible: false });
         const v = p.vector(nums(LV), { color: C.red, label: '\\mathbf{v}', visible: false });
         const par = p.parallelogram(nums(LU), nums(LV), { color: C.muted, visible: false });
@@ -304,9 +304,10 @@ export default {
           },
         },
         {
-          say: 'Now try $T(x_1, x_2) = (x_1 + 1, x_2)${T of x one, x two equals x one plus one, x two}. It looks harmless, and its picture is just a slide. But it moves the origin to $(1, 0)${one, zero}, so it can\'t be linear.',
+          say: 'Now try $T(x_1, x_2) = (x_1 + 1, x_2)${T of x one, x two equals x one plus one, x two}. It looks harmless: its picture is just a slide of everything one unit to the right. But it moves the origin to $(1, 0)${one, zero}, so it can\'t be linear.',
           do: async (s, o) => {
-            await s.all(o.par.fadeOut(), o.u.fadeOut(), o.v.fadeOut(), o.sum.fadeOut(), o.o0.fadeOut(), o.p.applyMatrix([[1, -1], [0, 1]], { duration: 900 }));
+            o.p.resetMatrix();
+            await s.all(o.par.fadeOut(), o.u.fadeOut(), o.v.fadeOut(), o.sum.fadeOut(), o.o0.fadeOut());
             await o.bad.write();
             o.ghost0.show();
             o.moved.show();
@@ -348,7 +349,7 @@ export default {
         const x = p.vector(nums(BT_X), { color: C.blue, label: '\\mathbf{x}', visible: false });
         const l1 = s.tex('\\mathbf{x} = x_1\\mathbf{e}_1 + x_2\\mathbf{e}_2', { x: 270, y: 80, size: 34, visible: false });
         const l2 = s.tex('T(\\mathbf{x}) = x_1\\,\\col{green}{T(\\mathbf{e}_1)} + x_2\\,\\col{red}{T(\\mathbf{e}_2)}', { x: 270, y: 150, size: 30, visible: false });
-        const thm = s.text('**Theorem 10.** The unique $A$ with $T(\\mathbf{x}) = A\\mathbf{x}$ for all $\\mathbf{x}$ is', { x: 270, y: 240, size: 30, width: 470, visible: false });
+        const thm = s.text('**Theorem 10.** The unique $A$ with $T(\\mathbf{x}) = A\\mathbf{x}$ for all $\\mathbf{x}$ is', { x: 270, y: 240, size: 30, width: 440, visible: false });
         const A = s.tex(`A = [\\,T(\\mathbf{e}_1)\\ \\ T(\\mathbf{e}_2)\\,] = \\begin{bmatrix}\\part{c1a}{${t(BT_E1[0])}} & \\part{c2a}{${t(BT_E2[0])}} \\\\ \\part{c1b}{${t(BT_E1[1])}} & \\part{c2b}{${t(BT_E2[1])}}\\end{bmatrix}`, { x: 275, y: 350, size: 30, visible: false });
         const calc = s.tex(`T(\\mathbf{x}) = ${t(BT_X[0])}${pair(BT_E1)} + ${pair(BT_E2)} = \\col{green}{${pair(BT_TX)}}`, { x: 288, y: 470, size: 30, visible: false });
         const ans = p.point(nums(BT_TX), { color: C.green, r: 9, transform: false, visible: false });
@@ -398,10 +399,10 @@ export default {
       id: 'gallery',
       title: 'A gallery of maps',
       scene(s) {
-        const p = s.plane({ x: 660, y: 300, width: 440, range: [-3, 3, -3, 3], names: ['x_1', 'x_2'] });
+        const p = s.plane({ x: 660, y: 300, width: 440, range: [-3, 4, -3, 3], names: ['x_1', 'x_2'] });
         const b = eBasis(p, { visible: false });
         const shape = p.polygon(LETTER, { color: C.blue, visible: false });
-        const name = s.tex(GALLERY[0].name, { x: 225, y: 200, size: 32, visible: false });
+        const name = s.tex(GALLERY[0].name, { x: 240, y: 200, size: 30, visible: false });
         const M = s.tex(texMat(GALLERY[0].M), { x: 230, y: 320, size: 48, visible: false });
         const where = s.tex('\\mathbf{e}_1 \\mapsto \\mathbf{e}_2,\\quad \\mathbf{e}_2 \\mapsto -\\mathbf{e}_1', { x: 230, y: 440, size: 34, color: C.muted, visible: false });
         return { p, b, shape, name, M, where };
@@ -438,6 +439,7 @@ export default {
             await s.all(o.name.swap(GALLERY[3].name), o.M.swap(texMat(GALLERY[3].M)));
             o.p.resetMatrix();
             await o.p.applyMatrix(PROJ, { duration: 1800 });
+            await o.b.j.label.fadeOut();
             await o.shape.flash();
           },
         },
@@ -491,10 +493,12 @@ export default {
         const cx = 360, cy = 310;
         const p = s.plane({ x: cx, y: cy, width: 460, range: [-2, 2, -2, 2], labels: false });
         eBasis(p, { labelSize: 52, width: 7 });
-        const r = 165;
+        const r = 200;
         const at = (deg) => [cx + r * Math.cos((deg * Math.PI) / 180), cy - r * Math.sin((deg * Math.PI) / 180)];
         const [a0, a1] = [at(80), at(-35)];
         s.path(`M ${a0[0]} ${a0[1]} A ${r} ${r} 0 0 1 ${a1[0]} ${a1[1]}`, { color: C.muted, width: 5, dash: true });
+        const a9 = at(-29);
+        s.arrow(a9[0], a9[1], a1[0], a1[1], { color: C.muted, width: 5, head: 16 });
         s.tex('90^\\circ', { x: 760, y: 260, size: 60 });
         s.tex('\\text{clockwise}', { x: 760, y: 340, size: 50 });
       },
@@ -524,15 +528,15 @@ export default {
         const R = mapDiagram(s, { x: 720, y: 290, dom: 3, cod: 4, arrows: [[0, 0], [1, 2], [2, 3]], colorFor: (k) => (k === 1 ? C.yellow : C.green) });
         const lt = s.text('**onto:** every $\\mathbf{b}$ is hit at least once', { x: 240, y: 75, size: 30, width: 360, visible: false });
         const rt = s.text('**one-to-one:** every $\\mathbf{b}$ is hit at most once', { x: 720, y: 75, size: 30, width: 360, visible: false });
-        const ln = s.text('but two inputs share an output', { x: 240, y: 520, size: 30, color: C.muted, visible: false });
-        const rn = s.text('but one $\\mathbf{b}$ is missed', { x: 720, y: 520, size: 30, color: C.muted, visible: false });
+        const ln = s.text('two inputs, one output', { x: 240, y: 520, size: 30, color: C.muted, visible: false });
+        const rn = s.text('one $\\mathbf{b}$ is missed', { x: 720, y: 520, size: 30, color: C.muted, visible: false });
         const p = s.plane({ x: 690, y: 300, width: 320, range: [-1, 3, -2, 3], names: ['x_1', 'x_2'], visible: false });
         const pts = [[1, 2.5], [1, 1.2], [1, -1.5]].map((q, k) => p.point(q, { color: [C.blue, C.red, C.teal][k], r: 10, visible: false }));
         const axis = p.span([1, 0], { color: C.green, width: 5, transform: false, visible: false });
         const missed = p.point([0, 2], { color: C.yellow, r: 10, label: '\\mathbf{b}', transform: false, visible: false });
-        const P = s.tex(`P = ${texMat(PROJ)}`, { x: 200, y: 150, size: 40, visible: false });
-        const n1 = s.text('many $\\mathbf{x}$ → one output: **not one-to-one**', { x: 200, y: 290, size: 30, width: 320, visible: false });
-        const n2 = s.text('range = a line: **not onto** $\\mathbb{R}^2$', { x: 200, y: 420, size: 30, width: 320, visible: false });
+        const P = s.tex(`P = ${texMat(PROJ)}`, { x: 230, y: 150, size: 40, visible: false });
+        const n1 = s.text('many $\\mathbf{x}$, one output: **not one-to-one**', { x: 230, y: 290, size: 30, width: 380, visible: false });
+        const n2 = s.text('range = a line: **not onto** $\\mathbb{R}^2$', { x: 230, y: 420, size: 30, width: 380, visible: false });
         return { L, R, lt, rt, ln, rn, p, pts, axis, missed, P, n1, n2 };
       },
       steps: [
@@ -653,13 +657,13 @@ export default {
         const Ft = s.tex(`\\text{reflect: } F = ${texMat(REFL)}`, { x: 240, y: 205, size: 32, visible: false });
         const right = s.tex(`FR = ${texMat(FR)}`, { x: 240, y: 330, size: 34, color: C.green, visible: false });
         const wrong = s.tex(`RF = ${texMat(RF)} \\neq FR`, { x: 240, y: 470, size: 34, color: C.yellow, visible: false });
-        const i1 = p.label(nums(FR_E1), `\\mathbf{e}_1 \\mapsto ${pair(FR_E1)}`, { color: C.green, size: 30, offset: [92, 0], transform: false, visible: false });
-        const j1 = p.label(nums(FR_E2), `\\mathbf{e}_2 \\mapsto ${pair(FR_E2)}`, { color: C.red, size: 30, offset: [-10, -40], transform: false, visible: false });
+        const i1 = p.label(nums(FR_E1), `\\mathbf{e}_1 \\mapsto ${pair(FR_E1)}`, { color: C.green, size: 28, offset: [104, 6], transform: false, visible: false });
+        const j1 = p.label(nums(FR_E2), `\\mathbf{e}_2 \\mapsto ${pair(FR_E2)}`, { color: C.red, size: 30, offset: [-52, -40], transform: false, visible: false });
         return { p, b, shape, Rt, Ft, right, wrong, i1, j1 };
       },
       steps: [
         {
-          say: 'Here\'s a classic trap. First rotate by ninety degrees, then reflect across the $x_1${x one} axis. Do it on the basis: rotate, and then reflect.',
+          say: 'Here\'s a classic trap. First rotate ninety degrees counterclockwise, then reflect across the $x_1${x one} axis. Do it on the basis: rotate, and then reflect.',
           do: async (s, o) => {
             await o.Rt.write();
             await o.p.applyMatrix(ROT, { duration: 1500 });
@@ -743,7 +747,7 @@ export default {
           'Linear: straight grid, $\\mathbf{0}$ fixed',
           'Columns: where each $\\mathbf{e}_j$ lands',
           'Pivots: onto, one-to-one',
-        ].map((str, k) => s.text(str, { x: 250, y: 260 + 90 * k, size: 30, visible: false }));
+        ].map((str, k) => s.text(str, { x: 290, y: 255 + 100 * k, size: 30, width: 460, visible: false }));
         return { p, b, A, items };
       },
       steps: [

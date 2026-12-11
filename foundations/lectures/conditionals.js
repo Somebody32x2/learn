@@ -48,12 +48,12 @@ const recapItem = (s, str, y, color = C.ink) => s.text(str, { x: 80, y, size: 32
 
 /** One outcome card of the promise beat. */
 function outcomeCard(s, x, y, final, course, verdict) {
-  const w = 390;
+  const w = 420;
   const h = 112;
   const frame = s.rect(x, y, w, h, { color: C.line, fill: FILL.ink, radius: 14, width: 2, visible: false });
   const l1 = s.text(`Final: **${final}**`, { x: x + 24, y: y + 34, size: 30, anchor: [0, 0.5], color: C.blue, visible: false });
   const l2 = s.text(`Course: **${course}**`, { x: x + 24, y: y + 78, size: 30, anchor: [0, 0.5], color: C.green, visible: false });
-  const st = s.stamp(verdict, { x: x + 305, y: y + 56, color: verdict === 'broken' ? C.red : C.green, size: 30 });
+  const st = s.stamp(verdict, { x: x + w - 82, y: y + 56, color: verdict === 'broken' ? C.red : C.green, size: 30 });
   return { frame, l1, l2, st, show: (delay = 0) => s.all(frame.fadeIn({ shift: [0, 10], delay }), l1.fadeIn({ delay: delay + 100 }), l2.fadeIn({ delay: delay + 180 })) };
 }
 
@@ -63,6 +63,27 @@ function connector(s, a, b, depth, color) {
   const path = s.path(`M${a.cx} ${top} V${top + depth} H${b.cx} V${top}`, { color, width: 3, visible: false });
   const eq = s.tex('\\equiv', { x: (a.cx + b.cx) / 2, y: top + depth + 22, size: 32, color, visible: false });
   return { path, eq, show: () => s.all(path.draw({ duration: 700 }), eq.fadeIn({ delay: 500 })) };
+}
+
+/** The middle of the definitions-iff row after step 2. */
+const IFF_MID = '\\ \\text{if and only if}\\ ';
+
+/**
+ * Anchor x of an `L mid R` row of tex pieces centered on x: L's right edge, mid's center, R's left edge. The pieces
+ * are anchored at those points ([1, .5], [.5, .5], [0, .5]), so a width measured before a KaTeX font has loaded
+ * only shifts the row: L and R stay pinned to mid's edges and cannot run into it.
+ */
+function rowXs([l, mid, r], x = 480) {
+  const [a, m, b] = [l, mid, r].map((t) => t.node.offsetWidth);
+  const left = x - (a + m + b) / 2;
+  return [left + a, left + a + m / 2, left + a + m];
+}
+
+/** Places the row pieces at rowXs and fits the frame around what is actually rendered. */
+function fitRow(s, row, frame) {
+  rowXs(row).forEach((x, i) => row[i].set({ x }));
+  const b = s.group(...row).box();
+  frame.setRectNow(b.x - 22, b.y - 14, b.w + 44, b.h + 28);
 }
 
 // ---------------------------------------------------------------- lecture
@@ -88,12 +109,12 @@ export default {
         const sym = s.tex('\\part{p}{p} \\to \\part{q}{q}', { x: 820, y: 89, size: 52, visible: false });
         paintParts(sym, { p: C.blue, q: C.green });
         const cards = [
-          outcomeCard(s, 75, 180, 'A', 'A', 'kept'),
-          outcomeCard(s, 495, 180, 'A', 'not A', 'broken'),
-          outcomeCard(s, 75, 325, 'not A', 'A', 'kept'),
-          outcomeCard(s, 495, 325, 'not A', 'not A', 'kept'),
+          outcomeCard(s, 50, 180, 'A', 'A', 'kept'),
+          outcomeCard(s, 490, 180, 'A', 'not A', 'broken'),
+          outcomeCard(s, 50, 325, 'not A', 'A', 'kept'),
+          outcomeCard(s, 490, 325, 'not A', 'not A', 'kept'),
         ];
-        const rule = s.tex('p \\to q \\text{ is false only when } \\part{p}{p \\text{ is true}} \\text{ and } \\part{q}{q \\text{ is false}}', { y: 522, size: 34, visible: false });
+        const rule = s.tex('p \\to q \\text{ is false only when } \\part{p}{p \\text{ is true}} \\text{ and } \\part{q}{q \\text{ is false}}', { y: 522, size: 32, visible: false });
         paintParts(rule, { p: C.blue, q: C.red });
         return { l1, l2, sym, cards, rule };
       },
@@ -209,7 +230,7 @@ export default {
         const scan = s.line(290, 150, 290, 245, { color: C.yellow, width: 4, visible: false });
         const nothing = s.text('nothing to check', { x: 760, y: 183, size: 30, color: C.yellow, weight: 600, visible: false });
         const b = s.tex('\\forall x \\in \\varnothing,\\ P(x)', { x: 420, y: 320, size: 40, visible: false });
-        const bWhy = s.text('$\\varnothing$ has no elements, so no instance can fail', { x: 420, y: 372, size: 30, color: C.muted, visible: false });
+        const bWhy = s.text('$\\varnothing$ has no elements, so no instance can fail', { x: 420, y: 380, size: 30, color: C.muted, visible: false });
         const c = s.tex('\\text{If } \\part{h}{2 + 2 = 5}, \\text{ then } \\pi = 3.', { x: 420, y: 445, size: 38, visible: false });
         const stamps = [s.stamp('T', { x: 860, y: 60, color: C.green, size: 36 }), s.stamp('T', { x: 860, y: 320, color: C.green, size: 36 }), s.stamp('T', { x: 860, y: 445, color: C.green, size: 36 })];
         const sub = s.tex('\\varnothing \\subseteq A:\\ \\text{every element of } \\varnothing \\text{ is in } A', { y: 535, size: 32, color: C.purple, visible: false });
@@ -240,7 +261,7 @@ export default {
             await o.bWhy.fadeIn();
             await o.stamps[1].slam();
             await o.c.write({ duration: 900 });
-            await s.ring([o.c, 'h'], { color: C.red, shape: 'box', pad: 4 });
+            await s.ring([o.c, 'h'], { color: C.red, shape: 'box', pad: 2 });
             await o.stamps[2].slam();
           },
         },
@@ -281,7 +302,7 @@ export default {
         const forms = [
           '\\text{if } \\part{p}{p}\\text{, then } \\part{q}{q}',
           '\\part{q}{q} \\text{ if } \\part{p}{p}',
-          '\\part{p}{p} \\text{ \\part{oi}{only if} } \\part{q}{q}',
+          '\\part{p}{p} \\text{ \\part{oi}{\\,only if\\,} } \\part{q}{q}',
           '\\part{p}{p} \\text{ is sufficient for } \\part{q}{q}',
           '\\part{q}{q} \\text{ is necessary for } \\part{p}{p}',
           '\\part{q}{q} \\text{ whenever } \\part{p}{p}',
@@ -306,7 +327,7 @@ export default {
             o.arrows = o.lines.map((m) => {
               const p = m.partBox('p');
               const q = m.partBox('q');
-              const y = m.box().y + m.box().h + 4;
+              const y = m.box().y + m.box().h + 12;
               return s.arrow(p.cx, y, q.cx, y, { color: C.muted, width: 3, visible: false });
             });
             for (const i of [0, 1]) {
@@ -319,7 +340,7 @@ export default {
           say: 'But careful with “only if”. $p${p} only if $q${q} means $q${q} is forced by $p${p}: the arrow points toward $q${q}, not away from it.',
           do: async (s, o) => {
             await o.lines[2].fadeIn({ shift: [-12, 0] });
-            await s.ring([o.lines[2], 'oi'], { color: C.yellow, shape: 'box', pad: 3 });
+            await s.ring([o.lines[2], 'oi'], { color: C.yellow, shape: 'box', pad: 2 });
             await o.arrows[2].draw({ duration: 600 });
           },
         },
@@ -355,9 +376,9 @@ export default {
         const cell = (name, tex, x, y) => s.tex(`\\text{${name}: } ${tex}`, { x, y, size: 32, visible: false });
         const grid = [
           cell('original', 'p \\to q', 250, 52),
-          cell('converse', 'q \\to p', 710, 52),
+          cell('converse', 'q \\to p', 690, 52),
           cell('inverse', '\\neg p \\to \\neg q', 250, 112),
-          cell('contrapositive', '\\neg q \\to \\neg p', 710, 112),
+          cell('contrapositive', '\\neg q \\to \\neg p', 690, 112),
         ];
         const t = s.truthTable({
           x: 480,
@@ -449,10 +470,10 @@ export default {
       title: 'Negating an implication',
       scene(s) {
         const p = s.proof({ y: 40, height: 290, size: 36, numbered: false });
-        const wrong = s.tex('\\neg(p \\to q) \\equiv p \\to \\neg q', { x: 480, y: 378, size: 40, visible: false });
-        const wrongWhy = s.text('wrong: when $p$ is false, this and $p \\to q$ are both true', { x: 480, y: 432, size: 30, color: C.red, visible: false });
-        const ex1 = s.text('Not (“If it rains, the game is cancelled”):', { y: 497, size: 30, color: C.muted, visible: false });
-        const ex2 = s.text('“It rains **and** the game is not cancelled.”', { y: 548, size: 32, color: C.green, visible: false });
+        const wrong = s.tex('\\neg(p \\to q) \\equiv p \\to \\neg q', { x: 480, y: 372, size: 40, visible: false });
+        const wrongWhy = s.text('wrong: it agrees with $p \\to q$ whenever $p$ is false', { x: 480, y: 424, size: 30, color: C.red, visible: false });
+        const ex1 = s.text('Not (“If it rains, the game is cancelled”):', { y: 486, size: 30, color: C.muted, visible: false });
+        const ex2 = s.text('“It rains **and** the game is not cancelled.”', { y: 535, size: 32, color: C.green, visible: false });
         return { p, wrong, wrongWhy, ex1, ex2 };
       },
       steps: [
@@ -500,26 +521,26 @@ export default {
       example: {
         values: { mode: 'equiv', phi: '¬(p → q)', psi: 'p ∧ ¬q' },
         steps: [
-          { note: 'Equivalent: $p \\to q$ is false only when $p$ is true and $q$ is false, so its negation is $p \\land \\lnot q$.' },
-          { note: 'The tempting wrong answer $\\lnot p \\to \\lnot q$ is not equivalent: the red rows are where the two columns differ.', values: { psi: '¬p → ¬q' } },
+          { note: 'Equivalent: $p \\to q$ is false only when $p$ is true and $q$ is false, so its negation is $p \\land \\neg q$.' },
+          { note: 'The tempting wrong answer $p \\to \\neg q$ is not equivalent: it differs in the two rows where $p$ is false (marked red).', values: { psi: 'p → ¬q' } },
         ],
       },
       task: {
-        prompt: 'Negate $p \\to (q \\land r)$: type $\\psi$ equivalent to $\\varphi = \\lnot(p \\to (q \\land r))$ with no $\\to$, and with $\\lnot$ only directly in front of a letter.',
+        prompt: 'Negate $p \\to (q \\land r)$: type $\\psi$ equivalent to $\\varphi = \\neg(p \\to (q \\land r))$ with no $\\to$, and with $\\neg$ only directly in front of a letter.',
         start: { values: { mode: 'equiv', phi: '¬(p → (q ∧ r))', psi: 'p ∧ ¬q' } },
         check(snap) {
           const r = snap.results;
           if (r.error) return r.error;
           if (r.mode !== 'equiv' || typeof r.equivalent !== 'boolean') return false;
-          if (String(snap.values.phi ?? '').replace(/\s+/g, '') !== '¬(p→(q∧r))') return 'Keep $\\varphi = \\lnot(p \\to (q \\land r))$ and change $\\psi$.';
+          if (String(snap.values.phi ?? '').replace(/\s+/g, '') !== '¬(p→(q∧r))') return 'Keep $\\varphi = \\neg(p \\to (q \\land r))$ and change $\\psi$.';
           const psi = String(snap.values.psi ?? '');
           if (/→|->|\bimplies\b|↔|<->|\biff\b/i.test(psi)) return 'No $\\to$ in $\\psi$: rewrite the conditional first.';
-          if (/(¬|~|!|\bnot\b)\s*\(/i.test(psi)) return 'Push every $\\lnot$ inside the parentheses (De Morgan) so it sits directly in front of a letter.';
+          if (/(¬|~|!|\bnot\b)\s*\(/i.test(psi)) return 'Push every $\\neg$ inside the parentheses (De Morgan) so it sits directly in front of a letter.';
           if (r.equivalent) return true;
           return `Not yet: ${r.differ === 1 ? 'one row differs' : `${r.differ} rows differ`} (marked red).`;
         },
-        hint: 'The negation of $p \\to Q$ is $p \\land \\lnot Q$; then apply De Morgan to $\\lnot(q \\land r)$.',
-        solution: { values: { psi: 'p ∧ (¬q ∨ ¬r)' }, note: '$\\lnot(p \\to (q \\land r)) \\equiv p \\land \\lnot(q \\land r) \\equiv p \\land (\\lnot q \\lor \\lnot r)$.' },
+        hint: 'The negation of $p \\to Q$ is $p \\land \\neg Q$; here $Q = q \\land r$, so then apply De Morgan to $\\neg(q \\land r)$.',
+        solution: { values: { psi: 'p ∧ (¬q ∨ ¬r)' }, note: '$\\neg(p \\to (q \\land r)) \\equiv p \\land \\neg(q \\land r) \\equiv p \\land (\\neg q \\lor \\neg r)$.' },
         success: '**Equivalent in all eight rows.** A false conditional means the hypothesis holds and the conclusion fails.',
       },
     },
@@ -609,22 +630,22 @@ export default {
       id: 'definitions-iff',
       title: 'Definitions say “if” but mean “iff”',
       scene(s) {
-        const L = 'n \\in \\mathbb{Z} \\text{ is } \\textbf{even}';
-        const R = 'n = 2k \\text{ for some } k \\in \\mathbb{Z}.';
-        const row = s.symbols([L, '\\ \\text{if}\\ ', R], { x: 480, y: 95, size: 30, visible: false });
-        const target = s.symbols([L, '\\ \\text{if and only if}\\ ', R], { x: 480, y: 95, size: 30, visible: false });
-        const b = s.group(...row).box();
-        const frame = s.rect(b.x - 22, b.y - 14, b.w + 44, b.h + 28, { color: C.purple, fill: FILL.purple, radius: 14, width: 3, visible: false });
+        const piece = (tex, ax) => s.tex(tex, { y: 95, size: 30, anchor: [ax, 0.5], visible: false });
+        const row = [piece('n \\in \\mathbb{Z} \\text{ is } \\textbf{even}', 1), piece('\\ \\text{if}\\ ', 0.5), piece('n = 2k \\text{ for some } k \\in \\mathbb{Z}.', 0)];
+        const iff = piece(IFF_MID, 0.5); // measures the middle after step 2's swap
+        const frame = s.rect(0, 0, 0, 0, { color: C.purple, fill: FILL.purple, radius: 14, width: 3, visible: false });
+        fitRow(s, row, frame);
         const defLine = s.text('In a **definition**, “if” means “if and only if”.', { y: 215, size: 32, color: C.purple, visible: false });
         const thmLine = s.text('In a **theorem**: “If $n$ is even, then $n^2$ is even.”', { y: 285, size: 32, visible: false });
         const thmNote = s.text('one direction only', { y: 335, size: 30, color: C.muted, visible: false });
         const both = s.tex('\\part{L}{n \\text{ is even}} \\iff \\part{R}{n = 2k \\text{ for some } k \\in \\mathbb{Z}}', { y: 460, size: 36, visible: false });
-        return { row, target, frame, defLine, thmLine, thmNote, both };
+        return { row, iff, frame, defLine, thmLine, thmNote, both };
       },
       steps: [
         {
           say: 'Here is how a textbook defines even: an integer $n${n} is even if $n = 2k${n equals two k} for some integer $k${k}. Read that “if” carefully.',
           do: async (s, o) => {
+            fitRow(s, o.row, o.frame); // re-measured now: the bold KaTeX font may still have been loading at scene build
             await o.frame.fadeIn({ shift: [0, 0] });
             await s.all(o.row.map((m, i) => m.fadeIn({ delay: i * 150 })));
           },
@@ -633,13 +654,16 @@ export default {
           say: 'In a definition, “if” is an “if and only if” by convention: the new word means exactly the condition, no more and no less.',
           do: async (s, o) => {
             const [l, mid, r] = o.row;
-            const tb = s.group(...o.target).box();
+            const xs = rowXs([l, o.iff, r]);
+            const left = xs[0] - l.node.offsetWidth;
+            const right = xs[2] + r.node.offsetWidth;
+            const b = s.group(...o.row).box();
             await s.all(
-              l.moveTo(o.target[0].x, o.target[0].y, { duration: 700 }),
-              r.moveTo(o.target[2].x, o.target[2].y, { duration: 700 }),
-              mid.moveTo(o.target[1].x, o.target[1].y, { duration: 700 }),
-              o.frame.resize(tb.x - 22, tb.y - 14, tb.w + 44, tb.h + 28, { duration: 700 }),
-              mid.swap('\\ \\text{if and only if}\\ ', { duration: 700 }),
+              l.moveTo(xs[0], l.y, { duration: 700 }),
+              r.moveTo(xs[2], r.y, { duration: 700 }),
+              mid.moveTo(xs[1], mid.y, { duration: 700 }),
+              o.frame.resize(left - 22, b.y - 14, right - left + 44, b.h + 28, { duration: 700 }),
+              mid.swap(IFF_MID, { duration: 700 }),
             );
             await mid.recolor(C.yellow);
             await o.defLine.fadeIn();

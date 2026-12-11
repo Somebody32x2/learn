@@ -83,24 +83,30 @@ const MV_D = 1;
 const MV_ENDS = [[3, MV_D - 3], [-2, MV_D + 2]];
 assert(MV_ENDS.every(([x, y]) => near(MV(x, y), MV_D)), 'x + y = 1 floor segment');
 const MV_STOPS = [1, 2, -1, -2];
+/** Its two floor intercepts, listed on stage as sample points (x, y, z) with z free. */
+const MV_PTS = [[MV_D / MV(1, 0), 0], [0, MV_D / MV(0, 1)]];
+assert(MV_PTS.every(([x, y]) => near(MV(x, y), MV_D)), 'x + y = 1 sample points');
 
 /** Beat 7: 2x + y + 3z = 6. */
 const FI = fn('2x + y + 3z', XYZ);
 const FI_D = 6;
-const FI_INT = [FI(1, 0, 0), FI(0, 1, 0), FI(0, 0, 1)].map((c) => FI_D / c); // 3, 6, 2
+const FI_COEF = [FI(1, 0, 0), FI(0, 1, 0), FI(0, 0, 1)];
+const FI_INT = FI_COEF.map((c) => FI_D / c); // 3, 6, 2
 
 /** Beat 8: three generalized cylinders. */
 const CIRC = fn('x^2 + y^2');
 const CIRC_R = bisect((r) => CIRC(r, 0) - 1, 0, 5); // 1
 const PARAB = fn('y^2', ['y']);
 const WAVE = fn('sin(x)', ['x']);
-const PAR_S = 1.8; // the parabola is drawn for |y| ≤ 1.8
+const PAR_S = 1.7; // the parabola is drawn for |y| ≤ 1.7
 const SWEEP = 2.2; // half-length of each sweep
 
-/** Beat 9: x² + z² = 4. */
+/** Beat 9: x² + z² = 4, and the paraboloid offered as a distractor. */
 const TC = fn('x^2 + z^2', ['x', 'z']);
 const TC_R = bisect((r) => TC(r, 0) - 4, 0, 5); // 2
 assert(SAMPLES.every((t) => near(TC(TC_R * Math.cos(t), TC_R * Math.sin(t)), 4)), 'x^2 + z^2 = 4 circle');
+const TC_PB = fn('x^2 + y^2 - 2');
+const TC_H = 1.5; // half-length of each cylinder in the three small pictures
 
 /** Beat 12 (explain): z = y² does not depend on x. */
 const CP = fn('y^2');
@@ -161,6 +167,8 @@ function sweptHalves(sp, curve, along, { s, color = C.blue, opacity = 0.6, visib
 
 /** Left column, left-anchored text. */
 const L = { x: 50, anchor: [0, 0.5] };
+/** Beat 8: the two left-column lines for a cylinder missing variable v. */
+const MISS = (v) => [`\\text{missing: } ${v}`, `\\Rightarrow\\ \\text{sweep along } ${v}`];
 
 // ---------------------------------------------------------------- the lecture
 
@@ -229,12 +237,18 @@ export default {
       id: 'plot-point',
       title: 'Plotting a point',
       scene(s) {
-        const sp = s.space3d({ x: 630, y: 280, size: 380, range: [[-3, 3], [-1, 5], [0, 5]], floor: true, tickLabels: true, visible: false });
+        const sp = s.space3d({ x: 630, y: 280, size: 380, range: [[-3, 3], [-1, 5], [0, 5]], floor: true, visible: false });
+        const cornersOf = (p) => [[0, 0, 0], [p[0], 0, 0], [p[0], p[1], 0], p];
         const legs = (p, colors) => {
-          const corners = [[0, 0, 0], [p[0], 0, 0], [p[0], p[1], 0], p];
+          const corners = cornersOf(p);
           return [0, 1, 2].map((i) => sp.segment(corners[i], corners[i + 1], { color: colors[i], width: 4, dash: true, visible: false }));
         };
         const pLegs = legs(PT, AXIS_COLORS);
+        // each leg's length at its midpoint, pushed to the side away from the box (x-leg: away from y = PT[1]; y-leg: away from the y-axis; z-leg: away from the xz-plane)
+        const pc = cornersOf(PT);
+        const mids = [0, 1, 2].map((i) => pc[i].map((v, k) => (v + pc[i + 1][k]) / 2));
+        const aways = [[mids[0][0], PT[1], 0], [0, mids[1][1], 0], [PT[0], 0, mids[2][2]]];
+        const pTags = mids.map((m, i) => sp.label3d(m, String(PT[i]), { color: AXIS_COLORS[i], size: 30, away: aways[i], gap: 14, backing: true, visible: false }));
         const pDot = sp.point(PT, { color: C.ink, label: 'P', visible: false });
         const pRect = sp.segment([0, PT[1], 0], [PT[0], PT[1], 0], { color: C.muted, width: 3, dash: true, visible: false });
         const qLegs = legs(QT, [C.red, C.red, C.red]);
@@ -246,27 +260,27 @@ export default {
           `\\col{blue}{${PT[2]}} \\text{ up, parallel to } z`,
         ].map((t, i) => s.tex(t, { ...L, y: 175 + 60 * i, size: 34, visible: false }));
         const q = s.tex(`\\col{red}{Q = (${QT.join(', ')})}`, { ...L, y: 420, size: 40, visible: false });
-        const qNote = s.text('negative x: walk backward', { ...L, y: 480, size: 30, color: C.muted, visible: false });
-        return { sp, pLegs, pDot, pRect, qLegs, qDot, hero, rows, q, qNote };
+        const qNote = s.text('negative $x$: walk backward', { ...L, y: 480, size: 30, color: C.muted, visible: false });
+        return { sp, pLegs, pTags, pDot, pRect, qLegs, qDot, hero, rows, q, qNote };
       },
       steps: [
         {
           say: 'To place the point two, four, three, start at the origin and walk two units along the x-axis.',
           do: async (s, o) => {
             await s.all(o.sp.draw(), o.hero.write());
-            await s.all(o.pLegs[0].draw({ duration: 900 }), o.rows[0].write());
+            await s.all(o.pLegs[0].draw({ duration: 900 }), o.rows[0].write(), o.pTags[0].draw({ delay: 500 }));
           },
         },
         {
           say: 'Then four units parallel to the y-axis. You are still on the floor.',
           do: async (s, o) => {
-            await s.all(o.pLegs[1].draw({ duration: 900 }), o.rows[1].write());
+            await s.all(o.pLegs[1].draw({ duration: 900 }), o.rows[1].write(), o.pTags[1].draw({ delay: 500 }));
           },
         },
         {
           say: 'Then three units straight up, and there is the point. The dashed box is what makes a 3D sketch readable: a dot on its own could be anywhere along your line of sight.',
           do: async (s, o) => {
-            await s.all(o.pLegs[2].draw({ duration: 900 }), o.rows[2].write());
+            await s.all(o.pLegs[2].draw({ duration: 900 }), o.rows[2].write(), o.pTags[2].draw({ delay: 500 }));
             await o.pDot.draw();
             await o.pRect.draw({ duration: 600 });
           },
@@ -296,7 +310,7 @@ export default {
         const dot = sp.point([1.5, -1.8, LEVEL], { color: C.ink, r: 8, visible: false });
         const eq = s.tex(`\\col{blue}{z = ${LEVEL}}`, { ...L, y: 90, size: 46, visible: false });
         const set = s.tex(`\\{(x, y, ${LEVEL})\\}`, { ...L, y: 165, size: 38, visible: false });
-        const desc = s.text('x and y are free: a horizontal plane', { ...L, y: 230, size: 30, width: 380, color: C.green, visible: false });
+        const desc = s.text('$x$ and $y$ are free: a horizontal plane', { ...L, y: 250, size: 30, width: 380, align: 'left', color: C.green, visible: false });
         const card = s.defCard({
           kind: 'note',
           title: 'In R³',
@@ -324,12 +338,12 @@ export default {
           do: async (s, o) => {
             await s.all(o.zP.fadeOut(), o.dot.fadeOut(), o.desc.fadeOut());
             await s.all(o.eq.swap(`\\col{orange}{y = ${LEVEL}}`), o.set.swap(`\\{(x, ${LEVEL}, z)\\}`), o.yP.fadeIn({ shift: [0, 0] }));
-            o.desc.setText('x and z are free: a wall parallel to the xz-plane');
+            o.desc.setText('$x$ and $z$ are free: a wall parallel to the xz-plane');
             await o.desc.fadeIn();
           },
         },
         {
-          say: 'And $x = 2${x equals two} is the other wall. Notice the pattern: in space, a single equation usually cuts out a surface, not a curve.',
+          say: 'And $x = 2${x equals two} is the other wall, parallel to the yz-plane. Notice the pattern: in space, a single equation usually cuts out a surface, not a curve.',
           do: async (s, o) => {
             await s.all(o.yP.fadeOut(), o.desc.fadeOut());
             await s.all(o.eq.swap(`\\col{teal}{x = ${LEVEL}}`), o.set.swap(`\\{(${LEVEL}, y, z)\\}`), o.xP.fadeIn({ shift: [0, 0] }));
@@ -372,7 +386,7 @@ export default {
         const tags = PL_INT.map((a, i) => {
           const p = [0, 0, 0];
           p[i] = a;
-          return sp.label3d(p, `(${p.join(', ')})`, { size: 30, color: AXIS_COLORS[i], anchor: ['above left', 'above', 'right'][i], backing: true, visible: false });
+          return sp.label3d(p, `(${p.join(', ')})`, { size: 30, color: AXIS_COLORS[i], anchor: ['below right', 'above', 'right'][i], backing: true, visible: false });
         });
         const wide = sp.surface(PL_Z, { domain: [R[0][0], R[0][1], R[1][0], R[1][1]], color: C.blue, opacity: 0.12, mesh: false, outline: false, res: 8, visible: false });
         const hero = s.tex(`\\part{x}{${PL_COEF[0]}x} + \\part{y}{${PL_COEF[1]}y} + \\part{z}{${PL_COEF[2]}z} = ${PL_D}`, { ...L, y: 90, size: 44, visible: false });
@@ -381,7 +395,7 @@ export default {
           return s.tex(`${others[0]} = ${others[1]} = 0:\\ \\ ${PL_COEF[i]}${v} = ${PL_D},\\ \\ \\col{${['orange', 'teal', 'blue'][i]}}{${v} = ${n(PL_INT[i])}}`, { ...L, y: 180 + 62 * i, size: 32, visible: false });
         });
         const trace = s.tex(`z = 0:\\ \\ ${linTex([PL_COEF[0], PL_COEF[1], 0])} = ${PL_D}`, { ...L, y: 400, size: 32, color: C.blue, visible: false });
-        const note = s.text('the first-octant piece of an infinite plane', { ...L, y: 480, size: 30, width: 380, color: C.muted, visible: false });
+        const note = s.text('the first-octant piece of an infinite plane', { ...L, y: 480, size: 30, width: 380, align: 'left', color: C.muted, visible: false });
         return { sp, g, tags, wide, hero, rows, trace, note };
       },
       steps: [
@@ -433,8 +447,8 @@ export default {
         const wall = sp.quad([[...MV_ENDS[0], -H], [...MV_ENDS[1], -H], [...MV_ENDS[1], H], [...MV_ENDS[0], H]], { color: C.blue, opacity: 0.3, visible: false });
         const hero = s.tex(`${MV.tex} = ${MV_D}`, { ...L, y: 90, size: 46, visible: false });
         const free = s.tex('z \\text{ is free}', { ...L, y: 170, size: 36, color: C.yellow, visible: false });
-        const pts = s.tex(`(1, 0, z),\\ (0, 1, z),\\ \\ldots`, { ...L, y: 240, size: 34, visible: false });
-        const name = s.text('a vertical plane, parallel to the z-axis', { ...L, y: 330, size: 30, width: 380, color: C.green, visible: false });
+        const pts = s.tex(`${MV_PTS.map(([x, y]) => `(${n(x)}, ${n(y)}, z)`).join(',\\ ')},\\ \\ldots`, { ...L, y: 240, size: 34, visible: false });
+        const name = s.text('a vertical plane, parallel to the $z$-axis', { ...L, y: 330, size: 30, width: 380, align: 'left', color: C.green, visible: false });
         return { sp, base, slider, copies, wall, hero, free, pts, name, at };
       },
       steps: [
@@ -475,7 +489,7 @@ export default {
         ['z\\text{-intercept: } (0, 0,', { id: 'z', answer: { type: 'number', value: String(FI_INT[2]) }, hint: 'Set $x = y = 0$.' }, ')'],
       ],
       solution: [
-        `On each axis the other two variables are $0$: $2x = ${FI_D}$ gives $x = ${FI_INT[0]}$; $y = ${FI_INT[1]}$; $3z = ${FI_D}$ gives $z = ${FI_INT[2]}$.`,
+        `On each axis the other two variables are $0$: ${XYZ.map((v, i) => (FI_COEF[i] === 1 ? `$${v} = ${FI_D}$` : `$${FI_COEF[i]}${v} = ${FI_D}$ gives $${v} = ${n(FI_INT[i])}$`)).join('; ')}.`,
         `So the triangle has corners $(${FI_INT[0]}, 0, 0)$, $(0, ${FI_INT[1]}, 0)$ and $(0, 0, ${FI_INT[2]})$.`,
       ],
     },
@@ -493,16 +507,17 @@ export default {
         const wave = sp.curve((t) => [t, 0, WAVE(t)], { t: [-2.4, 2.4], color: YC, width: 5, visible: false });
         const waveSurf = sweptHalves(sp, (t) => [t, WAVE(t)], 'y', { s: [-2.4, 2.4] });
         const hero = s.tex(`${CIRC.tex} = 1`, { ...L, y: 85, size: 44, visible: false });
-        const miss = s.tex('\\text{missing: } z \\;\\Rightarrow\\; \\text{sweep along } z', { ...L, y: 160, size: 32, color: C.yellow, visible: false });
+        const miss = s.tex(MISS('z')[0], { ...L, y: 160, size: 32, color: C.yellow, visible: false });
+        const sweep = s.tex(MISS('z')[1], { ...L, y: 212, size: 32, color: C.yellow, visible: false });
         const card = s.defCard({
           title: 'Generalized cylinder',
           x: 215,
-          y: 400,
+          y: 410,
           width: 350,
           body: 'An equation **missing a variable** is a curve in the other two, swept along the missing variable\'s axis.',
           visible: false,
         });
-        return { sp, circle, cyl, parab, parSurf, wave, waveSurf, hero, miss, card };
+        return { sp, circle, cyl, parab, parSurf, wave, waveSurf, hero, miss, sweep, card };
       },
       steps: [
         {
@@ -510,13 +525,13 @@ export default {
           do: async (s, o) => {
             await s.all(o.sp.draw(), o.hero.write());
             await o.circle.draw({ duration: 1000 });
-            await s.all(o.miss.write(), ...o.cyl.map((m) => m.grow({ duration: 1600 })));
+            await s.all(o.miss.write(), o.sweep.write(), ...o.cyl.map((m) => m.grow({ duration: 1600 })));
           },
         },
         {
           say: 'Same rule for $z = y^2${z equals y squared}. Here $x${x} is missing, so draw the parabola in the yz-plane, where $x${x} is zero, then sweep it along the x-axis.',
           do: async (s, o) => {
-            await s.all(...o.cyl.map((m) => m.fadeOut()), o.circle.fadeOut(), o.hero.swap('z = y^2'), o.miss.swap('\\text{missing: } x \\;\\Rightarrow\\; \\text{sweep along } x'));
+            await s.all(...o.cyl.map((m) => m.fadeOut()), o.circle.fadeOut(), o.hero.swap(`z = ${PARAB.tex}`), o.miss.swap(MISS('x')[0]), o.sweep.swap(MISS('x')[1]));
             await o.parab.draw({ duration: 1100 });
             await s.all(...o.parSurf.map((m) => m.grow({ duration: 1600 })));
           },
@@ -524,7 +539,7 @@ export default {
         {
           say: 'And $z = \\sin x${z equals sine x} has no $y${y}: the sine wave in the xz-plane, swept along the y-axis, like a sheet of corrugated metal.',
           do: async (s, o) => {
-            await s.all(...o.parSurf.map((m) => m.fadeOut()), o.parab.fadeOut(), o.hero.swap(`z = ${WAVE.tex}`), o.miss.swap('\\text{missing: } y \\;\\Rightarrow\\; \\text{sweep along } y'));
+            await s.all(...o.parSurf.map((m) => m.fadeOut()), o.parab.fadeOut(), o.hero.swap(`z = ${WAVE.tex}`), o.miss.swap(MISS('y')[0]), o.sweep.swap(MISS('y')[1]));
             await o.wave.draw({ duration: 1100 });
             await s.all(...o.waveSurf.map((m) => m.grow({ duration: 1600 })));
           },
@@ -548,25 +563,25 @@ export default {
       prompt: `Which picture is the surface $${TC.tex} = 4$ in $\\mathbb{R}^3$?`,
       figure(s) {
         const box = [[-2.4, 2.4], [-2.4, 2.4], [-2.4, 2.4]];
-        [['A', 165], ['B', 480], ['C', 795]].forEach(([name, x]) => {
+        [['A', 175], ['B', 480], ['C', 785]].forEach(([name, x]) => {
           s.tex(`\\textbf{${name}}`, { x, y: 95, size: 52 });
-          const sp = s.space3d({ x, y: 340, size: 300, range: box, ticks: 0 });
-          if (name === 'A') sp.parametric(P.cylinder({ r: TC_R, h: [-2.2, 2.2], axis: 'y' }), { color: C.blue, opacity: 0.7, mesh: [12, 4], res: [32, 6] });
-          if (name === 'B') sp.parametric(P.cylinder({ r: TC_R, h: [-2.2, 2.2], axis: 'z' }), { color: C.blue, opacity: 0.7, mesh: [12, 4], res: [32, 6] });
-          if (name === 'C') sp.surface((x, y) => x * x + y * y - 2, { domain: { disk: 2 }, color: C.blue, opacity: 0.7, mesh: 6, res: 24 });
+          const sp = s.space3d({ x, y: 340, size: 260, range: box, ticks: 0 });
+          if (name === 'A') sp.parametric(P.cylinder({ r: TC_R, h: [-TC_H, TC_H], axis: 'y' }), { color: C.blue, opacity: 0.7, mesh: [12, 4], res: [32, 6] });
+          if (name === 'B') sp.parametric(P.cylinder({ r: TC_R, h: [-TC_H, TC_H], axis: 'z' }), { color: C.blue, opacity: 0.7, mesh: [12, 4], res: [32, 6] });
+          if (name === 'C') sp.surface(TC_PB, { domain: { disk: TC_R }, color: C.blue, opacity: 0.7, mesh: 6, res: 24 });
         });
       },
       answer: { type: 'choice', value: 'A' },
       choices: [
         { id: 'A', label: 'A', why: `$y$ is missing, so the circle $${TC.tex} = 4$ in the xz-plane is swept along the y-axis.` },
-        { id: 'B', label: 'B', why: 'That one is $x^2 + y^2 = 4$: there $z$ is the missing variable, so its axis is the z-axis.' },
-        { id: 'C', label: 'C', why: 'A paraboloid needs a variable to the first power, like $z = x^2 + y^2$.' },
+        { id: 'B', label: 'B', why: `That one is $x^2 + y^2 = ${n(TC_R ** 2)}$: there $z$ is the missing variable, so its axis is the z-axis.` },
+        { id: 'C', label: 'C', why: `That is the paraboloid $z = ${TC_PB.tex}$: one variable appears to the first power. In $${TC.tex} = 4$ both variables are squared and the third is missing.` },
       ],
       hint: 'Which variable is missing? The surface is swept along that axis.',
       solution: [
         `The equation has no $y$, so $y$ is free. In the xz-plane ($y = 0$), $${TC.tex} = 4$ is the circle of radius $${n(TC_R)}$.`,
         'Sweep that circle along the y-axis: a circular cylinder lying on its side, with the y-axis through its middle. That is **A**.',
-        'B is the same circle swept along z ($x^2 + y^2 = 4$); C is a paraboloid.',
+        `B is the same circle swept along z ($x^2 + y^2 = ${n(TC_R ** 2)}$); C is the paraboloid $z = ${TC_PB.tex}$.`,
       ],
     },
 
@@ -575,7 +590,7 @@ export default {
       id: 'mistake-circle',
       title: "The trap: it isn't a circle anymore",
       scene(s) {
-        const sp = s.space3d({ x: 640, y: 300, size: 390, range: [[-1.8, 1.8], [-1.8, 1.8], [-1.4, 2.4]], floor: true, yaw: 90, pitch: 89, visible: false });
+        const sp = s.space3d({ x: 680, y: 300, size: 390, range: [[-1.8, 1.8], [-1.8, 1.8], [-1.4, 2.4]], floor: true, yaw: 90, pitch: 89, visible: false });
         const keep = [sp.yaw, sp.pitch];
         const [cx, cy] = sp.toStage([0, 0, 0]);
         const [ex] = sp.toStage([1.8, 0, 0]);
@@ -587,11 +602,12 @@ export default {
         const cyl = cylinderHalves(sp, { lo: -1.2, hi: 2.2 });
         const floorP = sp.slicePlane({ axis: 'z', value: 0, color: C.green, opacity: 0.2, visible: false });
         const hit = sp.path(ring(CIRC_R, 0.02), { color: C.green, width: 7, visible: false });
-        const eq = s.tex(`${CIRC.tex} = 1`, { ...L, y: 100, size: 46, visible: false });
-        const stamp = s.stamp('in R³?', { x: 175, y: 205, color: 'yellow', size: 34 });
-        const surf = s.text('in R³: a whole cylinder', { ...L, y: 290, size: 32, color: C.yellow, visible: false });
-        const two = s.tex(`${CIRC.tex} = 1,\\ \\ z = 0`, { ...L, y: 390, size: 38, color: C.green, visible: false });
-        const rule = s.text('one equation: a surface; two equations: a curve', { ...L, y: 470, size: 30, width: 380, color: C.muted, visible: false });
+        const LM = { ...L, x: 64 }; // inset so the box drawn around the equation stays inside the safe area
+        const eq = s.tex(`${CIRC.tex} = 1`, { ...LM, y: 100, size: 46, visible: false });
+        const stamp = s.stamp('in R³?', { x: 190, y: 205, color: 'yellow', size: 34 });
+        const surf = s.text('in R³: a whole cylinder', { ...LM, y: 290, size: 32, color: C.yellow, visible: false });
+        const two = s.tex(`${CIRC.tex} = 1,\\ \\ z = 0`, { ...LM, y: 390, size: 34, color: C.green, visible: false });
+        const rule = s.text('one equation: a surface; two equations: a curve', { ...LM, y: 470, size: 30, width: 360, align: 'left', color: C.muted, visible: false });
         return { sp, p, flat, circle, cyl, floorP, hit, eq, stamp, surf, two, rule };
       },
       steps: [
@@ -609,7 +625,7 @@ export default {
             o.circle.show();
             await s.all(o.p.fadeOut({ duration: 600 }), o.sp.fadeIn({ shift: [0, 0], duration: 600 }));
             await o.sp.rotate(...CAM, { duration: 1600 });
-            await s.all(...o.cyl.map((m) => m.grow({ duration: 1500 })), s.ring(o.eq, { color: 'yellow', shape: 'box' }), o.surf.fadeIn());
+            await s.all(...o.cyl.map((m) => m.grow({ duration: 1500 })), s.ring(o.eq, { color: 'yellow', shape: 'box', pad: 12 }), o.surf.fadeIn());
           },
         },
         {
@@ -660,21 +676,21 @@ export default {
       id: 'summary-r3',
       title: 'What you have now',
       scene(s) {
-        const mk = (x, range) => s.space3d({ x, y: 260, size: 240, range, floor: true, ticks: 0, visible: false });
-        const a = mk(185, [[-0.5, 3], [-0.5, 5], [0, 4]]);
+        const mk = (x, range, size = 240) => s.space3d({ x, y: 260, size, range, floor: true, ticks: 0, visible: false });
+        const a = mk(185, [[-0.5, PT[0] + 0.6], [-0.5, PT[1] + 0.6], [0, PT[2] + 0.6]], 220);
         const corners = [[0, 0, 0], [PT[0], 0, 0], [PT[0], PT[1], 0], PT];
         const legs = [0, 1, 2].map((i) => a.segment(corners[i], corners[i + 1], { color: AXIS_COLORS[i], width: 3.5, dash: true, visible: false }));
         const dot = a.point(PT, { color: C.ink, visible: false });
-        const b = mk(480, [[-0.5, 4], [-0.5, 5], [-0.5, 6.6]]);
+        const b = mk(495, [[-0.5, PL_INT[0] + 1], [-0.5, PL_INT[1] + 1], [-0.5, PL_INT[2] + 0.6]]);
         const tri = b.planeIntercepts(...PL_INT, { color: C.blue, labels: false, visible: false });
-        const c = mk(775, [[-1.6, 1.6], [-1.6, 1.6], [-1, 2.4]]);
+        const c = mk(790, [[-1.6, 1.6], [-1.6, 1.6], [-1, 2.4]]);
         const cyl = c.parametric(P.cylinder({ r: CIRC_R, h: [-0.9, 2.2] }), { color: C.blue, opacity: 0.6, mesh: [12, 4], res: [32, 6], visible: false });
         const caps = [
-          ['coordinate box', 185],
-          ['intercepts, traces', 480],
-          ['sweep the missing axis', 775],
-        ].map(([t, x]) => s.text(t, { x, y: 470, size: 30, visible: false }));
-        const next = s.text('Next: distance and spheres', { x: 480, y: 540, size: 32, color: C.muted, visible: false });
+          ['plot a point:\ncoordinate box', 185],
+          ['graph a plane:\nintercepts, traces', 495],
+          ['missing variable:\nsweep along it', 790],
+        ].map(([t, x]) => s.text(t, { x, y: 470, size: 28, visible: false }));
+        const next = s.text('Next: distance and spheres', { x: 480, y: 548, size: 30, color: C.muted, visible: false });
         return { a, legs, dot, b, tri, c, cyl, caps, next };
       },
       steps: [

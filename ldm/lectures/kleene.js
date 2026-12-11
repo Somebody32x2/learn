@@ -2,7 +2,8 @@
  * Lecture 48 · Kleene’s theorem (ldm/PLAN.md). CSE 2400 schedule: Dec 3.
  *
  * Beat design:
- *   statement     the theorem: regular ⇔ DFA ⇔ NFA; the map of translations, today's arrow regex → NFA
+ *   statement     the theorem: regular ⇔ DFA ⇔ NFA; the map of translations, today's arrow regex → NFA; so the
+ *                 language {0^n 1^n} that no DFA accepts (dfa-limits) is not regular
  *   base          structural induction: machines for ∅, λ and a single symbol
  *   link          link s to t: copy t's outgoing arrows onto s, inherit finality (an empty move, simulated)
  *   try-link      which moves and finality does p get when linked to r (computed)
@@ -44,6 +45,9 @@ const strs = (xs) => xs.map(word).join(',\\ ');
 
 // link demo
 const LD = LINK_DEMO;
+/** Linking s to t, set by set: s's own moves ∪ t's moves (copied, green). */
+const linkRow = (x) => `f(s, ${x}) &= ${texSet(LD.before.delta.s[x])} \\cup \\col{green}{${texSet(LD.before.delta.t[x])}}`;
+const LINK_CALC = `\\begin{aligned} ${linkRow('a')} = ${texSet(LD.after.delta.s.a)} \\\\ ${linkRow('b')} \\\\ &= ${texSet(LD.after.delta.s.b)} \\end{aligned}`;
 // link quiz
 const LTA = LINK_TRY.after;
 const LT_A = texSet(LTA.delta.p.a);
@@ -177,12 +181,14 @@ export default {
         const lToD = s.text('subset construction', { x: 660, y: 318, size: 30, color: C.muted, visible: false });
         const lToN2 = s.text('a DFA is an NFA', { x: 660, y: 478, size: 30, color: C.muted, visible: false });
         const nota = line(s, 'On paper you may also see ε for λ, and $A \\mid B$ for $A \\cup B$.', 545, { color: C.muted });
-        return { card, boxes, toN, toE, toD, toN2, lToN, lToE, lToD, lToN2, nota };
+        const nonreg = line(s, 'No DFA accepts $\\{0^n 1^n : n \\ge 0\\}$, so it is not regular.', 545);
+        return { card, boxes, toN, toE, toD, toN2, lToN, lToE, lToD, lToN2, nota, nonreg };
       },
       steps: [
         {
           say: 'We have two ways to describe a language: a regular expression that generates it, and a machine that recognizes it. Kleene’s theorem says they describe exactly the same languages.',
           do: (s, o) => o.card.reveal(),
+          hold: 3000,
         },
         {
           say: 'Half of the map is already done. The subset construction turns an NFA into a DFA, and every DFA already is an NFA.',
@@ -190,6 +196,7 @@ export default {
             await s.all(...o.boxes.flat().map(appear));
             await s.all(o.toD.draw(), o.toN2.draw(), appear(o.lToD), appear(o.lToN2));
           },
+          hold: 2500,
         },
         {
           say: 'Today we build an NFA from any regular expression, step by step. The way back, from a machine to an expression, we will do by eye on small machines.',
@@ -201,6 +208,14 @@ export default {
         {
           say: 'One note on notation: we write lambda for the empty string and a cup for union, but the epsilon symbol and a vertical bar mean the same things.',
           do: (s, o) => appear(o.nota),
+        },
+        {
+          say: `Now the two halves of this unit meet. Earlier we proved that no DFA accepts ${m('\\{0^n 1^n : n \\ge 0\\}', 'zero to the n, one to the n')}. Regular means some DFA accepts it, so this language is not regular: no regular expression describes it.`,
+          do: async (s, o) => {
+            await o.nota.fadeOut();
+            await appear(o.nonreg);
+          },
+          hold: 2500,
         },
       ],
     },
@@ -227,6 +242,7 @@ export default {
             await appear(o.intro);
             await appear(o.plan);
           },
+          hold: 2500,
         },
         {
           say: `For ${m('\\varnothing', 'the empty set')}: one start state that is not final, so nothing is accepted. For ${m('\\lambda', 'lambda')}: one start state that is final and has no arrows, so only the empty string is accepted.`,
@@ -236,6 +252,7 @@ export default {
             await o.g1.build();
             await appear(o.caps[1]);
           },
+          hold: 2500,
         },
         {
           say: `For a single symbol ${m('a', 'a')}: a start state with one arrow labelled ${m('a', 'a')} into a final state. Missing arrows go to hell, so every other string is rejected.`,
@@ -254,18 +271,21 @@ export default {
       title: 'The one trick: linking a state to another',
       scene(s) {
         const card = s.defCard({
-          y: 120, width: 860, title: 'Link $s$ to $t$',
-          body: 'Copy every arrow leaving $t$ so that it also leaves $s$. If $t$ is final, make $s$ final too.',
+          y: 100, width: 860, title: 'Link $s$ to $t$',
+          body: 'Copy every arrow leaving $t$ onto $s$. If $t$ is final, so is $s$.',
           visible: false,
         });
-        const g = fa(s, LD.before, { s: [-260, 20], t: [20, -70], u: [280, 40], v: [20, 130] }, { y: 400 });
-        const msg = s.text('Now $s$ acts as if it were already at $t$.', { x: 750, y: 518, size: 30, width: 320, color: C.green, visible: false });
-        return { card, g, msg };
+        const g = fa(s, LD.before, { s: [-190, 20], t: [0, -70], u: [170, 40], v: [0, 130] }, { x: 330, y: 400 });
+        const fnote = s.text('$f(q, x)$: the set of states $q$ can move to on $x$', { x: 50, y: 200, size: 28, anchor: [0, 0.5], color: C.muted, visible: false });
+        const calc = tx(s, LINK_CALC, 735, 300, { size: 30 });
+        const msg = s.text('Now $s$ acts as if it were already at $t$.', { x: 735, y: 505, size: 30, width: 320, color: C.green, visible: false });
+        return { card, g, fnote, calc, msg };
       },
       steps: [
         {
           say: `To glue machines we need one operation. Linking a state ${m('s', 's')} to a state ${m('t', 't')} copies every arrow leaving ${m('t', 't')} onto ${m('s', 's')}, and makes ${m('s', 's')} final if ${m('t', 't')} is.`,
           do: (s, o) => o.card.reveal(),
+          hold: 3000,
         },
         {
           say: `Here ${m('t', 't')} is final, loops on ${m('a', 'a')}, and moves to ${m('u', 'u')} on ${m('b', 'b')}. The state ${m('s', 's')} only has a ${m('b', 'b')} arrow to ${m('v', 'v')}.`,
@@ -274,9 +294,11 @@ export default {
         {
           say: `Link ${m('s', 's')} to ${m('t', 't')}. It gains an ${m('a', 'a')} arrow to ${m('t', 't')} and a ${m('b', 'b')} arrow to ${m('u', 'u')}, keeps its own arrow to ${m('v', 'v')}, and becomes final.`,
           do: async (s, o) => {
+            await s.all(appear(o.fnote), o.calc.write());
             await s.all(...LD.added.map(([a, b, l]) => o.g.addEdge(a, b, { label: l, color: 'green' })));
             await o.g.setAccept('s', true);
           },
+          hold: 3000,
         },
         {
           say: `Now the machine at ${m('s', 's')} can behave as if it had already jumped to ${m('t', 't')}, without reading a symbol. That is an empty move, simulated by copying arrows.`,
@@ -291,7 +313,7 @@ export default {
       kind: 'try',
       title: 'Your turn',
       say: 'Pause and try this. Copy, do not replace.',
-      prompt: `In the machine shown, $r$ is final, $f(p, a) = ${LT_OWN}$, $f(r, a) = ${LT_R_A}$ and $f(r, b) = ${texSet(LINK_TRY.before.delta.r.b)}$. After linking $p$ to $r$, what does $p$ look like?`,
+      prompt: `In the machine shown, $r$ is final, $f(p, a) = ${LT_OWN}$, $f(r, a) = ${LT_R_A}$ and $f(r, b) = ${texSet(LINK_TRY.before.delta.r.b)}$. ($f(q, x)$ is the set of states $q$ can move to on $x$.) After linking $p$ to $r$, what does $p$ look like?`,
       figure(s) {
         fa(s, LINK_TRY.before, { p: [-150, 40], q: [150, 40], r: [0, -60] }, { y: 380, visible: true }).set({ scale: 1.7 });
       },
@@ -304,7 +326,7 @@ export default {
       ],
       hint: 'List the arrows leaving $r$, then add each one to $p$ without removing anything.',
       solution: [
-        `The arrows leaving $r$ are $r \\xrightarrow{a} r$ and $r \\xrightarrow{b} q$. Copy both onto $p$, keeping $p \\xrightarrow{a} q$: so $f(p, a) = ${LT_A}$ and $f(p, b) = ${LT_B}$.`,
+        `The arrows leaving $r$ are $r \\xrightarrow{a} r$ and $r \\xrightarrow{b} q$. Copy both onto $p$, keeping $p$’s own arrow $p \\xrightarrow{a} q$. Symbol by symbol, $p$’s own set joined with $r$’s:$$\\begin{aligned} f(p, a) &= ${LT_OWN} \\cup ${LT_R_A} = ${LT_A} \\\\ f(p, b) &= ${texSet(LINK_TRY.before.delta.p.b)} \\cup ${texSet(LINK_TRY.before.delta.r.b)} = ${LT_B} \\end{aligned}$$`,
         'Since $r$ is final, $p$ becomes final. Linking never adds an arrow that reads nothing.',
       ],
     },
@@ -319,8 +341,10 @@ export default {
         const g = fa(s, before, { [c0]: [-330, 0], [c1]: [-110, 0], [c2]: [110, 0], [c3]: [330, 0] }, { y: 300 });
         const capA = tx(s, 'M_A,\\ A = a', 260, 390, { color: C.blue });
         const capB = tx(s, 'M_B,\\ B = b', 700, 390, { color: C.purple });
+        const names = line(s, '$M_A$, $M_B$: machines for $A$ and $B$, with start states $s_A$, $s_B$', 445, { size: 28, color: C.muted });
+        const calc = tx(s, `\\text{link } ${qt(c1)} \\text{ to } ${qt(c2)}{:}\\quad f(${qt(c1)}, b) = ${texSet(CONCAT.A.delta[c1].b)} \\cup \\col{green}{${texSet(CONCAT.B.delta[c2].b)}} = ${texSet(CONCAT.M.delta[c1].b)}`, 480, 505, { size: 32 });
         const res = tx(s, `L(M_{ab}) = \\{${strs(CAT_LANG)}\\}`, 480, 500, { color: C.green, size: 36 });
-        return { rule, g, capA, capB, res };
+        return { rule, g, capA, capB, names, calc, res };
       },
       steps: [
         {
@@ -328,20 +352,23 @@ export default {
           do: async (s, o) => {
             await appear(o.rule);
             await o.g.build({ gap: 150 });
-            await s.all(appear(o.capA), appear(o.capB));
+            await s.all(appear(o.capA), appear(o.capB), appear(o.names));
           },
+          hold: 2500,
         },
         {
           say: `Whenever ${m('M_A', 'M A')} could stop, the run should be able to carry on as ${m('M_B', 'M B')} from its start. So link the final state ${mq(c1)} to ${mq(c2)}: it copies the ${m('b', 'b')} arrow, and since ${mq(c2)} is not final, ${mq(c1)} stops being final.`,
           do: async (s, o) => {
             await s.all(...CONCAT.added.map(([a, b, l]) => o.g.addEdge(a, b, { label: l, color: 'green', bend: 90 })));
             await o.g.setAccept(c1, false);
+            await o.calc.write();
           },
+          hold: 2500,
         },
         {
           say: `Now no arrow enters ${mq(c2)}, so no run can ever reach it: erase it. Reading ${m('a', 'a')} then ${m('b', 'b')} ends in the final state ${mq(c3)}, and no other string does.`,
           do: async (s, o) => {
-            await o.g.removeNode(c2);
+            await s.all(o.g.removeNode(c2), o.calc.fadeOut());
             await o.g.walk([c0, c1, c3], { color: 'green' });
             await appear(o.res);
           },
@@ -379,6 +406,7 @@ export default {
             await s.all(o.g1.fadeEdges([[sw0, sw1]], 0.35), o.strk);
             await appear(o.rule);
           },
+          hold: 2500,
         },
         {
           say: `Compare ${m('a^{*}b', 'a star b')}. In the machine for ${m('a^{*}', 'a star')} the start ${mq(as0)} is final, because ${m('a^{*}', 'a star')} contains lambda, so it is linked to ${mq(as2)} like the other final state ${mq(as1)}.`,
@@ -413,7 +441,7 @@ export default {
         const g = fa(s, before, { [uh]: P[uh], [up0]: P[up0], [up1]: P[up1] }, { x: X, y: Y, start: false, opts: { [`${uh}>${uh}`]: { loop: 'right' } } });
         const sA = startArrow(s, X + P[uh][0], Y + P[uh][1]);
         const sB = startArrow(s, X + P[up0][0], Y + P[up0][1]);
-        const capA = tx(s, 'M_A,\\ A = a^{*}', 680, 210, { color: C.blue });
+        const capA = tx(s, 'M_A,\\ A = a^{*}', 730, 210, { color: C.blue });
         const capB = tx(s, 'M_B,\\ B = b', 790, 510, { color: C.purple });
         const mg = fa(s, UD.merged, { m: [-140, 0], [up1]: [160, 0] }, { y: 330, labels: { m: 'm', [up1]: qt(up1) } });
         const stamp = s.stamp(`accepts ${UD.witness}`, { x: 760, y: 220, color: 'red' });
@@ -429,9 +457,10 @@ export default {
             await o.g.build({ gap: 150 });
             await s.all(appear(o.sA), appear(o.sB), appear(o.capA), appear(o.capB));
           },
+          hold: 2500,
         },
         {
-          say: `Add a fresh start ${mq(un)} and link it to both starts: it copies the ${m('a', 'a')} arrow of ${mq(uh)} and the ${m('b', 'b')} arrow of ${mq(up0)}, and it is final because ${mq(uh)} is. Then ${mq(up0)} is unreachable, so erase it.`,
+          say: `Add a fresh start ${mq(un)} and link it to both starts: it copies the ${m('a', 'a')} arrow of ${mq(uh)} and the ${m('b', 'b')} arrow of ${mq(up0)}, and it is final because ${mq(uh)} is.`,
           do: async (s, o) => {
             await o.g.addNode(un, o.P[un], { label: qt(un) });
             await s.all(...UD.added.map(([a, b, l]) => o.g.addEdge(a, b, { label: l, color: 'green' })), o.g.setAccept(un, true));
@@ -439,8 +468,11 @@ export default {
             const n = startArrow(s, o.X + o.P[un][0], o.Y + o.P[un][1]);
             await n.draw();
             o.n = n;
-            await o.g.removeNode(up0);
           },
+        },
+        {
+          say: `Now no arrow enters ${mq(up0)}, so no run can reach it: erase it.`,
+          do: (s, o) => o.g.removeNode(up0),
         },
         {
           say: `Why not save a state by gluing the two starts together? Then the glued start loops on ${m('a', 'a')} and also has the ${m('b', 'b')} arrow, so it accepts ${m(UD.witness, UD.witness.split('').join(' '))}, which is in neither language.`,
@@ -498,14 +530,15 @@ export default {
         const g = fa(s, STAR.A, { [st0]: P[st0], [st1]: P[st1], [st3]: P[st3] }, { x: X, y: Y, start: false });
         const arrow = startArrow(s, X + P[st0][0], Y + P[st0][1]);
         const plus = tx(s, 'M_{(ab)^{+}}', 820, 470, { color: C.green });
+        const plusNote = line(s, '$A^{+} = AA^{*}$: one or more strings of $A$ in a row', 545, { size: 28, color: C.muted });
         const res = tx(s, '\\lambda \\cup (ab)^{+} = (ab)^{*}', 480, 520, { color: C.blue, size: 36 });
-        return { rule1, rule2, g, arrow, plus, res, P, X, Y };
+        return { rule1, rule2, g, arrow, plus, plusNote, res, P, X, Y };
       },
       steps: [
         {
           say: `Start from the machine for ${m('ab', 'a b')} we just built. A string of ${m('A^{+}', 'A plus')} is one or more strings of ${m('A', 'A')} in a row.`,
           do: async (s, o) => {
-            await appear(o.rule1);
+            await s.all(appear(o.rule1), appear(o.plusNote));
             await o.g.build({ gap: 150 });
             await o.arrow.draw();
           },
@@ -520,11 +553,12 @@ export default {
         {
           say: `For the star we also need lambda. Making ${mq(st0)} final would be risky in general, since a run might come back to it, so add a fresh start ${mq(st4)} that is final and copies the moves of ${mq(st0)}.`,
           do: async (s, o) => {
-            await s.all(appear(o.rule2), o.plus.fadeOut());
+            await s.all(appear(o.rule2), o.plus.fadeOut(), o.plusNote.fadeOut());
             await o.g.addNode(st4, o.P[st4], { label: qt(st4), accept: true });
             await o.g.addEdge(st4, st1, { label: 'a', color: 'blue' });
             await moveStart(o.arrow, o.X + o.P[st4][0], o.Y + o.P[st4][1]);
           },
+          hold: 2500,
         },
         {
           say: `Again the old start ${mq(st0)} is unreachable: erase it. What is left accepts lambda and every repetition of ${m('ab', 'a b')}.`,
@@ -568,6 +602,7 @@ export default {
             await o.g.build({ gap: 110 });
             await s.all(appear(o.a1), appear(o.a2), appear(o.cap1), appear(o.cap2));
           },
+          hold: 2500,
         },
         {
           say: `Add the fresh start ${mq(ex9)} and link it to both starts. It copies two ${m('a', 'a')} arrows, and it is final because the start of the star machine is final.`,
@@ -638,6 +673,7 @@ export default {
             await appear(o.r1);
             await o.r2.write();
           },
+          hold: 2500,
         },
         {
           say: `To finish, one last ${m('b', 'b')} takes the run into the final state ${m('q', 'q')}. So the language is ${m('(a \\cup ba)^{*} b', 'a, union b a, all starred, then b')}.`,
@@ -675,18 +711,18 @@ export default {
       title: 'Recap',
       scene(s) {
         const items = [
-          recapItem(s, '• Kleene: a language is regular exactly when some DFA, or some NFA, recognizes it.', 80),
+          recapItem(s, '• Kleene: regular exactly when some DFA (or NFA) recognizes it. No DFA accepts $\\{0^n 1^n\\}$, so it is not regular.', 80),
           recapItem(s, '• Base machines for $\\varnothing$, $\\lambda$, $a$; link $s$ to $t$: copy $t$’s arrows, inherit finality.', 170),
           recapItem(s, '• $AB$: link the finals of $M_A$ to $s_B$ ($s_A$ only if final). $A \\cup B$: a fresh start.', 260),
           recapItem(s, '• $A^{+}$: link the finals back to $s_A$. $A^{*}$: a fresh final start, since $A^{*} = \\lambda \\cup A^{+}$.', 350),
           recapItem(s, '• The construction is correct, not small. Small machines can be read back by eye.', 440),
-          recapItem(s, 'Next: regular grammars, a third description of the same languages.', 530, C.blue),
+          recapItem(s, 'Next: a third way to describe the same languages.', 530, C.blue),
         ];
         return { items };
       },
       steps: [
         {
-          say: 'Kleene’s theorem: regular expressions, DFAs and NFAs describe exactly the same languages.',
+          say: `Kleene’s theorem: regular expressions, DFAs and NFAs describe exactly the same languages. So a language no DFA accepts, like ${m('\\{0^n 1^n\\}', 'zero to the n, one to the n')}, is not regular.`,
           do: (s, o) => o.items[0].fadeIn({ shift: [-16, 0] }),
         },
         {
@@ -702,7 +738,7 @@ export default {
           do: (s, o) => o.items[3].fadeIn({ shift: [-16, 0] }),
         },
         {
-          say: 'The result is always correct but rarely the smallest machine. Next time: regular grammars, a third way to describe the same languages.',
+          say: 'The result is always correct but rarely the smallest machine. Next time: a third way to describe the same languages.',
           do: async (s, o) => {
             await o.items[4].fadeIn({ shift: [-16, 0] });
             await o.items[5].fadeIn({ shift: [-16, 0] });

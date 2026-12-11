@@ -139,14 +139,14 @@ export default {
       title: 'What an inner product needs',
       scene(s) {
         const o = {};
-        o.ax = AXIOMS.map((tx, i) => s.tex(`${i + 1}.\\ ${tx}`, { x: 40, y: 120 + 70 * i, size: 30, anchor: [0, 0.5], visible: false }));
-        o.p = s.plane({ x: 750, y: 330, width: 300, range: [-1.4, 1.4, -1.4, 1.4], step: 0.5, labelStep: 1, names: ['u_1', 'u_2'], visible: false });
+        o.ax = AXIOMS.map((tx, i) => s.tex(`${i + 1}.\\ ${tx}`, { x: 40, y: 120 + 70 * i, size: 28, anchor: [0, 0.5], visible: false }));
+        o.p = s.plane({ x: 760, y: 330, width: 280, range: [-1.4, 1.4, -1.4, 1.4], step: 0.5, labelStep: 1, names: ['u_1', 'u_2'], visible: false });
         o.ghost = o.p.polygon(CIRCLE, { color: C.muted, width: 2, dash: '6 6', fill: 'none', visible: false });
         o.circ = o.p.polygon(CIRCLE, { color: C.blue, width: 4, visible: false });
         o.e1 = o.p.vector([1, 0], { color: C.green, width: 5, visible: false });
         o.dotLab = s.tex('\\mathbf{u}\\cdot\\mathbf{v}:\\ \\|\\mathbf{u}\\| = 1', { x: 710, y: 100, size: 32, color: C.blue, visible: false });
         o.wLab = s.tex('\\langle\\mathbf{u},\\mathbf{v}\\rangle = 4u_1v_1 + 5u_2v_2', { x: 710, y: 100, size: 32, color: C.green, visible: false });
-        o.len = s.tex('\\|\\mathbf{e}_1\\| = 2,\\ \\text{so } \\|(\\frac{1}{2}, 0)\\| = 1', { x: 710, y: 540, size: 30, color: C.green, visible: false });
+        o.len = s.tex('\\|\\mathbf{e}_1\\| = 2,\\ \\text{so } \\|(\\frac{1}{2}, 0)\\| = 1', { x: 690, y: 525, size: 28, color: C.green, visible: false });
         return o;
       },
       steps: [
@@ -203,7 +203,7 @@ export default {
       scene(s) {
         const o = {};
         o.def = s.tex('\\langle p,q\\rangle = p(-1)q(-1) + p(0)q(0) + p(1)q(1)', { x: 480, y: 60, size: 32, visible: false });
-        o.p = s.plane({ x: 230, y: 330, width: 340, range: [-1.6, 1.6, -1.6, 1.6], labelStep: 1, step: 0.5, names: ['t', ''], visible: false });
+        o.p = s.plane({ x: 230, y: 330, width: 340, range: [-1.6, 1.6, -1.6, 1.6], labels: false, step: 0.5, names: ['t', ''], visible: false });
         o.l1 = o.p.line({ a: 0, b: 1, c: 1 }, { color: C.blue, width: 4, visible: false });
         o.lt = o.p.line({ a: -1, b: 1, c: 0 }, { color: C.red, width: 4, visible: false });
         o.d1 = SAMPLES.map((x) => o.p.point([x, 1], { color: C.blue, r: 9, visible: false }));
@@ -219,7 +219,7 @@ export default {
         o.c1 = s.tex(`\\langle 1, t\\rangle = ${prodTex(vals(ONE), vals(T))} = \\part{z}{${t(E_1T)}}`, { x: 690, y: 330, size: 32, visible: false });
         paint(o.c1, 'z', C.green);
         o.c2 = s.tex(`\\|t\\|^2 = ${t(E_TT)},\\quad \\|1\\|^2 = ${t(E_11)}`, { x: 690, y: 400, size: 30, visible: false });
-        o.pos = s.text('A nonzero quadratic has at most 2 roots, so $\\langle p,p\\rangle > 0$ on $\\mathbb{P}_2$.', { x: 690, y: 500, size: 30, width: 400, visible: false });
+        o.pos = s.text('Nonzero $p$ in $\\mathbb{P}_2$: at most 2 roots, so $\\langle p,p\\rangle > 0$.', { x: 690, y: 490, size: 30, width: 420, visible: false });
         return o;
       },
       steps: [
@@ -254,17 +254,16 @@ export default {
       title: 'Gram–Schmidt on 1, t, t²',
       scene(s) {
         const o = {};
-        o.p = s.plane({ x: 230, y: 320, width: 340, range: [-1.6, 1.6, -1.6, 1.6], labelStep: 1, step: 0.5, names: ['t', ''], visible: false });
+        o.p = s.plane({ x: 230, y: 305, width: 340, range: [-1.6, 1.6, -1.6, 1.6], labelStep: 1, step: 0.5, names: ['t', ''], visible: false });
         o.sq = curve(s, o.p, pnum(T2), -1.25, 1.25, { color: C.muted, dash: '7 6', visible: false });
         o.g = curve(s, o.p, pnum(GS2), -1.5, 1.5, { color: C.green, visible: false });
         o.dots = SAMPLES.map((x) => o.p.point([x, Number(pat(GS2, x))], { color: C.green, r: 9, visible: false }));
-        o.vlab = s.tex(`\\text{values } (${vals(GS2).map(t).join(',\\ ')})`, { x: 230, y: 530, size: 30, color: C.green, visible: false });
-        o.l0 = s.tex('p_0 = 1,\\quad p_1 = t', { x: 690, y: 80, size: 34, visible: false });
-        o.l2 = s.tex('p_2 = t^2 - \\frac{\\langle t^2, 1\\rangle}{\\langle 1, 1\\rangle}\\,1 - \\frac{\\langle t^2, t\\rangle}{\\langle t, t\\rangle}\\,t', { x: 690, y: 175, size: 32, visible: false });
-        o.l3 = s.tex(`= t^2 - \\frac{${t(E_T2_1)}}{${t(E_11)}}\\,1 - \\frac{${t(E_T2_T)}}{${t(E_TT)}}\\,t`, { x: 690, y: 275, size: 32, visible: false });
-        o.l4 = s.tex(`= \\part{r}{${polyTex(GS2)}}`, { x: 690, y: 360, size: 36, visible: false });
-        paint(o.l4, 'r', C.green);
-        o.basis = s.tex(`\\{\\,1,\\ t,\\ ${polyTex(GS2)}\\,\\}`, { x: 690, y: 470, size: 36, color: C.green, visible: false });
+        o.vlab = s.tex(`\\text{values } (${vals(GS2).map(t).join(',\\ ')})`, { x: 230, y: 528, size: 30, color: C.green, visible: false });
+        o.l0 = s.tex('p_0 = 1,\\quad p_1 = t', { x: 680, y: 80, size: 34, visible: false });
+        o.l2 = s.tex('p_2 = t^2 - \\frac{\\langle t^2, 1\\rangle}{\\langle 1, 1\\rangle}\\,1 - \\frac{\\langle t^2, t\\rangle}{\\langle t, t\\rangle}\\,t', { x: 680, y: 185, size: 32, visible: false });
+        o.l3 = s.tex(`= t^2 - \\frac{${t(E_T2_1)}}{${t(E_11)}}\\,1 - \\frac{${t(E_T2_T)}}{${t(E_TT)}}\\,t = \\part{r}{${polyTex(GS2)}}`, { x: 680, y: 300, size: 32, visible: false });
+        paint(o.l3, 'r', C.green);
+        o.basis = s.tex(`\\{\\,1,\\ t,\\ ${polyTex(GS2)}\\,\\}`, { x: 680, y: 420, size: 36, color: C.green, visible: false });
         return o;
       },
       steps: [
@@ -278,8 +277,7 @@ export default {
         {
           say: 'We need two inner products: $\\langle t^2, 1\\rangle = 2${the inner product of t squared and one is two}, and $\\langle t^2, t\\rangle = 0${the inner product of t squared and t is zero}. So subtract two thirds.',
           do: async (s, o) => {
-            await o.l3.write({ duration: 1200 });
-            await o.l4.write();
+            await o.l3.write({ duration: 1400 });
             await o.p.draw();
             await o.sq.draw();
             await o.g.draw({ duration: 1000 });
@@ -301,7 +299,7 @@ export default {
       id: 'fill-ip',
       kind: 'blanks',
       title: 'Fill in the blanks',
-      say: 'Same evaluation inner product, at minus one, zero and one. Compute an inner product, a length, and a distance.',
+      say: 'Same evaluation inner product, at minus one, zero and one. Compute an inner product, a squared length, and a squared distance.',
       prompt: 'Use $\\langle p,q\\rangle = p(-1)q(-1)+p(0)q(0)+p(1)q(1)$ on $\\mathbb{P}_2$.',
       lines: [
         [`p = ${polyTex(BP)},\\quad q = ${polyTex(BQ)}`],
@@ -328,13 +326,13 @@ export default {
         o.area1 = region(s, o.p, (x) => x, () => 0, 0, 1, C.green, s.FILL.green, { visible: false });
         o.ft2 = curve(s, o.p, (x) => x * x, 0, 1, { color: C.orange, visible: false });
         o.area2 = region(s, o.p, (x) => x * x, () => 0, 0, 1, C.orange, s.FILL.orange, { visible: false });
-        o.def = s.tex('\\langle f, g\\rangle = \\int_0^1 f(t)\\,g(t)\\,dt', { x: 260, y: 100, size: 34, visible: false });
-        o.sub = s.text('on $C[0,1]$: multiply, then integrate', { x: 260, y: 175, size: 30, color: C.muted, visible: false });
-        o.c1 = s.tex(`\\langle 1, t\\rangle = \\int_0^1 t\\,dt = \\part{v}{${t(I_1T)}}`, { x: 260, y: 280, size: 32, visible: false });
+        o.def = s.tex('\\langle f, g\\rangle = \\int_0^1 f(t)\\,g(t)\\,dt', { x: 270, y: 88, size: 34, visible: false });
+        o.sub = s.text('On $C[0,1]$: multiply, then integrate.', { x: 270, y: 196, size: 28, width: 460, color: C.muted, visible: false });
+        o.c1 = s.tex(`\\langle 1, t\\rangle = \\int_0^1 t\\,dt = \\part{v}{${t(I_1T)}}`, { x: 270, y: 300, size: 32, visible: false });
         paint(o.c1, 'v', C.green);
-        o.c2 = s.tex(`\\|t\\|^2 = \\int_0^1 t^2\\,dt = \\part{v}{${t(I_TT)}}`, { x: 260, y: 400, size: 32, visible: false });
+        o.c2 = s.tex(`\\|t\\|^2 = \\int_0^1 t^2\\,dt = \\part{v}{${t(I_TT)}}`, { x: 270, y: 412, size: 32, visible: false });
         paint(o.c2, 'v', C.orange);
-        o.not = s.text('Here $1$ and $t$ are **not** orthogonal.', { x: 260, y: 510, size: 30, color: C.yellow, visible: false });
+        o.not = s.text('Here $1$ and $t$ are **not** orthogonal.', { x: 270, y: 522, size: 30, width: 420, color: C.yellow, visible: false });
         return o;
       },
       steps: [
@@ -369,18 +367,17 @@ export default {
         const o = {};
         o.p = unitPlot(s);
         o.par = curve(s, o.p, pnum(T2), -0.2, 1.1, { color: C.blue, visible: false });
-        o.gap = region(s, o.p, pnum(T2), pnum(BEST), 0, 1, C.yellow, s.FILL.yellow, { visible: false });
+        o.gap = region(s, o.p, pnum(T2), pnum(BEST), 0, 1, C.yellow, s.FILL.yellow, { width: 2, visible: false });
         o.line = curve(s, o.p, pnum(BEST), -0.05, 1.2, { color: C.green, visible: false });
         o.parLab = s.tex('t^2', { x: 0, y: 0, size: 32, color: C.blue, visible: false });
         const [px, py] = o.p.toStage([1.05, 1.1]);
-        o.parLab.set({ x: px - 36, y: py });
-        o.l1 = s.tex(`\\text{orthogonal basis: } \\{1,\\ ${polyTex(Q1)}\\}`, { x: 260, y: 85, size: 30, visible: false });
-        o.l2 = s.tex(`\\langle t^2, 1\\rangle = ${t(ipI(T2, ONE))},\\quad \\langle t^2, ${polyTex(Q1)}\\rangle = ${t(T2Q1)}`, { x: 260, y: 175, size: 30, visible: false });
-        o.l3 = s.tex(`\\|${polyTex(Q1)}\\|^2 = ${t(Q1Q1)}`, { x: 260, y: 258, size: 30, visible: false });
-        o.l4 = s.tex(`\\hat f = ${t(C0)}\\cdot 1 + ${t(C1)}\\cdot\\left(${polyTex(Q1)}\\right)`, { x: 260, y: 343, size: 32, visible: false });
-        o.l5 = s.tex(`= \\part{r}{${polyTex(BEST)}}`, { x: 260, y: 437, size: 36, visible: false });
-        paint(o.l5, 'r', C.green);
-        o.ls = s.tex('\\text{minimizes } \\int_0^1 (t^2 - a - bt)^2\\,dt', { x: 260, y: 530, size: 30, color: C.muted, visible: false });
+        o.parLab.set({ x: px - 44, y: py });
+        o.l1 = s.tex(`\\text{orthogonal basis: } \\{1,\\ ${polyTex(Q1)}\\}`, { x: 275, y: 80, size: 30, visible: false });
+        o.l2 = s.tex(`\\langle t^2, 1\\rangle = ${t(ipI(T2, ONE))},\\quad \\langle t^2, ${polyTex(Q1)}\\rangle = ${t(T2Q1)}`, { x: 275, y: 175, size: 28, visible: false });
+        o.l3 = s.tex(`\\|${polyTex(Q1)}\\|^2 = ${t(Q1Q1)}`, { x: 275, y: 268, size: 30, visible: false });
+        o.l4 = s.tex(`\\hat f = ${t(C0)} + ${t(C1)}\\,(${polyTex(Q1)}) = \\part{r}{${polyTex(BEST)}}`, { x: 275, y: 368, size: 32, visible: false });
+        paint(o.l4, 'r', C.green);
+        o.ls = s.tex('\\text{minimizes } \\int_0^1 (t^2 - a - bt)^2\\,dt', { x: 275, y: 488, size: 28, color: C.muted, visible: false });
         return o;
       },
       steps: [
@@ -396,8 +393,7 @@ export default {
           say: 'Project with the usual formula, using integrals for every inner product. The coefficients come out to a third and one, so the best line is $t - \\tfrac{1}{6}${t minus one sixth}.',
           do: async (s, o) => {
             await s.all(o.l2.write(), o.l3.fadeIn({ delay: 500 }));
-            await o.l4.write();
-            await o.l5.write();
+            await o.l4.write({ duration: 1200 });
             await o.line.draw({ duration: 1100 });
           },
         },
@@ -417,16 +413,22 @@ export default {
       title: 'The trap: orthogonal with respect to what?',
       scene(s) {
         const o = {};
-        o.pa = s.plane({ x: 250, y: 285, width: 280, range: [-1.5, 1.5, -1.5, 1.5], labels: false, step: 0.5, names: ['t', ''], visible: false });
+        o.pa = s.plane({ x: 250, y: 270, width: 280, range: [-1.5, 1.5, -1.5, 1.5], labels: false, step: 0.5, names: ['t', ''], visible: false });
         o.da = SAMPLES.map((x) => o.pa.point([x, x], { color: C.red, r: 9, visible: false }));
         o.db = SAMPLES.map((x) => o.pa.point([x, 1], { color: C.blue, r: 9, visible: false }));
-        o.pb = s.plane({ x: 710, y: 285, width: 280, range: [-0.25, 1.25, -0.25, 1.25], labels: false, step: 0.25, names: ['t', ''], visible: false });
+        o.la1 = s.tex('1', { x: 0, y: 0, size: 28, color: C.blue, visible: false });
+        o.lat = s.tex('t', { x: 0, y: 0, size: 28, color: C.red, visible: false });
+        const [qx, qy] = o.pa.toStage([-1, 1]);
+        o.la1.set({ x: qx, y: qy - 26 });
+        const [rx, ry] = o.pa.toStage([-1, -1]);
+        o.lat.set({ x: rx, y: ry + 26 });
+        o.pb = s.plane({ x: 710, y: 270, width: 280, range: [-0.25, 1.25, -0.25, 1.25], labels: false, step: 0.25, names: ['t', ''], visible: false });
         o.area = region(s, o.pb, (x) => x, () => 0, 0, 1, C.yellow, s.FILL.yellow, { visible: false });
-        o.ta = s.tex(`\\langle 1, t\\rangle = ${prodTex(vals(ONE), vals(T))} = ${t(E_1T)}`, { x: 250, y: 475, size: 30, visible: false });
-        o.tb = s.tex(`\\langle 1, t\\rangle = \\int_0^1 1\\cdot t\\,dt = ${t(I_1T)}`, { x: 710, y: 475, size: 30, visible: false });
-        o.sa = s.stamp('orthogonal', { x: 250, y: 85, color: 'green' });
-        o.sb = s.stamp('not orthogonal', { x: 710, y: 85, color: 'yellow' });
-        o.moral = s.text('Always say which inner product.', { x: 480, y: 548, size: 30, weight: 600, visible: false });
+        o.ta = s.tex(`\\langle 1, t\\rangle = ${prodTex(vals(ONE), vals(T))} = ${t(E_1T)}`, { x: 250, y: 470, size: 30, visible: false });
+        o.tb = s.tex(`\\langle 1, t\\rangle = \\int_0^1 1\\cdot t\\,dt = ${t(I_1T)}`, { x: 710, y: 470, size: 30, visible: false });
+        o.sa = s.stamp('orthogonal', { x: 250, y: 75, color: 'green' });
+        o.sb = s.stamp('not orthogonal', { x: 710, y: 75, color: 'yellow' });
+        o.moral = s.text('Always say which inner product.', { x: 480, y: 550, size: 30, weight: 600, visible: false });
         return o;
       },
       steps: [
@@ -435,6 +437,7 @@ export default {
           do: async (s, o) => {
             await o.pa.draw();
             await s.stagger([...o.db, ...o.da].map((d) => () => d.draw()), 120);
+            await s.all(o.la1.fadeIn(), o.lat.fadeIn());
             await o.ta.write();
             await o.sa.slam();
           },
@@ -460,7 +463,7 @@ export default {
         const o = {};
         o.cs = s.tex('|\\langle\\mathbf{u},\\mathbf{v}\\rangle| \\le \\|\\mathbf{u}\\|\\,\\|\\mathbf{v}\\|', { x: 480, y: 90, size: 42, visible: false });
         o.tri = s.tex('\\|\\mathbf{u} + \\mathbf{v}\\| \\le \\|\\mathbf{u}\\| + \\|\\mathbf{v}\\|', { x: 480, y: 170, size: 42, visible: false });
-        o.chk = s.tex(`\\langle 1, t\\rangle = ${t(I_1T)} \\ \\le\\ \\|1\\|\\,\\|t\\| = 1\\cdot\\tfrac{1}{\\sqrt{3}} \\approx ${CS_RHS.toFixed(3)}`, { x: 480, y: 280, size: 34, visible: false });
+        o.chk = s.tex(`\\langle 1, t\\rangle = ${t(I_1T)} \\ \\le\\ \\|1\\|\\,\\|t\\| = 1\\cdot\\frac{1}{\\sqrt{3}} \\approx ${CS_RHS.toFixed(3)}`, { x: 480, y: 280, size: 34, visible: false });
         const L = 600, x0 = 180;
         o.barA = s.rect(x0, 350, L * Number(I_1T), 40, { color: C.green, fill: s.FILL.green, width: 2, visible: false });
         o.barB = s.rect(x0, 410, L * CS_RHS, 40, { color: C.blue, fill: s.FILL.blue, width: 2, visible: false });
@@ -535,7 +538,7 @@ export default {
         o.p = unitPlot(s, { x: 690, y: 310, width: 400 });
         o.par = curve(s, o.p, pnum(T2), -0.2, 1.1, { color: C.blue, visible: false });
         o.line = curve(s, o.p, pnum(BEST), -0.05, 1.2, { color: C.green, visible: false });
-        o.gap = region(s, o.p, pnum(T2), pnum(BEST), 0, 1, C.yellow, s.FILL.yellow, { visible: false });
+        o.gap = region(s, o.p, pnum(T2), pnum(BEST), 0, 1, C.yellow, s.FILL.yellow, { width: 2, visible: false });
         o.items = [
           'An inner product: symmetric, linear, **positive**.',
           'Length, distance, orthogonality follow from it.',

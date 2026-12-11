@@ -102,6 +102,10 @@ const D_MIN = [1, 0];
 const D_SAD = [-1, 0];
 assert([D_MIN, D_SAD].every((p) => gradient(D_F, p).every((g) => Math.abs(g) < 1e-6)), 'derivatives scene: critical points');
 assert(det2(hessian(D_F, D_MIN)) > 0 && hessian(D_F, D_MIN)[0][0] > 0 && det2(hessian(D_F, D_SAD)) < 0, 'derivatives scene: min and saddle');
+// Tangent-plane stops in step 1: on the hump near x = −1, where f_x is small, so the plane stays inside the box.
+const D_T0 = [-0.9, -0.6];
+const D_T1 = [-0.9, 0.3];
+assert([D_T0, D_T1].every((p) => D_F(...p) > 1.5 && Math.abs(gradient(D_F, p)[0]) < 1), 'derivatives scene: gentle tangent-plane stops');
 
 /** Beat 10: linearize √(x² + y² + z²) at (2, 3, 6). */
 const LIN_F = fn('sqrt(x^2 + y^2 + z^2)', XYZ);
@@ -203,8 +207,10 @@ const r2 = (v) => n(Math.round(v * 1e6) / 1e6);
 
 /** Beat 12b: signs of partials from a contour map of the dome 4 − x² − y². */
 const CS_F = fn('4 - x^2 - y^2');
-const CS_LEVELS = [0, 1, 2, 3];
-const CS_PTS = { A: [1.85, 0], B: [0, -1.2], C: [-1, 1] };
+const CS_LEVELS = [0, 3, 3.75];
+// Each point sits in the wide ring between the levels 0 and 3, so its letter fits between two curves.
+const CS_PTS = { A: [1.5, 0], B: [0, -1.5], C: [-1.1, 1.1] };
+const CS_ANCHOR = { A: 'above', B: 'right', C: 'above right' };
 const sgn = (v) => (Math.abs(v) < 1e-6 ? 0 : Math.sign(v));
 const CS_G = Object.fromEntries(Object.entries(CS_PTS).map(([k, p]) => [k, gradient(CS_F, p).map(sgn)]));
 const CS_CHOICES = [
@@ -236,15 +242,15 @@ const BEAT_SETS = {
     { id: 'a', label: 'The set $\\{(x, y, z) : x^2 + y^2 + z^2 < 4\\}$ is open.', why: 'True: a strict inequality leaves out the boundary sphere, so every point has a small ball around it inside the set.' },
     { id: 'b', label: 'The slab $\\{(x, y, z) : 1 \\le z \\le 3\\}$ is bounded.', why: 'False: $x$ and $y$ are unrestricted, so the slab runs off to infinity sideways (it is closed, not bounded).' },
     { id: 'c', label: `For $\\vec a = \\langle ${SP_A.join(', ')}\\rangle$, $\\vec b = \\langle ${SP_B.join(', ')}\\rangle$: $\\operatorname{comp}_{\\vec a}\\vec b = ${n(SP_COMP)}$.`, why: `True: $\\frac{\\vec a\\cdot\\vec b}{|\\vec a|} = \\frac{${dot(SP_A, SP_B)}}{${norm(SP_A)}}$.` },
-    { id: 'd', label: `The line $\\langle ${SP_LINE.p.join(', ')}\\rangle + t\\langle ${SP_LINE.d.join(', ')}\\rangle$ is parallel to the plane $x + 2y = ${SP_PLANE.c}$ and does not lie in it.`, why: `True: the direction is perpendicular to the normal ($\\langle ${SP_LINE.d.join(', ')}\\rangle\\cdot\\langle ${SP_PLANE.n.join(', ')}\\rangle = 0$), and $(1, 0, 2)$ gives $1 \\ne 7$.` },
+    { id: 'd', label: `The line $\\langle ${SP_LINE.p.join(', ')}\\rangle + t\\langle ${SP_LINE.d.join(', ')}\\rangle$ is parallel to the plane $${linText(SP_PLANE.n)} = ${SP_PLANE.c}$ and does not lie in it.`, why: `True: the direction is perpendicular to the normal ($\\langle ${SP_LINE.d.join(', ')}\\rangle\\cdot\\langle ${SP_PLANE.n.join(', ')}\\rangle = 0$), and the point $${pt(SP_LINE.p)}$ gives $${dot(SP_LINE.p, SP_PLANE.n)} \\ne ${SP_PLANE.c}$.` },
     { id: 'e', label: 'The solid cylinder $\\{x^2 + y^2 \\le 1\\}$ in $\\mathbb{R}^3$ is compact.', why: 'False: it is closed but unbounded ($z$ is free), and compact means closed **and** bounded.' },
   ],
   hint: 'Open: no boundary points included. Bounded: fits inside some ball. $\\operatorname{comp}_{\\vec a}\\vec b = \\vec a\\cdot\\vec b/|\\vec a|$.',
   solution: [
     '**(a) True.** $<$ excludes the sphere $\\rho = 2$; every point inside has a ball around it still inside.',
-    '**(b) False.** $(1000, 0, 2)$ is in the slab: no ball contains it all. **(e) False** for the same reason in $z$: compact = closed and bounded.',
+    '**(b) False.** Points like $(1000, 0, 2)$ are in the slab, so no ball contains the whole slab. **(e) False** for the same reason in $z$: the cylinder is closed but unbounded, and compact means closed **and** bounded.',
     `**(c) True.** $\\vec a\\cdot\\vec b = ${dot(SP_A, SP_B)}$, $|\\vec a| = ${norm(SP_A)}$, so $\\operatorname{comp}_{\\vec a}\\vec b = ${n(SP_COMP)}$.`,
-    `**(d) True.** $\\langle ${SP_LINE.d.join(', ')}\\rangle\\cdot\\langle ${SP_PLANE.n.join(', ')}\\rangle = 0$, so the line is parallel to the plane; its point $(1, 0, 2)$ gives $x + 2y = 1 \\ne 7$, so it is not in the plane.`,
+    `**(d) True.** $\\langle ${SP_LINE.d.join(', ')}\\rangle\\cdot\\langle ${SP_PLANE.n.join(', ')}\\rangle = 0$, so the line is parallel to the plane; its point $${pt(SP_LINE.p)}$ gives $${linText(SP_PLANE.n)} = ${dot(SP_LINE.p, SP_PLANE.n)} \\ne ${SP_PLANE.c}$, so it is not in the plane.`,
   ],
 };
 
@@ -267,8 +273,8 @@ const BEAT_LINE = {
   id: 'r1-line-integral',
   kind: 'try',
   title: 'A scalar line integral',
-  say: 'Parametrize, find d s, and look for a symmetry before you integrate.',
-  prompt: 'Evaluate $\\displaystyle\\int_C (x^2y + 2)\\,ds$, where $C$ is the circle $x^2 + y^2 = 4$. (Answers like `8pi` work.)',
+  say: 'Parametrize, find $ds${d s}, and look for a symmetry before you integrate.',
+  prompt: 'Evaluate $\\displaystyle\\int_C (x^2y + 2)\\,ds$, where $C$ is the circle $x^2 + y^2 = 4$. (Answers like `3pi/2` work.)',
   answer: { type: 'number', value: LI_KEY },
   hint: 'With $\\vec r(t) = \\langle 2\\cos t, 2\\sin t\\rangle$, $ds = |\\vec r\\,\'(t)|\\,dt = 2\\,dt$. Is $x^2y$ odd in $y$?',
   solution: [
@@ -285,7 +291,7 @@ const BEAT_SURF = {
   say: 'Find the parameters of the point first, then cross the two partials.',
   prompt: `The cone $4x^2 + 16y^2 = z^2$ is parametrized by $\\Phi(u, v) = \\left\\langle \\tfrac u2\\cos v,\\ \\tfrac u4\\sin v,\\ u\\right\\rangle$. Find the tangent plane at $${pt(CN_P)}$. Type it as an equation.`,
   figure(s) {
-    const sp = s.space3d({ x: 480, y: 300, size: 520, range: [[-2.6, 2.6], [-1.4, 1.4], [0, 5]], aspect: 'cube', ticks: 0, yaw: 20, pitch: 22 });
+    const sp = s.space3d({ x: 480, y: 305, size: 420, range: [[-2.6, 2.6], [-1.4, 1.4], [0, 5]], aspect: 'cube', ticks: 0, yaw: 20, pitch: 22 });
     sp.parametric(CN, { u: [0, 5], v: [0, TAU], color: C.blue, opacity: 0.6, mesh: [6, 12], res: [16, 36] });
     sp.point(CN_P, { color: C.yellow, r: 10 });
     sp.label3d(CN_P, pt(CN_P), { size: 50, anchor: 'left', backing: true });
@@ -311,7 +317,7 @@ const BEAT_SIGNS = {
     p.contours(CS_F, CS_LEVELS, { labels: true, width: 5, labelSize: 54 });
     Object.entries(CS_PTS).forEach(([k, q]) => {
       p.point(q, { color: C.ink, r: 11 });
-      p.label(q, k, { size: 64, anchor: k === 'B' ? 'below right' : 'above right' });
+      p.label(q, k, { size: 64, anchor: CS_ANCHOR[k] });
     });
   },
   answer: { type: 'multi', value: CS_ANSWER },
@@ -462,7 +468,7 @@ export default {
       hint: `$\\vec{PQ} = \\langle ${PQ.join(', ')}\\rangle$ and $\\vec{PR} = \\langle ${PR.join(', ')}\\rangle$; their cross product is a normal.`,
       solution: [
         `$\\vec{PQ} = \\langle ${PQ.join(', ')}\\rangle$, $\\vec{PR} = \\langle ${PR.join(', ')}\\rangle$, and $\\vec{PQ}\\times\\vec{PR} = \\langle ${PL_N0.join(', ')}\\rangle = ${PL_G}\\langle ${PL_N.join(', ')}\\rangle$.`,
-        `With normal $\\langle ${PL_N.join(', ')}\\rangle$ through $P$: $${PL_N[0]}(5) - ${-PL_N[1]}(3) + ${PL_N[2]}(1) = ${PL_D}$, so $$${toTex(parse(PL_EQ.split('=')[0], { vars: XYZ }))} = ${PL_D}.$$`,
+        `With normal $\\langle ${PL_N.join(', ')}\\rangle$ through $P$: $${PL_N[0]}(${PL_P[0]}) - ${-PL_N[1]}(${PL_P[1]}) + ${PL_N[2]}(${PL_P[2]}) = ${PL_D}$, so $$${toTex(parse(PL_EQ.split('=')[0], { vars: XYZ }))} = ${PL_D}.$$`,
         `Check $Q$: $${dot(PL_N, PL_Q)} = ${PL_D}$ ✓; check $R$: $${dot(PL_N, PL_R)} = ${PL_D}$ ✓.`,
       ],
     },
@@ -521,7 +527,7 @@ export default {
         ['\\vec r(t) = \\Big\\langle', { id: 'x', answer: { type: 'expr', value: IX.text, vars: ['t'] }, hint: 'The plane says $x = y + z$.' }, ',\\ 2\\cos t,\\ 2\\sin t \\Big\\rangle'],
         [
           {
-            tex: '\\text{highest point: } (\\blank{a},\\ \\blank{b},\\ 2)',
+            tex: `\\text{highest point: } (\\blank{a},\\ \\blank{b},\\ ${n(IR_TOP[2])})`,
             blanks: {
               a: { answer: { type: 'number', value: n(IR_TOP[0]) }, hint: '$z = 2\\sin t$ is largest at $t = \\pi/2$.' },
               b: { answer: { type: 'number', value: n(IR_TOP[1]) }, hint: '$y = 2\\cos(\\pi/2)$.' },
@@ -619,16 +625,16 @@ export default {
         const L = { x: 45, anchor: [0, 0.5] };
         const hero = s.tex(`f = ${D_F.tex}`, { ...L, y: 80, size: 36, visible: false });
         const rows = [
-          'L(x, y) = f(\\vec a) + \\nabla f(\\vec a)\\cdot(\\vec x - \\vec a)',
+          'L(\\vec x) = f(\\vec a) + \\nabla f(\\vec a)\\cdot(\\vec x - \\vec a)',
           '\\dfrac{d}{dt} f(\\vec r(t)) = \\nabla f\\cdot\\vec r\\,\'(t)',
           'D_{\\hat u} f = \\nabla f\\cdot\\hat u \\le |\\nabla f|',
-          `\\col{blue}{${pt(D_MIN)}}:\\ D > 0,\\ f_{xx} > 0:\\ \\text{min}`,
-          `\\col{purple}{${pt(D_SAD)}}:\\ D < 0:\\ \\text{saddle}`,
-        ].map((t, i) => s.tex(t, { ...L, y: 165 + 70 * i, size: 30, visible: false }));
+          `\\col{green}{${pt(D_MIN)}}:\\ D > 0,\\ f_{xx} > 0:\\ \\text{min}`,
+          `\\col{green}{${pt(D_SAD)}}:\\ D < 0:\\ \\text{saddle}`,
+        ].map((t, i) => s.tex(t, { ...L, y: 170 + 76 * i, size: 30, visible: false }));
         const sp = s.space3d({ x: 730, y: 300, size: 330, range: [[-2, 2], [-1.6, 1.6], [-1.8, 4.5]], aspect: [1, 1, 0.6], floor: true, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
         const S = sp.surface(D_F, { domain: [-1.9, 1.9, -1.3, 1.3], colorBy: 'height', opacity: 0.6, mesh: 7, res: 28, visible: false });
-        const T = sp.tangentPlane(S, [0.4, 0.8], { extent: 0.7, visible: false });
-        const g = sp.gradient(D_F, [0.4, 0.8], { scale: 0.5, visible: false });
+        const T = sp.tangentPlane(S, D_T0, { extent: 0.7, visible: false });
+        const g = sp.gradient(D_F, D_T0, { scale: 0.5, visible: false });
         return { hero, rows, sp, S, T, g };
       },
       steps: [
@@ -639,7 +645,7 @@ export default {
             await o.S.grow({ duration: 1200 });
             await s.all(o.T.draw(), o.rows[0].write());
             await s.all(o.g.grow(), o.rows[1].write({ delay: 300 }), o.rows[2].write({ delay: 900 }));
-            await s.all(o.T.moveTo([0.9, -0.6], { duration: 1800 }), o.g.moveAt([0.9, -0.6], { duration: 1800 }));
+            await s.all(o.T.moveTo(D_T1, { duration: 1800 }), o.g.moveAt(D_T1, { duration: 1800 }));
           },
         },
         {
@@ -692,7 +698,7 @@ export default {
       kind: 'try',
       title: 'Steepest increase',
       say: 'What\'s the fastest this function can increase at that point?',
-      prompt: `Find the maximum rate of increase of $f(x, y) = \\ln(x^2 + y^2)$ at $${pt(MR_P)}$. (Typed answers like \`2/sqrt(5)\` work.)`,
+      prompt: `Find the maximum rate of increase of $f(x, y) = \\ln(x^2 + y^2)$ at $${pt(MR_P)}$. (Typed answers like \`3/sqrt(2)\` work.)`,
       answer: { type: 'number', value: MR_KEY },
       hint: 'The maximum rate of increase is $|\\nabla f|$.',
       solution: [
@@ -762,7 +768,7 @@ export default {
       id: 'cp-review1',
       kind: 'explain',
       title: 'Explain it back',
-      say: 'One more in your own words: the whole recipe for classifying critical points.',
+      say: 'Now in your own words: the whole recipe for classifying critical points.',
       prompt: 'Explain how to find and classify the critical points of $f(x, y)$, including what to do when the second derivative test fails.',
       points: [
         'Solve $\\nabla f = \\vec 0$ (and note where it is undefined), factoring instead of dividing so no solution is lost.',
@@ -787,7 +793,7 @@ export default {
         const bank = s.text('Skipped something? It waits in the bank.', { ...L, y: 445, size: 30, color: C.muted, visible: false });
         const next = s.text('Next: global extrema', { ...L, y: 515, size: 32, visible: false });
         const sp = s.space3d({ x: 770, y: 300, size: 260, range: 1.6, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
-        const S = sp.surface((x, y) => x * x - y * y, { domain: { disk: 1.3 }, colorBy: 'height', opacity: 0.85, mesh: 6, res: 24, visible: false });
+        const S = sp.surface((x, y) => x * x - y * y, { domain: { disk: 1.15 }, colorBy: 'height', opacity: 0.85, mesh: 6, res: 24, visible: false });
         return { rows, bank, next, sp, S };
       },
       steps: [

@@ -200,7 +200,7 @@ const cramerMats = (s, visible) => ({
 
 /** The plane with both lines of the running system (beat 2). */
 function systemPlane(s) {
-  const pl = s.plane({ x: 730, y: 265, width: 360, range: [-1, 6, -1, 6], names: ['x_1', 'x_2'], visible: false });
+  const pl = s.plane({ x: 730, y: 265, width: 360, range: [-1, 6, -1, 7], names: ['x_1', 'x_2'], visible: false });
   const l1 = pl.line({ a: Number(CA[0][0]), b: Number(CA[0][1]), c: Number(CB[0]) }, { color: C.blue, visible: false });
   const l2 = pl.line({ a: Number(CA[1][0]), b: Number(CA[1][1]), c: Number(CB[1]) }, { color: C.red, visible: false });
   const pt = pl.point(CX.map(Number), { color: C.green, r: 11, label: ptTex(CX), labelColor: C.green, visible: false });
@@ -478,7 +478,7 @@ export default {
           say: 'This formula is great for theory and for a single entry of the inverse. For the whole inverse, row reduction is much less work.',
           do: async (s, o) => {
             await o.mJ.clearHighlights();
-            await o.note.swap('\\text{one entry: a cofactor} \\qquad \\text{all of } A^{-1}\\text{: row reduce}');
+            await o.note.swap('\\text{one entry: a cofactor} \\quad \\text{full } A^{-1}\\text{: row reduce}');
             await o.note.animate({ opacity: 1 }, { duration: 200 });
           },
         },
@@ -491,6 +491,7 @@ export default {
       kind: 'blanks',
       title: 'Fill in the blanks',
       say: 'Fill in the blanks. Watch the order of the indices.',
+      prompt: 'For the matrix $A$ from the adjugate example (shown), write the $(1, 2)$ entry of $A^{-1}$ as a cofactor over $\\det A$, then give its value.',
       figure(s) {
         s.tex('A =', { x: 330, y: 300, size: 56, anchor: [1, 0.5] });
         s.matrix(AA, { x: 530, y: 300, size: 56 });
@@ -519,37 +520,38 @@ export default {
       title: 'Area = |det| (Theorem 9)',
       scene(s) {
         const pl = areaPlane(s, { x: 280, y: 300, width: 440, range: [-1, 5, -1, 4] });
-        const u = pl.vector(PU, { color: C.blue, label: '\\mathbf{a}_1', visible: false });
+        const u = pl.vector(PU, { color: C.blue, visible: false });
+        const uL = pl.label(PU, '\\mathbf{a}_1', { color: C.blue, size: 36, anchor: 'below right', visible: false });
         const v = pl.vector(PV, { color: C.red, label: '\\mathbf{a}_2', visible: false });
         const par = pl.parallelogram(PU, PV, { color: C.green, visible: false });
         const box = pl.polygon([[0, 0], [BOX[0], 0], BOX, [0, BOX[1]]], { color: C.muted, fill: 'none', dash: '8 6', width: 2, visible: false });
         const pieces = PIECES.map((q) => pl.polygon(q, { color: C.muted, width: 1, fill: soft(C.muted, 28), visible: false }));
         const thm2 = s.defCard({
-          kind: 'theorem', title: 'Theorem 9', x: 712, y: 140, width: 410, visible: false,
+          kind: 'theorem', title: 'Theorem 9', x: 715, y: 140, width: 400, visible: false,
           body: 'If $A$ is $2\\times 2$, the parallelogram on its columns has area $|\\det A|$.',
         });
         const colored = (M, colors) => `\\begin{bmatrix}${M.map((row) => row.map((x, j) => `\\col{${colors[j]}}{${t(x)}}`).join(' & ')).join(' \\\\ ')}\\end{bmatrix}`;
-        const dA = s.tex(`\\det${colored(PM, ['blue', 'red'])} = ${det2Terms(PM)} = ${t(PD)}`, { x: 720, y: 300, size: 32, visible: false });
-        const count = s.tex(`${BOX[0]}\\cdot ${BOX[1]} - ${t(PIECE_AREA)} = ${t(PD.abs())}`, { x: 720, y: 385, size: 32, visible: false });
-        const area = s.tex(`\\text{area} = |\\det A| = ${t(PD.abs())}`, { x: 720, y: 460, size: 34, color: C.green, visible: false });
+        const dA = s.tex(`\\det${colored(PM, ['blue', 'red'])} = ${det2Terms(PM)} = ${t(PD)}`, { x: 720, y: 325, size: 32, visible: false });
+        const count = s.tex(`${BOX[0]}\\cdot ${BOX[1]} - ${t(PIECE_AREA)} = ${t(PD.abs())}`, { x: 720, y: 410, size: 32, visible: false });
+        const area = s.tex(`\\text{area} = |\\det A| = ${t(PD.abs())}`, { x: 720, y: 480, size: 34, color: C.green, visible: false });
         // step 3: the box in space
-        const sp = s.space({ x: 300, y: 330, size: 380, range: 3.5, yaw: -30, pitch: 18, visible: false });
+        const sp = s.space({ x: 270, y: 330, size: 380, range: 3.5, yaw: -50, pitch: 18, visible: false });
         const faces = parallelepiped(s, sp, VU, C.green);
         const vs = VU.map((w, k) => sp.vector(w, { color: [C.blue, C.red, C.orange][k], visible: false }));
         const thm3 = s.defCard({
-          kind: 'theorem', title: 'Theorem 9', x: 700, y: 140, width: 440, visible: false,
+          kind: 'theorem', title: 'Theorem 9', x: 705, y: 140, width: 420, visible: false,
           body: 'If $A$ is $3\\times 3$, the parallelepiped on its columns has volume $|\\det A|$.',
         });
         const mV = s.tex(`\\det${colored(VM, ['blue', 'red', 'orange'])} = ${t(VD)}`, { x: 720, y: 340, size: 32, visible: false });
         const dV = s.tex(`\\text{volume} = |\\det A| = ${t(VD.abs())}`, { x: 720, y: 470, size: 34, color: C.green, visible: false });
-        return { pl, u, v, par, box, pieces, thm2, dA, count, area, sp, faces, vs, thm3, mV, dV };
+        return { pl, u, uL, v, par, box, pieces, thm2, dA, count, area, sp, faces, vs, thm3, mV, dV };
       },
       steps: [
         {
           say: 'Draw the columns of $A${A} as two arrows. Together they span a parallelogram, and Theorem 9 says its area is the absolute value of $\\det A${det A}.',
           do: async (s, o) => {
             await s.all(o.pl.draw({ duration: 900 }), o.thm2.reveal());
-            await s.all(o.u.grow(), o.v.grow({ delay: 200 }));
+            await s.all(o.u.grow(), o.uL.fadeIn({ delay: 300 }), o.v.grow({ delay: 200 }));
             await o.par.draw();
           },
         },
@@ -585,7 +587,8 @@ export default {
         const pl = areaPlane(s, { x: 290, y: 300, width: 440, range: [-1, 6, -1, 6] });
         const corners = [QP, QA, QC, QB];
         const poly = pl.polygon(corners, { color: C.green, visible: false });
-        const labs = corners.map((q) => pl.label(q, ptTex(q), { size: 30, offset: [q[0] >= QC[0] ? 0 : 0, q === QP ? 26 : -26], visible: false }));
+        const labAnchor = ['below', 'below right', 'above', 'above left'];
+        const labs = corners.map((q, k) => pl.label(q, ptTex(q), { size: 30, anchor: labAnchor[k], visible: false }));
         const shiftV = pl.vector([-QP[0], -QP[1]], { tail: QP, color: C.muted, width: 3, visible: false });
         const e1 = pl.vector(QE1, { color: C.blue, label: ptTex(QE1), visible: false });
         const e2 = pl.vector(QE2, { color: C.red, label: ptTex(QE2), visible: false });
@@ -594,7 +597,7 @@ export default {
         const t2 = s.tex(`${ptTex(QB)} - ${ptTex(QP)} = ${ptTex(QE2)}`, { x: X0, y: 260, size: 32, color: C.red, visible: false });
         const area = s.tex(`\\left|\\det${texMat(QM)}\\right| = ${t(QD.abs())}`, { x: X0, y: 380, size: 34, color: C.green, visible: false });
         const calc = s.tex(`|${det2Terms(QM)}| = ${t(QD.abs())}`, { x: X0, y: 465, size: 32, color: C.green, visible: false });
-        const head = s.text('Slide a corner to the origin', { x: X0, y: 110, size: 30, color: C.muted, visible: false });
+        const head = s.text('Slide a corner to the origin', { x: X0, y: 115, size: 30, width: 360, color: C.muted, visible: false });
         return { pl, poly, labs, shiftV, e1, e2, t1, t2, area, calc, head };
       },
       steps: [
@@ -631,7 +634,7 @@ export default {
       id: 'mistake-vertices',
       title: 'The trap: using vertices as columns',
       scene(s) {
-        const pl = areaPlane(s, { x: 270, y: 300, width: 440, range: [-1, 6, -1, 6], visible: true });
+        const pl = areaPlane(s, { x: 260, y: 300, width: 420, range: [-1, 6, -1, 6], visible: true });
         const poly = pl.polygon([QP, QA, QC, QB], { color: C.green });
         const wa = pl.vector(QA, { color: C.yellow, visible: false });
         const wb = pl.vector(QB, { color: C.yellow, visible: false });
@@ -641,7 +644,7 @@ export default {
         const X0 = 705;
         const wrong = s.tex(`\\det${texMat(QW)} = ${det2Terms(QW)} = ${t(QWD)}`, { x: X0, y: 170, size: 30, color: C.yellow, visible: false });
         const box = s.surround(wrong, { pad: 10, visible: false });
-        const why = s.text('those columns span a different parallelogram', { x: X0, y: 275, size: 30, width: 340, color: C.yellow, visible: false });
+        const why = s.text('those columns span a different parallelogram', { x: X0, y: 285, size: 30, width: 400, color: C.yellow, visible: false });
         const right = s.tex(`\\left|\\det${texMat(QM)}\\right| = ${t(QD.abs())}`, { x: X0, y: 420, size: 36, color: C.green, visible: false });
         const rightL = s.text('edges from one corner', { x: X0, y: 510, size: 30, color: C.green, visible: false });
         return { pl, poly, wa, wb, wpar, e1, e2, wrong, box, why, right, rightL };
@@ -679,19 +682,19 @@ export default {
       id: 'transform-area',
       title: 'Linear maps scale every area by |det| (Theorem 10)',
       scene(s) {
-        const pl = areaPlane(s, { x: 280, y: 225, width: 400, range: [-4, 4, -3, 3] });
+        const pl = areaPlane(s, { x: 280, y: 215, width: 400, range: [-4, 4, -3, 3] });
         const disk = pl.polygon(DISK, { color: C.blue, visible: false });
         const sq = pl.polygon([[0, 0], [1, 0], [1, 1], [0, 1]], { color: C.yellow, fill: soft(C.yellow, 30), visible: false });
         const X0 = 760;
-        const mA = s.matrix(SM, { x: X0 + 40, y: 85, size: 32, visible: false });
-        const lA = s.tex('A =', { x: X0 - 45, y: 85, size: 32, anchor: [1, 0.5], visible: false });
-        const dA = s.tex(`\\det A = ${t(SD)}`, { x: X0, y: 170, size: 32, visible: false });
-        const sqA = s.tex(`\\square:\\ 1 \\to ${t(SD.abs())}`, { x: X0, y: 225, size: 32, color: C.yellow, visible: false });
-        const ell = s.tex('\\dfrac{x_1^2}{9} + \\dfrac{x_2^2}{4} \\le 1', { x: X0, y: 295, size: 30, color: C.blue, visible: false });
-        const dkA = s.tex(`\\pi \\to ${t(SD.abs())}\\pi`, { x: X0, y: 365, size: 32, color: C.blue, visible: false });
+        const mA = s.matrix(SM, { x: X0 + 40, y: 92, size: 32, visible: false });
+        const lA = s.tex('A =', { x: X0 - 45, y: 92, size: 32, anchor: [1, 0.5], visible: false });
+        const dA = s.tex(`\\det A = ${t(SD)}`, { x: X0, y: 180, size: 32, visible: false });
+        const sqA = s.tex(`\\square:\\ 1 \\to ${t(SD.abs())}`, { x: X0, y: 228, size: 32, color: C.yellow, visible: false });
+        const ell = s.tex('\\frac{x_1^2}{9} + \\frac{x_2^2}{4} \\le 1', { x: X0, y: 290, size: 30, color: C.blue, visible: false });
+        const dkA = s.tex(`\\pi \\to ${t(SD.abs())}\\pi`, { x: X0, y: 350, size: 32, color: C.blue, visible: false });
         const thm = s.defCard({
-          kind: 'theorem', title: 'Theorem 10', x: 480, y: 478, width: 880, visible: false,
-          body: 'If $T:\\mathbb{R}^2 \\to \\mathbb{R}^2$ is linear with standard matrix $A$, and $S$ is a region of finite area, then $\\operatorname{area} T(S) = |\\det A| \\cdot \\operatorname{area} S$.',
+          kind: 'theorem', title: 'Theorem 10', x: 480, y: 474, width: 880, visible: false,
+          body: 'For $T(\\mathbf{x}) = A\\mathbf{x}$ on $\\mathbb{R}^2$ and any region $S$ of finite area: $\\operatorname{area} T(S) = |\\det A| \\cdot \\operatorname{area} S$.',
         });
         return { pl, disk, sq, mA, lA, dA, sqA, ell, dkA, thm };
       },
@@ -771,21 +774,21 @@ export default {
       scene(s) {
         const title = (str, x) => s.text(str, { x, y: 110, size: 32, weight: 600, visible: false });
         const cr = {
-          h: title('Cramer\'s rule', 165),
-          f: s.tex('x_i = \\dfrac{\\det A_i(\\mathbf{b})}{\\det A}', { x: 165, y: 270, size: 30, visible: false }),
-          n: s.text('swap in $\\mathbf{b}$, divide by $\\det A$', { x: 165, y: 400, size: 30, width: 250, color: C.muted, visible: false }),
+          h: title('Cramer\'s rule', 175),
+          f: s.tex('x_i = \\dfrac{\\det A_i(\\mathbf{b})}{\\det A}', { x: 175, y: 270, size: 30, visible: false }),
+          n: s.text('swap in $\\mathbf{b}$, divide by $\\det A$', { x: 175, y: 400, size: 30, width: 250, color: C.muted, visible: false }),
         };
         const ad = {
           h: title('Inverse formula', 480),
           f: s.tex('A^{-1} = \\dfrac{\\operatorname{adj} A}{\\det A}', { x: 480, y: 270, size: 30, visible: false }),
           n: s.text('$\\operatorname{adj} A$ = transpose of the cofactors', { x: 480, y: 400, size: 30, width: 250, color: C.muted, visible: false }),
         };
-        const pl = areaPlane(s, { x: 790, y: 280, width: 220, range: [-0.5, 4.5, -0.5, 3.5], labels: false, names: null });
+        const pl = areaPlane(s, { x: 775, y: 280, width: 220, range: [-0.5, 4.5, -0.5, 3.5], labels: false, names: null });
         const ar = {
-          h: title('Area and volume', 790),
+          h: title('Area and volume', 775),
           pl,
           par: pl.parallelogram(PU, PV, { color: C.green, visible: false }),
-          n: s.text('$|\\det A|$ = area, volume, and how maps scale them', { x: 790, y: 465, size: 30, width: 260, color: C.muted, visible: false }),
+          n: s.text('$|\\det A|$ = area, volume, and how maps scale them', { x: 775, y: 465, size: 30, width: 270, color: C.muted, visible: false }),
         };
         return { cr, ad, ar };
       },

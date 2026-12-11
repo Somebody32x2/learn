@@ -65,8 +65,8 @@ export default {
         const aStamp = s.stamp('F', { x: 790, y: 80, color: 'red', size: 40 });
         const bStamp = s.stamp('T', { x: 790, y: 210, color: 'green', size: 40 });
         const rule = s.line(80, 275, 880, 275, { color: C.line, width: 2, visible: false });
-        const waiter = s.text('Waiter: “Soup or salad?”', { x: 260, y: 340, size: 32, visible: false });
-        const waiterMeans = s.text('exactly one', { x: 260, y: 405, size: 34, weight: 600, visible: false });
+        const waiter = s.text('Waiter: “Soup or salad?”', { x: 270, y: 340, size: 32, visible: false });
+        const waiterMeans = s.text('exactly one', { x: 270, y: 405, size: 34, weight: 600, visible: false });
         const math = s.text('Math: “$p$ or $q$”', { x: 710, y: 340, size: 32, visible: false });
         const mathMeans = s.text('at least one', { x: 710, y: 405, size: 34, weight: 600, color: C.blue, visible: false });
         const grammar = s.text('Logic is the grammar of proof.', { y: 520, size: 38, font: 'serif', italic: true, visible: false });
@@ -127,14 +127,14 @@ export default {
           left('$2 + 2 = 5$.', 262),
           s.tex('\\part{x}{x} > 3', { x: 70, y: 334, size: 36, anchor: [0, 0.5], visible: false }),
           left('Close the door.', 406),
-          left('Every even integer greater than $2$ is a sum of two primes.', 505, { width: 560 }),
+          left('Every even integer greater than $2$ is a sum of two primes.', 505, { width: 520 }),
         ];
         const stamps = [
-          s.stamp('T', { x: 780, y: 190, color: 'green', rotate: -3 }),
-          s.stamp('F', { x: 780, y: 262, color: 'red', rotate: -3 }),
-          s.stamp('not a proposition', { x: 780, y: 334, color: 'muted', size: 30, rotate: -3 }),
-          s.stamp('not a proposition', { x: 780, y: 406, color: 'muted', size: 30, rotate: -3 }),
-          s.stamp('T or F: unknown', { x: 780, y: 505, color: 'orange', size: 30, rotate: -3 }),
+          s.stamp('T', { x: 750, y: 190, color: 'green', rotate: -3 }),
+          s.stamp('F', { x: 750, y: 262, color: 'red', rotate: -3 }),
+          s.stamp('not a proposition', { x: 750, y: 334, color: 'muted', size: 30, rotate: -3 }),
+          s.stamp('not a proposition', { x: 750, y: 406, color: 'muted', size: 30, rotate: -3 }),
+          s.stamp('T or F: unknown', { x: 750, y: 505, color: 'orange', size: 30, rotate: -3 }),
         ];
         return { def, rows, stamps };
       },
@@ -156,7 +156,7 @@ export default {
           say: 'But $x > 3${x is greater than three} has a free variable. Until we know what $x${x} is, it has no truth value, so it is not a proposition yet.',
           do: async (s, o) => {
             await o.rows[2].fadeIn();
-            await s.ring([o.rows[2], 'x'], { color: 'yellow', shape: 'box', pad: 4 });
+            await s.ring([o.rows[2], 'x'], { color: 'yellow', shape: 'box', pad: 2 });
             await o.stamps[2].slam();
           },
         },
@@ -183,9 +183,9 @@ export default {
       title: 'Not, and, or',
       scene(s) {
         const t = s.truthTable({
-          x: 355,
+          x: 320,
           y: 300,
-          size: 34,
+          size: 32,
           vars: ['p', 'q'],
           cols: [
             { tex: '\\neg p', key: 'not', fn: (v) => !v.p },
@@ -194,7 +194,7 @@ export default {
           ],
           visible: false,
         });
-        const note = (str, y) => s.text(str, { x: 685, y, size: 30, anchor: [0, 0.5], align: 'left', visible: false });
+        const note = (str, y) => s.text(str, { x: 600, y, size: 30, anchor: [0, 0.5], align: 'left', visible: false });
         const notes = [note('$\\neg p$: flips $p$', 220), note('$p \\land q$: both true', 300), note('$p \\lor q$: at least one', 380)];
         return { t, notes };
       },
@@ -302,9 +302,9 @@ export default {
       title: 'Evaluating a compound proposition',
       scene(s) {
         const t = s.truthTable({
-          x: 368,
+          x: 356,
           y: 300,
-          size: 30,
+          size: 28,
           show: 'headers',
           vars: ['p', 'q', 'r'],
           cols: [
@@ -314,8 +314,8 @@ export default {
           ],
           visible: false,
         });
-        const note = (str, y) => s.text(str, { x: 712, y, size: 30, anchor: [0, 0.5], align: 'left', color: C.muted, visible: false });
-        const notes = [note('$2^3 = 8$ rows', 200), note('1. inside out', 300), note('2. then $\\land$', 400), note('$\\neg$ binds tightest', 500)];
+        const note = (str, y) => s.text(str, { x: 670, y, size: 30, anchor: [0, 0.5], align: 'left', width: 240, color: C.muted, visible: false });
+        const notes = [note('$2^3 = 8$ rows', 200), note('1. inside out', 300), note('2. then $\\land$', 400), note('$\\neg p \\lor q = (\\neg p) \\lor q$', 500)];
         return { t, notes };
       },
       steps: [
@@ -402,7 +402,7 @@ export default {
             await o.t.fillColumn('taut', { gap: 220 });
             await o.t.highlightCol('taut', 'green');
             const b = o.t.colBox('taut');
-            o.tLabel = s.text('tautology', { x: b.cx, y: b.y + b.h + 36, size: 30, color: C.green, weight: 600, visible: false });
+            o.tLabel = s.text('tautology', { x: b.cx - 12, y: b.y + b.h + 36, size: 30, color: C.green, weight: 600, visible: false });
             await o.tLabel.fadeIn({ shift: [0, -10] });
           },
         },
@@ -412,7 +412,7 @@ export default {
             await o.t.fillColumn('contra', { gap: 220 });
             await o.t.highlightCol('contra', 'red');
             const b = o.t.colBox('contra');
-            o.cLabel = s.text('contradiction', { x: b.cx, y: b.y + b.h + 36, size: 30, color: C.red, weight: 600, visible: false });
+            o.cLabel = s.text('contradiction', { x: b.cx + 24, y: b.y + b.h + 36, size: 30, color: C.red, weight: 600, visible: false });
             await o.cLabel.fadeIn({ shift: [0, -10] });
           },
         },
@@ -431,10 +431,10 @@ export default {
       id: 'equivalence',
       title: 'Logical equivalence',
       scene(s) {
-        const def = s.defCard({ y: 70, body: '$A \\equiv B$ means $A$ and $B$ have the same truth value in every row.', title: false, visible: false });
+        const def = s.defCard({ y: 92, body: '$A \\equiv B$: same truth value in every row.', title: false, width: 840, visible: false });
         const t = s.truthTable({
           x: 480,
-          y: 275,
+          y: 300,
           size: 32,
           vars: ['p', 'q'],
           cols: [
@@ -446,7 +446,7 @@ export default {
           ],
           visible: false,
         });
-        const eq = s.tex('\\neg(p \\land q) \\equiv \\neg p \\lor \\neg q', { y: 470, size: 40, color: C.green, visible: false });
+        const eq = s.tex('\\neg(p \\land q) \\equiv \\neg p \\lor \\neg q', { y: 475, size: 40, color: C.green, visible: false });
         const bic = s.tex('\\bigl(\\neg(p \\land q)\\bigr) \\leftrightarrow \\bigl(\\neg p \\lor \\neg q\\bigr) \\text{ is a tautology}', { y: 548, size: 32, visible: false });
         return { def, t, eq, bic };
       },
@@ -597,7 +597,7 @@ export default {
       kind: 'try',
       title: 'Negate it',
       say: 'Now you negate one. Watch the word “and”, and watch what “not positive” really means.',
-      prompt: 'Negate: “$x$ is positive and $x$ is an integer.”',
+      prompt: 'Negate, for a fixed number $x$: “$x$ is positive and $x$ is an integer.”',
       answer: { type: 'choice', value: 'b' },
       choices: [
         { id: 'a', label: '$x$ is not positive and $x$ is not an integer.', why: 'That is $\\neg p \\land \\neg q$. De Morgan switches “and” to “or”.' },
@@ -618,7 +618,7 @@ export default {
       title: 'An algebra of propositions',
       scene(s) {
         const laws = [
-          ['commutative', 'p \\land q \\equiv q \\land p'],
+          ['commutative', 'p \\lor q \\equiv q \\lor p'],
           ['associative', '(p \\land q) \\land r \\equiv p \\land (q \\land r)'],
           ['distributive', 'p \\land (q \\lor r) \\equiv (p \\land q) \\lor (p \\land r)'],
           ['identity', 'p \\land \\mathrm{T} \\equiv p'],
@@ -635,8 +635,8 @@ export default {
             tex: s.tex(tex, { x: 320, y, size: 32, anchor: [0, 0.5], visible: false }),
           };
         });
-        const dual = s.text('Each law also holds with $\\land$, $\\lor$ swapped and $\\mathrm{T}$, $\\mathrm{F}$ swapped.', { x: 480, y: 548, size: 30, color: C.muted, visible: false });
-        const p = s.proof({ x: 319, y: 40, width: 590, height: 450, size: 30, numbered: false, visible: false });
+        const dual = s.text('Each law also holds with $\\land$/$\\lor$ and $\\mathrm{T}$/$\\mathrm{F}$ swapped.', { x: 480, y: 548, size: 30, color: C.muted, visible: false });
+        const p = s.proof({ x: 320, y: 40, width: 560, height: 450, size: 30, numbered: false, visible: false });
         const beats = s.text('$n$ variables: a table needs $2^n$ rows.', { y: 520, size: 30, color: C.blue, visible: false });
         return { laws, dual, p, beats };
       },
@@ -663,8 +663,8 @@ export default {
                 const l = o.used[n];
                 const y = 75 + j * 110;
                 return s.all(
-                  l.label.animate({ x: 628 + 0.94 * l.label.box().w, y, scale: 0.94 }, { duration: 800 }),
-                  l.tex.animate({ x: 628, y: y + 40, scale: 0.94 }, { duration: 800 }),
+                  l.label.animate({ x: 612 + 0.9 * l.label.box().w, y, scale: 0.9 }, { duration: 800 }),
+                  l.tex.animate({ x: 612, y: y + 40, scale: 0.9 }, { duration: 800 }),
                   l.label.recolor(C.muted),
                   l.tex.recolor(C.muted),
                 );
@@ -680,7 +680,7 @@ export default {
         },
         {
           say: 'Double negation cancels the two nots in front of $q${q}.',
-          do: (s, o) => s.all(o.p.add('\\equiv (\\neg p \\land q) \\lor q', { tex: true, why: 'double negation' }), o.used['double negation'].tex.indicate({ duration: 900 })),
+          do: (s, o) => s.all(o.p.add('\\equiv (\\neg p \\land q) \\lor q', { tex: true, why: 'double neg.' }), o.used['double negation'].tex.indicate({ duration: 900 })),
         },
         {
           say: 'Commutativity lets us reorder, twice, until the expression has the shape of absorption: q or, q and something.',
@@ -745,10 +745,10 @@ export default {
       title: 'Recap',
       scene(s) {
         const items = [
-          recapItem(s, '• A proposition is true or false; $\\neg$, $\\land$, $\\lor$, $\\oplus$ build bigger ones.', 120),
+          recapItem(s, '• Propositions are true or false; $\\neg$, $\\land$, $\\lor$, $\\oplus$ combine them.', 120),
           recapItem(s, '• Truth tables: $2^n$ rows, filled inside out.', 225),
           recapItem(s, '• Equivalent = same final column. De Morgan: negating flips $\\land$ and $\\lor$.', 330),
-          recapItem(s, 'Next: “if … then”, the connective every theorem is built on.', 470, C.blue),
+          recapItem(s, 'Next: “if … then”, the connective behind every theorem.', 470, C.blue),
         ];
         return { items };
       },

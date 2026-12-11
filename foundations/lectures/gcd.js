@@ -152,16 +152,16 @@ function tiling(a, b) {
   });
 }
 
-// Euclid beat geometry (the rectangle 360 × 84 drawn 820 px wide).
-const RX = 100;
+// Euclid beat geometry (the rectangle 360 × 84 drawn 800 px wide, inside the safe area).
+const RX = 110;
 const RY = 268;
-const RK = 820 / A0;
+const RK = 800 / A0;
 const TILES = tiling(A0, B0);
 const TILE_COLORS = ['blue', 'teal', 'green'];
 const EQ_Y = [55, 110, 165];
 
-function euclidLines(s, visible) {
-  return EU.map((l, i) => s.tex(`${l.a} = ${l.q} \\cdot ${l.b} + \\part{r}{${l.r}}`, { x: 250, y: EQ_Y[i], size: 36, visible }));
+function euclidLines(s, visible, n = EU.length) {
+  return EU.slice(0, n).map((l, i) => s.tex(`${l.a} = ${l.q} \\cdot ${l.b} + \\part{r}{${l.r}}`, { x: 250, y: EQ_Y[i], size: 36, visible }));
 }
 
 const lecture = {
@@ -184,7 +184,7 @@ const lecture = {
         const PITCH = 68;
         const labB = lab(`divisors of $${B0}$`, 52);
         const labA = lab(`divisors of $${A0}$`, 148);
-        const labC = lab('common divisors', 300);
+        const labC = lab('common divisors', 290);
         const rowB = numberRow(s, DIV_B, { x0: X0, y: 96, pitch: PITCH });
         const rowA = [...numberRow(s, DIV_A.slice(0, 12), { x0: X0, y: 192, pitch: PITCH }), ...numberRow(s, DIV_A.slice(12), { x0: X0, y: 240, pitch: PITCH })];
         const fly = COMMON.map((d) => s.tex(String(d), { x: rowB[DIV_B.indexOf(d)].x, y: 96, size: 30, color: C.yellow, visible: false }));
@@ -198,7 +198,7 @@ const lecture = {
         const bigA = s.tex(`a = ${group3(BIG_A)}`, { x: 480, y: 266, size: 36, visible: false });
         const bigB = s.tex(`b = ${group3(BIG_B)}`, { x: 480, y: 322, size: 36, visible: false });
         const bigQ = s.tex('\\gcd(a, b) = \\;?', { x: 480, y: 390, size: 36, color: C.yellow, visible: false });
-        const bigE = s.tex(`\\text{Euclid: } ${BIG.n} \\text{ divisions} \\implies \\gcd(a, b) = ${group3(BIG.g)}`, { x: 480, y: 470, size: 34, color: C.green, visible: false });
+        const bigE = s.tex(`\\text{Euclid: } ${BIG.n} \\text{ divisions} \\implies \\gcd(a, b) = ${group3(BIG.g)}`, { x: 480, y: 470, size: 32, color: C.green, visible: false });
         return { labA, labB, labC, rowA, rowB, fly, slots, card, bigA, bigB, bigQ, bigE };
       },
       steps: [
@@ -217,7 +217,7 @@ const lecture = {
             const hit = (row, list) => row.filter((_, i) => COMMON.includes(list[i]));
             await s.all([...hit(o.rowB, DIV_B), ...hit(o.rowA, DIV_A)].map((m) => m.recolor(C.yellow)));
             await o.labC.fadeIn({ shift: [-12, 0] });
-            await s.stagger(o.fly.map((m, i) => () => m.show() && m.moveTo(o.slots[i], 345, { duration: 650 })), 120);
+            await s.stagger(o.fly.map((m, i) => () => m.show() && m.moveTo(o.slots[i], 335, { duration: 650 })), 120);
             await s.wait(150);
             const top = o.fly.at(-1);
             await s.all(top.recolor(C.green), top.scaleTo(1.3));
@@ -256,12 +256,12 @@ const lecture = {
       id: 'key-lemma',
       title: 'The key lemma',
       scene(s) {
-        const lemma = s.text('**Lemma.** Let $a, b, q, r \\in \\mathbb{Z}$ with $a, b$ not both $0$. If $a = bq + r$, then $\\gcd(a, b) = \\gcd(b, r)$.', { y: 74, size: 30, width: 860, visible: false });
+        const lemma = s.text('**Lemma.** Let $a, b, q, r \\in \\mathbb{Z}$ with $a, b$ not both $0$. If $a = bq + r$, then $\\gcd(a, b) = \\gcd(b, r)$.', { y: 78, size: 30, width: 860, visible: false });
         const set = (x) => `\\{${x.join(', ')}\\}`;
         const D1 = commonDivisors(A0, B0);
         if (set(D1) !== set(commonDivisors(B0, R1))) throw new Error('gcd lecture: key-lemma example');
-        const ex = s.tex(`(${A0}, ${B0}) \\to \\part{s}{${set(D1)}} \\leftarrow (${B0}, ${R1})`, { x: 480, y: 142, size: 30, color: C.muted, visible: false });
-        const p = s.proof({ y: 172, width: 900, height: 398, size: 30 });
+        const ex = s.tex(`(${A0}, ${B0}) \\to \\part{s}{${set(D1)}} \\leftarrow (${B0}, ${R1})`, { x: 480, y: 150, size: 30, color: C.muted, visible: false });
+        const p = s.proof({ y: 180, width: 900, height: 390, size: 30 });
         return { lemma, ex, p };
       },
       steps: [
@@ -362,7 +362,7 @@ const lecture = {
         {
           say: 'The last nonzero remainder, twelve, is the gcd: by the lemma every line keeps the gcd the same, and $\\gcd(12, 0) = 12${the gcd of twelve and zero is twelve}. In the picture, twelve-squares tile the whole rectangle.',
           do: async (s, o) => {
-            await s.all(o.eqs[1].color('r', C.green), o.eqs[0].color('r', C.muted), o.eqs[2].color('r', C.muted));
+            await s.all(o.eqs[1].color('r', C.green), o.eqs[0].color('r', C.muted), o.eqs[2].color('r', C.muted), ...o.tiles.flat().filter((t) => t.label).map((t) => t.label.fadeOut()));
             await o.gridMob.draw({ duration: 1200 });
             await o.chain.write({ duration: 1200 });
           },
@@ -382,7 +382,7 @@ const lecture = {
       example: {
         values: { mode: 'gcd', ga: '240', gb: '46' },
         steps: [
-          { note: 'Each row divides the last divisor by the last remainder. The remainders $10, 6, 4, 2, 0$ shrink fast; the last nonzero one, $2$, is $\\gcd(240, 46)$, after 5 divisions.' },
+          { note: 'After the first row, each row divides the previous divisor by the previous remainder. The remainders $10, 6, 4, 2, 0$ shrink fast; the last nonzero one, $2$, is $\\gcd(240, 46)$, after 5 divisions.' },
         ],
       },
       task: {
@@ -419,7 +419,7 @@ const lecture = {
       id: 'bezout-back',
       title: 'Running it backwards',
       scene(s) {
-        const eqs = euclidLines(s, true).slice(0, 2);
+        const eqs = euclidLines(s, true, 2);
         const solved = EU.slice(0, 2).map((l, i) =>
           s.tex(`\\part{r}{${l.r}} = \\part{rhs}{${l.a} - ${l.q} \\cdot ${l.b}}`, { x: 735, y: EQ_Y[i], size: 36, visible: false }),
         );
@@ -489,15 +489,16 @@ const lecture = {
         const nl = s.numberLine({ x: 480, y: 330, width: 800, range: [-12, 12], ticks: 1, labels: 2, size: 30, visible: false });
         const nlCap = s.text('combinations $4x + 6y$', { x: 480, y: 240, size: 30, color: C.muted, visible: false });
         const sk = [
-          'Positive elements exist ($a^2 + b^2$); $d$ = the least (well-ordering).',
-          'Divide: $a = dq + r$, $0 \\le r < d$; then $r = a - dq$ is one too.',
-          '$r < d$ forces $r = 0$ (minimality), so $d \\mid a$; likewise $d \\mid b$.',
-          'Common divisors of $a, b$ divide $ax + by = d$, so $d = \\gcd(a, b)$.',
-        ].map((str, i) => s.text(str, { x: 60, y: 242 + i * 54, size: 30, anchor: [0, 0.5], visible: false }));
+          'Least positive combination: $d$ (one exists: $a^2 + b^2$).',
+          'Divide $a$ by $d$: $a = dq + r$ with $0 \\le r < d$.',
+          'Then $r = a - dq$ is a combination too.',
+          '$r = 0$ by minimality of $d$, so $d \\mid a$; likewise $d \\mid b$.',
+          'Common divisors divide $d$ too, so $d = \\gcd(a, b)$.',
+        ].map((str, i) => s.text(str, { x: 60, y: 240 + i * 48, size: 30, anchor: [0, 0.5], visible: false }));
         const cor = [
           '• Every common divisor of $a$ and $b$ divides $\\gcd(a, b)$.',
           '• $\\gcd(a, b) = 1 \\iff ax + by = 1$ for some $x, y \\in \\mathbb{Z}$.',
-        ].map((str, i) => s.text(str, { x: 60, y: 475 + i * 56, size: 30, anchor: [0, 0.5], color: C.blue, visible: false }));
+        ].map((str, i) => s.text(str, { x: 60, y: 490 + i * 50, size: 30, anchor: [0, 0.5], color: C.blue, visible: false }));
         return { card, nl, nlCap, sk, cor };
       },
       steps: [
@@ -520,17 +521,17 @@ const lecture = {
           },
         },
         {
-          say: 'The proof is well-ordering plus division again. Let $d${d} be the smallest positive combination and divide $a${a} by $d${d}: the remainder is again a combination, but smaller than $d${d}, so it must be zero.',
+          say: 'The proof is well-ordering plus division again. Positive combinations exist, $a^2 + b^2${a squared plus b squared} is one, so there is a smallest, $d${d}. Divide $a${a} by $d${d}: the remainder is again a combination, but smaller than $d${d}, so it must be zero.',
           do: async (s, o) => {
             await s.all(o.nl.fadeOut(), o.nlCap.fadeOut());
-            for (const t of o.sk.slice(0, 3)) await t.fadeIn({ shift: [-12, 0] });
+            for (const t of o.sk.slice(0, 4)) await t.fadeIn({ shift: [-12, 0] });
           },
         },
         {
           say: 'And any common divisor of $a${a} and $b${b} divides every combination, $d${d} included. So $d${d} is the greatest common divisor.',
           do: async (s, o) => {
-            await o.sk[3].fadeIn({ shift: [-12, 0] });
-            await o.sk[3].indicate({ color: C.green, scale: 1.04 });
+            await o.sk[4].fadeIn({ shift: [-12, 0] });
+            await o.sk[4].indicate({ color: C.green, scale: 1.04 });
           },
         },
         {
@@ -561,7 +562,7 @@ const lecture = {
       id: 'euclid-lemma',
       title: 'Euclid’s lemma',
       scene(s) {
-        const thm = s.text('**Euclid’s lemma.** If $p$ is prime and $p \\mid ab$, then $p \\mid a$ or $p \\mid b$.', { y: 52, size: 32, visible: false });
+        const thm = s.text('**Euclid’s lemma.** If $p$ is prime and $p \\mid ab$, then $p \\mid a$ or $p \\mid b$.', { y: 52, size: 30, visible: false });
         const ex = s.tex(`7 \\mid 6 \\cdot 14 = ${6 * 14}, \\ \\ 7 \\nmid 6 \\implies 7 \\mid 14`, { x: 480, y: 104, size: 30, color: C.muted, visible: false });
         const p = s.proof({ y: 134, width: 900, height: 436, size: 30 });
         return { thm, ex, p };
@@ -577,7 +578,7 @@ const lecture = {
         {
           say: 'The proof: if $p${p} divides $a${a} we are done, so assume it does not, and show that $p${p} divides $b${b}. A prime’s only positive divisors are one and itself, so $\\gcd(p, a) = 1${the gcd of p and a is one}.',
           do: async (s, o) => {
-            await o.p.add('**Proof.** Let $a, b \\in \\mathbb{Z}$ with $p \\mid ab$.', { kind: 'assume', why: 'hypotheses' });
+            await o.p.add('**Proof.** Let $p$ be prime, $a, b \\in \\mathbb{Z}$, and $p \\mid ab$.', { kind: 'assume', why: 'hypotheses' });
             await o.p.add('If $p \\mid a$, done; so let $p \\nmid a$.', { why: 'show $p \\mid b$' });
             await o.p.add('Then $\\gcd(p, a) = 1$.', { why: 'only divisors $1, p$' });
           },
@@ -612,7 +613,7 @@ const lecture = {
       prompt: `$6 \\mid 4 \\cdot 9 = ${4 * 9}$, but $6 \\nmid 4$ and $6 \\nmid 9$. What does this show?`,
       answer: { type: 'choice', value: 'a' },
       choices: [
-        { id: 'a', label: 'Euclid’s lemma needs $p$ to be prime', why: `Right. For $6$ the proof breaks at its second line: $\\gcd(6, 4) = ${gcd(6, 4)} \\ne 1$, so there is no Bézout equation with $1$.` },
+        { id: 'a', label: 'Euclid’s lemma needs $p$ to be prime', why: `Right. For $6$ the proof breaks at the step $\\gcd(p, a) = 1$: $\\gcd(6, 4) = ${gcd(6, 4)} \\ne 1$, so there is no Bézout equation with $1$.` },
         { id: 'b', label: 'Euclid’s lemma is false', why: 'The lemma is stated for primes, and $6$ is not prime: this is not a counterexample to it.' },
         { id: 'c', label: '$6 \\nmid 36$', why: `It does: $36 = 6 \\cdot ${36 / 6}$.` },
         { id: 'd', label: '$\\gcd(6, 4) = 1$', why: `$\\gcd(6, 4) = ${gcd(6, 4)}$, and that is exactly where the proof breaks.` },
@@ -667,11 +668,11 @@ const lecture = {
           say: 'Uniqueness needs Euclid’s lemma. Suppose two prime factorizations are equal. The prime $p_1${p one} divides the right side, so it divides some $q_j${q j}, and since $q_j${q j} is prime, they are equal.',
           do: async (s, o) => {
             await o.eq.write();
-            o.r1 = s.ring([o.eq, 'p1'], { color: 'blue' });
+            o.r1 = s.ring([o.eq, 'p1'], { color: 'blue', shape: 'box' });
             await o.r1;
             await o.why.write({ duration: 1200 });
             await o.whyNote.fadeIn();
-            o.r2 = s.ring([o.eq, 'qj'], { color: 'yellow' });
+            o.r2 = s.ring([o.eq, 'qj'], { color: 'yellow', shape: 'box' });
             await o.r2;
           },
         },
@@ -684,7 +685,7 @@ const lecture = {
           },
         },
         {
-          say: 'That is why primes are the atoms of the integers: every integer is built from them in exactly one way. Three sixty is two cubed times three squared times five, and nothing else.',
+          say: 'That is why primes are the atoms of the integers: every integer from two on is built from them in exactly one way. Three sixty is two cubed times three squared times five, and nothing else.',
           do: async (s, o) => {
             await o.exist.swap(o.pretty);
             await o.exist.recolor(C.green);

@@ -187,7 +187,7 @@ function circlePlane(s, { x, width = 430, visible = false } = {}) {
 const XY_LEVELS = [-1, XY_LO, XY_HI, 1];
 
 /** Beats 5, 10: the circle x² + y² = 4 with the two tangent ellipses of 2x² + 3y². */
-function casesPlane(s, { x = 700, shown = false } = {}) {
+function casesPlane(s, { x = 680, shown = false } = {}) {
   const v = shown ? {} : { visible: false };
   const p = s.plane({ x: x + 50, y: 300, width: 340, range: [-3, 3, -3, 3], labels: false, names: ['x', 'y'], ...v });
   const circle = p.parametric((t) => [R4 * Math.cos(t), R4 * Math.sin(t)], { t: [0, TAU], color: C.red, width: 4, ...v });
@@ -216,18 +216,23 @@ export default {
       scene(s) {
         const p = circlePlane(s, { x: 265 });
         const map = p.contours(XYF, XY_LEVELS, { width: 2.5, visible: false });
-        const tags = [[-1.45, XY_HI, C.green, '\\dfrac12'], [1.45, XY_LO, C.red, '-\\dfrac12']].map(([x, c, col, tex]) => p.label([x, c / x], tex, { size: 30, color: col, anchor: 'below', visible: false }));
+        // Each level's tag in its curve's colour.
+        const tags = [[-1.45, XY_HI, '\\dfrac12'], [1.45, XY_LO, '-\\,\\dfrac12']].map(([x, c, tex]) => p.label([x, c / x], tex, { size: 30, color: map.level(c).color, anchor: x < 0 ? 'below left' : 'below', visible: false }));
+        // At the max ∇f and ∇g point the same way and the calculator draws both arrows equally long, so ∇f would hide
+        // under ∇g. A longer ∇f, made first (so it sits underneath), sticks out past the ∇g arrow there.
+        const fMax = p.vector(scale(0.95, unit(gradient(XYF, XY_PTS[0]))), { tail: XY_PTS[0], color: C.purple, width: 4.5, visible: false });
         const L = p.lagrange(XYF, CIRC, 1, { at: [1, 0], len: 0.6, color: C.red, fColor: C.purple, gColor: C.red, visible: false });
-        const ax = s.axes({ x: 715, y: 230, width: 380, height: 200, range: [0, TAU, -0.75, 0.75], labels: false, names: ['\\theta', 'f'], visible: false });
+        // The θ-axis runs a little past 2π so the 2π tick can sit right of the graph's end, clear of the curve.
+        const ax = s.axes({ x: 715, y: 230, width: 380, height: 200, range: [0, 7, -0.75, 0.75], labels: false, names: ['\\theta', 'f'], visible: false });
         const gr = ax.graph(ALONG, { domain: [0, TAU], color: C.blue, visible: false });
         const km = ax.marker(0, { graph: gr, color: C.purple, visible: false });
         const tk = [
-          ax.label([Math.PI, 0], '\\pi', { size: 30, anchor: 'below', visible: false }),
-          ax.label([TAU, 0], '2\\pi', { size: 30, anchor: 'below left', visible: false }),
+          ax.label([Math.PI, 0], '\\pi', { size: 30, anchor: 'below right', visible: false }),
+          ax.label([TAU, 0], '2\\pi', { size: 30, anchor: 'below right', visible: false }),
         ];
         const cap = s.tex('f = xy \\text{ on } x^2 + y^2 = 1', { x: 715, y: 395, size: 32, visible: false });
         const law = s.tex('\\col{purple}{\\nabla f} = \\lambda\\, \\col{red}{\\nabla g}', { x: 715, y: 490, size: 44, visible: false });
-        return { p, map, tags, L, ax, gr, km, tk, cap, law };
+        return { p, map, tags, fMax, L, ax, gr, km, tk, cap, law };
       },
       steps: [
         {
@@ -240,17 +245,17 @@ export default {
           },
         },
         {
-          say: 'Where $f${f} is biggest, one half, the level curve $xy = \\frac12${x y equals one half} doesn\'t cross the circle. It just kisses it. Anywhere it crossed, you could step across it to a higher level.',
+          say: 'Where $f${f} is biggest, one half, the level curve $xy = \\frac12${x y equals one half} doesn\'t cross the circle. It just kisses it. Anywhere it crossed, you could step across it to a higher level. And look at the arrows: $\\nabla f${grad f} and $\\nabla g${grad g} point the same way.',
           do: async (s, o) => {
             await s.all(o.L.slide(circleU(o.L, TH_MAX), { duration: 2600 }), o.km.slideTo(TH_MAX, { duration: 2600 }));
-            await o.map.highlight(XY_HI, { color: C.yellow });
+            await s.all(o.map.highlight(XY_HI, { color: C.yellow }), o.fMax.grow());
           },
         },
         {
-          say: 'Two curves that touch like that have the same tangent line, so their normals line up. The normals are the gradients: $\\nabla f = \\lambda\\nabla g${grad f equals lambda grad g}. The same thing happens at the minimum.',
+          say: 'Two curves that touch like that have the same tangent line, so their normals line up. The normals are the gradients: $\\nabla f = \\lambda\\nabla g${grad f equals lambda grad g}. The same thing happens at the minimum, with the arrows pointing opposite ways.',
           do: async (s, o) => {
             await o.law.write();
-            await o.map.unhighlight();
+            await s.all(o.map.unhighlight(), o.fMax.fadeOut());
             await s.all(o.L.slide(circleU(o.L, TH_MIN), { duration: 2000 }), o.km.slideTo(TH_MIN, { duration: 2000 }));
             await o.map.highlight(XY_LO, { color: C.yellow });
           },
@@ -272,13 +277,13 @@ export default {
           visible: false,
         });
         const sys = s.tex('\\begin{aligned} f_x &= \\lambda g_x \\\\ f_y &= \\lambda g_y \\\\ g(x, y) &= c \\end{aligned}', { x: 250, y: 380, size: 42, visible: false });
-        const brace = s.text('3 equations, 3 unknowns: x, y, λ', { x: 250, y: 515, size: 30, color: C.muted, visible: false });
+        const brace = s.text('3 equations, 3 unknowns: x, y, λ', { x: 265, y: 515, size: 28, color: C.muted, visible: false });
         const steps = [
-          ['1. Solve the system', C.blue],
-          ['2. Evaluate f at every solution', C.orange],
-          ['3. Compare: largest = max,', C.green],
-          ['    smallest = min', C.green],
-        ].map(([t, c], i) => s.text(t, { x: 520, y: 310 + 56 * i, size: 30, color: c, anchor: [0, 0.5], visible: false }));
+          ['1. Solve the system', C.blue, 490],
+          ['2. Evaluate f at every solution', C.orange, 490],
+          ['3. Compare: largest = max,', C.green, 490],
+          ['smallest = min', C.green, 522],
+        ].map(([t, c, x], i) => s.text(t, { x, y: 310 + 56 * i, size: 30, color: c, anchor: [0, 0.5], visible: false }));
         const note = s.stamp('candidates, not verdicts', { x: 680, y: 535, color: 'yellow', size: 28, rotate: -3 });
         return { card, sys, brace, steps, note };
       },
@@ -309,9 +314,9 @@ export default {
         const pad = s.scratch({ x: 40, y: 40, w: 480, h: 520, title: '$f = xy$,  $g = x^2 + y^2 = 1$', visible: false });
         const p = circlePlane(s, { x: 730, width: 390 });
         const circle = p.parametric(UNIT, { t: [0, TAU], color: C.red, width: 4, visible: false });
-        const lv = [XY_HI, XY_LO].map((c) => p.levelCurve(XYF, c, { color: c > 0 ? C.green : C.orange, visible: false }));
+        const lv = [XY_HI, XY_LO].map((c) => p.levelCurve(XYF, c, { color: c > 0 ? C.green : C.red, visible: false }));
         const dots = XY_PTS.map((q) => p.point(q, { color: XYF(...q) > 0 ? C.green : C.red, r: 9, visible: false }));
-        const labs = XY_PTS.map((q) => p.label(q, XYF(...q) > 0 ? '\\dfrac12' : '-\\dfrac12', { size: 32, color: XYF(...q) > 0 ? C.green : C.red, anchor: `${q[1] > 0 ? 'above' : 'below'} ${q[0] > 0 ? 'right' : 'left'}`, visible: false }));
+        const labs = XY_PTS.map((q) => p.label(q, XYF(...q) > 0 ? '\\dfrac12' : '-\\,\\dfrac12', { size: 32, color: XYF(...q) > 0 ? C.green : C.red, anchor: `${q[1] > 0 ? 'above' : 'below'} ${q[0] > 0 ? 'right' : 'left'}`, visible: false }));
         return { pad, p, circle, lv, dots, labs };
       },
       steps: [
@@ -336,7 +341,7 @@ export default {
           say: 'Four candidates. Where $x${x} and $y${y} have the same sign, $f${f} is one half: the max. Where the signs differ, it\'s minus one half: the min. Here $\\lambda${lambda} is one half at the max and minus one half at the min: a negative multiplier is perfectly fine.',
           do: async (s, o) => {
             await s.stagger(o.dots.map((d) => () => d.draw()), 250);
-            await s.all(...o.labs.map((l) => l.fadeIn()), o.pad.add('\\col{green}{\\text{max } \\dfrac12},\\ \\ \\col{red}{\\text{min } {-\\dfrac12}}', { tex: true }));
+            await s.all(...o.labs.map((l) => l.fadeIn()), o.pad.add('\\col{green}{\\text{max } \\dfrac12},\\ \\ \\col{red}{\\text{min } {-\\,\\dfrac12}}', { tex: true }));
             await s.all(...o.lv.map((c) => c.fadeIn()));
           },
         },
@@ -355,7 +360,7 @@ export default {
         values: { f: 'x y', g: 'x^2 + y^2', c: '1', X: ['-2', '2'], Y: ['-1.25', '1.25'] },
         steps: [
           { note: 'The four candidates from the board: $f = \\frac12$ at $\\pm\\big(\\frac1{\\sqrt2}, \\frac1{\\sqrt2}\\big)$, the max, and $f = -\\frac12$ at the other two, the min.' },
-          { note: 'Slide the point along the circle: where $\\nabla f$ and $\\nabla g$ line up the arrows turn green, and that is exactly at the candidates.' },
+          { note: 'Slide the point along the circle: where $\\nabla f$ and $\\nabla g$ line up the point turns green, and that is exactly at the candidates.' },
         ],
       },
       task: {
@@ -408,9 +413,9 @@ export default {
           '4x = 2\\lambda x,\\ \\ 6y = 2\\lambda y',
           'x\\,(4 - 2\\lambda) = 0,\\ \\ y\\,(6 - 2\\lambda) = 0',
           '\\lambda = 2 \\text{ and } \\lambda = 3\\,?\\ \\text{no}',
-          `\\col{teal}{x = 0}:\\ y = \\pm ${n(R4)},\\ \\part{f12}{f = ${n(F_X0)}}`,
-          `\\col{blue}{y = 0}:\\ x = \\pm ${n(R4)},\\ \\part{f8}{f = ${n(F_Y0)}}`,
-          `\\col{red}{\\text{min } ${n(F_Y0)}},\\ \\col{green}{\\text{max } ${n(F_X0)}}`,
+          `\\col{teal}{x = 0}:\\ y = \\pm ${n(R4)},\\ \\ \\part{f12}{f = ${n(F_X0)}}`,
+          `\\col{blue}{y = 0}:\\ x = \\pm ${n(R4)},\\ \\ \\part{f8}{f = ${n(F_Y0)}}`,
+          `\\col{red}{\\text{min } ${n(F_Y0)}},\\ \\col{teal}{\\text{max } ${n(F_X0)}}`,
         ].map((t, i) => s.tex(t, { ...L, y: 110 + 72 * i, size: 30, visible: false }));
         const q = casesPlane(s);
         return { rows, ...q };
@@ -436,7 +441,7 @@ export default {
           say: 'Evaluate: twelve on the y-axis, eight on the x-axis. So the min is eight and the max is twelve, exactly where the ellipses $2x^2 + 3y^2 = 8${two x squared plus three y squared equals eight} and $= 12${equals twelve} touch the circle.',
           do: async (s, o) => {
             await s.all(o.lo.fadeIn(), s.ring([o.rows[4], 'f8'], { color: 'red' }));
-            await s.all(o.hi.fadeIn(), s.ring([o.rows[3], 'f12'], { color: 'green' }));
+            await s.all(o.hi.fadeIn(), s.ring([o.rows[3], 'f12'], { color: 'teal' }));
             await o.rows[5].write();
           },
         },
@@ -456,8 +461,8 @@ export default {
           'y = \\pm\\dfrac{x}{2}:\\ \\ \\dfrac{x^2}{4} = 1',
           `\\col{green}{\\text{max } ${n(XYF(...E_MAX[0]))}}:\\ ${E_MAX.map(pt).join(',\\ ')}`,
           `\\col{red}{\\text{min } ${nb(XYF(...E_MIN[0]))}}:\\ ${E_MIN.map(pt).join(',\\ ')}`,
-        ].map((t, i) => s.tex(t, { ...L, y: 80 + 86 * i, size: 32, visible: false }));
-        const p = s.plane({ x: 735, y: 300, width: 380, height: 272, range: [-3.3, 3.3, -2.35, 2.35], labels: false, names: ['x', 'y'], visible: false });
+        ].map((t, i) => s.tex(t, { ...L, y: 95 + 84 * i, size: 32, visible: false }));
+        const p = s.plane({ x: 725, y: 300, width: 360, height: 256, range: [-3.3, 3.3, -2.35, 2.35], labels: false, names: ['x', 'y'], visible: false });
         const Lg = p.lagrange(XYF, ELLIPSE, 1, { at: [EA * Math.cos(-0.6), EB * Math.sin(-0.6)], len: 0.8, color: C.red, fColor: C.purple, gColor: C.red, visible: false });
         const lv = [XYF(...E_MAX[0]), XYF(...E_MIN[0])].map((c) => p.levelCurve(XYF, c, { color: c > 0 ? C.green : C.orange, visible: false }));
         const dots = [...E_MAX.map((q) => [q, C.green]), ...E_MIN.map((q) => [q, C.red])].map(([q, c]) => p.point(q, { color: c, r: 8, visible: false }));
@@ -547,7 +552,7 @@ export default {
         const bot = sp.point(SPH_TOP.map((v) => -v), { color: C.red, r: 9, visible: false });
         const gf = sp.vector(scale(1.5, SPH_A), { tail: SPH_TOP, color: C.purple, label: '\\nabla f', visible: false });
         const gg = sp.vector(scale(0.2, gradient(SPH, SPH_TOP)), { tail: SPH_TOP, color: C.red, visible: false });
-        const cTag = s.tex('2x - y + 2z = c', { x: 790, y: 545, size: 30, color: C.purple, visible: false });
+        const cTag = s.tex('2x - y + 2z = c', { x: 700, y: 545, size: 30, color: C.purple, visible: false });
         return { rows, sp, ball, pl, top, bot, gf, gg, cTag };
       },
       steps: [
@@ -561,7 +566,7 @@ export default {
           },
         },
         {
-          say: 'At the touching point, the gradient of $f${f}, $\\langle 2, -1, 2\\rangle${the vector two, minus one, two}, is parallel to the gradient of the sphere, $\\langle 2x, 2y, 2z\\rangle${the vector two x, two y, two z}. So the point is a multiple of $\\langle 2, -1, 2\\rangle${two, minus one, two} with length six: $(4, -2, 4)${four, minus two, four}.',
+          say: 'At the touching point, the gradient of $f${f}, $\\langle 2, -1, 2\\rangle${the vector two, minus one, two}, is parallel to the gradient of the sphere, $\\langle 2x, 2y, 2z\\rangle${the vector two x, two y, two z}. So the point is a multiple of $\\langle 2, -1, 2\\rangle${the vector two, minus one, two} with length six: $(4, -2, 4)${the point four, minus two, four}.',
           do: async (s, o) => {
             await o.rows[2].write();
             await s.all(o.top.draw(), o.gf.grow(), o.gg.grow({ delay: 300 }));
@@ -586,14 +591,18 @@ export default {
       title: 'Two constraints',
       scene(s) {
         const pad = s.scratch({ x: 40, y: 40, w: 470, h: 520, title: '$f = xy + xz + yz$', visible: false });
-        const sp = s.space3d({ x: 720, y: 300, size: 300, range: 1.75, ticks: 0, yaw: CAM[0], pitch: 22, visible: false });
+        const sp = s.space3d({ x: 720, y: 300, size: 300, range: 1.75, ticks: 0, yaw: CAM[0], pitch: 30, visible: false });
         const ball = sp.parametric(P.sphere({ r: Math.SQRT2 }), { color: C.blue, opacity: 0.3, mesh: [12, 6], res: [32, 18], visible: false });
-        const cut = sp.slicePlane({ axis: 'z', value: 1, color: C.red, opacity: 0.15, visible: false });
+        // The plane z = 1 only as wide as it needs to be: across the whole box its corners swing past the stage edge.
+        const cut = sp.slicePlane({ axis: 'z', value: 1, extent: [[-1.3, 1.3], [-1.3, 1.3]], color: C.red, opacity: 0.15, visible: false });
         const ring = sp.curve(TWO_R, { t: [0, TAU], color: C.green, width: 5, visible: false });
         const dots = TWO_PTS.map(({ p, kind }) => sp.point(p, { color: kind === 'max' ? C.green : kind === 'min' ? C.red : C.muted, r: 8, visible: false }));
+        // Each tag on the side away from the other points (yaw −35° → −10°, pitch 30°): the max is in front, (−1, 0, 1)
+        // at the back right, (0, −1, 1) at the back left.
         const tags = [
-          sp.label3d(TWO_PTS[0].p, '\\dfrac12 + \\sqrt2', { size: 30, color: C.green, anchor: 'below', backing: true, visible: false }),
-          sp.label3d(TWO_PTS[3].p, '-1', { size: 30, color: C.red, anchor: 'right', backing: true, visible: false }),
+          sp.label3d(TWO_PTS[0].p, '\\dfrac12 + \\sqrt2', { size: 30, color: C.green, anchor: 'above right', backing: true, visible: false }),
+          sp.label3d(TWO_PTS[2].p, '-1', { size: 30, color: C.red, anchor: 'above right', backing: true, visible: false }),
+          sp.label3d(TWO_PTS[3].p, '-1', { size: 30, color: C.red, anchor: 'left', backing: true, visible: false }),
         ];
         return { pad, sp, ball, cut, ring, dots, tags };
       },
@@ -617,11 +626,11 @@ export default {
           },
         },
         {
-          say: 'Compare. The max is one half plus root two, where $x = y = \\frac{\\sqrt2}{2}${x equals y equals root two over two}. The min, minus one, happens twice, at $(-1, 0, 1)${minus one, zero, one} and $(0, -1, 1)${zero, minus one, one}.',
+          say: 'Compare. The max is one half plus root two, where $x = y = \\frac{\\sqrt2}{2}${x equals y equals root two over two}. The min, minus one, happens twice, at $(-1, 0, 1)${the point minus one, zero, one} and $(0, -1, 1)${the point zero, minus one, one}. The grey point is the other $x = y${x equals y} solution: there $f${f} is one half minus root two, about minus 0.91, neither.',
           do: async (s, o) => {
             await s.stagger(o.dots.map((d) => () => d.draw()), 250);
             await s.all(...o.tags.map((t) => t.fadeIn()), o.pad.add('\\text{max } \\dfrac12 + \\sqrt2,\\ \\ \\text{min } {-1}', { tex: true, color: 'green' }));
-            await o.sp.orbit(45, 4000);
+            await o.sp.orbit(25, 4000);
           },
         },
       ],
@@ -632,7 +641,7 @@ export default {
       id: 'mistake-which',
       title: 'The trap: thinking Lagrange labels them',
       scene(s) {
-        const q = casesPlane(s, { x: 700, shown: true });
+        const q = casesPlane(s, { shown: true });
         const L = { x: 45, anchor: [0, 0.5] };
         const lam = [
           s.tex(`\\col{blue}{(\\pm 2, 0)}:\\ \\lambda = ${n(LAM_Y0)}`, { ...L, y: 120, size: 34, visible: false }),
@@ -640,7 +649,7 @@ export default {
         ];
         const claim = s.tex('\\lambda > 0 \\Rightarrow \\text{max}\\,?', { ...L, y: 270, size: 36, color: C.yellow, visible: false });
         const vals = [
-          s.tex(`f(\\pm 2, 0) = ${n(F_Y0)}:\\ \\col{green}{\\text{min}}`, { ...L, y: 380, size: 34, visible: false }),
+          s.tex(`f(\\pm 2, 0) = ${n(F_Y0)}:\\ \\col{red}{\\text{min}}`, { ...L, y: 380, size: 34, visible: false }),
           s.tex(`f(0, \\pm 2) = ${n(F_X0)}:\\ \\col{green}{\\text{max}}`, { ...L, y: 445, size: 34, visible: false }),
         ];
         const rule = s.text('Evaluate f at every candidate and compare.', { ...L, y: 525, size: 30, color: C.green, visible: false });
@@ -702,17 +711,18 @@ export default {
         const p = s.plane({ x: 250, y: 255, width: 380, height: 270, range: [-3.3, 3.3, -2.35, 2.35], labels: false, visible: false });
         const Lg = p.lagrange(XYF, ELLIPSE, 1, { at: E_MIN[0], len: 0.8, color: C.red, fColor: C.purple, gColor: C.red, visible: false });
         const lv = p.levelCurve(XYF, XYF(...E_MIN[0]), { color: C.orange, visible: false });
-        const sp = s.space3d({ x: 715, y: 255, size: 300, range: 7.5, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
-        const ball = sp.parametric(P.sphere({ r: SPH_R }), { color: C.blue, opacity: 0.35, mesh: [12, 6], res: [32, 18], visible: false });
-        const pl = sp.quad(planeCorners(SPH_A, SPH_C, 5), { color: C.purple, opacity: 0.3, visible: false });
-        const top = sp.point(SPH_TOP, { color: C.green, r: 8, visible: false });
+        const sp = s.space3d({ x: 715, y: 255, size: 300, range: 1.75, ticks: 0, yaw: CAM[0], pitch: 30, visible: false });
+        const ball = sp.parametric(P.sphere({ r: Math.SQRT2 }), { color: C.blue, opacity: 0.3, mesh: [12, 6], res: [32, 18], visible: false });
+        const cut = sp.slicePlane({ axis: 'z', value: 1, extent: [[-1.5, 1.5], [-1.5, 1.5]], color: C.red, opacity: 0.15, visible: false });
+        const ring = sp.curve(TWO_R, { t: [0, TAU], color: C.green, width: 5, visible: false });
+        const top = sp.point(TWO_PTS[0].p, { color: C.green, r: 8, visible: false });
         const caps = [
           ['\\nabla f = \\lambda\\nabla g,\\ \\ g = c', 250],
           ['\\nabla f = \\lambda\\nabla g + \\mu\\nabla h', 715],
-        ].map(([t, x]) => s.tex(t, { x, y: 440, size: 32, visible: false }));
-        const mid = s.text('cases, then compare values', { x: 480, y: 500, size: 30, color: C.orange, visible: false });
-        const next = s.text('Chapter 3 done. Next: integrals', { x: 480, y: 555, size: 30, color: C.muted, visible: false });
-        return { p, Lg, lv, sp, ball, pl, top, caps, mid, next };
+        ].map(([t, x]) => s.tex(t, { x, y: 430, size: 32, visible: false }));
+        const mid = s.text('cases, then compare values', { x: 480, y: 488, size: 30, color: C.orange, visible: false });
+        const next = s.text('Chapter 3 done. Next: integrals', { x: 480, y: 540, size: 30, color: C.muted, visible: false });
+        return { p, Lg, lv, sp, ball, cut, ring, top, caps, mid, next };
       },
       steps: [
         {
@@ -729,10 +739,11 @@ export default {
           },
         },
         {
-          say: 'With two constraints you get two multipliers. That completes differential calculus; next, we start integrating.',
+          say: 'With two constraints you get two multipliers: on the circle where the sphere meets the plane, $\\nabla f = \\lambda\\nabla g + \\mu\\nabla h${grad f equals lambda grad g plus mu grad h}. That completes differential calculus; next, we start integrating.',
           do: async (s, o) => {
             await o.sp.draw();
-            await s.all(o.ball.grow({ along: 'v', duration: 1000 }), o.pl.fadeIn({ delay: 500 }), o.top.draw({ delay: 900 }), o.caps[1].write());
+            await s.all(o.ball.grow({ along: 'v', duration: 1000 }), o.cut.fadeIn({ shift: [0, 0], delay: 400 }), o.caps[1].write());
+            await s.all(o.ring.draw({ duration: 900 }), o.top.draw({ delay: 600 }));
             await s.all(o.next.fadeIn(), o.sp.orbit(45, 4000));
           },
         },

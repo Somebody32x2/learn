@@ -18,7 +18,7 @@
  * - recap                   (scene)    four lines and what comes next
  */
 import { C } from '../../lectern/src/core/stage.js';
-import { evaluate, tex, tv, assignments, column, equivalent, differ, envTex, envKey, assertChain, recapItem } from './_logic-lib.js';
+import { evaluate, tex, tv, assignments, column, equivalent, differ, envTex, envKey, assertChain, recapItem, substitute } from './_logic-lib.js';
 
 // ---------------------------------------------------------------- data (every equivalence checked here)
 
@@ -92,6 +92,8 @@ const NEG_IMP = chain([
   ['~~p & ~q', 'De Morgan’s law'],
   ['p & ~q', 'Double negation law'],
 ]);
+/** The law form each line of NEG_IMP applies (shown as a reminder under the line). */
+const NEG_IMP_FORMS = [null, LAWS.conditional.forms[0], LAWS.deMorgan.forms[0], LAWS.doubleNeg.forms[0]];
 
 // simplify: p = admin, q = owner
 const ACCESS = chain([
@@ -108,8 +110,27 @@ const ACCESS = chain([
 const FAKE = ['~(p -> q)', '~p -> ~q'];
 const FAKE_ROW = differ(...FAKE, PQ)[0];
 must(envKey(FAKE_ROW, PQ) === 'TT', 'narrated fake-law row');
+/**
+ * One side of the fake law evaluated at FAKE_ROW the way it is written by hand: substitute, then evaluate every
+ * operator whose operands are already values, all at once, until one value is left.
+ */
+function evalLines(f, env) {
+  const ready = (n) => n.t !== 'const' && n.t !== 'var' && n.a.t === 'const' && (!n.b || n.b.t === 'const');
+  const step = (n) => (n.t === 'const' || n.t === 'var' ? n : ready(n) ? { t: 'const', v: evaluate(n, {}) } : { ...n, a: step(n.a), ...(n.b ? { b: step(n.b) } : {}) });
+  let cur = substitute(f, env);
+  const out = [tex(cur)];
+  while (cur.t !== 'const') {
+    cur = step(cur);
+    out.push(tex(cur));
+  }
+  must(cur.v === evaluate(f, env), `evalLines ${f}`);
+  return out;
+}
+must(!evaluate(FAKE[0], FAKE_ROW) && evaluate(FAKE[1], FAKE_ROW), 'narrated: left false, right true');
+const FAKE_EVAL_TEX = `\\begin{aligned} ${FAKE.map((f) => `${tex(f)} &= ${evalLines(f, FAKE_ROW).join(' = ')}`).join(' \\\\ ')} \\end{aligned}`;
 const SQUEEZE = ['~(p | ~q)', '~p | q'];
 const SQUEEZE_ROW = differ(...SQUEEZE, PQ)[0];
+const SQUEEZE_VALS = SQUEEZE.map((f) => tv(evaluate(f, SQUEEZE_ROW)));
 const SQUEEZE_FIX = chain([
   ['~(p | ~q)', null],
   ['~p & ~~q', 'De Morgan’s law'],
@@ -178,6 +199,25 @@ for (const pr of PROVE_POOL) {
 
 const rename = (src, map) => src.replace(/[pqr]/g, (c) => map[c]);
 
+/** The LAWS entry behind each law name the workout chains use (for the solution's "laws used" reminder). */
+const LAW_BY_NAME = {
+  'conditional identity': LAWS.conditional,
+  'De Morgan’s law': LAWS.deMorgan,
+  'distributive law': LAWS.distributive,
+  'commutative law': LAWS.commutative,
+  'associative law': LAWS.associative,
+  'complement law': LAWS.complement,
+  'domination law': LAWS.domination,
+  'identity law': LAWS.identity,
+  'double negation law': LAWS.doubleNeg,
+};
+for (const pr of PROVE_POOL) for (const [, law] of pr.steps) must(LAW_BY_NAME[law], `law name ${law} has a form`);
+
+function lawsUsed(steps) {
+  const names = [...new Set(steps.map(([, law]) => law))];
+  return ['**Laws used** (their letters stand for any propositions):', ...names.map((n) => `- ${n}: ${LAW_BY_NAME[n].forms.map((f) => `$${lawTex(f)}$`).join(', ')}`)].join('\n');
+}
+
 function proveItem(pr, map = { p: 'p', q: 'q', r: 'r' }) {
   const lhs = rename(pr.goal[0], map);
   const rhs = rename(pr.goal[1], map);
@@ -190,7 +230,7 @@ function proveItem(pr, map = { p: 'p', q: 'q', r: 'r' }) {
       : `Using the laws of propositional logic, prove $$${goalTex}.$$ Start from the left side and name exactly one law on every line.`,
     answer: { type: 'proof' },
     hints: [`Start from $${tex(lhs)}$. The first move here is the ${steps[0][1]}.`, `A model proof takes ${steps.length} lines after the first; its last step uses the ${steps.at(-1)[1]}.`],
-    solution: ['**Proof.**', `$${tex(lhs)}$`, ...steps.map(([f, law]) => `$\\equiv ${tex(f)}$ (${law})`), `Every line is equivalent to the one before it, so $${goalTex}$. ∎`],
+    solution: ['**Proof.**', `$${tex(lhs)}$`, ...steps.map(([f, law]) => `$\\equiv ${tex(f)}$ (${law})`), `Every line is equivalent to the one before it, so $${goalTex}$. ∎`, lawsUsed(steps)],
   };
 }
 const PROVE_FIXED = proveItem(PROVE_POOL[0]);
@@ -239,9 +279,10 @@ export default {
         const rows = GROWTH.map(({ n, rows: r }, k) => s.text(`${n} variables: ${r} rows`, { x: 60, y: 130 + 70 * k, size: 30, anchor: [0, 0.5], visible: false }));
         const alg = s.tex('x(y + z) = xy + xz', { x: 700, y: 160, size: 40, visible: false });
         const algNote = s.text('proved once, used forever', { x: 700, y: 222, size: 30, color: C.muted, visible: false });
-        const law = s.tex(lawTex(LAWS.distributive.forms[1]), { y: 440, size: 40, color: C.purple, visible: false });
-        const lawNote = s.text('a law of logic: checked once by a truth table', { y: 505, size: 30, color: C.muted, visible: false });
-        return { rows, alg, algNote, law, lawNote };
+        const law = s.tex(lawTex(LAWS.distributive.forms[1]), { y: 420, size: 40, color: C.purple, visible: false });
+        const lawNote = s.text('a law of logic: checked once by a truth table', { y: 480, size: 30, color: C.muted, visible: false });
+        const eqNote = s.text('$\\equiv$: logically equivalent, the same truth value in every row', { y: 535, size: 28, color: C.muted, visible: false });
+        return { rows, alg, algNote, law, lawNote, eqNote };
       },
       steps: [
         {
@@ -260,7 +301,9 @@ export default {
           do: async (s, o) => {
             await o.law.write({ duration: 1200 });
             await o.lawNote.fadeIn();
+            await o.eqNote.fadeIn();
           },
+          hold: 2500,
         },
       ],
     },
@@ -286,18 +329,22 @@ export default {
             await showLaw(s, o.blocks[0]);
             await o.note.fadeIn();
           },
+          hold: 2500,
         },
         {
           say: 'Commutative: the order of the two sides does not matter. Logic has no side effects, so swapping them never changes the value.',
           do: (s, o) => showLaw(s, o.blocks[1]),
+          hold: 2500,
         },
         {
           say: 'Associative: in a chain of ors, or a chain of ands, the grouping does not matter, so we may drop those parentheses.',
           do: (s, o) => showLaw(s, o.blocks[2]),
+          hold: 2500,
         },
         {
           say: 'Distributive: or distributes over and, and and distributes over or. Arithmetic only has the second kind: times over plus.',
           do: (s, o) => showLaw(s, o.blocks[3]),
+          hold: 2500,
         },
       ],
     },
@@ -318,18 +365,22 @@ export default {
             await showLaw(s, o.blocks[0]);
             await o.note.fadeIn();
           },
+          hold: 2500,
         },
         {
           say: 'Domination: and with false is false, and or with true is true, whatever $p${p} is. That is why a leftover or true makes a guard pass every time.',
           do: (s, o) => showLaw(s, o.blocks[1]),
+          hold: 2500,
         },
         {
           say: 'Complement: a proposition or its negation is true, and a proposition and its negation is false. Also, not true is false and not false is true.',
           do: (s, o) => showLaw(s, o.blocks[2]),
+          hold: 3000,
         },
         {
           say: 'Double negation: two nots cancel. In code, `!!ok`{not not ok} has the same truth value as `ok`{ok}.',
           do: (s, o) => showLaw(s, o.blocks[3]),
+          hold: 2500,
         },
       ],
     },
@@ -356,6 +407,7 @@ export default {
       solution: [
         'The left side is an “or” of two “and”s that share $r$; the right side has $r$ once, “and” the rest.',
         'That is the distributive law $p \\land (q \\lor r) \\equiv (p \\land q) \\lor (p \\land r)$ used from right to left, with $r$, $s$ and $\\neg t$ plugged in for $p$, $q$ and $r$.',
+        `Plugged in, the law reads $$${tex(NAME_STEP[1])} \\equiv ${tex(NAME_STEP[0])},$$ which is the step read from right to left.`,
       ],
     },
 
@@ -375,10 +427,12 @@ export default {
         {
           say: 'De Morgan’s laws, from last time: the negation moves inside and the connective flips.',
           do: (s, o) => showLaw(s, o.dm),
+          hold: 2500,
         },
         {
           say: 'Absorption: $p \\lor (p \\land q)${p, or p and q} is just $p${p}, and $p \\land (p \\lor q)${p, and p or q} is $p${p} too.',
           do: (s, o) => showLaw(s, o.ab),
+          hold: 2500,
         },
         {
           say: 'Think of a page shown to users who are logged in, or logged in and admins. The admins are already in the first group, so the rule is just: logged in.',
@@ -404,20 +458,21 @@ export default {
       scene(s) {
         const law = lawBlock(s, LAWS.conditional, 60);
         const t = s.truthTable({
-          x: 270,
+          x: 312,
           y: 330,
           size: 30,
           vars: PQ,
           cols: [
             { tex: tex('p -> q'), key: 'imp', fn: (v) => evaluate('p -> q', v) },
+            { tex: tex('~p'), key: 'np', fn: (v) => evaluate('~p', v) },
             { tex: tex('~p | q'), key: 'or', fn: (v) => evaluate('~p | q', v) },
           ],
           visible: false,
         });
-        const right = (str, y, opts = {}) => s.text(str, { x: 545, y, size: 30, anchor: [0, 0.5], align: 'left', width: 360, visible: false, ...opts });
-        const r1 = right('“If the build passes, we deploy.”', 235, { font: 'serif', italic: true });
-        const r2 = right('≡ “The build fails, or we deploy.”', 335, { font: 'serif', italic: true, color: C.green });
-        const r3 = right('Broken only if it passes and we don’t deploy.', 440, { color: C.red });
+        const right = (str, y, opts = {}) => s.text(str, { x: 602, y, size: 30, anchor: [0, 0.5], align: 'left', width: 310, visible: false, ...opts });
+        const r1 = right('“If the build passes, we deploy.”', 215, { font: 'serif', italic: true });
+        const r2 = right('≡ “The build fails, or we deploy.”', 318, { font: 'serif', italic: true, color: C.green });
+        const r3 = right('Broken only if it passes and we don’t deploy.', 448, { color: C.red });
         const bic = s.text('$p \\leftrightarrow q$: one promise in each direction.', { y: 540, size: 30, color: C.blue, visible: false });
         return { law, t, r1, r2, r3, bic };
       },
@@ -425,16 +480,25 @@ export default {
         {
           say: 'The conditional has laws of its own. The first rewrites if p then q with only not and or.',
           do: (s, o) => showLaw(s, o.law),
+          hold: 2500,
         },
         {
-          say: 'Check it with a table. $p \\to q${p implies q} is false in one row only, where $p${p} is true and $q${q} is false, and so is $\\neg p \\lor q${not p or q}.',
+          say: 'Check it with a table. $p \\to q${p implies q} is false in one row only, where $p${p} is true and $q${q} is false.',
           do: async (s, o) => {
             await o.t.fadeIn();
             await o.t.fillColumn('imp', { gap: 140 });
+            await o.t.highlightCell(CI_FALSE, 'imp', 'red');
+          },
+        },
+        {
+          say: 'For the right side, first a helper column, $\\neg p${not p}, then or it with $q${q}. $\\neg p \\lor q${not p or q} is false in that same row only, so the two columns match.',
+          do: async (s, o) => {
+            await o.t.fillColumn('np', { gap: 140 });
             await o.t.fillColumn('or', { gap: 140 });
             await o.t.highlightRows(CI_FALSE, 'red');
             await s.all(...CI_MATCH.map((same, i) => o.t.markRow(i, same ? '✓' : '✗')));
           },
+          hold: 3000,
         },
         {
           say: 'Read it as a promise: if the build passes, we deploy. The promise holds exactly when the build fails or we deploy.',
@@ -461,13 +525,15 @@ export default {
       scene(s) {
         const head = (str, y) => s.text(str, { x: 60, y, size: 30, anchor: [0, 0.5], color: C.muted, visible: false });
         const h1 = head('A law is a template:', 60);
-        const tpl = s.tex('\\neg(\\col{blue}{p} \\lor \\col{red}{q}) \\equiv \\neg \\col{blue}{p} \\land \\neg \\col{red}{q}', { y: 120, size: 38, visible: false });
-        const inst = s.tex('\\neg(\\col{blue}{(r \\land s)} \\lor \\col{red}{\\neg t}) \\equiv \\neg \\col{blue}{(r \\land s)} \\land \\neg \\col{red}{\\neg t}', { y: 190, size: 38, visible: false });
-        const h2 = head('Swap a part for an equivalent part:', 285);
-        const big1 = s.tex(`(r \\lor u) \\land \\col{yellow}{${tex('(s -> t)')}}`, { y: 345, size: 38, visible: false });
+        const tpl = s.tex('\\neg(\\col{blue}{p} \\lor \\col{red}{q}) \\equiv \\neg \\col{blue}{p} \\land \\neg \\col{red}{q}', { y: 115, size: 38, visible: false });
+        const inst = s.tex('\\neg(\\col{blue}{(r \\land s)} \\lor \\col{red}{\\neg t}) \\equiv \\neg \\col{blue}{(r \\land s)} \\land \\neg \\col{red}{\\neg t}', { y: 180, size: 38, visible: false });
+        const map = s.tex('\\text{with } \\col{blue}{p = r \\land s} \\text{ and } \\col{red}{q = \\neg t}', { y: 235, size: 30, color: C.muted, visible: false });
+        const h2 = head('Swap a part for an equivalent part:', 295);
+        const big1 = s.tex(`(r \\lor u) \\land \\col{yellow}{${tex('(s -> t)')}}`, { y: 350, size: 38, visible: false });
         const big2 = s.tex(`\\equiv (r \\lor u) \\land \\col{yellow}{${tex('(~s | t)')}}`, { y: 410, size: 38, visible: false });
-        const note = s.text('Match the shape first; the letters can stand for anything.', { y: 520, size: 30, color: C.blue, visible: false });
-        return { h1, tpl, inst, h2, big1, big2, note };
+        const why2 = s.text('by $p \\to q \\equiv \\neg p \\lor q$, with $s$ for $p$ and $t$ for $q$', { y: 465, size: 30, color: C.muted, visible: false });
+        const note = s.text('Match the shape first; the letters can stand for anything.', { y: 530, size: 30, color: C.blue, visible: false });
+        return { h1, tpl, inst, map, h2, big1, big2, why2, note };
       },
       steps: [
         {
@@ -479,7 +545,11 @@ export default {
         },
         {
           say: 'So plug in $r \\land s${r and s} for blue and $\\neg t${not t} for red. The law still holds, because its truth table never cared what the pieces were.',
-          do: (s, o) => o.inst.write({ duration: 1300 }),
+          do: async (s, o) => {
+            await o.inst.write({ duration: 1300 });
+            await o.map.fadeIn();
+          },
+          hold: 2500,
         },
         {
           say: 'The second principle: replace one part of a formula by an equivalent part, and the whole formula stays equivalent. Here only the conditional is rewritten.',
@@ -487,7 +557,9 @@ export default {
             await o.h2.fadeIn();
             await o.big1.write({ duration: 900 });
             await o.big2.write({ duration: 1000 });
+            await o.why2.fadeIn();
           },
+          hold: 2500,
         },
         {
           say: 'So the first job is always to match the shape. Once the shape fits, the letters can stand for anything.',
@@ -523,9 +595,9 @@ export default {
       id: 'proof-format',
       title: 'Writing an equivalence proof',
       scene(s) {
-        const goal = s.tex(`\\text{Show: }\\ ${tex(NEG_IMP[0][0])} \\equiv ${tex(NEG_IMP.at(-1)[0])}`, { y: 60, size: 34, visible: false });
-        const p = s.proof({ x: 480, y: 110, width: 820, height: 360, size: 32, numbered: false, whyWidth: 300, visible: false });
-        const note = s.text('One law per line, named on the right.', { y: 525, size: 30, color: C.muted, visible: false });
+        const goal = s.tex(`\\text{Show: }\\ ${tex(NEG_IMP[0][0])} \\equiv ${tex(NEG_IMP.at(-1)[0])}`, { y: 55, size: 34, visible: false });
+        const p = s.proof({ x: 480, y: 92, width: 820, height: 440, size: 30, numbered: false, whyWidth: 300, visible: false });
+        const note = s.text('One law per line, named on the right.', { y: 552, size: 30, color: C.muted, visible: false });
         return { goal, p, note };
       },
       steps: [
@@ -539,16 +611,23 @@ export default {
         },
         {
           say: 'Rewrite the conditional with the conditional identity, and write the law’s name on the right.',
-          do: (s, o) => chainLine(o.p, NEG_IMP, 1),
+          do: async (s, o) => {
+            const l = await chainLine(o.p, NEG_IMP, 1);
+            await o.p.note(l, `$${lawTex(NEG_IMP_FORMS[1])}$`, { color: 'muted' });
+          },
         },
         {
           say: 'Now the negation sits on an or, so De Morgan’s law pushes it inside and flips the or.',
-          do: (s, o) => chainLine(o.p, NEG_IMP, 2),
+          do: async (s, o) => {
+            const l = await chainLine(o.p, NEG_IMP, 2);
+            await o.p.note(l, `$${lawTex(NEG_IMP_FORMS[2])}$`, { color: 'muted' });
+          },
         },
         {
           say: 'Double negation cancels the two nots, and we have reached the right side: deployed and not tested.',
           do: async (s, o) => {
-            await chainLine(o.p, NEG_IMP, 3);
+            const l = await chainLine(o.p, NEG_IMP, 3);
+            await o.p.note(l, `$${lawTex(NEG_IMP_FORMS[3])}$`, { color: 'muted' });
             await o.p.qed();
             await o.note.fadeIn();
           },
@@ -561,10 +640,10 @@ export default {
       id: 'simplify',
       title: 'Simplifying an access rule',
       scene(s) {
-        const code = s.code('ok = (admin || owner) && !(admin && !owner);', { lang: 'c', x: 480, y: 55, size: 30, visible: false });
-        const legend = s.text('$p$: admin,   $q$: owner', { y: 108, size: 30, color: C.muted, visible: false });
-        const p = s.proof({ x: 480, y: 140, width: 840, height: 420, size: 30, numbered: false, whyWidth: 280, visible: false });
-        const done = s.code('ok = owner;', { lang: 'c', x: 480, y: 55, size: 30, visible: false });
+        const code = s.code('ok = (admin || owner) && !(admin && !owner);', { lang: 'c', x: 480, y: 50, size: 30, visible: false });
+        const legend = s.text('$p$: admin,   $q$: owner', { y: 97, size: 30, color: C.muted, visible: false });
+        const p = s.proof({ x: 480, y: 122, width: 840, height: 443, size: 30, numbered: false, whyWidth: 280, visible: false });
+        const done = s.code('ok = owner;', { lang: 'c', x: 480, y: 50, size: 30, visible: false });
         return { code, legend, p, done };
       },
       steps: [
@@ -578,11 +657,12 @@ export default {
           },
         },
         {
-          say: 'The second part is a negated and, so De Morgan’s law turns it into an or. Then double negation clears the two nots.',
-          do: async (s, o) => {
-            await chainLine(o.p, ACCESS, 1);
-            await chainLine(o.p, ACCESS, 2);
-          },
+          say: 'The second part is a negated and, so De Morgan’s law turns it into an or.',
+          do: (s, o) => chainLine(o.p, ACCESS, 1),
+        },
+        {
+          say: 'Then the double negation law clears the two nots in front of $q${q}.',
+          do: (s, o) => chainLine(o.p, ACCESS, 2),
         },
         {
           say: 'Both ors now contain $q${q}. The commutative law puts $q${q} first in each.',
@@ -593,9 +673,12 @@ export default {
           do: (s, o) => chainLine(o.p, ACCESS, 4),
         },
         {
-          say: 'The complement law turns $p \\land \\neg p${p and not p} into false, and the identity law drops it. The whole rule only asks: is the user the owner?',
+          say: 'The complement law turns $p \\land \\neg p${p and not p} into false.',
+          do: (s, o) => chainLine(o.p, ACCESS, 5),
+        },
+        {
+          say: 'The identity law drops the or false. The whole rule only asks: is the user the owner?',
           do: async (s, o) => {
-            await chainLine(o.p, ACCESS, 5);
             await chainLine(o.p, ACCESS, 6);
             await o.p.qed();
             await o.code.fadeOut();
@@ -610,16 +693,11 @@ export default {
       id: 'law-traps',
       title: 'The trap: laws that aren’t',
       scene(s) {
-        const fake = s.tex(`${tex(FAKE[0])} \\part{eq}{\\equiv} ${tex(FAKE[1])}`, { y: 70, size: 40, visible: false });
-        const row = s.tex(`${envTex(FAKE_ROW, PQ)}:\\quad ${tex(FAKE[0])} = ${tv(evaluate(FAKE[0], FAKE_ROW))},\\quad ${tex(FAKE[1])} = ${tv(evaluate(FAKE[1], FAKE_ROW))}`, {
-          y: 135,
-          size: 30,
-          color: C.blue,
-          visible: false,
-        });
-        const stamp = s.stamp('not a law', { x: 815, y: 70, color: 'red', size: 30 });
-        const divider = s.line(80, 185, 880, 185, { color: C.muted, width: 2, visible: false });
-        const p = s.proof({ x: 480, y: 210, width: 860, height: 350, size: 30, numbered: false, whyWidth: 330, visible: false });
+        const fake = s.tex(`${tex(FAKE[0])} \\part{eq}{\\equiv} ${tex(FAKE[1])}`, { y: 65, size: 40, visible: false });
+        const row = s.tex(`${envTex(FAKE_ROW, PQ)}:\\quad ${FAKE_EVAL_TEX}`, { y: 157, size: 30, color: C.blue, visible: false });
+        const stamp = s.stamp('not a law', { x: 815, y: 66, color: 'red', size: 30 });
+        const divider = s.line(80, 216, 880, 216, { color: C.muted, width: 2, visible: false });
+        const p = s.proof({ x: 480, y: 228, width: 860, height: 332, size: 30, numbered: false, whyWidth: 300, visible: false });
         return { fake, row, stamp, divider, p };
       },
       steps: [
@@ -636,6 +714,7 @@ export default {
             await o.row.fadeIn({ shift: [0, 10] });
             await o.stamp.slam();
           },
+          hold: 3000,
         },
         {
           say: 'Trap two: squeezing two laws into one line. Here De Morgan and double negation were done together, and the or was never flipped.',
@@ -646,7 +725,7 @@ export default {
             o.bad = o.p.add(`\\equiv ${tex(SQUEEZE[1])}`, { tex: true, why: 'De Morgan + double negation' });
             await o.bad;
             await o.p.strike(o.bad);
-            await o.p.note(o.bad, `at $${envTex(SQUEEZE_ROW, PQ)}$ the two lines differ`, { color: 'red' });
+            await o.p.note(o.bad, `at $${envTex(SQUEEZE_ROW, PQ)}$: the start is $${SQUEEZE_VALS[0]}$, this line is $${SQUEEZE_VALS[1]}$`, { color: 'red' });
           },
         },
         {

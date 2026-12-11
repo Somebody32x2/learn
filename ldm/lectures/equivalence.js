@@ -8,7 +8,7 @@
  * - try-classify       (try)      tautology, contradiction or neither for ¬(p → q) ∧ q
  * - refactor           (scene)    two versions of a sync guard; definition of A ≡ B; A ↔ B is a tautology
  * - table-check        (scene)    p ⊕ q ≡ (p ∧ ¬q) ∨ (¬p ∧ q) by comparing final columns row by row
- * - not-equivalent     (scene)    the trap: a precedence bug, (p ∨ q) ∧ r vs p ∨ (q ∧ r) agree in six rows, one row refutes
+ * - not-equivalent     (scene)    the trap: a precedence bug, (p ∨ q) ∧ r vs p ∨ (q ∧ r) (helper columns) agree in six rows, one row refutes
  * - wo-refute          (workout)  find an assignment that separates two look-alike formulas (generate: pool × renaming)
  * - de-morgan          (scene)    De Morgan's laws by moving symbols; the access-check guard written both ways
  * - blanks-de-morgan   (blanks)   apply De Morgan with negated letters; one row of both sides; pick the equivalent form
@@ -135,17 +135,23 @@ function refuteItem([a, b]) {
   const w = rows[0];
   const valA = evaluate(a, w);
   const others = keys.slice(1);
+  const has = (op) => a.includes(op) || b.includes(op);
+  const reminder = has('^') ? '\n\n$\\oplus$ is exclusive or: true when exactly one side is true.' : '';
   return {
     prompt:
       `Show that these two formulas are **not** logically equivalent:\n\n$$${tex(a)} \\qquad\\text{and}\\qquad ${tex(b)}$$\n\n` +
-      `Give one assignment of $(${vars.join(', ')})$ under which they have different truth values. Type the values in that order as letters, T or F (no spaces needed).`,
+      `Give one assignment of $(${vars.join(', ')})$ under which they have different truth values. Type the values in that order as letters, T or F (no spaces needed).` +
+      reminder,
     answer: { type: 'text', accept: keys.flatMap(keyForms) },
     hints: [
       'Pick one side and ask which rows make it false. Then evaluate the other side in those rows.',
-      `${rows.length} of the ${2 ** vars.length} rows work. Conditionals are false only when the left side is true and the right side false: start there.`,
+      `${rows.length} of the ${2 ** vars.length} rows work. ` +
+        (has('->')
+          ? 'A conditional is false only when its left side is true and its right side false: start there.'
+          : 'An “and” is false as soon as one part is false, and an “or” is true as soon as one part is true: use that to make one side false.'),
     ],
     solution: [
-      `Take $${envTex(w, vars)}$.`,
+      `Take $${envTex(w, vars)}$, substitute it into both sides and evaluate one connective at a time.`,
       `Left side: $${chainTex(a, w)}$.`,
       `Right side: $${chainTex(b, w)}$.`,
       `The left side is $${tv(valA)}$ and the right side is $${tv(!valA)}$, so the formulas are not equivalent. One row is all it takes.` +
@@ -158,6 +164,8 @@ const REFUTE_FIXED = refuteItem(REFUTE_POOL[0]);
 // ---------------------------------------------------------------- scene helpers
 
 const DM_SIZE = 44;
+/** Left edge of the text column beside the not-equivalent table. */
+const NE_X = 672;
 
 /** A De Morgan row: the kept original on the left, a moving copy on top of it, the hidden target layout on the right. */
 function dmRow(s, left, right, y) {
@@ -206,7 +214,7 @@ export default {
         const loop = s.code('while (done && !done) retry();', { lang: 'c', x: 480, y: 145, size: 30, visible: false });
         const t = s.truthTable({
           x: 540,
-          y: 325,
+          y: 337,
           size: 36,
           vars: ['p'],
           cols: [
@@ -217,15 +225,16 @@ export default {
           visible: false,
         });
         const left = (str, y) => s.text(str, { x: 60, y, size: 30, anchor: [0, 0.5], color: C.muted, visible: false });
-        const leg1 = left('$p$: $n > 0$', 285);
-        const leg2 = left('$p$: done', 345);
+        const leg1 = left('$p$: $n > 0$', 297);
+        const leg2 = left('$p$: done', 357);
         const note = s.text('Most propositions are neither.', { y: 535, size: 30, color: C.blue, visible: false });
-        return { guard, loop, t, leg1, leg2, note };
+        const ops = s.text('in code: || is $\\lor$, && is $\\land$, ! is $\\neg$', { y: 200, size: 28, color: C.muted, visible: false });
+        return { guard, loop, t, leg1, leg2, note, ops };
       },
       steps: [
         {
           say: 'Here is a guard a linter would flag: $n > 0${n is greater than zero}, or $n \\le 0${n is at most zero}. Whatever the value of $n${n}, the test passes.',
-          do: (s, o) => o.guard.fadeIn({ shift: [0, 12] }),
+          do: (s, o) => s.all(o.guard.fadeIn({ shift: [0, 12] }), o.ops.fadeIn({ delay: 400 })),
         },
         {
           say: 'Call $n > 0${n greater than zero} the proposition $p${p}. The guard is $p \\lor \\neg p${p or not p}, true in both rows of its table. A proposition that is true in every row is a tautology.',
@@ -237,6 +246,7 @@ export default {
             o.tl = colLabel(s, o.t, 'taut', 'tautology', C.green);
             await o.tl.fadeIn({ shift: [0, -10] });
           },
+          hold: 2500,
         },
         {
           say: 'The opposite kind never holds. A loop that runs while done and not done never runs at all: $p \\land \\neg p${p and not p} is false in every row, a contradiction.',
@@ -272,11 +282,12 @@ export default {
           ],
           visible: false,
         });
-        const rows = s.text(`${2 ** PQR.length} rows`, { x: 778, y: 130, size: 30, anchor: [0, 0.5], color: C.muted, visible: false });
-        const stamp = s.text('tautology', { x: 840, y: 280, size: 32, color: C.green, weight: 700, visible: false });
+        const rows = s.text(`${2 ** PQR.length} rows`, { x: 778, y: 115, size: 30, anchor: [0, 0.5], color: C.muted, visible: false });
+        const rule = s.text('$p \\to q$ is F only when $p$ is T and $q$ is F', { x: 840, y: 226, size: 28, width: 150, color: C.muted, visible: false });
+        const stamp = s.text('tautology', { x: 840, y: 350, size: 32, color: C.green, weight: 700, visible: false });
         const qT = s.text('$q$ true', { x: 835, y: 420, size: 30, color: C.blue, weight: 600, visible: false });
         const qF = s.text('$q$ false', { x: 835, y: 480, size: 30, color: C.teal, weight: 600, visible: false });
-        return { t, rows, stamp, qT, qF };
+        return { t, rows, rule, stamp, qT, qF };
       },
       steps: [
         {
@@ -289,9 +300,11 @@ export default {
         {
           say: 'Fill the two conditionals first. Each is false in exactly two rows, where its left side is true and its right side is false.',
           do: async (s, o) => {
+            await o.rule.fadeIn();
             await o.t.fillColumn('imp1', { gap: 110 });
             await o.t.fillColumn('imp2', { gap: 110 });
           },
+          hold: 2500,
         },
         {
           say: 'Now the or. It would be false only where both conditionals are false, and that never happens in the same row. Every entry is true.',
@@ -302,6 +315,7 @@ export default {
             await o.stamp.fadeIn({ shift: [0, -10] });
             await o.stamp.indicate({ color: C.green });
           },
+          hold: 2500,
         },
         {
           say: 'Here is the reason in words. If $q${q} is true, the first conditional holds; if $q${q} is false, the second one does.',
@@ -345,6 +359,7 @@ export default {
             await s.stagger(o.L.lines.map((m) => () => m.fadeIn({ shift: [0, 10] })), 700);
             await o.L.stamp.slam();
           },
+          hold: 2500,
         },
         {
           say: 'Is it a contradiction, then? Again one row settles it: with both true, it comes out true.',
@@ -353,6 +368,7 @@ export default {
             await s.stagger(o.R.lines.map((m) => () => m.fadeIn({ shift: [0, 10] })), 700);
             await o.R.stamp.slam();
           },
+          hold: 2500,
         },
         {
           say: 'So it is neither. Proving “always” takes every row, but refuting it takes a single row, a counterexample.',
@@ -401,8 +417,9 @@ export default {
           body: 'Propositions $A$ and $B$ are **logically equivalent**, written $A \\equiv B$, if they have the same truth value under every assignment of truth values to their variables.',
           visible: false,
         });
-        const bic = s.text('$A \\equiv B$ exactly when $A \\leftrightarrow B$ is a tautology.', { y: 520, size: 30, color: C.blue, visible: false });
-        return { c1, c2, q, def, bic };
+        const bic = s.text('$A \\equiv B$ exactly when $A \\leftrightarrow B$ is a tautology.', { y: 505, size: 30, color: C.blue, visible: false });
+        const iff = s.text('$A \\leftrightarrow B$ is T exactly when $A$ and $B$ have the same truth value', { y: 550, size: 28, color: C.muted, visible: false });
+        return { c1, c2, q, def, bic, iff };
       },
       steps: [
         {
@@ -419,10 +436,15 @@ export default {
         {
           say: 'That is logical equivalence: the same truth value under every assignment. We write $A \\equiv B${A is equivalent to B}.',
           do: (s, o) => o.def.reveal(),
+          hold: 2500,
         },
         {
           say: 'The sign $\\equiv${equivalent} is not a connective inside a formula; it is a claim about two formulas. It holds exactly when $A \\leftrightarrow B${A if and only if B} is a tautology.',
-          do: (s, o) => o.bic.fadeIn({ shift: [0, 10] }),
+          do: async (s, o) => {
+            await o.bic.fadeIn({ shift: [0, 10] });
+            await o.iff.fadeIn();
+          },
+          hold: 2500,
         },
       ],
     },
@@ -447,13 +469,15 @@ export default {
         });
         const eq = s.tex(`${tex(XOR)} \\equiv ${tex(XOR_EXP)}`, { y: 440, size: 40, color: C.green, visible: false });
         const safe = s.text('The refactor is safe.', { y: 515, size: 30, visible: false });
-        return { t, eq, safe };
+        const flags = s.text('$p$: a is true, $q$: b is true', { y: 450, size: 28, color: C.muted, visible: false });
+        const xor = s.text('$\\oplus$: exclusive or, true when exactly one side is true', { y: 500, size: 28, color: C.muted, visible: false });
+        return { t, eq, safe, flags, xor };
       },
       steps: [
         {
           say: 'Write the flags as $p${p} and $q${q}. The first guard is $p \\oplus q${p x-or q}: true when exactly one of them is true.',
           do: async (s, o) => {
-            await o.t.fadeIn();
+            await s.all(o.t.fadeIn(), o.flags.fadeIn(), o.xor.fadeIn({ delay: 300 }));
             await o.t.fillColumn('L', { gap: 160 });
           },
         },
@@ -463,6 +487,7 @@ export default {
             await o.t.fillColumn('a', { gap: 130 });
             await o.t.fillColumn('b', { gap: 130 });
           },
+          hold: 2500,
         },
         {
           say: 'Their or is the second guard.',
@@ -471,11 +496,12 @@ export default {
         {
           say: 'Compare the final columns row by row. They match in all four rows, so the guards are equivalent and the refactor is safe.',
           do: async (s, o) => {
-            await s.all(o.t.highlightCol('L', 'green'), o.t.highlightCol('R', 'green'));
+            await s.all(o.t.highlightCol('L', 'green'), o.t.highlightCol('R', 'green'), o.flags.fadeOut(), o.xor.fadeOut());
             for (let i = 0; i < XOR_MATCH.length; i++) await o.t.markRow(i, XOR_MATCH[i] ? '✓' : '✗');
             await o.eq.write({ duration: 1000 });
             await o.safe.fadeIn();
           },
+          hold: 3000,
         },
       ],
     },
@@ -487,40 +513,50 @@ export default {
       scene(s) {
         const code = s.code('if (owner || editor && unlocked) save();', { lang: 'c', x: 480, y: 65, size: 30, visible: false });
         const t = s.truthTable({
-          x: 240,
+          x: 346,
           y: 335,
           size: 30,
           vars: PQR,
           cols: [
+            { tex: tex('p | q'), key: 'pq', fn: (v) => evaluate('p | q', v) },
             { tex: 'A', key: 'A', fn: (v) => evaluate(MEANT, v) },
+            { tex: tex('q & r'), key: 'qr', fn: (v) => evaluate('q & r', v) },
             { tex: 'B', key: 'B', fn: (v) => evaluate(CODED, v) },
           ],
           visible: false,
         });
-        const left = (str, y, opts = {}) => s.text(str, { x: 465, y, size: 30, anchor: [0, 0.5], align: 'left', visible: false, ...opts });
-        const legA = left(`meant: $A = ${tex(MEANT)}$`, 160);
-        const legB = left(`code: $B = ${tex(CODED)}$`, 215);
-        const w = left(`$${envTex(PREC_W, PQR)}$`, 320, { color: C.blue });
-        const wv = left(`$A = ${tv(evaluate(MEANT, PREC_W))}$, but $B = ${tv(evaluate(CODED, PREC_W))}$`, 375);
-        const stamp = s.stamp('not equivalent', { x: 690, y: 470, color: 'red', size: 32 });
-        return { code, t, legA, legB, w, wv, stamp };
+        const left = (str, y, opts = {}) => s.text(str, { x: NE_X, y, size: 30, anchor: [0, 0.5], align: 'left', visible: false, ...opts });
+        const legA = left('meant:', 135);
+        const fA = left(`$A = ${tex(MEANT)}$`, 175);
+        const legB = left('code:', 230);
+        const fB = left(`$B = ${tex(CODED)}$`, 270);
+        const vars = left('$p$: owner, $q$: editor, $r$: unlocked', 340, { size: 28, color: C.muted, width: 920 - NE_X });
+        const w = left('$p = q = \\mathrm{T},\\ r = \\mathrm{F}$', 420, { size: 28, color: C.blue });
+        const wv = left(`$A = ${tv(evaluate(MEANT, PREC_W))},\\ B = ${tv(evaluate(CODED, PREC_W))}$`, 465);
+        const stamp = s.stamp('not equivalent', { x: NE_X + 120, y: 530, color: 'red', size: 30 });
+        return { code, t, legA, fA, legB, fB, vars, w, wv, stamp };
       },
       steps: [
         {
           say: 'A classic bug. The author meant: owner or editor, and in either case unlocked. But and binds tighter than or, so the code says: owner, or editor and unlocked.',
           do: async (s, o) => {
             await o.code.fadeIn({ shift: [0, 10] });
-            await o.legA.fadeIn({ shift: [-10, 0] });
-            await o.legB.fadeIn({ shift: [-10, 0] });
+            await s.all(o.legA.fadeIn({ shift: [-10, 0] }), o.fA.fadeIn({ shift: [-10, 0] }));
+            await s.all(o.legB.fadeIn({ shift: [-10, 0] }), o.fB.fadeIn({ shift: [-10, 0] }));
+            await o.vars.fadeIn();
           },
+          hold: 2500,
         },
         {
-          say: 'Are $A${A} and $B${B} equivalent? Fill both columns.',
+          say: 'Are $A${A} and $B${B} equivalent? Build both columns, each after its helper: $p \\lor q${p or q} comes before $A${A}, and $q \\land r${q and r} before $B${B}.',
           do: async (s, o) => {
             await o.t.fadeIn();
-            await o.t.fillColumn('A', { gap: 90 });
-            await o.t.fillColumn('B', { gap: 90 });
+            await o.t.fillColumn('pq', { gap: 80 });
+            await o.t.fillColumn('A', { gap: 80 });
+            await o.t.fillColumn('qr', { gap: 80 });
+            await o.t.fillColumn('B', { gap: 80 });
           },
+          hold: 3000,
         },
         {
           say: 'They agree in six of the eight rows. That proves nothing: equivalence needs every row.',
@@ -537,6 +573,7 @@ export default {
             await o.wv.fadeIn({ shift: [-10, 0] });
             await o.stamp.slam();
           },
+          hold: 2500,
         },
       ],
     },
@@ -566,7 +603,17 @@ export default {
         const c1 = s.code('if (!(admin || owner)) deny();', { lang: 'c', x: 480, y: 310, size: 30, visible: false });
         const c2 = s.code('if (!admin && !owner) deny();', { lang: 'c', x: 480, y: 375, size: 30, visible: false });
         const rule = s.text('Negation moves inside and flips $\\land$ with $\\lor$.', { y: 490, size: 32, color: C.blue, visible: false });
-        return { r1, r2, c1, c2, rule };
+        const DM_COLS = ['p & q', DM[0][0], '~p', '~q', DM[0][1]];
+        const t = s.truthTable({
+          x: 480,
+          y: 385,
+          size: 30,
+          vars: PQ,
+          cols: DM_COLS.map((f, k) => ({ tex: tex(f), key: `c${k}`, fn: (v) => evaluate(f, v) })),
+          visible: false,
+        });
+        const names = s.text('$p$: admin, $q$: owner', { y: 432, size: 28, color: C.muted, visible: false });
+        return { r1, r2, c1, c2, rule, t, names };
       },
       steps: [
         {
@@ -578,10 +625,23 @@ export default {
           do: (s, o) => pushNot(s, o.r2, '\\;\\land\\;'),
         },
         {
+          say: 'Why is the first law true? Check it with a table: build $\\neg(p \\land q)${not, p and q} and $\\neg p \\lor \\neg q${not p, or not q} column by column. The two final columns match in all four rows.',
+          do: async (s, o) => {
+            await o.t.fadeIn();
+            for (let k = 0; k < 5; k++) await o.t.fillColumn(`c${k}`, { gap: 110 });
+            await s.all(o.t.highlightCol('c1', 'green'), o.t.highlightCol('c4', 'green'));
+            const same = assignments(PQ).map((env) => evaluate(DM[0][0], env) === evaluate(DM[0][1], env));
+            await s.all(...same.map((b, i) => o.t.markRow(i, b ? '✓' : '✗')));
+          },
+          hold: 3000,
+        },
+        {
           say: 'In code, a guard that denies anyone who is neither an admin nor the owner can be written either way.',
           do: async (s, o) => {
+            await o.t.fadeOut();
             await o.c1.fadeIn({ shift: [0, 10] });
             await o.c2.fadeIn({ shift: [0, 10] });
+            await o.names.fadeIn();
           },
         },
         {
@@ -613,12 +673,12 @@ export default {
         ],
         [
           '\\neg(\\neg p \\land q) \\equiv {}',
-          { id: 'pick', chips: B3_OPTIONS.map((f) => tex(f)), answer: tex(B3_KEYS[0]), hint: 'Negate each part and flip the “and”; then cancel the double negation on $p$.' },
+          { id: 'pick', chips: B3_OPTIONS.map((f) => tex(f)), answer: tex(B3_KEYS[0]), hint: 'Negate each part and flip the “and”; then the two negations on $p$ cancel.' },
         ],
       ],
       solution: [
-        `$\\neg(r \\lor \\neg s) \\equiv \\neg r ${B1_OP} \\neg\\neg s \\equiv \\neg r \\land ${B1_LAST}$: De Morgan, then double negation.`,
-        `At $p = \\mathrm{T}, q = \\mathrm{F}$: $\\neg(p \\land q) = \\neg\\mathrm{F} = ${tv(evaluate(DM[0][0], B2_ROW))}$ and $\\neg p \\lor \\neg q = \\mathrm{F} \\lor \\mathrm{T} = ${tv(evaluate(DM[0][1], B2_ROW))}$. They agree, as De Morgan promises.`,
+        `$\\neg(r \\lor \\neg s) \\equiv \\neg r ${B1_OP} \\neg\\neg s \\equiv \\neg r \\land ${B1_LAST}$: De Morgan (the negation moves inside and the “or” becomes “and”), then the two negations on $s$ cancel.`,
+        `At $p = \\mathrm{T}, q = \\mathrm{F}$: $${chainTex(DM[0][0], B2_ROW)}$ and $${chainTex(DM[0][1], B2_ROW)}$. They agree, as De Morgan promises.`,
         `$\\neg(\\neg p \\land q) \\equiv \\neg\\neg p \\lor \\neg q \\equiv ${tex(B3_KEYS[0])}$.`,
       ],
     },
@@ -630,20 +690,22 @@ export default {
       scene(s) {
         const line = (str, y, color) => s.text(str, { y, size: 30, font: 'serif', italic: true, width: 860, color, visible: false });
         const e1 = line('“It is not true that the server is up and the cache is warm.”', 80);
-        const f1 = s.tex(`${tex(DM[0][0])} \\equiv ${tex(DM[0][1])}`, { y: 148, size: 38, visible: false });
+        const f1 = s.tex(`${tex(DM[0][0])} \\equiv ${tex(DM[0][1])}`, { x: 410, y: 148, size: 38, visible: false });
+        const n1 = s.text('$p$: server up\n$q$: cache warm', { x: 650, y: 148, size: 28, anchor: [0, 0.5], align: 'left', color: C.muted, visible: false });
         const e2 = line('“The server is down or the cache is cold.”', 213, C.green);
         const e3 = line('“The job neither timed out nor crashed.”', 310);
-        const f2 = s.tex(`${tex(DM[1][1])} \\equiv ${tex(DM[1][0])}`, { y: 375, size: 38, visible: false });
+        const f2 = s.tex(`${tex(DM[1][1])} \\equiv ${tex(DM[1][0])}`, { x: 410, y: 375, size: 38, visible: false });
+        const n2 = s.text('$p$: timed out\n$q$: crashed', { x: 650, y: 375, size: 28, anchor: [0, 0.5], align: 'left', color: C.muted, visible: false });
         const e4 = line('“It is not the case that the job timed out or crashed.”', 440, C.green);
         const note = s.text('Careful: “down” must mean exactly “not up”.', { y: 530, size: 30, color: C.yellow, visible: false });
-        return { e1, f1, e2, e3, f2, e4, note };
+        return { e1, f1, n1, e2, e3, f2, n2, e4, note };
       },
       steps: [
         {
           say: 'English hides De Morgan everywhere. It is not true that the server is up and the cache is warm. With $p${p} for the server being up and $q${q} for a warm cache, that is not, p and q.',
           do: async (s, o) => {
             await o.e1.fadeIn();
-            await o.f1.write({ duration: 1000 });
+            await s.all(o.f1.write({ duration: 1000 }), o.n1.fadeIn({ delay: 300 }));
           },
         },
         {
@@ -654,7 +716,7 @@ export default {
           say: '“Neither, nor” is De Morgan the other way round. The job neither timed out nor crashed is not p and not q, which is not, p or q.',
           do: async (s, o) => {
             await o.e3.fadeIn();
-            await o.f2.write({ duration: 1000 });
+            await s.all(o.f2.write({ duration: 1000 }), o.n2.fadeIn({ delay: 300 }));
           },
         },
         {

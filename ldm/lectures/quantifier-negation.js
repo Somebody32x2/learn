@@ -84,6 +84,8 @@ const REQ = forall('x', Rq);
 const REQ_CH = { a: exists('x', neg(Rq)), b: forall('x', neg(Rq)), c: exists('x', Rq), d: neg(exists('x', neg(Rq))) };
 const REQ_KEY = Object.keys(REQ_CH).filter((k) => sameOver(REQ_CH[k], neg(REQ), ['R']));
 expect(sameList(REQ_KEY, ['a']) && sameOver(REQ_CH.d, REQ, ['R']), 'try-negate-english key; (d) restates the original');
+const REQ_D = pushNegation(REQ_CH.d);
+expect(sameList(lawsOf(REQ_D), [null, LAW.dmq, LAW.dn]) && REQ_D.at(-1).f.tex === REQ.tex, 'try-negate-english: (d) pushes back to the original');
 
 // blanks-push: accounts, L = locked, V = verified
 const L = atom('L(x)', 'L');
@@ -106,10 +108,13 @@ const Fj = atom('F(x)', 'F');
 const Rt = atom('R(x)', 'R');
 const Lh = atom('L(x)', 'L');
 const JOBS = forall('x', imp(Fj, Rt));
-const JOBS_NEG = pushNegation(neg(JOBS)).at(-1).f;
+const JOBS_CH = pushNegation(neg(JOBS));
+const JOBS_NEG = JOBS_CH.at(-1).f;
 expect(JOBS_NEG.tex === exists('x', and(Fj, neg(Rt))).tex, 'jobs: negation');
-const LONG_NEG = pushNegation(neg(exists('x', Lh))).at(-1).f;
-expect(LONG_NEG.tex === forall('x', neg(Lh)).tex, 'jobs: some → no');
+expect(sameList(lawsOf(JOBS_CH), [null, LAW.dmq, LAW.cond, LAW.dm, LAW.dn]), 'jobs: push-inward route');
+const LONG_CH = pushNegation(neg(exists('x', Lh)));
+const LONG_NEG = LONG_CH.at(-1).f;
+expect(LONG_CH.length === 2 && LONG_NEG.tex === forall('x', neg(Lh)).tex, 'jobs: some → no');
 
 // try-negation-symbolic
 const Pg = atom('P(x)', 'P');
@@ -230,12 +235,13 @@ const showRow = async (s, r) => {
   await r.v.slam();
 };
 
-/** A law chain in a proof window, one line per call of `addLine(i)`. */
+/** A law chain in a proof window, one line per call of `addLine(i)`; `claimLine` writes the claim above it. */
 const chainLine = (chain, i) => (i === 0 ? chain[0].f.tex : `\\equiv ${chain[i].f.tex}`);
-function addLine(p, chain, i, { first = 'negate the claim' } = {}) {
+function addLine(p, chain, i, { first = 'negate the claim', firstKind = 'assume' } = {}) {
   const last = i === chain.length - 1;
-  return p.add(chainLine(chain, i), { tex: true, why: i === 0 ? first : chain[i].law, kind: i === 0 ? 'assume' : last ? 'conclude' : 'step' });
+  return p.add(chainLine(chain, i), { tex: true, why: i === 0 ? first : chain[i].law, kind: i === 0 ? firstKind : last ? 'conclude' : 'step' });
 }
+const claimLine = (p, chain) => p.add(chain[0].f.args[0].tex, { tex: true, why: 'the claim', kind: 'assume' });
 
 const legend = (s, str, visible = true) => s.text(str, { x: 480, y: 50, size: 30, color: C.muted, visible });
 
@@ -258,11 +264,12 @@ export default {
       scene(s) {
         const leg = legend(s, 'Domain: the six tests in a CI run   ·   $P(x)$: $x$ passed', false);
         const tiles = testTiles(s, { visible: false });
-        const r1 = verdictRow(s, 270, ALL_PASS.tex, '“every test passed”', ALL_PASS.ev(RUN));
-        const r2 = verdictRow(s, 350, NOT_ALL.tex, '“not every test passed”', NOT_ALL.ev(RUN));
-        const r3 = verdictRow(s, 430, SOME_FAIL.tex, '“some test failed”', SOME_FAIL.ev(RUN), { color: C.green });
-        const law = s.tex(`${NOT_ALL.tex} \\;\\equiv\\; ${SOME_FAIL.tex}`, { x: 480, y: 520, size: 36, color: C.blue, visible: false });
-        return { leg, tiles, r1, r2, r3, law };
+        const r1 = verdictRow(s, 255, ALL_PASS.tex, '“every test passed”', ALL_PASS.ev(RUN));
+        const r2 = verdictRow(s, 330, NOT_ALL.tex, '“not every test passed”', NOT_ALL.ev(RUN));
+        const r3 = verdictRow(s, 405, SOME_FAIL.tex, '“some test failed”', SOME_FAIL.ev(RUN), { color: C.green });
+        const law = s.tex(`${NOT_ALL.tex} \\;\\equiv\\; ${SOME_FAIL.tex}`, { x: 480, y: 480, size: 36, color: C.blue, visible: false });
+        const memo = s.text('$\\forall$: “for all”   ·   $\\exists$: “there exists”', { x: 480, y: 538, size: 28, color: C.muted, visible: false });
+        return { leg, tiles, r1, r2, r3, law, memo };
       },
       steps: [
         {
@@ -276,13 +283,16 @@ export default {
           say: 'Five pass and one fails. So “every test passed”, $\\forall x\\, P(x)${for all x, P of x}, is false.',
           do: async (s, o) => {
             await s.stagger(o.tiles.map((t) => () => t.mark.fadeIn({ shift: [0, 6] })), 150);
-            await showRow(s, o.r1);
+            await s.all(showRow(s, o.r1), o.memo.fadeIn({ delay: 400 }));
           },
         },
         {
-          say: 'Its negation, “not every test passed”, is true. And what makes it true is a test that failed: there exists an x with not P of x.',
+          say: 'Its negation, “not every test passed”, is true.',
+          do: (s, o) => showRow(s, o.r2),
+        },
+        {
+          say: 'And what makes it true is a test that failed: $\\exists x\\, \\neg P(x)${there exists an x with not P of x}.',
           do: async (s, o) => {
-            await showRow(s, o.r2);
             await s.ring(o.tiles[FAILED[0]].rect, { color: 'red', shape: 'box', pad: 6 });
             await showRow(s, o.r3);
           },
@@ -334,6 +344,7 @@ export default {
             await s.all(...[o.r1, o.r2].flatMap((r) => [r.f, r.w, r.v]).map((m) => m.shift(0, -190)));
             await o.card.reveal();
           },
+          hold: 3000,
         },
       ],
     },
@@ -343,15 +354,17 @@ export default {
       id: 'finite-demorgan',
       title: 'Why: De Morgan, stretched out',
       scene(s) {
-        const dom = s.text('Domain: $\\{a, b, c\\}$', { x: 480, y: 55, size: 32, weight: 600, visible: false });
-        const big = s.tex('\\forall x\\, P(x) \\;\\equiv\\; P(a) \\land P(b) \\land P(c)', { x: 480, y: 135, size: 40, visible: false });
-        const label = s.tex('\\neg \\forall x\\, P(x) \\;\\equiv', { x: 375, y: 245, size: 40, anchor: [1, 0.5], visible: false });
-        const from = s.symbols(['\\neg', '(', 'P(a)', '\\;\\land\\;', 'P(b)', '\\;\\land\\;', 'P(c)', ')'], { x: 660, y: 245, size: 40, visible: false });
-        const to = s.symbols(['\\neg', 'P(a)', '\\;\\lor\\;', '\\neg', 'P(b)', '\\;\\lor\\;', '\\neg', 'P(c)'], { x: 660, y: 245, size: 40, visible: false });
-        const ex = s.tex('\\equiv \\exists x\\, \\neg P(x)', { x: 660, y: 325, size: 40, color: C.green, visible: false });
-        const e1 = s.tex('\\neg \\exists x\\, P(x) \\equiv \\neg(P(a) \\lor P(b) \\lor P(c))', { x: 480, y: 430, size: 36, visible: false });
-        const e2 = s.tex('\\equiv \\neg P(a) \\land \\neg P(b) \\land \\neg P(c) \\equiv \\col{green}{\\forall x\\, \\neg P(x)}', { x: 480, y: 500, size: 36, visible: false });
-        return { dom, big, label, from, to, ex, e1, e2 };
+        const dom = s.text('Domain: $\\{a, b, c\\}$', { x: 480, y: 50, size: 32, weight: 600, visible: false });
+        const big = s.tex('\\forall x\\, P(x) \\;\\equiv\\; P(a) \\land P(b) \\land P(c)', { x: 480, y: 128, size: 40, visible: false });
+        const label = s.tex('\\neg \\forall x\\, P(x) \\;\\equiv', { x: 375, y: 252, size: 40, anchor: [1, 0.5], visible: false });
+        const from = s.symbols(['\\neg', '(', 'P(a)', '\\;\\land\\;', 'P(b)', '\\;\\land\\;', 'P(c)', ')'], { x: 660, y: 252, size: 40, visible: false });
+        const to = s.symbols(['\\neg', 'P(a)', '\\;\\lor\\;', '\\neg', 'P(b)', '\\;\\lor\\;', '\\neg', 'P(c)'], { x: 660, y: 252, size: 40, visible: false });
+        const dm = s.text('De Morgan:   $\\neg(p \\land q) \\equiv \\neg p \\lor \\neg q$   ·   $\\neg(p \\lor q) \\equiv \\neg p \\land \\neg q$', { x: 480, y: 186, size: 28, color: C.muted, visible: false });
+        const ex = s.tex('\\equiv \\exists x\\, \\neg P(x)', { x: 660, y: 328, size: 40, color: C.green, visible: false });
+        const e0 = s.tex('\\exists x\\, P(x) \\;\\equiv\\; P(a) \\lor P(b) \\lor P(c)', { x: 480, y: 404, size: 36, visible: false });
+        const e1 = s.tex('\\neg \\exists x\\, P(x) \\equiv \\neg(P(a) \\lor P(b) \\lor P(c))', { x: 480, y: 461, size: 36, visible: false });
+        const e2 = s.tex('\\equiv \\neg P(a) \\land \\neg P(b) \\land \\neg P(c) \\equiv \\col{green}{\\forall x\\, \\neg P(x)}', { x: 480, y: 518, size: 36, visible: false });
+        return { dom, big, dm, label, from, to, ex, e0, e1, e2 };
       },
       steps: [
         {
@@ -364,7 +377,7 @@ export default {
         {
           say: 'Negate it, and ordinary De Morgan takes over: the “not” moves in front of each piece, and every “and” turns into “or”.',
           do: async (s, o) => {
-            await s.all(o.label.fadeIn(), o.from.group.fadeIn());
+            await s.all(o.label.fadeIn(), o.from.group.fadeIn(), o.dm.fadeIn({ delay: 200 }));
             const [ng, open, pa, op1, pb, op2, pc, close] = o.from;
             const t = o.to;
             const c1 = s.tex('\\neg', { x: ng.x, y: ng.y, size: 40, anchor: [0, 0.5] });
@@ -385,10 +398,15 @@ export default {
             await s.all(op1.swap('\\;\\lor\\;'), op2.swap('\\;\\lor\\;'));
             await s.all(op1.recolor(C.yellow), op2.recolor(C.yellow), ng.recolor(C.ink, { delay: 300 }), c1.recolor(C.ink, { delay: 300 }), c2.recolor(C.ink, { delay: 300 }));
           },
+          hold: 2500,
         },
         {
           say: 'An “or” of failures says at least one element fails. That is exactly $\\exists x\\, \\neg P(x)${there exists x with not P of x}.',
           do: (s, o) => o.ex.write({ duration: 900 }),
+        },
+        {
+          say: 'There-exists stretches the same way: on this domain, $\\exists x\\, P(x)${there exists x with P of x} is P of a, or P of b, or P of c.',
+          do: (s, o) => o.e0.write({ duration: 1100 }),
         },
         {
           say: 'For there-exists, run the same move backwards: a negated “or” becomes an “and” of negations, which is for all x, not P of x.',
@@ -396,6 +414,7 @@ export default {
             await o.e1.write({ duration: 1100 });
             await o.e2.write({ duration: 1300 });
           },
+          hold: 3000,
         },
       ],
     },
@@ -412,12 +431,13 @@ export default {
         { id: 'a', label: 'Some request got no response.', why: 'Right: the original fails exactly when one request went unanswered, which is $\\exists x\\, \\neg R(x)$.' },
         { id: 'b', label: 'No request got a response.', why: 'That is $\\forall x\\, \\neg R(x)$, far too strong: a single unanswered request already makes the original false.' },
         { id: 'c', label: 'Some request got a response.', why: 'This flips only the quantifier. It can be true together with the original, so it is not the negation.' },
-        { id: 'd', label: 'It is false that some request got no response.', why: 'That is $\\neg \\exists x\\, \\neg R(x) \\equiv \\forall x\\, R(x)$: the original sentence again, not its negation.' },
+        { id: 'd', label: 'It is false that some request got no response.', why: `That is $${REQ_D.map((c) => c.f.tex).join(' \\equiv ')}$: the original sentence again, not its negation.` },
       ],
       hint: 'When exactly is “every request got a response” false?',
       solution: [
         'Write the original as $\\forall x\\, R(x)$, where $R(x)$ means request $x$ got a response.',
-        'Its negation is $\\neg \\forall x\\, R(x) \\equiv \\exists x\\, \\neg R(x)$: **some request got no response**.',
+        'It is false exactly when at least one request got no response. In symbols, by De Morgan for quantifiers: $\\neg \\forall x\\, R(x) \\equiv \\exists x\\, \\neg R(x)$, **some request got no response**.',
+        `Choice (d) only looks like a negation: ${REQ_D.map((c, i) => (i === 0 ? `$${c.f.tex}$` : `$\\equiv ${c.f.tex}$ (${c.law})`)).join(' ')}, which is the original statement.`,
       ],
     },
 
@@ -454,6 +474,7 @@ export default {
             await o.v1g.slam();
             await s.all(s.ring(o.v1g, { color: 'yellow', shape: 'box', pad: 8 }), s.ring(o.r3.v, { color: 'yellow', shape: 'box', pad: 8 }));
           },
+          hold: 2500,
         },
         {
           say: 'So a negation does two things at once: it flips the quantifier, and it negates what is inside. In English, avoid “all tests didn’t pass”; say “not all tests passed”, or “no test passed”, whichever you mean.',
@@ -468,19 +489,27 @@ export default {
       title: 'Pushing the negation inward',
       scene(s) {
         const leg = legend(s, '$F(x)$: $x$ faces the internet   ·   $U(x)$: $x$ is up to date', false);
-        const claim = s.text('Claim: every internet-facing server is up to date.', { x: 480, y: 105, size: 30, visible: false });
-        const p = s.proof({ x: 480, y: 140, width: 880, size: 30, numbered: false, whyWidth: 330, height: 300 });
-        const words = s.text('“Some internet-facing server is not up to date.”', { x: 480, y: 495, size: 32, color: C.green, weight: 600, visible: false });
-        return { leg, claim, p, words };
+        const claim = s.text('Claim: every internet-facing server is up to date.', { x: 480, y: 100, size: 30, visible: false });
+        const p = s.proof({ x: 480, y: 128, width: 880, size: 30, numbered: false, whyWidth: 330, height: 360 });
+        const memo = [
+          s.text('conditional identity: $p \\to q \\equiv \\neg p \\lor q$', { x: 480, y: 508, size: 28, color: C.muted, visible: false }),
+          s.text('De Morgan: $\\neg(p \\lor q) \\equiv \\neg p \\land \\neg q$', { x: 480, y: 546, size: 28, color: C.muted, visible: false }),
+        ];
+        const words = s.text('“Some internet-facing server is not up to date.”', { x: 480, y: 525, size: 32, color: C.green, weight: 600, visible: false });
+        return { leg, claim, p, memo, words };
       },
       steps: [
         {
           say: 'Domain: the servers in a data center. $F(x)${F of x}: x faces the internet; $U(x)${U of x}: x is up to date. Claim: every internet-facing server is up to date. Negate it.',
           do: async (s, o) => {
             await o.leg.fadeIn();
+            await s.wait(2500);
             await o.claim.fadeIn();
-            await addLine(o.p, PUSH1, 0);
+            await claimLine(o.p, PUSH1);
+            await s.wait(1500);
+            await addLine(o.p, PUSH1, 0, { firstKind: 'step' });
           },
+          hold: 2500,
         },
         {
           say: 'First, De Morgan for quantifiers: not-for-all becomes there-exists-not.',
@@ -491,14 +520,18 @@ export default {
         {
           say: 'Inside sits a negated conditional. Rewrite the conditional as not F or U, then De Morgan turns the negated “or” into an “and”.',
           do: async (s, o) => {
+            await s.all(...o.memo.map((m) => m.fadeIn()));
             await addLine(o.p, PUSH1, 2);
+            await s.wait(1800);
             await addLine(o.p, PUSH1, 3);
           },
+          hold: 2500,
         },
         {
           say: 'Cancel the double negation. Every “not” now sits on a predicate, and the result reads: some internet-facing server is not up to date.',
           do: async (s, o) => {
             await addLine(o.p, PUSH1, 4);
+            await s.all(...o.memo.map((m) => m.fadeOut()));
             await o.words.fadeIn();
           },
         },
@@ -510,10 +543,10 @@ export default {
       id: 'push-exists',
       title: 'Negating a there-exists',
       scene(s) {
-        const leg = legend(s, '$B(x)$: $x$ has a backup   ·   $F$, $U$ as before', false);
-        const claim = s.text('Claim: some public server has no backup or is out of date.', { x: 480, y: 105, size: 30, visible: false });
-        const p = s.proof({ x: 480, y: 140, width: 880, size: 30, numbered: false, whyWidth: 250, height: 370 });
-        const words = s.text('“Every public server has a backup and is up to date.”', { x: 480, y: 540, size: 32, color: C.green, weight: 600, visible: false });
+        const leg = s.text('$B(x)$: $x$ has a backup   ·   $F$, $U$ as before', { x: 480, y: 46, size: 30, color: C.muted, visible: false });
+        const claim = s.text('Claim: some public server has no backup or is out of date.', { x: 480, y: 92, size: 30, visible: false });
+        const p = s.proof({ x: 480, y: 118, width: 880, size: 30, numbered: false, whyWidth: 250, height: 452 });
+        const words = s.text('“Every public server has a backup and is up to date.”', { x: 480, y: 92, size: 30, color: C.green, weight: 600, visible: false });
         return { leg, claim, p, words };
       },
       steps: [
@@ -521,9 +554,13 @@ export default {
           say: 'A new predicate, $B(x)${B of x}: x has a backup. Claim: some public server, one facing the internet, has no backup or is out of date. Negate it.',
           do: async (s, o) => {
             await o.leg.fadeIn();
+            await s.wait(1200);
             await o.claim.fadeIn();
-            await addLine(o.p, PUSH2_LINES, 0);
+            await claimLine(o.p, PUSH2_LINES);
+            await s.wait(2000);
+            await addLine(o.p, PUSH2_LINES, 0, { firstKind: 'step' });
           },
+          hold: 2500,
         },
         {
           say: 'De Morgan for quantifiers again: not-there-exists becomes for-all-not.',
@@ -535,15 +572,18 @@ export default {
           say: 'De Morgan on the outer “and”, then De Morgan again on the inner “or”, and the double negations cancel.',
           do: async (s, o) => {
             await addLine(o.p, PUSH2_LINES, 2);
+            await s.wait(1400);
             await addLine(o.p, PUSH2_LINES, 3);
+            await s.wait(1800);
             await addLine(o.p, PUSH2_LINES, 4);
           },
+          hold: 3000,
         },
         {
           say: 'Now read “not F, or B and U” as a conditional, the conditional identity backwards: every public server has a backup and is up to date. That is the claim you would actually want to check.',
           do: async (s, o) => {
             await addLine(o.p, PUSH2_LINES, 5);
-            await o.words.fadeIn();
+            await s.all(o.claim.fadeOut(), o.words.fadeIn({ delay: 200 }));
           },
         },
       ],
@@ -564,10 +604,11 @@ export default {
         ['\\text{In words: some account is}', { id: 'words', chips: Object.keys(BL_WORDS), answer: BL_WORD[0], hint: '$\\neg L(x)$ means unlocked.' }],
       ],
       solution: [
+        `“Every account is locked or unverified” is $${BL[0].f.args[0].tex}$. Put a $\\neg$ in front of it and push it in:`,
         `$${BL[0].f.tex} \\equiv ${BL[1].f.tex}$ by De Morgan for quantifiers.`,
         `$\\equiv ${BL[2].f.tex}$ by De Morgan: the negated “or” becomes an “and” of negations.`,
         `$\\equiv ${BL[3].f.tex}$ by double negation.`,
-        'In words: some account is unlocked and verified.',
+        'In words ($\\neg L(x)$: not locked): some account is unlocked and verified.',
       ],
     },
 
@@ -577,33 +618,45 @@ export default {
       title: 'Negating in plain English',
       scene(s) {
         const lab = (str, y) => s.text(str, { x: 60, y, size: 30, color: C.muted, anchor: [0, 0.5], visible: false });
-        const labs = [lab('English', 85), lab('logic', 165), lab('negate, push in', 245), lab('English', 325)];
+        const labs = [lab('English', 75), lab('logic', 140), lab('negate, push in', 245), lab('English', 325)];
         const rows = [
-          s.text('“Every failed job was retried.”', { x: 590, y: 85, size: 32, visible: false }),
-          s.tex(JOBS.tex, { x: 590, y: 165, size: 36, visible: false }),
+          s.text('“Every failed job was retried.”', { x: 590, y: 75, size: 32, visible: false }),
+          s.tex(JOBS.tex, { x: 590, y: 140, size: 36, visible: false }),
           s.tex(JOBS_NEG.tex, { x: 590, y: 245, size: 36, color: C.green, visible: false }),
           s.text('“Some job failed and was not retried.”', { x: 590, y: 325, size: 32, color: C.green, weight: 600, visible: false }),
         ];
+        const memo = s.text('$F(x)$: $x$ failed   ·   $R(x)$: $x$ was retried', { x: 590, y: 190, size: 28, color: C.muted, visible: false });
+        const p = s.proof({ x: 480, y: 218, width: 880, size: 30, numbered: false, whyWidth: 330, height: 310 });
         const wrong = s.text('“Every failed job was not retried.”', { x: 590, y: 390, size: 30, color: C.red, visible: false });
-        const two = s.tex(`\\exists x\\, L(x) \\quad\\leadsto\\quad ${LONG_NEG.tex}`, { x: 480, y: 470, size: 36, visible: false });
+        const two = s.tex(`${LONG_CH[0].f.args[0].tex} \\quad\\leadsto\\quad ${LONG_CH[0].f.tex} \\equiv ${LONG_NEG.tex}`, { x: 480, y: 470, size: 36, visible: false });
         const twoW = s.text('“Some job ran over an hour.”  →  “No job ran over an hour.”', { x: 480, y: 530, size: 30, color: C.blue, visible: false });
-        return { labs, rows, wrong, two, twoW };
+        return { labs, rows, memo, p, wrong, two, twoW };
       },
       steps: [
         {
           say: 'Domain: last night’s batch jobs. Translate first: “every failed job was retried” is $\\forall x\\,(F(x) \\to R(x))${for all x, if F of x then R of x}.',
           do: async (s, o) => {
             await s.all(o.labs[0].fadeIn(), o.rows[0].fadeIn());
-            await s.all(o.labs[1].fadeIn(), o.rows[1].write({ duration: 900 }));
+            await s.all(o.labs[1].fadeIn(), o.rows[1].write({ duration: 900 }), o.memo.fadeIn({ delay: 500 }));
           },
         },
         {
-          say: 'Negate and push the “not” inward, exactly as before: $\\exists x\\,(F(x) \\land \\neg R(x))${there exists x, F of x and not R of x}.',
-          do: (s, o) => s.all(o.labs[2].fadeIn(), o.rows[2].write({ duration: 1000 })),
+          say: 'Negate it and push the “not” inward, exactly as before: De Morgan for quantifiers, the conditional identity, De Morgan, then double negation.',
+          do: async (s, o) => {
+            await addLine(o.p, JOBS_CH, 0, { first: 'negate it' });
+            await s.wait(1800);
+            for (let i = 1; i < JOBS_CH.length; i++) {
+              await addLine(o.p, JOBS_CH, i);
+              await s.wait(i < JOBS_CH.length - 1 ? 300 : 0);
+            }
+          },
+          hold: 3500,
         },
         {
           say: 'Then read it back: some job failed and was not retried. The negation of an “every” sentence is a “some” sentence, never “every failed job was not retried”.',
           do: async (s, o) => {
+            await o.p.fadeOut();
+            await s.all(o.labs[2].fadeIn(), o.rows[2].write({ duration: 1000 }));
             await s.all(o.labs[3].fadeIn(), o.rows[3].fadeIn());
             await o.wrong.fadeIn();
             await s.strike(o.wrong);
@@ -663,6 +716,7 @@ export default {
             await o.g.hl(MAIL, 2, 'green');
             await o.s2.slam();
           },
+          hold: 2500,
         },
         {
           say: 'That split is guaranteed: on any data, exactly one of a statement and its negation is true. If both come out true, or both false, your negation is wrong.',

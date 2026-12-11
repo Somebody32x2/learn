@@ -136,6 +136,8 @@ function checkBeat(beat, where) {
     beat.steps.forEach((step, i) => {
       assertSay(step.say, `${where} step ${i + 1}`);
       assert.ok(step.do === undefined || typeof step.do === 'function', `${where} step ${i + 1}: do must be a function`);
+      // a pause in ms after the step (CONTRACT.md); seconds by mistake (3) or a stray string would silently do nothing useful
+      assert.ok(step.hold === undefined || (Number.isFinite(step.hold) && (step.hold === 0 || (step.hold >= 300 && step.hold <= 8000))), `${where} step ${i + 1}: hold must be 0 or 300–8000 ms`);
     });
     return;
   }

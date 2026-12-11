@@ -190,7 +190,7 @@ export default {
         const Q = [X1[0], X1[1], 0];
         const legR = sp.segment(O, Q, { color: C.muted, width: 5, visible: false });
         const legZ = sp.segment(Q, X1, { color: C.muted, width: 5, visible: false });
-        const tagR = sp.label3d([Q[0], Q[1], 0], 'r = \\rho\\sin\\varphi', { color: C.green, size: 30, anchor: 'below', offset: [40, 12], backing: true, visible: false });
+        const tagR = sp.label3d([Q[0], Q[1], 0], 'r = \\rho\\sin\\varphi', { color: C.green, size: 30, anchor: 'below', offset: [60, 16], backing: true, visible: false });
         const tagZ = sp.label3d([Q[0], Q[1], X1[2] / 2], 'z = \\rho\\cos\\varphi', { color: C.green, size: 30, anchor: 'right', offset: [12, 0], backing: true, visible: false });
         const rows = [
           '\\col{orange}{\\rho}:\\ \\text{distance to the origin}',
@@ -252,7 +252,7 @@ export default {
         const pad = s.scratch({ x: 40, y: 40, w: 440, h: 520, title: `$(\\rho, \\theta, \\varphi) = \\left(${n(S1[0])}, ${n(S1[1])}, ${n(S1[2])}\\right)$`.replaceAll('\\frac', '\\dfrac'), visible: false });
         const sp = s.space3d({ x: 690, y: 295, size: 345, range: [[-0.6, 2.6], [-0.6, 2.6], [0, 4.2]], floor: true, yaw: 15, pitch: 26, visible: false });
         const c = sp.sphCoords([S1[0], S1[1], S1[2]], { labels: false, visible: false });
-        const tag = sp.label3d(X1, `(${n(X1[0])}, ${n(X1[1])}, ${n(X1[2])})`, { color: C.green, size: 32, anchor: 'above', offset: [0, -10], backing: true, visible: false });
+        const tag = sp.label3d(X1, `(${n(X1[0])}, ${n(X1[1])}, ${n(X1[2])})`, { color: C.green, size: 32, anchor: 'above', offset: [30, -10], backing: true, visible: false });
         return { pad, sp, c, tag };
       },
       steps: [
@@ -285,7 +285,7 @@ export default {
       say: 'Your turn. Go the other way: from x, y, z to spherical coordinates.',
       prompt: 'Find the spherical coordinates of the point $(0, 2, 2)$. Enter them in the order $(\\rho, \\theta, \\varphi)$, with $0 \\le \\theta < 2\\pi$ and $0 \\le \\varphi \\le \\pi$ (`pi`, `sqrt` work).',
       figure(s) {
-        const sp = s.space3d({ x: 480, y: 330, size: 520, range: [[-0.5, 2.6], [-0.5, 2.6], [0, 2.6]], floor: true, yaw: 25, pitch: 20 });
+        const sp = s.space3d({ x: 480, y: 290, size: 470, range: [[-0.5, 2.6], [-0.5, 2.6], [0, 2.6]], floor: true, yaw: 25, pitch: 20 });
         sp.coordBox(Q3);
         sp.label3d(Q3, '(0, 2, 2)', { size: 56, color: C.red, anchor: 'above', offset: [0, -12], backing: true });
         sp.segment([0, 0, 0], Q3, { color: C.orange, width: 4, dash: true });
@@ -305,7 +305,7 @@ export default {
       id: 'sph-surfaces',
       title: 'The surfaces spherical makes easy',
       scene(s) {
-        const sp = s.space3d({ x: 705, y: 300, size: 400, range: 2.7, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 695, y: 300, size: 400, range: 2.7, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
         const ball = sp.parametric(P.sphere({ r: RHO4, theta: [PI / 2, TAU] }), { color: C.blue, opacity: 0.6, mesh: [12, 6], res: [32, 18], visible: false });
         const colors = [C.blue, C.teal, C.red];
         const coneFns = PHIS4.map((phi) => P.coneAngle({ phi, rho: 2.5 }).fn);
@@ -318,7 +318,7 @@ export default {
           `\\rho = ${n(RHO4)}:\\ \\text{sphere}`,
           `\\col{blue}{\\varphi = ${n(PHIS4[0])}}:\\ z = \\sqrt{x^2 + y^2}`,
           `\\col{teal}{\\varphi = ${n(PHIS4[1])}}:\\ \\text{the xy-plane}`,
-          `\\col{red}{\\varphi = ${n(PHIS4[2])}}:\\ \\text{cone opening down}`,
+          `\\col{red}{\\varphi = ${n(PHIS4[2])}}:\\ \\text{opens downward}`,
           `\\theta = ${n(TH4)}:\\ \\text{half-plane}`,
         ].map((t, i) => s.tex(t, { ...L, x: 40, y: 95 + 92 * i, size: 32, visible: false }));
         return { sp, ball, cone, coneFns, colors, hp, hpRay, hpArc, rows };
@@ -342,10 +342,10 @@ export default {
         {
           say: 'And theta constant is the same half-plane as in cylindrical coordinates, hinged on the z-axis.',
           do: async (s, o) => {
-            await s.all(o.cone.fadeOut(), o.rows[4].write());
+            await s.all(o.cone.fadeOut(), o.rows[4].write(), o.sp.rotate(CAM[0], 30, { duration: 1000 }));
             await s.all(o.hpRay.draw({ duration: 800 }), o.hpArc.fadeIn({ delay: 400 }));
             await o.hp.grow({ duration: 1200 });
-            await o.sp.orbit(40, 4000);
+            await o.sp.orbit(25, 3500);
           },
         },
       ],
@@ -357,7 +357,7 @@ export default {
       title: 'Converting equations',
       scene(s) {
         const pad = s.scratch({ x: 40, y: 40, w: 440, h: 520, title: 'Spherical form', visible: false });
-        const sp = s.space3d({ x: 715, y: 300, size: 400, range: [[-2.3, 4.3], [-2.3, 2.3], [-2.3, 2.3]], ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 685, y: 300, size: 380, range: [[-2.3, 4.3], [-2.3, 2.3], [-2.3, 2.3]], ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
         const a = sp.parametric(BALL_A, { u: [0, TAU], v: [0, PI / 2], color: C.blue, opacity: 0.7, mesh: [12, 6], res: [32, 16], along: 'v', visible: false });
         const b = sp.parametric(BALL_B, { u: [-PI / 2, PI / 2], v: [0, PI], color: C.red, opacity: 0.55, mesh: [12, 6], res: [32, 18], visible: false });
         const O = sp.point([0, 0, 0], { color: C.yellow, r: 8, visible: false });
@@ -386,9 +386,9 @@ export default {
             await o.pad.add('x^2 + y^2 + z^2 = 4x', { tex: true });
             await o.pad.add('\\rho^2 = 4\\rho\\sin\\varphi\\cos\\theta', { color: 'blue', tex: true });
             await o.pad.add('\\col{red}{\\rho = 4\\sin\\varphi\\cos\\theta}', { tex: true });
-            await o.sp.rotate(20, 15, { duration: 1200 });
+            await s.all(o.a.fadeOut(), o.sp.rotate(40, 15, { duration: 1200 }));
             await o.b.grow({ duration: 1800 });
-            await o.sp.orbit(30, 4000);
+            await o.sp.orbit(20, 3000);
           },
         },
       ],
@@ -399,26 +399,28 @@ export default {
       id: 'sph-cone',
       title: 'Cones: which tangent?',
       scene(s) {
-        const p = s.plane({ x: 700, y: 300, width: 440, range: [-3, 3, -3, 3], labels: false, names: ['y', 'z'], visible: false });
+        const p = s.plane({ x: 700, y: 300, width: 440, range: [-3, 3, -3, 3], grid: false, labels: false, names: ['y', 'z'], visible: false });
         const k = 1 / Math.sqrt(K6);
         const ray = (sx, sz) => p.parametric((t) => [sx * t, sz * k * t], { t: [0, 3], color: sz > 0 ? C.blue : C.red, width: 5, visible: false });
         const rays = [ray(1, 1), ray(-1, 1), ray(1, -1), ray(-1, -1)];
         const arc = (R, a0, a1, color) => p.parametric((t) => [R * Math.cos(t), R * Math.sin(t)], { t: [a0, a1], color, width: 4, visible: false });
         const arcA = arc(1.1, PI / 2, PI / 2 + PHI6, C.purple);
         const arcB = arc(0.6, PI / 2, PI / 2 + PHI6B, C.purple);
-        const tagA = p.label([-0.3, 2.62], `\\varphi = ${slash(PHI6)}`, { size: 32, color: C.purple, anchor: 'left', visible: false });
+        const tagA = p.label([-0.3, 2.5], `\\varphi = ${slash(PHI6)}`, { size: 32, color: C.purple, anchor: 'left', visible: false });
         const tagB = p.label([-0.3, -2.5], `\\varphi = ${slash(PHI6B)}`, { size: 32, color: C.purple, anchor: 'left', visible: false });
-        const rLeg = p.parametric((t) => [-t * 3, Math.sqrt(3)], { t: [0, 1], color: C.orange, width: 4, visible: false });
-        const rTag = p.label([-1.5, Math.sqrt(3)], 'r', { size: 32, color: C.orange, anchor: 'below', visible: false });
-        const zLeg = p.parametric((t) => [0, t * Math.sqrt(3)], { t: [0, 1], color: C.teal, width: 4, visible: false });
+        const zTop = 3 * k; // the r leg sits at the height where the upper-left ray leaves the frame (y = −3)
+        const rLeg = p.parametric((t) => [-t * 3, zTop], { t: [0, 1], color: C.orange, width: 4, visible: false });
+        const rTag = p.label([-1.5, zTop], 'r', { size: 32, color: C.orange, anchor: 'below', visible: false });
+        const zLeg = p.parametric((t) => [0, t * zTop], { t: [0, 1], color: C.teal, width: 4, visible: false });
+        const zTag = p.label([0, zTop / 2], 'z', { size: 32, color: C.teal, anchor: 'right', visible: false });
         const rows = [
           'x^2 + y^2 = 3z^2',
           '\\rho^2\\sin^2\\varphi = 3\\rho^2\\cos^2\\varphi',
           '\\tan^2\\varphi = 3',
           `\\col{green}{\\varphi = ${n(PHI6)}\\ \\text{or}\\ ${n(PHI6B)}}`,
-          '\\tan\\varphi = \\frac{r}{z}',
+          `\\tan\\varphi = \\frac{r}{z} = ${n(3 / zTop)}\\ (z > 0)`,
         ].map((t, i) => s.tex(t, { ...L, x: 40, y: 95 + 95 * i, size: 34, visible: false }));
-        return { p, rays, arcA, arcB, tagA, tagB, rLeg, rTag, zLeg, rows };
+        return { p, rays, arcA, arcB, tagA, tagB, rLeg, rTag, zLeg, zTag, rows };
       },
       steps: [
         {
@@ -431,7 +433,7 @@ export default {
           },
         },
         {
-          say: 'The tangent is root three. Phi is pi over three for the upper half, and two pi over three for the lower half, measured down from the same north pole.',
+          say: 'So the tangent is plus or minus root three. Phi is pi over three for the upper half, and two pi over three for the lower half, both measured down from the same north pole.',
           do: async (s, o) => {
             await o.rows[3].write();
             await s.all(o.arcA.draw({ duration: 900 }), o.tagA.draw({ delay: 600 }));
@@ -439,10 +441,10 @@ export default {
           },
         },
         {
-          say: 'Picture check: tan phi is horizontal over vertical, $r${r} over $z${z}, because phi starts at the vertical axis. For this cone that ratio is root three.',
+          say: 'Picture check: tan phi is horizontal over vertical, $r${r} over $z${z}, because phi starts at the vertical axis. On the upper half of this cone that ratio is root three.',
           do: async (s, o) => {
             await o.rows[4].write();
-            await o.zLeg.draw({ duration: 800 });
+            await s.all(o.zLeg.draw({ duration: 800 }), o.zTag.draw({ delay: 500 }));
             await s.all(o.rLeg.draw({ duration: 800 }), o.rTag.draw({ delay: 500 }));
           },
         },
@@ -495,12 +497,12 @@ export default {
       id: 'mistake-phi',
       title: 'The trap: phi from the floor',
       scene(s) {
-        const sp = s.space3d({ x: 665, y: 290, size: 330, range: [[-0.6, 3.2], [-0.6, 3.2], [0, 4.2]], floor: true, yaw: 15, pitch: 26, visible: false });
+        const sp = s.space3d({ x: 685, y: 290, size: 330, range: [[-0.6, 3.2], [-0.6, 3.2], [0, 4.2]], floor: true, yaw: 15, pitch: 26, visible: false });
         const dir = (p) => p.map((c) => c / Math.hypot(...p));
         const good = sp.segment([0, 0, 0], X1, { color: C.orange, width: 4, visible: false });
         const goodArc = sp.path(arcPts([0, 0, 1], dir(X1), 1.1), { color: C.purple, width: 4, visible: false });
         const goodPt = sp.point(X1, { color: C.green, visible: false });
-        const goodTag = sp.label3d(X1, `(${n(X1[0])}, ${n(X1[1])}, ${n(X1[2])})`, { color: C.green, size: 30, anchor: 'above', offset: [0, -10], backing: true, visible: false });
+        const goodTag = sp.label3d(X1, `(${n(X1[0])}, ${n(X1[1])}, ${n(X1[2])})`, { color: C.green, size: 30, anchor: 'above', offset: [26, -10], backing: true, visible: false });
         const shadow = [Math.cos(S1[1]), Math.sin(S1[1]), 0];
         const bad = sp.segment([0, 0, 0], WRONG, { color: C.yellow, width: 4, visible: false });
         const badArc = sp.path(arcPts(shadow, dir(WRONG), 1.1), { color: C.yellow, width: 4, visible: false });
@@ -508,8 +510,8 @@ export default {
         const badPt = sp.point(WRONG, { color: C.yellow, visible: false });
         const badTag = sp.label3d(WRONG, `(${n(WRONG[0])}, ${n(WRONG[1])}, ${n(WRONG[2])})`, { color: C.yellow, size: 30, anchor: 'above', offset: [0, -10], backing: true, visible: false });
         const hero = s.tex(`(\\rho, \\theta, \\varphi) = \\left(${n(S1[0])}, ${n(S1[1])}, ${n(S1[2])}\\right)`, { ...L, x: 40, y: 80, size: 36, visible: false });
-        const wrong = s.tex(`\\text{from the floor: } z = \\rho\\sin\\varphi = ${n(WRONG[2])}`, { ...L, x: 40, y: 200, size: 32, color: C.yellow, visible: false });
-        const right = s.tex(`\\text{from } {+z}\\text{: } z = \\rho\\cos\\varphi = ${n(X1[2])}`, { ...L, x: 40, y: 300, size: 32, color: C.green, visible: false });
+        const wrong = s.tex(`\\text{from the floor: } z = \\rho\\sin\\varphi = ${n(WRONG[2])}`, { ...L, x: 40, y: 200, size: 30, color: C.yellow, visible: false });
+        const right = s.tex(`\\text{from } {+z}\\text{: } z = \\rho\\cos\\varphi = ${n(X1[2])}`, { ...L, x: 40, y: 300, size: 30, color: C.green, visible: false });
         const note = s.text('Measured from the floor, sine and cosine trade places.', { ...L, x: 40, y: 430, size: 30, width: 400, visible: false });
         return { sp, good, goodArc, goodPt, goodTag, bad, badArc, badShadow, badPt, badTag, hero, wrong, right, note };
       },

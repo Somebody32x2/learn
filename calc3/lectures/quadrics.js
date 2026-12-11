@@ -189,11 +189,11 @@ const AX1_C = classify(AX1);
 const AX2_C = classify(AX2);
 assert(AX1_C.axis === 'z' && AX2_C.axis === 'x', 'axis rule');
 // x²/4 + y²/2 − z²/(4/3) = 1: a = 2, b = √2, c = 2/√3 around z
-const AX1_SPEC = onSurface(P.hyperboloid1({ a: 2, b: Math.SQRT2, c: 2 / Math.sqrt(3), h: 2.2 }), qFn(AX1), 'axis one sheet');
+const AX1_SPEC = onSurface(P.hyperboloid1({ a: 2, b: Math.SQRT2, c: 2 / Math.sqrt(3), h: 1.8 }), qFn(AX1), 'axis one sheet');
 // x²/4 − y²/2 − z²/(4/3) = 1 along x: the preset's (X, Y, Z) become (y, z, x), so a = √2 (y), b = 2/√3 (z), c = 2 (x)
 const AX2_SPECS = [1, -1].map((sheet) => onSurface(P.hyperboloid2({ a: Math.SQRT2, b: 2 / Math.sqrt(3), c: 2, h: 3.4, sheet, axis: 'x' }), qFn(AX2), 'axis two sheets'));
 // x/4 = y²/4 + z²/9: Φ(θ, r) = (4r², 2r cos θ, 3r sin θ)
-const AX3 = Q([0, -4, -16 / 9], [4, 0, 0], 0); // 4x... scaled ×16: 4x − 4y² − (16/9)z² = 0 ⇔ x/4 = y²/4 + z²/9
+const AX3 = Q([0, -4, -16 / 9], [4, 0, 0], 0); // 4x − 4y² − (16/9)z² = 0: x/4 = y²/4 + z²/9 multiplied by 16
 const AX3_F = compile('x/4 - y^2/4 - z^2/9', XYZ);
 const AX3_SPEC = onSurface({ fn: (t, r) => [4 * r * r, 2 * r * Math.cos(t), 3 * r * Math.sin(t)], u: [0, TAU], v: [0, 0.8], edges: ['v1'], res: [32, 10] }, AX3_F, 'axis paraboloid');
 const AX3_C = classify(AX3);
@@ -258,21 +258,24 @@ function ellItem({ coef, center, R }) {
   };
   const adds = coef.map((a, i) => a * center[i] ** 2);
   const group = (i) => {
-    const inner = `${XYZ[i]}^2${lin[i] / coef[i] === 0 ? '' : ` ${lin[i] < 0 ? '-' : '+'} ${Math.abs(lin[i] / coef[i])}${XYZ[i]}`}`;
+    if (center[i] === 0) return coef[i] === 1 ? `${XYZ[i]}^2` : `${coef[i]}${XYZ[i]}^2`;
+    const inner = `${XYZ[i]}^2 ${lin[i] < 0 ? '-' : '+'} ${Math.abs(lin[i] / coef[i])}${XYZ[i]}`;
     return coef[i] === 1 ? `(${inner})` : `${coef[i]}(${inner})`;
   };
+  /** A group with a factor in front that still needs its square completed (the hint and the warning point at it). */
+  const factored = [0, 1, 2].find((i) => coef[i] !== 1 && center[i] !== 0);
   const name = new Set(coef).size === 1 ? 'sphere' : 'ellipsoid';
   const semi = coef.map((a) => sqrtFracTex(R, a));
   return {
-    prompt: `Identify the surface $$${eqTex}$$ and give its center. (Enter the center as a point, like \`(1, 2, 3)\`; name the surface on paper.)`,
+    prompt: `Identify the surface $$${eqTex}$$ and give its center. (Enter the center as a point: three coordinates in parentheses. Name the surface on paper.)`,
     answer: { type: 'point', value: center.map(String) },
     hints: [
-      coef.some((a) => a !== 1) ? `Factor the coefficient out of each group before completing the square: $${group(coef.findIndex((a) => a !== 1))}$.` : 'Group each variable and complete each square.',
+      factored === undefined ? 'Group each variable with its square and complete each square.' : `Factor the coefficient out of its group before completing the square: $${group(factored)}$.`,
       'Collect every constant on the right side. What is left is a sum of squares with positive coefficients, equal to a positive number.',
     ],
     solution: [
       `Group: $${[0, 1, 2].map(group).join(' + ')} = ${-d}$.`,
-      `Complete each square; inside a group with a factor, adding $h^2$ really adds (factor)$\\cdot h^2$ to the left, so add that on the right: $$${[0, 1, 2].map(sqTex).join(' + ')} = ${-d}${adds.filter((a) => a).map((a) => ` + ${a}`).join('')} = ${R}.$$`,
+      `Complete each square and add the same amounts to the right side${factored === undefined ? '' : ' (inside a group with a factor in front, the number you add inside the parentheses is multiplied by that factor, so the right side gets the product)'}: $$${[0, 1, 2].map(sqTex).join(' + ')} = ${-d}${adds.filter((a) => a).map((a) => ` + ${a}`).join('')} = ${R}.$$`,
       `All three squares, all plus, equal to a positive number: ${name === 'ellipsoid' ? `an **ellipsoid** centered at $(${center.join(', ')})$, with semi-axes $${semi[0]}$, $${semi[1]}$, $${semi[2]}$ along $x$, $y$, $z$.` : `equal coefficients, so a **sphere** centered at $(${center.join(', ')})$ with radius $${semi[0]}$.`}`,
       `Check: substitute the center into the original left side. Every completed square vanishes and you get $${n(f(...center))}$, exactly $-${R}$ $\\checkmark$.`,
     ],
@@ -286,7 +289,7 @@ assert(WO_ID.prompt.includes('4x^2 + y^2 + z^2 \\\\ {} - 8x - 24y + 4z + 55 = 0'
 
 const L = { x: 50, anchor: [0, 0.5] };
 /** Three-column layout (axis-rule panels and their captions). */
-const GX = [170, 480, 790];
+const GX = [185, 480, 775];
 /** Gallery layout: two rows of three, columns pulled in so the widest captions clear the margins. */
 const GALX = [195, 480, 765];
 const GY = [140, 375];
@@ -303,13 +306,27 @@ function gallery(s, captions, { visible = false } = {}) {
   });
 }
 
-/** A flowchart node: centered text (wrapped at `width`) in a rounded box. */
-function node(s, text, x, y, { width = 220, color = C.ink, size = 30 } = {}) {
-  const t = s.text(text, { x, y, size, width, color, visible: false });
+/** A flowchart node: centered text (line breaks only where the text has `\n`) in a rounded box sized to it. */
+function node(s, text, x, y, { color = C.ink, size = 30 } = {}) {
+  return frame(s, s.text(text, { x, y, size, color, visible: false }), color);
+}
+function frame(s, t, color) {
   const b = t.box();
-  const r = s.rect(b.x - 12, b.y - 8, b.w + 24, b.h + 16, { color, width: 2.5, radius: 12, visible: false });
   const box = { x: b.x - 12, y: b.y - 8, w: b.w + 24, h: b.h + 16 };
+  const r = s.rect(box.x, box.y, box.w, box.h, { color, width: 2.5, radius: 12, visible: false });
   return { t, r, box, show: (o) => s.all(r.fadeIn(o), t.fadeIn(o)) };
+}
+/** Nodes on one row at height y, measured, then spread so the row fills [x0, x1] with equal gaps between boxes. */
+function nodeRow(s, items, y, x0, x1) {
+  const ts = items.map(([text, color]) => s.text(text, { x: 480, y, size: 30, color, visible: false }));
+  const ws = ts.map((t) => t.box().w + 24);
+  const gap = (x1 - x0 - ws.reduce((a, w) => a + w, 0)) / (ws.length - 1);
+  let left = x0;
+  return ts.map((t, i) => {
+    t.set({ x: left + ws[i] / 2 });
+    left += ws[i] + gap;
+    return frame(s, t, items[i][1]);
+  });
 }
 /** Arrow from the bottom of box a to the top of box b, with a small label (above the arrow, or `out`: beside it, away from the parent). */
 function link(s, a, b, label, { out = false } = {}) {
@@ -372,12 +389,12 @@ export default {
       id: 'ellipsoid-cone',
       title: 'Ellipsoid and cone',
       scene(s) {
-        const sp = s.space3d({ x: 690, y: 300, size: 380, range: [[-2.6, 2.6], [-4.6, 4.6], [-3.6, 3.6]], visible: false });
+        const sp = s.space3d({ x: 670, y: 300, size: 360, range: [[-2.6, 2.6], [-4.6, 4.6], [-3.6, 3.6]], visible: false });
         const ell = sp.parametric(ELL_SPEC, { color: C.blue, opacity: 0.55, mesh: [12, 8], res: [32, 18], visible: false });
         const ints = sp.group3d({ visible: false });
         ELL_INT.forEach((p, i) => {
           sp.point(p, { color: [C.orange, C.teal, C.blue][i], r: 7, parent: ints });
-          sp.label3d(p, n(p[i]), { color: [C.orange, C.teal, C.blue][i], size: 32, anchor: ['right', 'right', 'left'][i], backing: true, parent: ints });
+          sp.label3d(p, n(p[i]), { color: [C.orange, C.teal, C.blue][i], size: 32, anchor: ['right', 'above', 'left'][i], backing: true, parent: ints });
         });
         const zP = sp.slicePlane({ axis: 'z', value: ELL_STOPS[0], color: C.blue, visible: false });
         const zT = ell.sliceCurve('z', ELL_STOPS[0], { color: C.blue, visible: false });
@@ -397,7 +414,7 @@ export default {
           'z = c:\\ \\text{circles}, r = |c|',
           '\\col{teal}{x = 0}:\\ z = \\pm y',
         ].map((t, i) => s.tex(t, { ...L, y: 195 + 58 * i, size: 32, visible: false }));
-        const empty = s.text('nothing here', { x: 650, y: 60, size: 30, color: C.yellow, visible: false });
+        const empty = s.text('nothing here', { x: 630, y: 70, size: 30, color: C.yellow, visible: false });
         return { sp, ell, ints, zP, zT, copies, cone, cCircles, cLines, xP, hero, rows, cHero, cRows, empty };
       },
       steps: [
@@ -423,7 +440,7 @@ export default {
           },
         },
         {
-          say: 'The cone: equal to zero instead of one. Its horizontal slices are circles whose radius grows in step with the height, and the slice $x = 0${x equals zero} is two lines crossing at the vertex.',
+          say: 'The cone, $z^2 = x^2 + y^2${z squared equals x squared plus y squared}: with everything on one side it equals zero instead of one. Its horizontal slices are circles whose radius grows in step with the height, and the slice $x = 0${x equals zero} is two lines crossing at the vertex.',
           do: async (s, o) => {
             await s.all(o.ell.fadeOut(), o.ints.fadeOut(), o.zP.fadeOut(), ...o.copies.map((m) => m.fadeOut()), o.empty.fadeOut(), o.hero.fadeOut(), ...o.rows.map((m) => m.fadeOut()));
             await s.all(o.cHero.write(), o.cone.grow({ along: 'v', duration: 1400 }));
@@ -440,7 +457,7 @@ export default {
       id: 'paraboloids',
       title: 'Two paraboloids',
       scene(s) {
-        const mk = (x) => s.space3d({ x, y: 320, size: 280, range: [[-1.8, 1.8], [-1.8, 1.8], [-2.6, 3.4]], aspect: 'cube', ticks: 0, visible: false });
+        const mk = (x) => s.space3d({ x, y: 320, size: 280, range: [[-1.8, 1.8], [-1.8, 1.8], [-2.6, 4.2]], aspect: 'cube', ticks: 0, visible: false });
         const A = mk(245);
         const B = mk(715);
         const bowl = A.surface(BOWL, { domain: { disk: Math.sqrt(3.2) }, color: C.blue, opacity: 0.6, mesh: 8, res: 28, visible: false });
@@ -456,7 +473,7 @@ export default {
       },
       steps: [
         {
-          say: 'In both of these, one variable is not squared: $z${z} appears only to the first power. That makes a paraboloid, opening along the z-axis.',
+          say: 'In both of these, one variable is not squared: $z${z} appears only to the first power. That makes a paraboloid, and the z-axis is its axis.',
           do: async (s, o) => {
             await s.all(o.tA.write(), o.tB.write(), o.A.draw(), o.B.draw());
             await s.all(o.tA.color('z', C.yellow), o.tB.color('z', C.yellow), o.mid.fadeIn());
@@ -489,7 +506,7 @@ export default {
         const S = sp.parametric(HY1, { color: C.blue, opacity: 0.6, mesh: [12, 8], visible: false });
         const waist = S.sliceCurve('z', 0, { color: C.yellow, width: 6, visible: false });
         const two = HY2.map((spec) => sp.parametric(spec, { color: C.blue, opacity: 0.6, mesh: [12, 6], visible: false }));
-        const gap = sp.slicePlane({ axis: 'z', value: GAP_Z, color: C.yellow, opacity: 0.25, visible: false });
+        const gap = sp.slicePlane({ axis: 'z', value: GAP_Z, color: C.yellow, opacity: 0.25, extent: [[-2, 2], [-2, 2]], visible: false });
         const eq = s.tex('x^2 + y^2 - z^2 = \\part{k}{1}', { ...L, y: 95, size: 42, visible: false });
         const rows = [
           ['\\text{one minus: one sheet}', C.blue],
@@ -502,7 +519,7 @@ export default {
       },
       steps: [
         {
-          say: 'All three squared, equal to one, exactly one minus sign: a hyperboloid of one sheet, wrapped around the axis of the variable with the minus. Every horizontal slice is an ellipse, smallest at the waist.',
+          say: 'All three squared, equal to one, exactly one minus sign: a hyperboloid of one sheet, wrapped around the axis of the variable with the minus. Every horizontal slice is an ellipse, here a circle, smallest at the waist.',
           do: async (s, o) => {
             await s.all(o.sp.draw(), o.eq.write());
             await s.all(o.S.grow({ along: 'v', duration: 1500 }), o.rows[0].write());
@@ -513,7 +530,7 @@ export default {
           say: 'Now turn the right side down to zero. The waist pinches shut, and we are back at the cone, which sits between the two kinds of hyperboloid.',
           do: async (s, o) => {
             await o.waist.fadeOut();
-            await s.all(o.eq.swap('x^2 + y^2 - z^2 = \\col{yellow}{0}'), o.S.setFn(hyFamily(0).fn, { duration: 2000 }), o.cone.fadeIn({ delay: 800 }));
+            await s.all(o.eq.swap('x^2 + y^2 - z^2 = \\col{yellow}{0}'), o.S.setFn(hyFamily(0).fn, { duration: 2000 }), o.cone.fadeIn({ delay: 800 }), ...o.rows.map((m) => m.recolor(C.muted)));
           },
         },
         {
@@ -532,23 +549,16 @@ export default {
       id: 'recipe',
       title: 'The recipe',
       scene(s) {
-        const q1 = node(s, 'a variable to the first power?', 480, 55, { width: 460 });
-        const par = node(s, 'paraboloid', 205, 200, { color: C.blue });
-        const zero = node(s, 'right side 0?', 650, 200);
-        const ell = node(s, 'same signs: bowl', 122, 340, { width: 160, color: C.green });
-        const hyp = node(s, 'opposite: saddle', 322, 340, { width: 160, color: C.green });
-        const cone = node(s, 'cone', 510, 330, { color: C.green, width: 100 });
-        const count = node(s, 'right side +1: count minus signs', 750, 330, { width: 270 });
-        const leafW = [165, 175, 190, 125];
-        let cx = 128;
-        const leaves = ['0: ellipsoid', '1: one sheet', '2: two sheets', '3: empty'].map((t, i) => {
-          const x = cx + (leafW[i] + 24) / 2;
-          cx += leafW[i] + 36;
-          return node(s, t, x, 490, { width: leafW[i], color: C.green });
-        });
+        const q1 = node(s, 'a variable to the first power?', 480, 64);
+        // measured rows, so no box crowds another or the stage edge; each parent sits centered over its children
+        const [ell, hyp, cone, count] = nodeRow(s, [['same signs:\nbowl', C.green], ['opposite:\nsaddle', C.green], ['cone', C.green], ['right side +1:\ncount minus signs', C.ink]], 335, 60, 900);
+        const mid = (a, b) => (a.box.x + a.box.w / 2 + b.box.x + b.box.w / 2) / 2;
+        const par = node(s, 'paraboloid', mid(ell, hyp), 205, { color: C.blue });
+        const zero = node(s, 'right side 0?', mid(cone, count), 205);
+        const leaves = nodeRow(s, ['0: ellipsoid', '1: one sheet', '2: two sheets', '3: empty'].map((t) => [t, C.green]), 495, 80, 880);
         const links = [
-          link(s, q1, par, 'yes'),
-          link(s, q1, zero, 'no'),
+          link(s, q1, par, 'yes', { out: true }),
+          link(s, q1, zero, 'no', { out: true }),
           link(s, par, ell),
           link(s, par, hyp),
           link(s, zero, cone, 'yes', { out: true }),
@@ -617,7 +627,8 @@ export default {
         `**a** $${qTex(ID.a.q)}$: one minus sign, right side positive: one sheet, axis $z$. ✓`,
         `**b** $${qTex(ID.b.q)}$: two minus signs: **two** sheets, axis $x$. ✗`,
         `**c** $${qTex(ID.c.q)}$: $x = 4 + 2y^2 + 3z^2$, same signs: elliptic paraboloid opening toward $+x$. ✓`,
-        `**d** $${qTex(ID.d.q)}$: right side $0$: a cone; the lone plus marks the axis $x$. ✓ **e** $${qTex(ID.e.q)}$: $x = 4 - 2y^2 + 3z^2$, opposite signs: hyperbolic. ✗`,
+        `**d** $${qTex(ID.d.q)}$: right side $0$: a cone; the lone plus marks the axis $x$. ✓`,
+        `**e** $${qTex(ID.e.q)}$: $x = 4 - 2y^2 + 3z^2$, opposite signs: a hyperbolic paraboloid. ✗`,
       ],
     },
 
@@ -641,12 +652,12 @@ export default {
           `x^2 + 2y^2 \\col{yellow}{- 3z^2} = 4`,
           `\\col{yellow}{x^2} - 2y^2 - 3z^2 = 4`,
           '\\col{yellow}{\\dfrac{x}{4}} = \\dfrac{y^2}{4} + \\dfrac{z^2}{9}',
-        ].map((t, i) => s.tex(t, { x: GX[i], y: 70, size: 28, visible: false }));
+        ].map((t, i) => s.tex(t, { x: GX[i], y: 70, size: 26, visible: false }));
         const caps = [
           `\\text{one sheet: axis } ${AX1_C.axis}`,
           `\\text{two sheets: axis } ${AX2_C.axis}`,
           `\\text{paraboloid: axis } ${AX3_C.axis}`,
-        ].map((t, i) => s.tex(t, { x: GX[i], y: 510, size: 30, color: C.green, visible: false }));
+        ].map((t, i) => s.tex(t, { x: GX[i], y: 510, size: 28, color: C.green, visible: false }));
         return { A, B, Cc, s1, s2, s3, ax1, ax2, ax3, eqs, caps };
       },
       steps: [
@@ -680,7 +691,7 @@ export default {
       id: 'shifted',
       title: 'Shifted quadrics',
       scene(s) {
-        const sp = s.space3d({ x: 750, y: 315, size: 320, range: [[-0.5, 5], [-1, 3.5], [-0.3, 5]], floor: true, visible: false });
+        const sp = s.space3d({ x: 710, y: 300, size: 290, range: [[-0.5, 5], [-1, 3.5], [-0.3, 5]], floor: true, visible: false });
         const S = sp.surface(SH_G, { domain: { disk: SH_R, center: [SH_V[0], SH_V[1]] }, color: C.blue, opacity: 0.6, mesh: 8, res: 28, visible: false });
         const v = sp.point(SH_V, { color: C.yellow, r: 8, visible: false });
         const vL = sp.label3d(SH_V, `(${SH_V.join(', ')})`, { size: 30, color: C.yellow, anchor: 'left', backing: true, visible: false });
@@ -704,7 +715,7 @@ export default {
           },
         },
         {
-          say: 'Here we get $(x - 3)^2 + (y - 1)^2 = z - 2${x minus three squared, plus y minus one squared, equals z minus two}: $z${z} is to the first power, the squares agree in sign, so it is a bowl, with its vertex moved to three, one, two.',
+          say: 'Here we get $(x - 3)^2 + (y - 1)^2 = z - 2${x minus three squared, plus y minus one squared, equals z minus two}: $z${z} is to the first power and the squares agree in sign, so it is a bowl, an elliptic paraboloid, with its vertex moved to the point three, one, two.',
           do: async (s, o) => {
             await o.rows[3].write();
             await o.sp.draw();
@@ -724,7 +735,7 @@ export default {
       say: 'Move everything to one side first, then complete the square.',
       prompt: 'Rewrite $x^2 + y^2 + 4y = -z^2$ by completing the square, and name the surface.',
       lines: [
-        ['x^2 + (y +', { id: 'k', answer: { type: 'number', value: String(FS_K) }, hint: 'Half of $4$.' }, ')^2 + z^2 =', { id: 'r2', answer: { type: 'number', value: String(FS_R2) }, hint: 'You added $(4/2)^2$ to the left; add it to the right too.' }],
+        ['x^2 + (y + {}', { id: 'k', answer: { type: 'number', value: String(FS_K) }, hint: 'Half of $4$.' }, '{})^2 + z^2 = {}', { id: 'r2', answer: { type: 'number', value: String(FS_R2) }, hint: 'You added $(4/2)^2$ to the left; add it to the right too.' }],
         ['\\text{a }', { id: 'name', chips: ['\\text{sphere}', '\\text{hyperboloid of two sheets}', '\\text{cone}'], answer: '\\text{sphere}', hint: 'After moving $z^2$ to the left, are all the signs the same?' }],
       ],
       solution: [
@@ -782,7 +793,7 @@ export default {
           ['saddle', (sp) => sp.surface((x, y) => x * x - y * y, { domain: [-1.4, 1.4, -1.4, 1.4], color: C.blue, opacity: 0.75, mesh: 6, res: 20 })],
           ['cone', (sp) => sp.parametric({ fn: (t, z) => [(Math.abs(z) / Math.SQRT2) * Math.cos(t), (Math.abs(z) / Math.sqrt(5)) * Math.sin(t), z], u: [0, TAU], v: [-2, 2], edges: ['v0', 'v1'], res: [28, 12] }, { color: C.blue, opacity: 0.75, mesh: [10, 6] })],
           ['ellipsoid', (sp) => sp.parametric(P.ellipsoid({ a: Math.sqrt(5 / 2), b: 1, c: Math.sqrt(5) }), { color: C.blue, opacity: 0.75, mesh: [10, 6], res: [28, 12] })],
-          ['one sheet', (sp) => sp.parametric(P.hyperboloid1({ a: 0.8, b: 0.6, c: 0.8, h: 2 }), { color: C.blue, opacity: 0.75, mesh: [10, 6], res: [28, 12] })],
+          ['one sheet', (sp) => sp.parametric(onSurface(P.hyperboloid1({ a: Math.SQRT1_2, b: 1 / Math.sqrt(5), c: 1, h: 2 }), qFn(Q([2, 5, -1], [0, 0, 0], 1)), 'try-match one sheet'), { color: C.blue, opacity: 0.75, mesh: [10, 6], res: [28, 12] })],
         ];
         const pos = [[170, 135], [480, 135], [790, 135], [325, 400], [635, 400]];
         tiles.forEach(([name, make], i) => {
@@ -798,7 +809,7 @@ export default {
         { id: 'saddle', label: 'saddle', why: 'A saddle needs a variable to the first power and opposite signs on the squares.' },
         { id: 'cone', label: 'cone', why: 'All three squared and nothing left over: $2x^2 + 5y^2 - z^2 = 0$, a cone around the z-axis with elliptical slices.' },
         { id: 'ellipsoid', label: 'ellipsoid', why: 'That one is $z^2 = -2x^2 - 5y^2 + 5$: all squares on one side with the same sign, equal to a positive number.' },
-        { id: 'one', label: 'one sheet', why: 'One sheet needs a nonzero right side: $2x^2 + 5y^2 - z^2 = 1$, say.' },
+        { id: 'one', label: 'one sheet', why: 'That one is $2x^2 + 5y^2 - z^2 = 1$: the same squares, but the right side is $1$, not $0$.' },
       ],
       hint: 'Move everything to one side. Is any variable to the first power? What is the right side?',
       solution: [

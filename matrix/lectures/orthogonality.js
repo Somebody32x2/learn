@@ -295,10 +295,11 @@ export default {
         const word = s.text('positive: same way', { x: 210, y: 455, size: 30, color: C.green, visible: false });
         const mark = rightMark(s, p, [0, 0], DU, DV[1]);
         const arc = planePath(s, p, arcPts(0.9, ANG_U, ANG[2]), { color: C.purple, visible: false });
-        const thMid = (ANG_U + ANG[2]) / 2;
-        const th = p.label([1.35 * Math.cos(thMid), 1.35 * Math.sin(thMid)], '\\theta', { color: C.purple, size: 34, visible: false });
+        // θ sits beside the arc, off the x₂ axis (the arc is symmetric about it).
+        const thAt = (ANG_U + ANG[2]) / 2 - 0.3;
+        const th = p.label([1.55 * Math.cos(thAt), 1.55 * Math.sin(thAt)], '\\theta', { color: C.purple, size: 34, visible: false });
         const cos = s.tex('\\mathbf{u}\\cdot\\mathbf{v} = \\|\\mathbf{u}\\|\\,\\|\\mathbf{v}\\|\\cos\\theta', { x: 480, y: 545, size: 40, color: C.purple, visible: false });
-        const cosv = s.tex(`\\cos\\theta = \\frac{${t(DV_DOTS[2])}}{${lenTex(norm2(vec(DU)))}\\cdot${lenTex(norm2(vec(DV[2])))}} = ${DCOS.tex()}`, { x: 480, y: 132, size: 32, color: C.purple, visible: false });
+        const cosv = s.tex(`\\cos\\theta = \\frac{${t(DV_DOTS[2])}}{${lenTex(norm2(vec(DU)))}\\cdot${lenTex(norm2(vec(DV[2])))}} = ${DCOS.tex()}`, { x: 480, y: 100, size: 32, color: C.purple, visible: false });
         const deg = s.tex(`\\theta \\approx ${DDEG}^\\circ`, { x: 210, y: 462, size: 34, color: C.purple, visible: false });
         return { def, p, u, v, uTex, vTex, sub, read, word, mark, arc, th, cos, cosv, deg };
       },
@@ -332,7 +333,7 @@ export default {
         {
           say: 'Run it backwards to get the angle. Here $\\cos\\theta = -8/10${cosine theta equals minus eight over ten}, so $\\theta${theta} is about a hundred and forty-three degrees.',
           do: async (s, o) => {
-            await o.cosv.write();
+            await s.all(o.def.fadeOut(), o.cosv.write({ delay: 300 }));
             await s.all(o.word.fadeOut(), o.deg.fadeIn({ delay: 200 }), o.th.indicate({ color: C.purple }));
           },
         },
@@ -430,7 +431,7 @@ export default {
         const v = p.vector(PV.map(Number), { color: C.red, label: '\\mathbf{v}', visible: false });
         const mark = rightMark(s, p, [0, 0], PU, PV);
         const sum = p.vector(PSUM.map(Number), { color: C.green, visible: false });
-        const sumLab = p.label([-1.1, 2.5], '\\mathbf{u} + \\mathbf{v}', { color: C.green, size: 34, visible: false });
+        const sumLab = p.label([-1.45, 2.5], '\\mathbf{u} + \\mathbf{v}', { color: C.green, size: 34, visible: false });
         const mark2 = rightMark(s, p, PU.map(Number), [-2, -1], PV);
         const L = (tex, y, opts = {}) => s.tex(tex, { x: 260, y, size: 34, visible: false, ...opts });
         const d = L(`\\mathbf{u}\\cdot\\mathbf{v} = ${PU.map((x, i) => t(x.mul(PV[i]))).join(' + ').replace('+ -', '- ')} = ${t(dot(PU, PV))}`, 110);
@@ -491,12 +492,12 @@ export default {
         const n = sp.vector(WN.map(Number), { color: C.green, label: '\\mathbf{z}', visible: false });
         const mk1 = spaceMark(s, sp, WN, W1, { size: 0.4 });
         const mk2 = spaceMark(s, sp, WN, W2, { size: 0.4 });
-        const wl = sp.label([1.9, 0.3, 0.9], 'W', { color: C.blue, size: 40, visible: false });
+        const wl = sp.label([-0.9, 1.3, -1.1], 'W', { color: C.blue, size: 40, visible: false });
         const def = s.text('$W^\\perp$: every vector orthogonal to **all** of $W$', { x: 250, y: 90, size: 30, width: 400, visible: false });
         const row = (v, name) => v.map((x) => `\\part{${name}}{${t(x)}}`).join(' & ');
         const nul = s.tex(`W^\\perp = \\operatorname{Nul}\\begin{bmatrix}${row(W1, 'r1')} \\\\ ${row(W2, 'r2')}\\end{bmatrix}`, { x: 250, y: 220, size: 32, visible: false });
         const span = s.tex(`= \\operatorname{Span}\\{${tup(WN)}\\}`, { x: 250, y: 305, size: 34, color: C.green, visible: false });
-        const thm = s.defCard({ x: 230, y: 450, kind: 'theorem', title: 'Theorem 3', size: 32, tex: '\\begin{aligned} (\\operatorname{Row} A)^\\perp &= \\operatorname{Nul} A \\\\ (\\operatorname{Col} A)^\\perp &= \\operatorname{Nul} A^T \\end{aligned}', visible: false });
+        const thm = s.defCard({ x: 245, y: 450, width: 400, kind: 'theorem', title: 'Theorem 3', size: 32, tex: '\\begin{aligned} (\\operatorname{Row} A)^\\perp &= \\operatorname{Nul} A \\\\ (\\operatorname{Col} A)^\\perp &= \\operatorname{Nul} A^T \\end{aligned}', visible: false });
         return { sp, W, w1, w2, line, n, mk1, mk2, wl, def, nul, span, thm };
       },
       steps: [
@@ -554,7 +555,7 @@ export default {
       id: 'orthogonal-basis',
       title: 'Orthogonal bases make weights easy',
       scene(s) {
-        const sp = s.space({ x: 745, y: 330, size: 370, range: 4.2, yaw: -40, pitch: 16, visible: false });
+        const sp = s.space({ x: 730, y: 330, size: 370, range: 4.2, yaw: -40, pitch: 16, visible: false });
         const cols = [C.blue, C.red, C.teal];
         const us = OB.map((u, j) => sp.vector(u.map(Number), { color: cols[j], label: `\\mathbf{u}_${j + 1}`, visible: false }));
         const marks = [[0, 1], [0, 2], [1, 2]].map(([i, j]) => spaceMark(s, sp, OB[i], OB[j], { size: 0.45 }));
@@ -570,7 +571,7 @@ export default {
         const comb = L('\\mathbf{y} = c_1\\mathbf{u}_1 + c_2\\mathbf{u}_2 + c_3\\mathbf{u}_3', 140);
         const dotted = L('\\mathbf{y}\\cdot\\mathbf{u}_1 = c_1\\,\\mathbf{u}_1\\cdot\\mathbf{u}_1 + \\part{z}{0 + 0}', 205);
         const form = L('c_j = \\dfrac{\\mathbf{y}\\cdot\\mathbf{u}_j}{\\mathbf{u}_j\\cdot\\mathbf{u}_j}', 285, { size: 38 });
-        const box = s.surround({ x: 40, y: 245, w: 230, h: 82 }, { color: C.green, visible: false });
+        const box = s.surround(form, { color: C.green, visible: false });
         const ws = [L(`\\begin{aligned}${OC.map((c, j) => `c_${j + 1} &= ${t(OYU[j])}/${t(OUU[j])} = ${t(c)}`).join(' \\\\ ')}\\end{aligned}`, 430, { size: 32 })];
         const fin = L(`\\mathbf{y} = ${OC.map((c, j) => `${c.eq(1) ? '' : t(c)}\\mathbf{u}_${j + 1}`).join(' + ')}`, 540, { color: C.green, size: 34 });
         const yTex = s.tex(`= ${tup(OY)}`, { x: 412, y: 540, size: 34, color: C.green, anchor: [0, 0.5], visible: false });
@@ -614,29 +615,33 @@ export default {
         const p = projPlane(s, false);
         const line = p.span(JU.map(Number), { color: C.blue, width: 2 });
         line.hide();
-        const hat = p.vector(JHAT.map(Number), { color: C.green, width: 7, label: '\\hat{\\mathbf{y}}', visible: false });
-        const u = p.vector(JU.map(Number), { color: C.blue, label: '\\mathbf{u}', visible: false });
+        // ŷ and u are labelled below the line so they don't pile onto z's label and the right-angle mark.
+        const hat = p.vector(JHAT.map(Number), { color: C.green, width: 7, visible: false });
+        const u = p.vector(JU.map(Number), { color: C.blue, visible: false });
+        const hatLab = p.label([4.95, 0.95], '\\hat{\\mathbf{y}}', { color: C.green, size: 36, visible: false });
+        const uLab = p.label([2.5, 0.42], '\\mathbf{u}', { color: C.blue, size: 34, visible: false });
         const y = p.vector(JY.map(Number), { color: C.red, label: '\\mathbf{y}', visible: false });
         const z = p.vector(JZ.map(Number), { tail: JHAT.map(Number), color: C.yellow, dash: '8 6', visible: false });
-        const zMid = JHAT.map((x, i) => Number(x) + Number(JZ[i]) / 2);
-        const zLab = p.label([zMid[0] - 0.45, zMid[1] + 0.5], '\\mathbf{z}', { color: C.yellow, size: 36, visible: false });
+        // z's label sits half a unit to the right of the dashed piece's midpoint, clear of y's tip.
+        const zN = unit2([Number(JZ[1]), -Number(JZ[0])]);
+        const zLab = p.label(JHAT.map((x, i) => Number(x) + Number(JZ[i]) / 2 + 0.5 * zN[i]), '\\mathbf{z}', { color: C.yellow, size: 36, visible: false });
         const mark = rightMark(s, p, JHAT, JHAT.map((x) => x.neg()), JZ);
         const L = (tex, y0, opts = {}) => s.tex(tex, { x: 235, y: y0, size: 36, visible: false, ...opts });
-        const split = L('\\mathbf{y} = \\part{h}{\\hat{\\mathbf{y}}} + \\part{z}{\\mathbf{z}}', 90);
-        const form = L('\\hat{\\mathbf{y}} = \\frac{\\mathbf{y}\\cdot\\mathbf{u}}{\\mathbf{u}\\cdot\\mathbf{u}}\\,\\mathbf{u}', 175, { color: C.green });
+        const split = L('\\mathbf{y} = \\part{h}{\\hat{\\mathbf{y}}} + \\part{z}{\\mathbf{z}}', 80);
+        const form = L('\\hat{\\mathbf{y}} = \\frac{\\mathbf{y}\\cdot\\mathbf{u}}{\\mathbf{u}\\cdot\\mathbf{u}}\\,\\mathbf{u}', 168, { color: C.green });
         const nums = L(`= \\frac{${t(JYU)}}{${t(JUU)}}${tup(JU)} = ${tupD(JHAT)}`, 268, { size: 32 });
-        const zt = L(`\\mathbf{z} = \\mathbf{y} - \\hat{\\mathbf{y}} = ${tupD(JZ)}`, 364, { size: 32 });
-        const dist = L(`\\|\\mathbf{z}\\| = ${lenTex(JZ2)}`, 456, { size: 32 });
-        const distLab = s.text('distance from $\\mathbf{y}$ to the line', { x: 235, y: 530, size: 30, color: C.muted, visible: false });
-        return { p, line, u, y, hat, z, zLab, mark, split, form, nums, zt, dist, distLab };
+        const zt = L(`\\mathbf{z} = \\mathbf{y} - \\hat{\\mathbf{y}} = ${tupD(JZ)}`, 368, { size: 32 });
+        const dist = L(`\\|\\mathbf{z}\\| = ${lenTex(JZ2)}`, 462, { size: 32 });
+        const distLab = s.text('distance from $\\mathbf{y}$ to the line', { x: 255, y: 534, size: 28, color: C.muted, visible: false });
+        return { p, line, u, uLab, y, hat, hatLab, z, zLab, mark, split, form, nums, zt, dist, distLab };
       },
       steps: [
         {
           say: 'Here\'s a line through the origin along $\\mathbf{u}${u}, and a vector $\\mathbf{y}${y} off the line. Split $\\mathbf{y}${y} into a piece along the line and a piece orthogonal to it: drop a perpendicular.',
           do: async (s, o) => {
             await o.p.draw({ duration: 800 });
-            await s.all(o.line.draw({ duration: 700 }), o.u.grow(), o.y.grow({ delay: 300 }));
-            await s.all(o.hat.grow(), o.z.grow({ delay: 400 }), o.zLab.draw({ delay: 900 }), o.mark.draw({ delay: 900, duration: 400 }));
+            await s.all(o.line.draw({ duration: 700 }), o.u.grow(), o.uLab.draw({ delay: 500 }), o.y.grow({ delay: 300 }));
+            await s.all(o.hat.grow(), o.hatLab.draw({ delay: 600 }), o.z.grow({ delay: 400 }), o.zLab.draw({ delay: 900 }), o.mark.draw({ delay: 900, duration: 400 }));
             await o.split.write();
             await s.all(o.split.color('h', C.green), o.split.color('z', C.yellow));
           },
@@ -667,28 +672,31 @@ export default {
         const p = projPlane(s, true);
         p.span(JU.map(Number), { color: C.blue, width: 2 });
         const y = p.vector(JY.map(Number), { color: C.red, label: '\\mathbf{y}' });
-        const u = p.vector(JU.map(Number), { color: C.blue, label: '\\mathbf{u}' });
+        const u = p.vector(JU.map(Number), { color: C.blue });
+        p.label([2.5, 0.42], '\\mathbf{u}', { color: C.blue, size: 34 });
         // The wrong answer lies far outside: draw it to the plane's edge and say where it really ends.
         const edge = [7, 7 / 3];
-        const wrong = p.vector(edge, { color: C.yellow, width: 6, visible: false });
-        // (The yellow arrow stops at the plane's edge; the left column names the point it would reach.)
+        // Headless, so it visibly runs off the grid instead of seeming to end at the edge.
+        const wrong = planePath(s, p, [[0, 0], edge], { color: C.yellow, width: 6, visible: false });
+        // (The yellow line stops at the plane's edge; the left column names the point it would reach.)
         const u2 = p.vector(J2U.map(Number), { color: C.blue, width: 3, label: '2\\mathbf{u}', visible: false });
-        const hat = p.vector(JHAT.map(Number), { color: C.green, width: 7, label: '\\hat{\\mathbf{y}}', visible: false });
+        const hat = p.vector(JHAT.map(Number), { color: C.green, width: 7, visible: false });
+        const hatLab = p.label([4.95, 0.95], '\\hat{\\mathbf{y}}', { color: C.green, size: 36, visible: false });
         const L = (tex, y0, opts = {}) => s.tex(tex, { x: 240, y: y0, size: 30, visible: false, ...opts });
-        const bad = L(`\\begin{aligned}(\\mathbf{y}\\cdot\\mathbf{u})\\,\\mathbf{u} &= ${t(JYU)}${tup(JU)} \\\\ &= ${tup(JWRONG)}\\end{aligned}`, 105, { color: C.yellow });
-        const box = s.surround({ x: 60, y: 50, w: 360, h: 110 }, { color: C.yellow, visible: false });
-        const bad2 = L(`(\\mathbf{y}\\cdot 2\\mathbf{u})\\,2\\mathbf{u} = ${tup(J2WRONG)}`, 205, { color: C.yellow });
+        const bad = L(`(\\mathbf{y}\\cdot\\mathbf{u})\\,\\mathbf{u} = ${t(JYU)}${tup(JU)} = ${tup(JWRONG)}`, 105, { color: C.yellow, size: 26, x: 255 });
+        const box = s.surround(bad, { color: C.yellow, visible: false });
+        const bad2 = L(`(\\mathbf{y}\\cdot 2\\mathbf{u})\\,2\\mathbf{u} = ${tup(J2WRONG)}`, 175, { color: C.yellow });
         const good = L('\\hat{\\mathbf{y}} = \\frac{\\mathbf{y}\\cdot\\mathbf{u}}{\\mathbf{u}\\cdot\\mathbf{u}}\\,\\mathbf{u}', 300, { color: C.green, size: 36 });
-        const good2 = L(`2\\mathbf{u}:\\ \\ \\frac{${t(dot(JY, J2U))}}{${t(norm2(J2U))}}${tup(J2U)} = ${tupD(J2HAT)}`, 395, { size: 32 });
-        const unit = s.text('Skip the division only for a unit vector: then $\\mathbf{u}\\cdot\\mathbf{u} = 1$.', { x: 240, y: 500, size: 30, width: 400, visible: false });
-        return { p, y, u, wrong, u2, hat, bad, box, bad2, good, good2, unit };
+        const good2 = L(`2\\mathbf{u}:\\ \\ \\frac{${t(dot(JY, J2U))}}{${t(norm2(J2U))}}${tup(J2U)} = ${tupD(J2HAT)}`, 395, { size: 30 });
+        const unit = s.text('Unit vector: $\\mathbf{u}\\cdot\\mathbf{u} = 1$, so there is nothing to divide by.', { x: 240, y: 505, size: 30, width: 400, visible: false });
+        return { p, y, u, wrong, u2, hat, hatLab, bad, box, bad2, good, good2, unit };
       },
       steps: [
         {
           say: 'Here\'s the trap. Forget the denominator and you get $(\\mathbf{y}\\cdot\\mathbf{u})\\,\\mathbf{u}${y dot u, times u}, which is fifteen times $\\mathbf{u}${u}: the point $(45, 15)${forty-five, fifteen}, way off the screen.',
           do: async (s, o) => {
             await o.bad.write();
-            await s.all(o.wrong.grow({ duration: 1000 }), o.box.draw({ delay: 300 }));
+            await s.all(o.wrong.draw({ duration: 1000 }), o.box.draw({ delay: 300 }));
           },
         },
         {
@@ -704,7 +712,7 @@ export default {
           do: async (s, o) => {
             await s.all(o.good.write(), o.wrong.fadeOut());
             await o.good2.write();
-            await s.all(o.hat.grow(), o.unit.fadeIn({ delay: 300 }));
+            await s.all(o.hat.grow(), o.hatLab.draw({ delay: 500 }), o.unit.fadeIn({ delay: 300 }));
           },
         },
       ],
@@ -740,10 +748,10 @@ export default {
       scene(s) {
         const uLab = s.tex('U =', { x: 85, y: 135, size: 36, visible: false });
         const U = s.matrix(U_TEX, { x: 278, y: 135, size: 30, visible: false });
-        const lens = s.tex('\\|\\mathbf{u}_1\\| = \\|\\mathbf{u}_2\\| = 1,\\quad \\mathbf{u}_1\\cdot\\mathbf{u}_2 = 0', { x: 270, y: 262, size: 30, visible: false });
-        const pLab = s.tex('U^TU =', { x: 130, y: 370, size: 36, visible: false });
+        const lens = s.tex('\\|\\mathbf{u}_1\\| = \\|\\mathbf{u}_2\\| = 1,\\quad \\mathbf{u}_1\\cdot\\mathbf{u}_2 = 0', { x: 290, y: 262, size: 30, visible: false });
+        const pLab = s.tex('U^TU =', { x: 115, y: 370, size: 36, visible: false });
         const I = s.matrix([['\\ast', '\\ast'], ['\\ast', '\\ast']], { x: 275, y: 370, size: 36, visible: false });
-        const eqI = s.tex('= I', { x: 395, y: 370, size: 36, color: C.green, visible: false });
+        const eqI = s.tex('= I', { x: 408, y: 370, size: 36, color: C.green, visible: false });
         const p = s.plane({ x: 730, y: 250, width: 320, range: [-3, 3, -3, 3], labels: false, visible: false });
         const X = [2, 1], Y = [0.5, 2];
         const xv = p.vector(X, { color: C.blue, label: '\\mathbf{x}', visible: false });
@@ -781,7 +789,7 @@ export default {
             await o.p.draw({ duration: 700 });
             await s.all(o.xv.grow(), o.yv.grow({ delay: 200 }), o.arc.draw({ delay: 600, duration: 500 }));
             const turn = (k) => {
-              const a = k * 1.1;
+              const a = k * 0.8;
               const r = (v) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
               o.xv.setCoords(r(o.X));
               o.yv.setCoords(r(o.Y));

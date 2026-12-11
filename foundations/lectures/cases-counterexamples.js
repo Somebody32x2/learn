@@ -73,13 +73,14 @@ export default {
         const root = node(s, '$n \\in \\mathbb{Z}$', 480, 125, { size: 34 });
         const ev = node(s, '$n$ even', 200, 280, { color: C.blue, fill: FILL.blue });
         const od = node(s, '$n$ odd', 760, 280, { color: C.teal, fill: FILL.teal });
-        const goal = node(s, '$n^2 + n$ even', 480, 500, { color: C.green, fill: FILL.green, size: 34 });
+        const goal = node(s, '$n^2 + n$ even', 480, 470, { color: C.green, fill: FILL.green, size: 34 });
         const a1 = link(s, root.box, ev.box);
         const a2 = link(s, root.box, od.box);
         const b1 = s.arrow(ev.box.x + ev.box.w + 6, ev.box.y + ev.box.h / 2, goal.box.x + 40, goal.box.y - 6, { color: C.green, width: 3, visible: false });
         const b2 = s.arrow(od.box.x - 6, od.box.y + od.box.h / 2, goal.box.x + goal.box.w - 40, goal.box.y - 6, { color: C.green, width: 3, visible: false });
-        const nums = [-3, -2, -1, 0, 1, 2, 3, 4].map((k, i) => s.tex(String(k), { x: 270 + i * 60, y: 200, size: 32, visible: false }));
-        const cover = s.text('every integer lands in a branch', { x: 480, y: 556, size: 30, color: C.muted, italic: true, visible: false });
+        // the row starts below the branch nodes (clear of the root arrows) and rises into the two branches in step 2
+        const nums = [-3, -2, -1, 0, 1, 2, 3, 4].map((k, i) => s.tex(String(k), { x: 270 + i * 60, y: 410, size: 32, visible: false }));
+        const cover = s.text('every integer lands in a branch', { x: 480, y: 545, size: 30, color: C.muted, italic: true, visible: false });
         return { thm, root, ev, od, goal, a1, a2, b1, b2, nums, cover };
       },
       steps: [
@@ -99,8 +100,8 @@ export default {
             const evens = o.nums.filter((_, i) => i % 2 === 1);
             const odds = o.nums.filter((_, i) => i % 2 === 0);
             await s.all(
-              ...evens.map((m, i) => s.all(m.moveTo(70 + i * 60, 345, { duration: 900 }), m.recolor(C.blue))),
-              ...odds.map((m, i) => s.all(m.moveTo(712 + i * 60, 345, { duration: 900 }), m.recolor(C.teal))),
+              ...evens.map((m, i) => s.all(m.moveTo(100 + i * 66, 350, { duration: 900 }), m.recolor(C.blue))),
+              ...odds.map((m, i) => s.all(m.moveTo(664 + i * 66, 350, { duration: 900 }), m.recolor(C.teal))),
             );
             await o.cover.fadeIn();
           },
@@ -121,7 +122,7 @@ export default {
       id: 'cases-proof',
       title: 'Writing a proof by cases',
       scene(s) {
-        const p = s.proof({ y: 28, width: 900, height: 488, size: 30, whyWidth: 230 });
+        const p = s.proof({ y: 36, width: 900, height: 480, size: 28, whyWidth: 230 });
         const aside = s.text('Aside: $n^2 + n = n(n + 1)$, and one of $n$, $n + 1$ is even.', { y: 548, size: 30, color: C.muted, visible: false });
         return { p, aside };
       },
@@ -129,7 +130,7 @@ export default {
         {
           say: 'Start by stating the split and why it is exhaustive: every integer is even or odd.',
           do: async (s, o) => {
-            await o.p.add('**Proof.** Let $n \\in \\mathbb{Z}$. Then $n$ is even or odd.', { kind: 'assume', why: 'parity' });
+            await o.p.add('**Proof.** Let $n \\in \\mathbb{Z}$; $n$ is even or odd.', { kind: 'assume', why: 'parity' });
           },
         },
         {
@@ -138,23 +139,24 @@ export default {
             o.c1 = o.p.add('**Case 1:** $n = 2k$ for some $k \\in \\mathbb{Z}$.', { why: 'def. of even' });
             await o.c1;
             await o.p.highlight(o.c1, 'blue');
-            await o.p.add('$n^2 + n = 4k^2 + 2k = 2(2k^2 + k)$', { indent: 1, why: '$2k^2 + k \\in \\mathbb{Z}$' });
+            await o.p.add('$n^2 + n = 4k^2 + 2k$', { indent: 1, why: 'substitute' });
+            await o.p.add('$\\phantom{n^2 + n} = 2(2k^2 + k)$, even.', { indent: 1, why: '$2k^2 + k \\in \\mathbb{Z}$' });
           },
         },
         {
-          say: 'Case two: $n = 2k + 1${n equals two k plus one}. Then $n^2 + n${n squared plus n} factors as $(2k + 1)(2k + 2) = 2(2k + 1)(k + 1)${two k plus one, times two k plus two, which is two times, two k plus one, times, k plus one}: even again.',
+          say: 'Case two: $n = 2k + 1${n equals two k plus one}. Then $n^2 + n = n(n + 1) = (2k + 1)(2k + 2)${n squared plus n equals n times n plus one, which is two k plus one, times two k plus two}, and pulling out a two gives $2(2k + 1)(k + 1)${two times, two k plus one, times, k plus one}: even again.',
           do: async (s, o) => {
             o.c2 = o.p.add('**Case 2:** $n = 2k + 1$ for some $k \\in \\mathbb{Z}$.', { why: 'def. of odd' });
             await o.c2;
             await o.p.highlight(o.c2, 'teal');
-            await o.p.add('Then $n^2 + n = (2k + 1)(2k + 2)$', { indent: 1, why: 'factor' });
+            await o.p.add('$n^2 + n = (2k + 1)(2k + 2)$', { indent: 1, why: '$n(n + 1)$' });
             await o.p.add('$\\phantom{n^2 + n} = 2(2k + 1)(k + 1)$, even.', { indent: 1, why: 'product in $\\mathbb{Z}$' });
           },
         },
         {
           say: 'Then conclude for all cases at once: in both cases, $n^2 + n${n squared plus n} is even.',
           do: async (s, o) => {
-            await o.p.add('In both cases, $n^2 + n$ is even.', { kind: 'conclude', why: 'all cases' });
+            await o.p.add('Therefore, in both cases, $n^2 + n$ is even.', { kind: 'conclude', why: 'all cases' });
             await o.p.qed();
           },
         },
@@ -170,20 +172,20 @@ export default {
       id: 'triangle',
       title: 'The triangle inequality',
       scene(s) {
-        const def = s.defCard({ x: 200, y: 130, tex: '\\lvert x \\rvert = \\begin{cases} x & x \\ge 0 \\\\ -x & x < 0 \\end{cases}', title: 'Definition', size: 30, visible: false });
-        const lemma = s.tex('\\textbf{Lemma.}\\ \\lvert a \\rvert \\le b \\iff -b \\le a \\le b', { x: 664, y: 60, size: 28, visible: false });
+        const def = s.defCard({ x: 215, y: 130, tex: '\\lvert x \\rvert = \\begin{cases} x & x \\ge 0 \\\\ -x & x < 0 \\end{cases}', title: 'Definition', size: 30, visible: false });
+        const lemma = s.tex('\\textbf{Lemma.}\\ \\lvert a \\rvert \\le b \\iff -b \\le a \\le b', { x: 660, y: 60, size: 28, visible: false });
         const nl = s.numberLine({ x: 650, y: 150, width: 380, range: [-4, 4], ticks: 1, labels: (v) => (v === -3 ? '−b' : v === 3 ? 'b' : v === 0 ? '0' : null), size: 34, visible: false });
         const steps = [
-          s.tex('-\\lvert x \\rvert \\le x \\le \\lvert x \\rvert', { x: 375, y: 300, size: 36, visible: false }),
-          s.tex('-\\lvert y \\rvert \\le y \\le \\lvert y \\rvert', { x: 375, y: 355, size: 36, visible: false }),
-          s.tex('-(\\lvert x \\rvert + \\lvert y \\rvert) \\le x + y \\le \\lvert x \\rvert + \\lvert y \\rvert', { x: 375, y: 430, size: 34, visible: false }),
-          s.tex('\\lvert x + y \\rvert \\le \\lvert x \\rvert + \\lvert y \\rvert', { x: 375, y: 515, size: 42, color: C.green, visible: false }),
+          s.tex('-\\lvert x \\rvert \\le x \\le \\lvert x \\rvert', { x: 350, y: 300, size: 36, visible: false }),
+          s.tex('-\\lvert y \\rvert \\le y \\le \\lvert y \\rvert', { x: 350, y: 355, size: 36, visible: false }),
+          s.tex('-(\\lvert x \\rvert + \\lvert y \\rvert) \\le x + y \\le \\lvert x \\rvert + \\lvert y \\rvert', { x: 350, y: 430, size: 34, visible: false }),
+          s.tex('\\lvert x + y \\rvert \\le \\lvert x \\rvert + \\lvert y \\rvert', { x: 350, y: 515, size: 42, color: C.green, visible: false }),
         ];
-        const bar = s.line(110, 393, 640, 393, { width: 3, visible: false });
+        const bar = s.line(85, 393, 615, 393, { width: 3, visible: false });
         const why = [
-          s.text('two cases each', { x: 700, y: 327, size: 30, anchor: [0, 0.5], color: C.muted, visible: false }),
-          s.text('add', { x: 700, y: 430, size: 30, anchor: [0, 0.5], color: C.muted, visible: false }),
-          s.text('by the lemma', { x: 700, y: 515, size: 30, anchor: [0, 0.5], color: C.muted, visible: false }),
+          s.text('two cases each', { x: 650, y: 327, size: 30, anchor: [0, 0.5], color: C.muted, visible: false }),
+          s.text('add', { x: 650, y: 430, size: 30, anchor: [0, 0.5], color: C.muted, visible: false }),
+          s.text('by the lemma', { x: 650, y: 515, size: 30, anchor: [0, 0.5], color: C.muted, visible: false }),
         ];
         return { def, lemma, nl, steps, bar, why };
       },
@@ -305,7 +307,7 @@ export default {
       title: 'Disproof by counterexample',
       scene(s) {
         const claim = s.text('**Claim.** For every prime $p$, $2^p - 1$ is prime.', { y: 50, size: 32, visible: false });
-        const xs = MERSENNE.map((_, i) => 330 + i * 120);
+        const xs = [300, 410, 520, 630, 800];
         const hp = s.tex('p', { x: 160, y: 125, size: 36, visible: false });
         const hv = s.tex('2^p - 1', { x: 160, y: 190, size: 36, visible: false });
         const ps = MERSENNE.map((r, i) => s.tex(String(r.p), { x: xs[i], y: 125, size: 36, visible: false }));
@@ -313,9 +315,10 @@ export default {
         const rule = s.line(80, 158, 900, 158, { color: C.line, width: 2, visible: false });
         const fac = s.tex(`= ${M_BAD.d} \\cdot ${M_BAD.q}`, { x: xs[4], y: 245, size: 32, color: C.red, visible: false });
         const proof = [
-          s.text('**Disproof.** Negation: some prime $p$ has $2^p - 1$ not prime.', { x: 80, y: 340, size: 30, anchor: [0, 0.5], visible: false }),
-          s.text(`Take $p = ${M_BAD.p}$, which is prime. Then $2^{${M_BAD.p}} - 1 = ${M_BAD.v} = ${M_BAD.d} \\cdot ${M_BAD.q}$,`, { x: 80, y: 395, size: 30, anchor: [0, 0.5], visible: false }),
-          s.text(`so $2^{${M_BAD.p}} - 1$ is not prime. ∎`, { x: 80, y: 450, size: 30, anchor: [0, 0.5], visible: false }),
+          s.text('**Disproof.** We prove the negation:', { x: 80, y: 320, size: 30, anchor: [0, 0.5], visible: false }),
+          s.text('some prime $p$ has $2^p - 1$ not prime.', { x: 80, y: 372, size: 30, anchor: [0, 0.5], visible: false }),
+          s.text(`Take $p = ${M_BAD.p}$, which is prime.`, { x: 80, y: 424, size: 30, anchor: [0, 0.5], visible: false }),
+          s.text(`Then $2^{${M_BAD.p}} - 1 = ${M_BAD.v} = ${M_BAD.d} \\cdot ${M_BAD.q}$, not prime. ∎`, { x: 80, y: 476, size: 30, anchor: [0, 0.5], visible: false }),
         ];
         return { claim, hp, hv, ps, vs, rule, fac, proof };
       },
@@ -343,7 +346,7 @@ export default {
           },
         },
         {
-          say: 'Write the disproof as a proof of the negation: there exists a prime $p${p} with $2^p - 1${two to the p, minus one} not prime, namely eleven.',
+          say: 'Write the disproof as a proof of the negation: some prime $p${p} has $2^p - 1${two to the p, minus one} not prime. Name the prime, eleven, and show the factorization.',
           do: async (s, o) => {
             for (const l of o.proof) await l.fadeIn({ shift: [-12, 0] });
           },
@@ -363,7 +366,7 @@ export default {
         { id: 'a', label: '$x = y = 2$', why: 'Hypothesis and conclusion are both true; this agrees with the claim.' },
         { id: 'b', label: '$x = 1$, $y = -1$', why: '$1^2 = (-1)^2$ but $1 \\ne -1$: true hypothesis, false conclusion.' },
         { id: 'c', label: '$x = 2$, $y = 3$', why: 'The hypothesis $4 = 9$ is false, so the implication is true here; it says nothing against the claim.' },
-        { id: 'd', label: '$x = y = 0$', why: 'Again both sides true: $0 = 0$ and $0 = 0$.' },
+        { id: 'd', label: '$x = y = 0$', why: 'Hypothesis $0^2 = 0^2$ and conclusion $0 = 0$ are both true, so this agrees with the claim.' },
       ],
       hint: 'A counterexample to “if P then Q” makes P true and Q false.',
       solution: ['$x = 1$, $y = -1$: $x^2 = 1 = y^2$, so the hypothesis holds, but $x \\ne y$.', 'One verified counterexample is enough to disprove a “for all” statement.'],
@@ -375,15 +378,15 @@ export default {
       title: 'Constructive and non-constructive existence',
       scene(s) {
         const c1 = s.tex('\\exists n \\in \\mathbb{Z},\\ n^2 - 5n + 6 = 0', { x: 480, y: 52, size: 34, visible: false });
-        const c2 = s.tex(`\\text{take } n = ${W}:\\ ${W_TERMS[0]} - ${-W_TERMS[1]} + ${W_TERMS[2]} = ${W_TERMS.reduce((a, b) => a + b, 0)}\\ \\checkmark`, { x: 480, y: 102, size: 32, color: C.green, visible: false });
+        const c2 = s.tex(`\\text{take } n = ${W}\\colon\\ ${W_TERMS[0]} - ${-W_TERMS[1]} + ${W_TERMS[2]} = ${W_TERMS.reduce((a, b) => a + b, 0)}\\ \\checkmark`, { x: 480, y: 102, size: 32, color: C.green, visible: false });
         const rule = s.line(60, 134, 900, 134, { color: C.line, width: 2, visible: false });
         const thm = s.text('There exist irrational $a, b$ with $a^b$ rational.', { y: 170, size: 32, visible: false });
         const q = node(s, 'Is $\\sqrt 2^{\\sqrt 2}$ rational?', 480, 250, { color: C.yellow, fill: FILL.yellow });
         const yes = s.tex('a = b = \\sqrt 2', { x: 230, y: 400, size: 36, visible: false });
-        const no1 = s.tex('a = \\sqrt 2^{\\sqrt 2},\\ \\ b = \\sqrt 2', { x: 710, y: 385, size: 34, visible: false });
-        const no2 = s.tex('a^b = \\sqrt 2^{\\sqrt 2 \\cdot \\sqrt 2} = \\sqrt 2^{\\,2} = 2', { x: 710, y: 455, size: 34, color: C.green, visible: false });
+        const no1 = s.tex('a = \\sqrt 2^{\\sqrt 2},\\ \\ b = \\sqrt 2', { x: 690, y: 385, size: 34, visible: false });
+        const no2 = s.tex('a^b = \\sqrt 2^{\\sqrt 2 \\cdot \\sqrt 2} = \\sqrt 2^{\\,2} = 2', { x: 690, y: 455, size: 34, color: C.green, visible: false });
         const ay = s.arrow(400, 285, 260, 365, { width: 3, visible: false });
-        const an = s.arrow(560, 285, 690, 350, { width: 3, visible: false });
+        const an = s.arrow(560, 285, 640, 338, { width: 3, visible: false });
         const ly = s.text('yes', { x: 295, y: 312, size: 30, color: C.muted, visible: false });
         const ln = s.text('no', { x: 665, y: 305, size: 30, color: C.muted, visible: false });
         const irr = s.text('($\\sqrt 2 \\notin \\mathbb{Q}$, lecture 7)', { x: 230, y: 455, size: 30, color: C.muted, visible: false });
@@ -433,9 +436,9 @@ export default {
       id: 'uniqueness',
       title: 'Proving uniqueness',
       scene(s) {
-        const def = s.tex('\\exists!\\,x\\ P(x) \\;=\\; \\part{e}{\\text{exists}} \\;+\\; \\part{u}{\\text{at most one}}', { y: 52, size: 32, visible: false });
-        const thm = s.text('**Theorem.** For $a, b \\in \\mathbb{R}$ with $a \\ne 0$, the equation $ax + b = 0$ has exactly one real solution.', { y: 122, size: 30, width: 860, visible: false });
-        const p = s.proof({ y: 166, width: 900, height: 404, size: 30, whyWidth: 140 });
+        const def = s.tex('\\exists!\\,x\\ P(x) \\;=\\; \\part{e}{\\text{exists}} \\;+\\; \\part{u}{\\text{at most one}}', { y: 48, size: 32, visible: false });
+        const thm = s.text('**Theorem.** For $a, b \\in \\mathbb{R}$ with $a \\ne 0$, the equation $ax + b = 0$ has exactly one real solution.', { y: 112, size: 30, width: 860, visible: false });
+        const p = s.proof({ y: 168, width: 900, height: 396, size: 30, whyWidth: 165 });
         return { def, thm, p };
       },
       steps: [
@@ -451,7 +454,7 @@ export default {
         {
           say: 'Uniqueness: take two solutions, $x${x} and $y${y}, and prove they are equal. Subtracting gives $a(x - y) = 0${a times x minus y equals zero}, and since $a \\ne 0${a is not zero}, $x = y${x equals y}.',
           do: async (s, o) => {
-            o.u = o.p.add('**Uniqueness.** Let $x, y$ be real, $ax + b = 0 = ay + b$.', { kind: 'assume', why: 'take two' });
+            o.u = o.p.add('**Uniqueness.** Let $x, y \\in \\mathbb{R}$ with $ax + b = 0 = ay + b$.', { kind: 'assume', why: 'take two' });
             await o.u;
             await o.p.add('Then $ax = ay$, so $a(x - y) = 0$.', { why: 'subtract' });
             o.key = o.p.add('Since $a \\ne 0$, $x - y = 0$, so $x = y$.', { why: 'cancel $a$' });
@@ -460,7 +463,7 @@ export default {
           },
         },
         {
-          say: 'Notice we did not assume the two solutions were different and hunt for a contradiction. That works, but the direct route is cleaner unless you need it.',
+          say: 'Conclude: both parts together give exactly one solution. Notice we did not assume the two solutions were different and hunt for a contradiction. That works, but the direct route is cleaner unless you need it.',
           do: async (s, o) => {
             await o.p.add('Therefore it has exactly one real solution.', { kind: 'conclude', why: 'both parts' });
             await o.p.qed();
@@ -498,12 +501,12 @@ export default {
       title: 'Prove or disprove',
       scene(s) {
         const claim = s.text('**Claim.** For all $n \\in \\mathbb{N}$, $f(n) = n^2 - n + 11$ is prime.', { y: 50, size: 32, visible: false });
-        const xs = EULER.map((_, i) => 165 + i * 72);
-        const hn = s.tex('n', { x: 75, y: 135, size: 32, visible: false });
-        const hf = s.tex('f(n)', { x: 75, y: 200, size: 32, visible: false });
+        const xs = EULER.map((_, i) => 158 + i * 70);
+        const hn = s.tex('n', { x: 78, y: 135, size: 32, visible: false });
+        const hf = s.tex('f(n)', { x: 78, y: 200, size: 32, visible: false });
         const ns = EULER.map((r, i) => s.tex(String(r.n), { x: xs[i], y: 135, size: 32, visible: false }));
         const vs = EULER.map((r, i) => s.tex(String(r.v), { x: xs[i], y: 200, size: 32, visible: false }));
-        const rule = s.line(45, 168, 915, 168, { color: C.line, width: 2, visible: false });
+        const rule = s.line(55, 168, 905, 168, { color: C.line, width: 2, visible: false });
         const bad = E_BAD.n;
         const calc = s.tex(`f(${bad}) = ${bad}^2 - ${bad} + 11 = ${bad}^2 = ${E_BAD.v}`, { y: 330, size: 38, color: C.red, visible: false });
         const verdict = s.stamp('false', { x: 480, y: 420, color: 'red', size: 34 });
@@ -554,7 +557,7 @@ export default {
         '**Proof.** Let $n \\in \\mathbb{Z}$; then $n$ is even or odd.',
         'Case 1: $n = 2k$ for some $k \\in \\mathbb{Z}$. Then $3n^2 + n + 14 = 12k^2 + 2k + 14 = 2(6k^2 + k + 7)$, and $6k^2 + k + 7 \\in \\mathbb{Z}$, so it is even.',
         'Case 2: $n = 2k + 1$ for some $k \\in \\mathbb{Z}$. Then $3n^2 + n + 14 = 12k^2 + 12k + 3 + 2k + 1 + 14 = 12k^2 + 14k + 18 = 2(6k^2 + 7k + 9)$, and $6k^2 + 7k + 9 \\in \\mathbb{Z}$, so it is even.',
-        'In every case $3n^2 + n + 14$ is even. ∎',
+        'Therefore, in every case, $3n^2 + n + 14$ is even. ∎',
       ],
       rubric: [
         'States the parity split and that it is exhaustive.',
@@ -569,8 +572,8 @@ export default {
       id: 'cp-cases',
       kind: 'explain',
       title: 'Explain it back',
-      say: 'Before we finish, explain when a proof by cases is complete, and how many examples it takes to prove or disprove a “for all” statement.',
-      prompt: 'When is a proof by cases a complete proof? And how many examples does it take to prove, or to disprove, a “for all” statement?',
+      say: 'Before we finish, explain when a proof by cases is complete, how many examples it takes to prove or disprove a “for all” statement, and how uniqueness is proved.',
+      prompt: 'When is a proof by cases a complete proof? How many examples does it take to prove, or to disprove, a “for all” statement? And how is uniqueness proved?',
       points: [
         'The cases must be exhaustive (overlap is harmless, gaps are fatal), and each case must reach the conclusion.',
         'One verified counterexample disproves a universal statement.',

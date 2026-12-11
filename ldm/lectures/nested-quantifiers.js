@@ -121,6 +121,19 @@ const LOCK_ONE = [false, true, false, false];
 const LOCK_TWO = [false, true, false, true];
 expect(LOCK_ONE.some(Boolean) && LOCK_TWO.some(Boolean), '∃x H(x) is true in both pictures');
 expect(exactlyOne(LOCK_ONE) && !exactlyOne(LOCK_TWO), 'exactly one: true for one holder, false for two');
+const pTex = (i) => `p_${i + 1}`;
+const LOCK_IDLE = range(4).filter((i) => !LOCK_TWO[i]);
+const LOCK_PAIR = range(4).filter((i) => LOCK_TWO[i]);
+const LOCK_W = LOCK_ONE.indexOf(true);
+const LOCK_REST = range(4).filter((i) => i !== LOCK_W);
+expect(LOCK_PAIR.length === 2 && LOCK_REST.every((i) => !LOCK_ONE[i]), 'two holders in the second picture, one in the first');
+/** The case-by-case check of "exactly one" on each picture, one choice of x at a time. */
+const LOCK_CASE_IDLE = `x = ${LOCK_IDLE.map(pTex).join('\\text{ or }')}:\\ \\ H(x) = ${tv(false)}`;
+const LOCK_CASE_PAIR = LOCK_PAIR.map((x) => {
+  const y = LOCK_PAIR.find((z) => z !== x);
+  return `x = ${pTex(x)}:\\ \\neg H(${pTex(y)}) = ${tv(!LOCK_TWO[y])}`;
+}).join('\\qquad ');
+const LOCK_CASE_ONE = `x = ${pTex(LOCK_W)}:\\ H(${pTex(LOCK_W)}) = ${tv(LOCK_ONE[LOCK_W])},\\ \\ H(y) = ${tv(false)} \\text{ for } y = ${LOCK_REST.map(pTex).join(', ')}`;
 
 // ---------------------------------------------------------------- try-order: domain {1, 2, 3, 4}
 
@@ -133,6 +146,19 @@ const ORDER = {
 };
 const ORDER_TRUE = Object.keys(ORDER).filter((k) => ORDER[k]);
 expect(ORDER_TRUE.join() === 'a,c', 'try-order whys assume a and c are the true ones');
+expect(D4.every((x) => D4.includes(5 - x)), 'y = 5 - x stays in the domain');
+const D_LO = Math.min(...D4);
+const D_HI = Math.max(...D4);
+const ORDER_SOL = [
+  `**(a) true.** For each $x$ take $y = 5 - x$, which is again in the domain: ${D4.map((x) => `$${x} + ${5 - x} = 5$`).join(', ')}.`,
+  `**(b) false.** Here $y$ is chosen first and must work for every $x$. Check each $y$:\n${D4.map((y) => {
+    const x = D4.find((v) => v + y !== 5);
+    return `- $y = ${y}$: $x = ${x}$ gives $${x} + ${y} = ${x + y} \\ne 5$.`;
+  }).join('\n')}\n\nNo single $y$ works.`,
+  `**(c) true.** Witness $x = ${D_LO}$: ${D4.map((y) => `$${D_LO} \\le ${y}$`).join(', ')}.`,
+  `**(d) false.** Counterexample $x = ${D_HI}$: $${D_HI} < y$ is false for every $y$ in the domain (${D4.map((y) => `$${D_HI} < ${y}$`).join(', ')} are all false).`,
+];
+expect(D4.every((x) => x >= D_LO) && D4.every((y) => !(D_HI < y)), 'try-order witness and counterexample');
 
 // ---------------------------------------------------------------- try-negate: checked against every small table
 
@@ -277,6 +303,7 @@ export default {
             await o.g.fadeIn();
             await o.g.revealAll(60);
           },
+          hold: 3000,
         },
         {
           say: 'Plug in both variables and you get a proposition. $C(\\text{test}, m_2)${C of test, m two} is true: the test job runs on machine two.',
@@ -325,6 +352,7 @@ export default {
         {
           say: 'A quantifier binds its variable, but only inside its scope. A variable that no quantifier binds is free, and an expression with a free variable is not a proposition yet.',
           do: (s, o) => o.card.reveal(),
+          hold: 3500,
         },
         {
           say: '$\\forall x\\, C(x, y)${for all x, C of x, y} binds $x${x}, but nothing binds $y${y}. Its truth value depends on which machine $y${y} is, so it is not a proposition.',
@@ -357,6 +385,7 @@ export default {
             await o.r4.color('f1', C.yellow);
             await s.all(s.ring([o.r4, 'f1'], { color: 'yellow' }), o.l4.fadeIn({ shift: [-10, 0] }));
           },
+          hold: 2500,
         },
       ],
     },
@@ -377,9 +406,8 @@ export default {
       ],
       hint: 'For each variable, find the quantifier that binds it, and check that the variable sits inside that quantifier’s scope.',
       solution: [
-        'An expression is a proposition when every variable is bound.',
-        'In $\\forall x\\, \\exists y\\,(x + y = 0)$ both $x$ and $y$ are bound. In the others, $x$ (first and last) or $y$ (third) is free.',
-        'In the last one the parentheses end the scope of $\\exists x$, so $x < 5$ talks about a free $x$.',
+        'An expression is a proposition when every variable is bound: it sits inside the scope of a quantifier on that variable. Check each choice:',
+        '- $\\exists y\\,(x + y = 0)$: $y$ is bound, $x$ is free. A predicate in $x$.\n- $\\forall x\\, \\exists y\\,(x + y = 0)$: $x$ and $y$ are both bound, so it is a proposition. (It is true: for each $x$ take $y = -x$, and $x + (-x) = 0$.)\n- $\\forall x\\,(x \\cdot y = 0)$: $x$ is bound, $y$ is free. A predicate in $y$.\n- $\\exists x\\,(x > 0) \\land x < 5$: the scope of $\\exists x$ ends at its closing parenthesis, so the $x$ in $x < 5$ is free.',
       ],
     },
 
@@ -389,10 +417,14 @@ export default {
       title: 'Two of the same kind',
       scene(s) {
         const g = jobGrid(s, true);
-        const aa = s.tex('\\forall x\\, \\forall y\\, C(x, y)', { x: 762, y: 200, size: 34, visible: false });
-        const aaSt = stampFor(s, RUN.AA, 762, 262);
+        const aa = s.tex('\\forall x\\, \\forall y\\, C(x, y)', { x: 762, y: 165, size: 34, visible: false });
+        const [fi, fj] = RUN.firstF;
+        const aaWhy = s.tex(`C(\\text{${JOBS[fi]}}, ${MACHINES[fj]}) = ${tv(RUNS[fi][fj])}`, { x: 762, y: 220, size: 30, color: C.red, visible: false });
+        const aaSt = stampFor(s, RUN.AA, 762, 280);
         const ee = s.tex('\\exists x\\, \\exists y\\, C(x, y)', { x: 762, y: 360, size: 34, visible: false });
-        const eeSt = stampFor(s, RUN.EE, 762, 422);
+        const [ti, tj] = RUN.firstT;
+        const eeWhy = s.tex(`C(\\text{${JOBS[ti]}}, ${MACHINES[tj]}) = ${tv(RUNS[ti][tj])}`, { x: 762, y: 415, size: 30, color: C.green, visible: false });
+        const eeSt = stampFor(s, RUN.EE, 762, 475);
         const swap = s.tex('\\forall x\\, \\forall y \\equiv \\forall y\\, \\forall x \\qquad \\exists x\\, \\exists y \\equiv \\exists y\\, \\exists x', {
           x: 480,
           y: 538,
@@ -400,14 +432,14 @@ export default {
           color: C.blue,
           visible: false,
         });
-        return { g, aa, aaSt, ee, eeSt, swap };
+        return { g, aa, aaWhy, aaSt, ee, eeWhy, eeSt, swap };
       },
       steps: [
         {
           say: '$\\forall x\\, \\forall y\\, C(x, y)${for all x, for all y, C of x, y} says every job runs on every machine. Every cell must be true, so one false cell is enough to kill it.',
           do: async (s, o) => {
             await o.aa.write();
-            await o.g.hl(RUN.firstF[0], RUN.firstF[1], 'red');
+            await s.all(o.g.hl(RUN.firstF[0], RUN.firstF[1], 'red'), o.aaWhy.fadeIn());
             await o.aaSt.slam();
           },
         },
@@ -415,7 +447,7 @@ export default {
           say: '$\\exists x\\, \\exists y\\, C(x, y)${there exists x, there exists y, C of x, y} says some job runs on some machine. One true cell anywhere makes it true.',
           do: async (s, o) => {
             await o.ee.write();
-            await o.g.hl(RUN.firstT[0], RUN.firstT[1], 'green');
+            await s.all(o.g.hl(RUN.firstT[0], RUN.firstT[1], 'green'), o.eeWhy.fadeIn());
             await o.eeSt.slam();
           },
         },
@@ -433,8 +465,8 @@ export default {
       scene(s) {
         const g = jobGrid(s, true);
         const f = s.tex('\\forall x\\, \\exists y\\, C(x, y)', { x: 762, y: 110, size: 36, visible: false });
-        const marks = range(4).map((i) => g.mark(i, '\\checkmark', C.green));
-        const st = stampFor(s, RUN.AxEy, 800, 330, 40);
+        const marks = range(4).map((i) => g.mark(i, `y = ${MACHINES[RUN.rowWitness[i]]}`, C.green));
+        const st = stampFor(s, RUN.AxEy, 850, 330, 40);
         const eng = s.text('Every job runs on some machine, not necessarily the same one.', { x: 480, y: 540, size: 30, visible: false });
         return { g, f, marks, st, eng };
       },
@@ -450,6 +482,7 @@ export default {
               range(4).map((i) => () => s.all(o.g.hl(i, RUN.rowWitness[i], 'green'), o.marks[i].fadeIn({ shift: [-8, 0] }))),
               600,
             ),
+          hold: 2500,
         },
         {
           say: 'So the statement is true. Notice that the machine depends on the job: I may pick a different $y${y} for every $x${x}.',
@@ -468,15 +501,19 @@ export default {
       scene(s) {
         const g = jobGrid(s, true);
         const f = s.tex('\\exists y\\, \\forall x\\, C(x, y)', { x: 762, y: 110, size: 36, visible: false });
-        const st = stampFor(s, RUN.EyAx, 800, 330, 40);
+        const st = stampFor(s, RUN.EyAx, 800, 420, 40);
+        const counters = range(4).map((j) => {
+          const i = RUN.colCounter[j];
+          return s.tex(`C(\\text{${JOBS[i]}}, ${MACHINES[j]}) = ${tv(RUNS[i][j])}`, { x: 630, y: 185 + 45 * j, size: 30, color: C.red, anchor: [0, 0.5], visible: false });
+        });
         const cmp = s.tex(`\\forall x\\, \\exists y\\, C = ${tv(RUN.AxEy)} \\qquad \\exists y\\, \\forall x\\, C = ${tv(RUN.EyAx)}`, {
           x: 480,
           y: 530,
           size: 34,
           visible: false,
         });
-        const one = s.tex('\\exists y\\, \\forall x\\, C(x, y) \\;\\Rightarrow\\; \\forall x\\, \\exists y\\, C(x, y)', { x: 480, y: 530, size: 34, color: C.blue, visible: false });
-        return { g, f, st, cmp, one };
+        const one = s.tex('\\big(\\exists y\\, \\forall x\\, C(x, y)\\big) \\to \\big(\\forall x\\, \\exists y\\, C(x, y)\\big)', { x: 480, y: 530, size: 34, color: C.blue, visible: false });
+        return { g, f, st, cmp, one, counters };
       },
       steps: [
         {
@@ -485,7 +522,8 @@ export default {
         },
         {
           say: 'In the grid, that is one whole column of true cells. Check each column: every one has a false cell.',
-          do: (s, o) => s.stagger(range(4).map((j) => () => o.g.hl(RUN.colCounter[j], j, 'red')), 550),
+          do: (s, o) => s.stagger(range(4).map((j) => () => s.all(o.g.hl(RUN.colCounter[j], j, 'red'), o.counters[j].fadeIn({ shift: [-8, 0] }))), 550),
+          hold: 2500,
         },
         {
           say: 'So this one is false, while the first order was true. Same quantifiers, same predicate, different order, different meaning.',
@@ -520,8 +558,7 @@ export default {
       ],
       hint: '$\\forall x\\, \\exists y$ lets $y$ depend on $x$; $\\exists y\\, \\forall x$ needs one $y$ that works for all $x$.',
       solution: [
-        '(a) is true: pair $1$ with $4$, $2$ with $3$, $3$ with $2$, $4$ with $1$. (b) is false: the $y$ must be chosen before $x$, and no single $y$ adds to $5$ with every $x$.',
-        '(c) is true with $x = 1$. (d) is false: the largest element $4$ has nothing larger.',
+        ...ORDER_SOL,
       ],
     },
 
@@ -557,8 +594,16 @@ export default {
           '\\exists x\\, \\forall y\\, (y \\ne x \\to A(x, y))',
         ].map((t) => s.tex(t, { x: 480, y: 495, size: 36, visible: false }));
         const vals = [RD.trivial, RD.someoneElse, RD.everyoneElse, RD.someoneAllElse];
-        const stamps = vals.map((b) => stampFor(s, b, 735, 300, 40));
-        return { g, pred, eng, frm, stamps };
+        const stamps = vals.map((b) => stampFor(s, b, 735, 262, 40));
+        const [ai, aj] = RD.firstOffF;
+        const name = (i) => `\\text{${USERS[i]}}`;
+        const why = [
+          ['$y = x$ in every row', C.green],
+          [`$A(${name(RD.lonely)}, y) = ${tv(false)}$ for $y \\ne ${name(RD.lonely)}$`, C.red],
+          [`$A(${name(ai)}, ${name(aj)}) = ${tv(READ[ai][aj])}$`, C.red],
+          [`witness: $x = ${name(RD.allElse)}$`, C.green],
+        ].map(([t, color]) => s.text(t, { x: 735, y: 350, size: 30, width: 340, color, visible: false }));
+        return { g, pred, eng, frm, stamps, why };
       },
       steps: [
         {
@@ -568,39 +613,40 @@ export default {
             await o.g.revealAll(40);
             await s.stagger(range(4).map((i) => () => o.g.hl(i, i, 'yellow')), 200);
           },
+          hold: 3000,
         },
         {
           say: '“Everyone can read someone’s files” is $\\forall x\\, \\exists y\\, A(x, y)${for all x, there exists y, A of x, y}. True, but cheaply: each row has the diagonal. Ben can read only his own files.',
           do: async (s, o) => {
             await s.all(o.eng[0].fadeIn(), o.frm[0].write());
-            await o.stamps[0].slam();
+            await s.all(o.stamps[0].slam(), o.why[0].fadeIn());
           },
         },
         {
           say: 'For “someone else”, add $x \\ne y${x not equal to y} with an “and”. Ben’s row has no true cell off the diagonal, so now the statement is false.',
           do: async (s, o) => {
-            await s.all(o.eng[0].fadeOut(), o.frm[0].fadeOut(), o.stamps[0].fadeOut());
+            await s.all(o.eng[0].fadeOut(), o.frm[0].fadeOut(), o.stamps[0].fadeOut(), o.why[0].fadeOut());
             await s.all(o.eng[1].fadeIn(), o.frm[1].write());
             await s.stagger(range(4).filter((j) => j !== RD.lonely).map((j) => () => o.g.hl(RD.lonely, j, 'red')), 200);
-            await o.stamps[1].slam();
+            await s.all(o.stamps[1].slam(), o.why[1].fadeIn());
           },
         },
         {
           say: '“Everyone else” uses an implication: if $x \\ne y${x is not y}, then $A(x, y)${A of x, y}. The diagonal no longer matters; every other cell must be true, and here it is false.',
           do: async (s, o) => {
-            await s.all(o.eng[1].fadeOut(), o.frm[1].fadeOut(), o.stamps[1].fadeOut(), o.g.clear());
+            await s.all(o.eng[1].fadeOut(), o.frm[1].fadeOut(), o.stamps[1].fadeOut(), o.why[1].fadeOut(), o.g.clear());
             await s.all(o.eng[2].fadeIn(), o.frm[2].write());
             await o.g.hl(RD.firstOffF[0], RD.firstOffF[1], 'red');
-            await o.stamps[2].slam();
+            await s.all(o.stamps[2].slam(), o.why[2].fadeIn());
           },
         },
         {
           say: 'Put $\\exists x${there exists x} in front instead and you get “someone can read everyone else’s files”. Cal’s row is true off the diagonal, so this one is true.',
           do: async (s, o) => {
-            await s.all(o.eng[2].fadeOut(), o.frm[2].fadeOut(), o.stamps[2].fadeOut(), o.g.clear());
+            await s.all(o.eng[2].fadeOut(), o.frm[2].fadeOut(), o.stamps[2].fadeOut(), o.why[2].fadeOut(), o.g.clear());
             await s.all(o.eng[3].fadeIn(), o.frm[3].write());
             await o.g.hlRow(RD.allElse, 'green');
-            await o.stamps[3].slam();
+            await s.all(o.stamps[3].slam(), o.why[3].fadeIn());
           },
         },
       ],
@@ -626,7 +672,10 @@ export default {
         const f = s.tex('\\exists x\\, \\big(\\part{a}{H(x)} \\land \\part{b}{\\forall y\\, (y \\ne x \\to \\neg H(y))}\\big)', { x: 480, y: 370, size: 40, visible: false });
         const st2 = stampFor(s, exactlyOne(LOCK_TWO), 480, 520, 38);
         const st1 = stampFor(s, exactlyOne(LOCK_ONE), 480, 520, 38);
-        return { ids, g, ex, least, f, st2, st1 };
+        const cIdle = s.tex(LOCK_CASE_IDLE, { x: 480, y: 250, size: 30, color: C.red, visible: false });
+        const cPair = s.tex(LOCK_CASE_PAIR, { x: 480, y: 300, size: 30, color: C.red, visible: false });
+        const cOne = s.tex(LOCK_CASE_ONE, { x: 480, y: 250, size: 30, color: C.green, visible: false });
+        return { ids, g, ex, least, f, st2, st1, cIdle, cPair, cOne };
       },
       steps: [
         {
@@ -655,13 +704,21 @@ export default {
             o.bb = s.brace(b.x, b.y + b.h + 6, b.x + b.w, b.y + b.h + 6, { side: 'below', label: '\\text{no one else does}', size: 30, color: C.orange, visible: false });
             await s.all(o.f.color('a', C.blue), o.f.color('b', C.orange), o.ba.draw(), o.bb.draw({ delay: 300 }));
           },
+          hold: 3000,
         },
         {
-          say: 'Test it on the two-holder picture. Pick $x = p_2${x equals p two}, and $p_4${p four} breaks the second part; pick $p_4${p four}, and $p_2${p two} breaks it. No choice works, so it is false, as it should be.',
+          say: 'Test it on the two-holder picture, one choice of $x${x} at a time. $p_1${p one} and $p_3${p three} fail the first part: they don’t hold the lock.',
+          do: async (s, o) => {
+            await o.ex.fadeOut();
+            await o.cIdle.fadeIn();
+          },
+        },
+        {
+          say: 'Pick $x = p_2${x equals p two}, and $y = p_4${y equals p four} breaks the second part; pick $p_4${p four}, and $p_2${p two} breaks it. No choice works, so it is false, as it should be.',
           do: async (s, o) => {
             await o.g.highlightNodes(['p4'], 'red');
             await s.wait(500);
-            await s.all(o.g.highlightNodes(['p4'], 'green'), o.g.highlightNodes(['p2'], 'red'));
+            await s.all(o.g.highlightNodes(['p4'], 'green'), o.g.highlightNodes(['p2'], 'red'), o.cPair.fadeIn());
             await o.st2.slam();
           },
         },
@@ -669,7 +726,8 @@ export default {
           say: 'Release the second claim and the same formula is true, with $x = p_2${x equals p two} as the witness.',
           do: async (s, o) => {
             await o.g.clear();
-            await s.all(o.g.highlightNodes(['p2'], 'green'), o.st2.fadeOut());
+            await s.all(o.g.highlightNodes(['p2'], 'green'), o.st2.fadeOut(), o.cIdle.fadeOut(), o.cPair.fadeOut());
+            await o.cOne.fadeIn();
             await o.st1.slam();
           },
         },
@@ -704,9 +762,9 @@ export default {
         ],
       ],
       solution: [
-        'Exactly one: $\\exists x\\,\\big(L(x) \\land \\forall y\\,(y \\ne x \\to \\neg L(y))\\big)$. Some server leads, and every other server does not.',
-        'Someone else: $\\forall x\\, \\exists y\\,(x \\ne y \\land A(x, y))$. With $\\to$ instead, any $y = x$ would make the inside true for free.',
-        'Everyone else: $\\forall x\\, \\forall y\\,(x \\ne y \\to A(x, y))$. With $\\land$ instead, the pairs with $x = y$ would make the whole statement false.',
+        'Exactly one: $\\exists x\\,\\big(L(x) \\land \\forall y\\,(y \\ne x \\to \\neg L(y))\\big)$. Some server $x$ leads, and every server $y$ other than $x$ does not.',
+        'Someone else: $\\forall x\\, \\exists y\\,(x \\ne y \\land A(x, y))$. With $\\to$ instead, the choice $y = x$ would pass for free: $x \\ne x$ is $\\mathrm{F}$, and $\\mathrm{F} \\to A(x, x)$ is $\\mathrm{T}$.',
+        'Everyone else: $\\forall x\\, \\forall y\\,(x \\ne y \\to A(x, y))$. With $\\land$ instead, the pair $y = x$ would fail every time: $x \\ne x$ is $\\mathrm{F}$, so $\\mathrm{F} \\land A(x, x)$ is $\\mathrm{F}$, and the whole statement is false.',
       ],
     },
 
@@ -741,8 +799,9 @@ export default {
         const from = row(['\\neg', '\\forall x\\,', '\\exists y\\,', 'C(x, y)']);
         const mid = row(['\\exists x\\,', '\\neg', '\\exists y\\,', 'C(x, y)']);
         const end = row(['\\exists x\\,', '\\forall y\\,', '\\neg', 'C(x, y)']);
-        const e1 = s.text('“Not every job can run somewhere.”', { x: 480, y: 200, size: 30, visible: false });
-        const e2 = s.text('“Some job can run on no machine.”', { x: 480, y: 250, size: 30, color: C.green, visible: false });
+        const rule = s.tex('\\neg \\forall x\\, P(x) \\equiv \\exists x\\, \\neg P(x) \\qquad \\neg \\exists x\\, P(x) \\equiv \\forall x\\, \\neg P(x)', { x: 480, y: 178, size: 28, color: C.muted, visible: false });
+        const e1 = s.text('“Not every job can run somewhere.”', { x: 480, y: 226, size: 30, visible: false });
+        const e2 = s.text('“Some job can run on no machine.”', { x: 480, y: 270, size: 30, color: C.green, visible: false });
         const L = (tex, y) => s.tex(tex, { x: 70, y, size: 34, anchor: [0, 0.5], visible: false });
         const R = (str, y) => s.text(str, { x: 600, y, size: 30, anchor: [0, 0.5], color: C.muted, visible: false });
         return {
@@ -751,18 +810,21 @@ export default {
           end,
           e1,
           e2,
-          l1: L('\\neg\\, \\forall x\\, \\forall y\\, (x \\ne y \\to A(x, y))', 360),
-          l2: L('\\equiv \\exists x\\, \\exists y\\, \\neg(x \\ne y \\to A(x, y))', 435),
-          r2: R('$\\neg$ passes both', 435),
-          l3: L('\\equiv \\exists x\\, \\exists y\\, (x \\ne y \\land \\neg A(x, y))', 510),
-          r3: R('$\\neg(p \\to q) \\equiv p \\land \\neg q$', 510),
+          rule,
+          l1: L('\\neg\\, \\forall x\\, \\forall y\\, (x \\ne y \\to A(x, y))', 326),
+          l2: L('\\equiv \\exists x\\, \\neg \\forall y\\, (x \\ne y \\to A(x, y))', 386),
+          r2: R('De Morgan for $\\forall x$', 386),
+          l2b: L('\\equiv \\exists x\\, \\exists y\\, \\neg(x \\ne y \\to A(x, y))', 446),
+          r2b: R('De Morgan for $\\forall y$', 446),
+          l3: L('\\equiv \\exists x\\, \\exists y\\, (x \\ne y \\land \\neg A(x, y))', 506),
+          r3: R('$\\neg(p \\to q) \\equiv p \\land \\neg q$', 506),
         };
       },
       steps: [
         {
           say: 'To negate $\\forall x\\, \\exists y\\, C(x, y)${for all x, there exists y, C of x, y}, push the “not” inward one quantifier at a time. Passing $\\forall x${for all x} turns it into $\\exists x${there exists x}.',
           do: async (s, o) => {
-            await s.all(o.from.map((m, i) => m.fadeIn({ delay: i * 80 })));
+            await s.all(...o.from.map((m, i) => m.fadeIn({ delay: i * 80 })), o.rule.fadeIn({ delay: 400 }));
             const [n, q1, q2, body] = o.from;
             await n.recolor(C.yellow);
             await s.all(
@@ -774,6 +836,7 @@ export default {
             await q1.swap('\\exists x\\,');
             await q1.recolor(C.yellow);
           },
+          hold: 2500,
         },
         {
           say: 'Passing $\\exists y${there exists y} turns it into $\\forall y${for all y}, and the “not” lands on the predicate: $\\exists x\\, \\forall y\\, \\neg C(x, y)${there exists x, for all y, not C of x, y}.',
@@ -801,7 +864,9 @@ export default {
           do: async (s, o) => {
             await o.l1.write();
             await s.all(o.l2.write(), o.r2.fadeIn({ delay: 300 }));
+            await s.all(o.l2b.write(), o.r2b.fadeIn({ delay: 300 }));
           },
+          hold: 3000,
         },
         {
           say: 'Then the negation of an implication is “the hypothesis and not the conclusion”: some user cannot read some other user’s files.',
@@ -830,7 +895,7 @@ export default {
       ],
       hint: '$\\neg \\forall x\\, \\varphi \\equiv \\exists x\\, \\neg \\varphi$ and $\\neg \\exists y\\, \\psi \\equiv \\forall y\\, \\neg \\psi$.',
       solution: [
-        '$\\neg \\forall x\\, \\exists y\\, S(x, y) \\equiv \\exists x\\, \\neg \\exists y\\, S(x, y) \\equiv \\exists x\\, \\forall y\\, \\neg S(x, y)$.',
+        '$$\\begin{aligned} \\neg \\forall x\\, \\exists y\\, S(x, y) &\\equiv \\exists x\\, \\neg \\exists y\\, S(x, y) && \\text{De Morgan for } \\forall x \\\\ &\\equiv \\exists x\\, \\forall y\\, \\neg S(x, y) && \\text{De Morgan for } \\exists y \\end{aligned}$$',
         'In words: some request was answered by no server. In a table with requests as rows, that is a row with no T.',
       ],
     },

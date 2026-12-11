@@ -134,13 +134,17 @@ function generateChange(rand) {
 
 // ---------------------------------------------------------------- shared scene builders
 
-/** Beats 1 and 12: a plane with x and the two bases. */
+/**
+ * Beats 1 and 12: a plane with x and the two bases. x, b1 and b2 (or c2) end within 55 px of each other, so the
+ * basis vectors go unlabelled (the colored list beside the plane names them) and x's label sits above left of its tip.
+ */
 function basisPlane(s, { x = 690, y = 305, width = 330, range = [-2, 4, -2, 7], labels = true, visible = false } = {}) {
   const p = s.plane({ x, y, width, range, labels: false, names: labels ? ['x_1', 'x_2'] : undefined, visible });
-  const xv = p.vector(X.map(Number), { color: C.green, label: '\\mathbf{x}', transform: false, visible: false });
-  const bs = B.map((b, k) => p.vector(b, { color: k ? C.red : C.blue, label: `\\mathbf{b}_${k + 1}`, transform: false, visible: false }));
-  const cs = CB.map((c, k) => p.vector(c, { color: k ? C.orange : C.teal, label: `\\mathbf{c}_${k + 1}`, transform: false, visible: false }));
-  return { p, xv, bs, cs };
+  const xv = p.vector(X.map(Number), { color: C.green, transform: false, visible: false });
+  const xlab = p.label(X.map(Number), '\\mathbf{x}', { color: C.green, anchor: 'above left', transform: false, visible: false });
+  const bs = B.map((b, k) => p.vector(b, { color: k ? C.red : C.blue, transform: false, visible: false }));
+  const cs = CB.map((c, k) => p.vector(c, { color: k ? C.orange : C.teal, transform: false, visible: false }));
+  return { p, xv, xlab, bs, cs };
 }
 /** Tip-to-tail copies: `coefs[k]` steps along `basis[k]`. */
 function walkVecs(p, basis, coefs, colors) {
@@ -156,10 +160,10 @@ function walkVecs(p, basis, coefs, colors) {
   });
   return out;
 }
-/** Beats 5, 10: a small coordinate plane with x's coordinates as a point and a heading. */
-function coordPanel(s, x, coords, head, { y = 330, width = 240, headY = 175, label = true } = {}) {
+/** Beats 5, 10: a small coordinate plane with x's coordinates as a point, and a heading (which carries the coordinates). */
+function coordPanel(s, x, coords, head, { y = 330, width = 240, headY = 175 } = {}) {
   const p = s.plane({ x, y, width, range: [-4, 4, -4, 4], labels: false, visible: false });
-  const pt = p.point(coords.map(Number), { color: C.green, label: label ? tup(coords) : undefined, r: 10, visible: false });
+  const pt = p.point(coords.map(Number), { color: C.green, r: 10, visible: false });
   const h = s.tex(head, { x, y: headY, size: 32, visible: false });
   return { p, pt, h };
 }
@@ -183,12 +187,12 @@ export default {
         const bp = basisPlane(s);
         const walkB = walkVecs(bp.p, B, XB, [C.blue, C.red]);
         const walkC = walkVecs(bp.p, CB, XC, [C.teal, C.orange]);
-        const xl = s.tex(`\\mathbf{x} = ${tup(X)}`, { x: 230, y: 90, size: 38, color: C.green, visible: false });
-        const bset = s.tex(`\\mathcal{B} = \\{\\col{blue}{${tup(B[0])}},\\ \\col{red}{${tup(B[1])}}\\}`, { x: 230, y: 170, size: 32, visible: false });
-        const bco = s.tex(`[\\mathbf{x}]_{\\mathcal{B}} = ${tup(XB)}`, { x: 230, y: 235, size: 36, visible: false });
-        const cset = s.tex(`\\mathcal{C} = \\{\\col{teal}{${tup(CB[0])}},\\ \\col{orange}{${tup(CB[1])}}\\}`, { x: 230, y: 330, size: 32, visible: false });
-        const cco = s.tex(`[\\mathbf{x}]_{\\mathcal{C}} = ${tup(XC)}`, { x: 230, y: 395, size: 36, visible: false });
-        const same = s.text('Same arrow; only the description changes.', { x: 230, y: 500, width: 380, size: 30, color: C.muted, visible: false });
+        const xl = s.tex(`\\mathbf{x} = ${tup(X)}`, { x: 270, y: 90, size: 38, color: C.green, visible: false });
+        const bset = s.tex(`\\mathcal{B}\\colon\\ \\col{blue}{\\mathbf{b}_1 = ${tup(B[0])}},\\ \\col{red}{\\mathbf{b}_2 = ${tup(B[1])}}`, { x: 270, y: 170, size: 30, visible: false });
+        const bco = s.tex(`[\\mathbf{x}]_{\\mathcal{B}} = ${tup(XB)}`, { x: 270, y: 235, size: 36, visible: false });
+        const cset = s.tex(`\\mathcal{C}\\colon\\ \\col{teal}{\\mathbf{c}_1 = ${tup(CB[0])}},\\ \\col{orange}{\\mathbf{c}_2 = ${tup(CB[1])}}`, { x: 270, y: 330, size: 30, visible: false });
+        const cco = s.tex(`[\\mathbf{x}]_{\\mathcal{C}} = ${tup(XC)}`, { x: 270, y: 395, size: 36, visible: false });
+        const same = s.text('Same arrow; only the description changes.', { x: 270, y: 500, width: 380, size: 30, color: C.muted, visible: false });
         return { ...bp, walkB, walkC, xl, bset, bco, cset, cco, same };
       },
       steps: [
@@ -196,7 +200,7 @@ export default {
           say: 'Here\'s one vector, $\\mathbf{x} = (1, 3)${x equals one, three}. Lay the grid of a basis $\\mathcal{B}${B} over the plane.',
           do: async (s, o) => {
             await s.all(o.p.draw({ duration: 700 }), o.xl.write());
-            await o.xv.grow();
+            await s.all(o.xv.grow(), o.xlab.draw({ delay: 450 }));
             await s.all(o.bset.fadeIn(), o.bs[0].grow(), o.bs[1].grow({ delay: 250 }));
             await o.p.applyMatrix(MAP_B, { duration: 1400 });
           },
@@ -238,12 +242,12 @@ export default {
           s.tex(`\\mathbf{b}_${j + 1} = \\part{k0}{${t(c[0])}}\\,\\mathbf{c}_1 + \\part{k1}{${t(c[1])}}\\,\\mathbf{c}_2`, { x: 250, y: 190 + 80 * j, size: 38, color: j ? C.red : C.blue, visible: false }),
         );
         const m = s.matrix(P, { x: 720, y: 230, size: 44, visible: false });
-        const mLab = s.tex(SPCB, { x: 590, y: 230, size: 36, anchor: [1, 0.5], visible: false });
+        const mLab = s.tex(`${SPCB} =`, { x: 615, y: 230, size: 36, anchor: [1, 0.5], visible: false });
         const flyers = [];
         [B1C, B2C].forEach((c, j) => c.forEach((v, i) => flyers.push({ i, j, mob: s.tex(t(v), { size: 38, color: j ? C.red : C.blue, visible: false }) })));
         const card = s.defCard({
-          x: 480, y: 445, kind: 'theorem', title: 'Theorem 15', size: 32,
-          tex: `[\\mathbf{x}]_{\\mathcal{C}} = \\underset{\\part{sub}{\\small\\mathcal{C}\\leftarrow\\mathcal{B}}}{P}[\\mathbf{x}]_{\\mathcal{B}}, \\qquad ${SPCB} = \\big[\\,[\\mathbf{b}_1]_{\\mathcal{C}}\\ \\ [\\mathbf{b}_2]_{\\mathcal{C}}\\,\\big]`,
+          x: 480, y: 438, kind: 'theorem', title: 'Theorem 15', size: 32,
+          tex: `[\\mathbf{x}]_{\\mathcal{C}} = \\underset{\\part{sub}{\\small\\mathcal{C}\\leftarrow\\mathcal{B}}}{P}\\,[\\mathbf{x}]_{\\mathcal{B}}, \\qquad ${SPCB} = \\big[\\,[\\mathbf{b}_1]_{\\mathcal{C}}\\ \\ [\\mathbf{b}_2]_{\\mathcal{C}}\\,\\big]`,
           visible: false,
         });
         const read = s.tex('\\text{read right to left: from } \\mathcal{B} \\text{ to } \\mathcal{C}', { x: 480, y: 548, size: 30, color: C.muted, visible: false });
@@ -251,7 +255,7 @@ export default {
       },
       steps: [
         {
-          say: 'To translate from $\\mathcal{B}${B} to $\\mathcal{C}${C}, start by writing each old basis vector in the new basis. Here $\\mathbf{b}_1 = \\mathbf{c}_2${b one equals c two}, and $\\mathbf{b}_2 = \\mathbf{c}_1 + \\mathbf{c}_2${b two equals c one plus c two}.',
+          say: 'To translate from $\\mathcal{B}${B} to $\\mathcal{C}${C}, start by writing each old basis vector in the new basis. Here $\\mathbf{b}_1 = 0\\,\\mathbf{c}_1 + 1\\,\\mathbf{c}_2${b one equals zero c one plus one c two}, and $\\mathbf{b}_2 = 1\\,\\mathbf{c}_1 + 1\\,\\mathbf{c}_2${b two equals one c one plus one c two}.',
           do: (s, o) => s.stagger(o.eqs.map((e) => () => e.write()), 1100),
         },
         {
@@ -286,8 +290,9 @@ export default {
       id: 'row-reduce-p',
       title: 'Computing P',
       scene(s) {
-        const head = s.tex('[\\,\\mathbf{c}_1\\ \\mathbf{c}_2 \\mid \\mathbf{b}_1\\ \\mathbf{b}_2\\,]', { x: 330, y: 60, size: 38, visible: false });
-        const m = s.matrix(AUG, { x: 330, y: 250, size: 48, augment: 2, visible: false });
+        const head = s.tex('[\\,\\mathbf{c}_1\\ \\mathbf{c}_2 \\mid \\mathbf{b}_1\\ \\mathbf{b}_2\\,]', { x: 360, y: 60, size: 38, visible: false });
+        // Left edge ≥ 150 px keeps the row-op chips on the left, inside the stage.
+        const m = s.matrix(AUG, { x: 360, y: 250, size: 44, augment: 2, visible: false });
         const names = ['\\mathbf{c}_1', '\\mathbf{c}_2', '\\mathbf{b}_1', '\\mathbf{b}_2'];
         const cols = [C.teal, C.orange, C.blue, C.red];
         const labs = names.map((n, j) => s.tex(n, { x: m.colBox(j).cx, y: m.colBox(j).y - 32, size: 32, color: cols[j], visible: false }));
@@ -309,7 +314,7 @@ export default {
           do: async (s, o) => {
             await o.m.clearHighlights();
             for (const st of RED.steps) await o.m.rowOp(st);
-            await s.all(o.m.note(), o.m.highlightCol(2, C.green), o.m.highlightCol(3, C.green));
+            await s.all(o.m.note(), ...o.labs.map((l) => l.fadeOut()), o.m.highlightCol(2, C.green), o.m.highlightCol(3, C.green));
             await o.res.write();
           },
         },
@@ -341,15 +346,16 @@ export default {
       id: 'inverse-direction',
       title: 'Going back',
       scene(s) {
-        const L = coordPanel(s, 170, XB, '\\mathcal{B}\\text{-coordinates}', { headY: 150 });
-        const R = coordPanel(s, 790, XC, '\\mathcal{C}\\text{-coordinates}', { headY: 150 });
-        const E = { h: s.tex('\\mathcal{E}\\ (\\text{standard})', { x: 790, y: 150, size: 32, visible: false }), pt: R.p.point(X.map(Number), { color: C.green, label: tup(X), r: 10, visible: false }) };
-        const fwd = s.arrow(310, 290, 650, 290, { color: C.ink, visible: false });
-        const back = s.arrow(650, 380, 310, 380, { color: C.muted, visible: false });
-        const fl = s.tex(`${SPCB} = ${texMat(P)}`, { x: 480, y: 225, size: 32, visible: false });
-        const bl = s.tex(`${SPBC} = P^{-1} = ${texMat(PINV)}`, { x: 480, y: 450, size: 32, visible: false });
-        const el = s.tex(`${SPEB} = P_{\\mathcal{B}} = ${texMat(PB)}`, { x: 480, y: 225, size: 32, visible: false });
-        const note = s.text('The matrix $P_{\\mathcal{B}}$ from Section 4.4 is the special case $\\mathcal{C} = \\mathcal{E}$.', { x: 480, y: 540, size: 30, color: C.muted, visible: false });
+        const head = (c, v) => `[\\mathbf{x}]_{\\mathcal{${c}}} = \\col{green}{${tup(v)}}`;
+        const L = coordPanel(s, 170, XB, head('B', XB), { y: 320, width: 220, headY: 150 });
+        const R = coordPanel(s, 790, XC, head('C', XC), { y: 320, width: 220, headY: 150 });
+        const E = { h: s.tex(head('E', X), { x: 790, y: 150, size: 32, visible: false }), pt: R.p.point(X.map(Number), { color: C.green, r: 10, visible: false }) };
+        const fwd = s.arrow(300, 280, 660, 280, { color: C.ink, visible: false });
+        const back = s.arrow(660, 370, 300, 370, { color: C.muted, visible: false });
+        const fl = s.tex(`${SPCB} = ${texMat(P)}`, { x: 480, y: 215, size: 32, visible: false });
+        const bl = s.tex(`${SPBC} = P^{-1} = ${texMat(PINV)}`, { x: 480, y: 480, size: 32, visible: false });
+        const el = s.tex(`${SPEB} = P_{\\mathcal{B}} = ${texMat(PB)}`, { x: 480, y: 215, size: 32, visible: false });
+        const note = s.text('The matrix $P_{\\mathcal{B}}$ from Section 4.4 is the special case $\\mathcal{C} = \\mathcal{E}$, the standard basis.', { x: 480, y: 520, width: 760, size: 30, color: C.muted, visible: false });
         return { L, R, E, fwd, back, fl, bl, el, note };
       },
       steps: [
@@ -364,7 +370,7 @@ export default {
           },
         },
         {
-          say: 'Here\'s a special case. If the new basis is the standard one, the translation is just $P_{\\mathcal{B}}${P B}, the change of coordinates matrix from last time.',
+          say: 'Here\'s a special case. If the new basis is the standard one, the translation is just $P_{\\mathcal{B}}${P B}, the change of coordinates matrix from Section 4.4.',
           do: async (s, o) => {
             await s.all(o.back.fadeOut(), o.bl.fadeOut(), o.fl.fadeOut(), o.R.h.fadeOut(), o.R.pt.fadeOut());
             await s.all(o.E.h.fadeIn(), o.el.fadeIn());
@@ -380,11 +386,13 @@ export default {
       id: 'mistake-order',
       title: 'The trap: the wrong augmented matrix',
       scene(s) {
-        const ok = s.tex('\\text{into } \\mathcal{C}:\\ [\\,\\mathbf{c}_1\\ \\mathbf{c}_2 \\mid \\mathbf{b}_1\\ \\mathbf{b}_2\\,]', { x: 700, y: 90, size: 34, color: C.green, visible: false });
-        const bad = s.tex('[\\,\\mathbf{b}_1\\ \\mathbf{b}_2 \\mid \\mathbf{c}_1\\ \\mathbf{c}_2\\,]', { x: 250, y: 90, size: 34, color: C.yellow, visible: false });
-        const m = s.matrix(WAUG, { x: 280, y: 255, size: 48, augment: 2, visible: false });
-        const got = s.tex(`\\text{right block} = ${texMat(WRONG)} = ${SPBC}`, { x: 480, y: 410, size: 34, color: C.yellow, visible: false });
-        const want = s.tex(`\\text{wanted } ${SPCB} = ${texMat(P)} = \\big(${SPBC}\\big)^{-1}`, { x: 480, y: 525, size: 32, color: C.green, visible: false });
+        // Stacked so it fits top right without running into `bad` (centered over the matrix).
+        const ok = s.tex('\\begin{gathered}\\text{into } \\mathcal{C}\\colon \\\\ [\\,\\mathbf{c}_1\\ \\mathbf{c}_2 \\mid \\mathbf{b}_1\\ \\mathbf{b}_2\\,]\\end{gathered}', { x: 770, y: 90, size: 34, color: C.green, visible: false });
+        const bad = s.tex('[\\,\\mathbf{b}_1\\ \\mathbf{b}_2 \\mid \\mathbf{c}_1\\ \\mathbf{c}_2\\,]', { x: 400, y: 90, size: 34, color: C.yellow, visible: false });
+        // Left edge ≥ 150 px (even once the −1 entries widen two columns) keeps the row-op chips on the left.
+        const m = s.matrix(WAUG, { x: 400, y: 230, size: 44, augment: 2, visible: false });
+        const got = s.tex(`\\text{right block} = ${texMat(WRONG)} = ${SPBC}`, { x: 480, y: 395, size: 32, color: C.yellow, visible: false });
+        const want = s.tex(`\\text{wanted } ${SPCB} = ${texMat(P)} = \\big(${SPBC}\\big)^{-1}`, { x: 480, y: 515, size: 32, color: C.green, visible: false });
         return { ok, bad, m, got, want };
       },
       steps: [
@@ -422,7 +430,7 @@ export default {
       ],
       solution: [
         `Row reducing $[\\,\\mathbf{c}_1\\ \\mathbf{c}_2 \\mid \\mathbf{b}_1\\ \\mathbf{b}_2\\,]$ solves $[\\,\\mathbf{c}_1\\ \\mathbf{c}_2\\,]\\mathbf{y} = \\mathbf{b}_j$ for both $j$ at once, so the right block becomes $${PCB}$.`,
-        `Its columns are the $\\mathcal{C}$-coordinates of the old basis vectors, $[\\mathbf{b}_j]_{\\mathcal{C}}$. The vectors $\\mathbf{b}_j$ themselves are standard coordinates, and $[\\mathbf{c}_j]_{\\mathcal{B}}$ are the columns of the inverse, $${PBC}$.`,
+        `Its columns are the $\\mathcal{C}$-coordinates of the old basis vectors, $[\\mathbf{b}_j]_{\\mathcal{C}}$. The vectors $\\mathbf{b}_j$ themselves are their standard coordinates, and $[\\mathbf{c}_j]_{\\mathcal{B}}$ are the columns of the inverse, $${PBC}$.`,
       ],
     },
 
@@ -467,16 +475,16 @@ export default {
       scene(s) {
         const xs = [170, 480, 790];
         const panels = [[XB, '\\mathcal{B}'], [X, '\\mathcal{E}'], [XC, '\\mathcal{C}']].map(([c, h], k) =>
-          coordPanel(s, xs[k], c, `${h}:\\ \\col{green}{${tup(c)}}`, { y: 310, width: 220, headY: 455, label: false }),
+          coordPanel(s, xs[k], c, `${h}\\colon\\ \\col{green}{${tup(c)}}`, { y: 300, width: 220, headY: 430 }),
         );
-        const a1 = s.arrow(285, 235, 365, 235, { color: C.ink, visible: false });
-        const a2 = s.arrow(595, 235, 675, 235, { color: C.ink, visible: false });
-        const l1 = s.tex('P_{\\mathcal{B}}', { x: 325, y: 200, size: 32, visible: false });
-        const l2 = s.tex('P_{\\mathcal{C}}^{-1}', { x: 635, y: 196, size: 32, visible: false });
-        const big = s.arrow(170, 150, 790, 150, { color: C.green, width: 4, visible: false });
-        const bl = s.tex(`${SPCB} = P_{\\mathcal{C}}^{-1}P_{\\mathcal{B}}`, { x: 480, y: 95, size: 34, color: C.green, visible: false });
-        const prod = s.tex(`${texMat(PC_INV)}${texMat(PB)} = ${texMat(P)}`, { x: 480, y: 530, size: 32, visible: false });
-        const poly = `\\mathbb{P}_1:\\ P_{\\mathcal{B}} = I \\;\\Rightarrow\\; ${SPCB} = P_{\\mathcal{C}}^{-1} = ${texMat(inverse(PC1))}`;
+        const a1 = s.arrow(285, 225, 365, 225, { color: C.ink, visible: false });
+        const a2 = s.arrow(595, 225, 675, 225, { color: C.ink, visible: false });
+        const l1 = s.tex('P_{\\mathcal{B}}', { x: 325, y: 190, size: 32, visible: false });
+        const l2 = s.tex('P_{\\mathcal{C}}^{-1}', { x: 635, y: 186, size: 32, visible: false });
+        const big = s.arrow(170, 140, 790, 140, { color: C.green, width: 4, visible: false });
+        const bl = s.tex(`${SPCB} = P_{\\mathcal{C}}^{-1}P_{\\mathcal{B}}`, { x: 480, y: 88, size: 34, color: C.green, visible: false });
+        const prod = s.tex(`${texMat(PC_INV)}${texMat(PB)} = ${texMat(P)}`, { x: 480, y: 512, size: 32, visible: false });
+        const poly = `\\mathbb{P}_1\\colon\\ P_{\\mathcal{B}} = I \\;\\Rightarrow\\; ${SPCB} = P_{\\mathcal{C}}^{-1} = ${texMat(inverse(PC1))}`;
         return { panels, a1, a2, l1, l2, big, bl, prod, poly };
       },
       steps: [
@@ -504,7 +512,7 @@ export default {
         },
         {
           say: 'The same route works for polynomials. In $\\mathbb{P}_1${P one} with $\\mathcal{B} = \\{1, t\\}${B equal to one, t}, $P_{\\mathcal{B}}${P B} is the identity, so the matrix is just $P_{\\mathcal{C}}^{-1}${P C inverse}: the answer to the polynomial exercise.',
-          do: (s, o) => o.prod.swap(o.poly, { duration: 700 }),
+          do: (s, o) => s.all(o.prod.swap(o.poly, { duration: 700 }), ...o.panels.flatMap((pn) => [pn.pt.fadeOut(), pn.h.fadeOut()]), o.l1.fadeOut(), o.l2.fadeOut()),
         },
       ],
     },
@@ -531,23 +539,27 @@ export default {
       scene(s) {
         const left = basisPlane(s, { x: 220, y: 200, width: 240, range: [-2, 4, -2, 5], labels: false, visible: true });
         const right = basisPlane(s, { x: 740, y: 200, width: 240, range: [-2, 4, -2, 5], labels: false, visible: true });
-        left.xv.show();
-        right.xv.show();
+        for (const side of [left, right]) {
+          side.xv.show();
+          side.xlab.show();
+        }
+        const capB = s.tex(`[\\mathbf{x}]_{\\mathcal{B}} = ${tup(XB)}`, { x: 220, y: 368, size: 32, visible: false });
+        const capC = s.tex(`[\\mathbf{x}]_{\\mathcal{C}} = ${tup(XC)}`, { x: 740, y: 368, size: 32, visible: false });
         const arrow = s.arrow(380, 200, 580, 200, { color: C.green, width: 4, visible: false });
         const al = s.tex(SPCB, { x: 480, y: 150, size: 34, color: C.green, visible: false });
         const items = [
           'Columns: the old basis in new coordinates.',
           'Row reduce [new | old] to get [I | P].',
           'Go back with the inverse.',
-        ].map((str, i) => s.text(str, { x: 480, y: 420 + 50 * i, size: 32, visible: false }));
-        return { left, right, arrow, al, items };
+        ].map((str, i) => s.text(str, { x: 480, y: 432 + 48 * i, size: 32, visible: false }));
+        return { left, right, capB, capC, arrow, al, items };
       },
       steps: [
         {
-          say: 'The change of coordinates matrix has the old basis vectors, written in the new basis, as its columns.',
+          say: 'One vector, two grids. The change of coordinates matrix turns its $\\mathcal{B}${B} description into its $\\mathcal{C}${C} description, and its columns are the old basis vectors written in the new basis.',
           do: async (s, o) => {
             await s.all(o.left.p.applyMatrix(MAP_B, { duration: 1200 }), o.right.p.applyMatrix(num2(PC), { duration: 1200 }));
-            await s.all(o.arrow.draw({ duration: 600 }), o.al.fadeIn());
+            await s.all(o.arrow.draw({ duration: 600 }), o.al.fadeIn(), o.capB.fadeIn(), o.capC.fadeIn());
             await o.items[0].fadeIn();
           },
         },

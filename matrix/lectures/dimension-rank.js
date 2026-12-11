@@ -34,14 +34,14 @@ const HB2 = [0, 2, 1];
 const HC1 = addVec(vec(HB1), vec(HB2)).map(Number); // (2, 2, 2)
 const HC2 = subVec(vec(HB1), vec(HB2)).map(Number); // (2, −2, 0)
 const HC1_REL = solve(fromCols([HB1, HB2]), HC1).x;
-const HOUT = [0, 0, 2];
+const HOUT = [1, -1, 2];
 if (inSpan(HOUT, [HB1, HB2])) throw new Error('dimension-rank: HOUT must leave the plane');
 
 /** Beat 2: a plane through 0 given by one equation. */
 const EQ = [1, -3, 1];
 const EQ_NUL = nullspace([EQ]);
 /** A vector off that plane extends its basis to a basis of R³ (Theorem 11). */
-const EXT = [1, 0, 0];
+const EXT = [-1, 2, 0];
 if (inSpan(EXT, EQ_NUL)) throw new Error('dimension-rank: EXT must leave the plane');
 
 /** Beat 3: dim {(a, b, c, d) : a − 3b + c = 0}. */
@@ -72,6 +72,7 @@ const MR_ECH = MR_RED.echelon.filter((row) => row.some((x) => !x.zero));
 const MR_BAD = MR.slice(0, MR_ECH.length);
 const MR_BAD_RANK = rank(MR_BAD);
 const MR_BAD_K = MR_BAD[1][0].div(MR_BAD[0][0]);
+const MR_PIV = MR_RED.pivots.map(([, c]) => c);
 
 /** Beat 9: smallest possible nullity of a 5 × 7 matrix. */
 const PM = 5;
@@ -146,7 +147,7 @@ function threePanels(s, { top = 270, visible = false } = {}) {
   );
   const row = s.tex(`\\begin{gathered}${RROW.map(tup).join('\\\\')}\\end{gathered}`, { x: xs[0], y: top + 125, size: 30, color: C.green, visible });
   const col = s.tex(RCOL.map(cvec).join('\\ '), { x: xs[1], y: top + 125, size: 30, color: C.blue, visible });
-  const nul = s.tex(RNUL.map(cvec).join('\\ '), { x: xs[2], y: top + 143, size: 30, color: C.orange, visible });
+  const nul = s.tex(RNUL.map(cvec).join('\\ '), { x: xs[2], y: top + (top < 100 ? 145 : 138), size: 30, color: C.orange, visible });
   const dims = [RROW.length, RCOL.length, RNUL.length].map((d, k) => s.tex(`\\dim = ${d}`, { x: xs[k], y: top + 278, size: 32, visible }));
   return { heads, row, col, nul, dims };
 }
@@ -168,16 +169,16 @@ export default {
       id: 'same-size',
       title: 'Every basis has the same size',
       scene(s) {
-        const sp = s.space({ x: 660, y: 310, size: 430, range: 3, yaw: -35, pitch: 18, visible: false });
+        const sp = s.space({ x: 690, y: 310, size: 430, range: 3, yaw: -35, pitch: 18, visible: false });
         const H = sp.plane(HB1, HB2, { color: C.muted, extent: 1.15, visible: false });
         const b1 = sp.vector(HB1, { color: C.blue, label: '\\mathbf{b}_1', visible: false });
         const b2 = sp.vector(HB2, { color: C.red, label: '\\mathbf{b}_2', visible: false });
         const c1 = sp.vector(HC1, { color: C.teal, label: '\\mathbf{c}_1', visible: false });
         const c2 = sp.vector(HC2, { color: C.orange, label: '\\mathbf{c}_2', visible: false });
         const w = sp.vector(HOUT, { color: C.yellow, label: '\\mathbf{w}', visible: false });
-        const thm9 = s.defCard({ x: 230, y: 190, width: 400, kind: 'theorem', title: 'Theorem 9', body: 'If $V$ has a basis of $n$ vectors, any $n + 1$ vectors in $V$ are linearly dependent.', visible: false });
+        const thm9 = s.defCard({ x: 240, y: 190, width: 390, kind: 'theorem', title: 'Theorem 9', body: 'If $V$ has a basis of $n$ vectors, any $n + 1$ vectors in $V$ are linearly dependent.', visible: false });
         const rel = s.tex(`\\mathbf{c}_1 = ${comb([[HC1_REL[0], '\\mathbf{b}_1'], [HC1_REL[1], '\\mathbf{b}_2']])}`, { x: 220, y: 380, size: 36, color: C.teal, visible: false });
-        const thm10 = s.defCard({ x: 220, y: 195, width: 380, kind: 'theorem', title: 'Theorem 10', body: 'If $V$ has a basis of $n$ vectors, every basis of $V$ has exactly $n$ vectors. That $n$ is the **dimension** $\\dim V$.', visible: false });
+        const thm10 = s.defCard({ x: 232, y: 195, width: 380, kind: 'theorem', title: 'Theorem 10', body: 'If $V$ has a basis of $n$ vectors, every basis of $V$ has exactly $n$ vectors. That $n$ is the **dimension** $\\dim V$.', visible: false });
         const dims = [
           '\\dim \\mathbb{R}^n = n',
           '\\dim \\mathbb{P}_n = n + 1',
@@ -232,17 +233,17 @@ export default {
         const line = sp.line([0, 0, 0], [1, 2, 1.5], { color: C.green, width: 4, visible: false });
         const plane = sp.plane([2, 0, 1], [0, 2, 1], { color: C.green, extent: 1.1, visible: false });
         const axes3 = [[2.5, 0, 0], [0, 2.5, 0], [0, 0, 2.5]].map((v) => sp.vector(v, { color: C.green, width: 4, visible: false }));
-        const eq = s.tex('x_1 - 3x_2 + x_3 = 0', { x: 200, y: 420, size: 36, color: C.blue, visible: false });
+        const eq = s.tex('x_1 - 3x_2 + x_3 = 0', { x: 220, y: 420, size: 36, color: C.blue, visible: false });
         const cnt = s.tex(`\\dim = 3 - ${rank([EQ])} = ${EQ_NUL.length}`, { x: 200, y: 490, size: 34, visible: false });
         const P = sp.plane({ normal: EQ, d: 0 }, { color: C.blue, extent: 2.2, visible: false });
         const nv = EQ_NUL.map((v, k) => sp.vector(v.map(Number), { color: k ? C.red : C.blue, label: `\\mathbf{u}_${k + 1}`, visible: false }));
         const ext = sp.vector(EXT, { color: C.yellow, label: '\\mathbf{w}', visible: false });
         const thm11 = s.defCard({
-          x: 225, y: 250, width: 400, kind: 'theorem', title: 'Theorem 11',
+          x: 240, y: 235, width: 390, kind: 'theorem', title: 'Theorem 11',
           body: 'A subspace $H$ of a finite-dimensional $V$ has $\\dim H \\le \\dim V$, and any independent set in $H$ extends to a basis of $H$.',
           visible: false,
         });
-        const inf = s.text('$\\mathbb{P}$, all polynomials, has no finite basis: it is **infinite-dimensional**.', { x: 225, y: 500, width: 400, size: 30, color: C.muted, visible: false });
+        const inf = s.text('$\\mathbb{P}$, all polynomials, has no finite basis: it is **infinite dimensional**.', { x: 245, y: 485, width: 390, size: 30, color: C.muted, visible: false });
         return { sp, kinds, zero, line, plane, axes3, eq, cnt, P, nv, ext, thm11, inf };
       },
       steps: [
@@ -266,7 +267,7 @@ export default {
           },
         },
         {
-          say: 'A subspace never has more dimensions than the space around it, and an independent set inside it can always be extended to a basis. Add one vector off this plane, and you have a basis of $\\mathbb{R}^3${R three}. Some spaces, like all polynomials, have no finite basis at all: they\'re infinite dimensional.',
+          say: 'A subspace never has more dimensions than the space around it, and an independent set inside it can always be extended to a basis. Take the whole space: add one vector off this plane to $\\mathbf{u}_1${u one}, $\\mathbf{u}_2${u two}, and you have a basis of $\\mathbb{R}^3${R three}. Some spaces, like all polynomials, have no finite basis at all: they\'re infinite dimensional.',
           do: async (s, o) => {
             await s.all(o.eq.fadeOut(), o.cnt.fadeOut(), ...o.kinds.map((k) => k.fadeOut()));
             await o.thm11.reveal();
@@ -299,15 +300,15 @@ export default {
       id: 'row-space',
       title: 'The row space',
       scene(s) {
-        const m = s.matrix(RA, { x: 330, y: 150, size: 40, visible: false });
+        const m = s.matrix(RA, { x: 450, y: 150, size: 40, visible: false });
         const rlabs = [0, 1, 2].map((i) => s.tex(`\\mathbf{r}_${i + 1}`, { x: m.rowBox(i).x - 40, y: m.rowBox(i).cy, size: 32, color: C.muted, visible: false }));
-        const span = s.tex('\\operatorname{Row}A = \\operatorname{Span}\\{\\mathbf{r}_1, \\mathbf{r}_2, \\mathbf{r}_3\\} \\subseteq \\mathbb{R}^5', { x: 480, y: 300, size: 36, visible: false });
+        const span = s.tex('\\operatorname{Row}A = \\operatorname{Span}\\{\\mathbf{r}_1, \\mathbf{r}_2, \\mathbf{r}_3\\} \\subseteq \\mathbb{R}^5', { x: 480, y: 320, size: 36, visible: false });
         const thm = s.defCard({
           x: 480, y: 445, width: 870, kind: 'theorem', title: 'Theorem 13',
           body: 'Row equivalent matrices have the same row space. The nonzero rows of an echelon form of $A$ are a basis for $\\operatorname{Row}A$.',
           visible: false,
         });
-        const basis = s.tex(`\\text{basis: } ${RROW.map(tup).join(',\\ ')}`, { x: 480, y: 300, size: 36, color: C.green, visible: false });
+        const basis = s.tex(`\\text{basis: } ${RROW.map(tup).join(',\\ ')}`, { x: 480, y: 320, size: 36, color: C.green, visible: false });
         return { m, rlabs, span, thm, basis };
       },
       steps: [
@@ -390,12 +391,12 @@ export default {
         const m = s.matrix(RRED.R, { x: 330, y: 320, size: 44 });
         const sum = s.tex(`\\col{blue}{${RRANK}} + \\col{orange}{${RFREE.length}} = ${RN}`, { x: 330, y: 488, size: 44, visible: false });
         const labs = s.tex('\\text{pivots} + \\text{free} = \\text{columns}', { x: 330, y: 545, size: 30, color: C.muted, visible: false });
-        const tr = s.tex('\\begin{gathered}\\operatorname{Row}A = \\operatorname{Col}A^T\\\\ \\Downarrow \\\\ \\operatorname{rank}A^T = \\operatorname{rank}A\\end{gathered}', { x: 760, y: 340, size: 34, visible: false });
+        const tr = s.tex('\\begin{gathered}\\operatorname{Row}A = \\operatorname{Col}A^T\\\\ \\Downarrow \\\\ \\operatorname{rank}A^T = \\operatorname{rank}A\\end{gathered}', { x: 740, y: 340, size: 34, visible: false });
         return { def, thm, m, sum, labs, tr };
       },
       steps: [
         {
-          say: 'Each pivot gives one basis row, its row of the echelon form, and one basis column, its column of $A${A}. So the row space and column space have the same dimension, and we call it the rank.',
+          say: 'Each pivot gives one basis row, its row of the echelon form, and one basis column: the column of $A${A} in that pivot position, like we saw. So the row space and column space have the same dimension, and we call it the rank.',
           do: async (s, o) => {
             await s.all(...RRED.pivots.map(([i, j]) => o.m.pivot(i, j, { color: C.yellow })));
             await s.all(...RRED.pivots.map(([i]) => o.m.highlightRow(i, C.green)));
@@ -442,30 +443,34 @@ export default {
       id: 'mistake-row-basis',
       title: 'The trap: rows of A at pivot positions',
       scene(s) {
-        const lA = s.tex('A', { x: 50, y: 190, size: 36, visible: false });
-        const A = s.matrix(MR, { x: 170, y: 190, size: 44, visible: false });
-        const W = s.matrix(MR, { x: 470, y: 190, size: 44, visible: false });
+        const lA = s.tex('A', { x: 60, y: 190, size: 36, visible: false });
+        const A = s.matrix(MR, { x: 180, y: 190, size: 44, visible: false });
+        const W = s.matrix(MR, { x: 530, y: 190, size: 44, visible: false });
+        const sim = s.tex('\\sim', { x: 355, y: 190, size: 40, visible: false });
         const colNote = s.tex('\\operatorname{Col}A:\\ \\text{pivot columns of } A\\ \\checkmark', { x: 480, y: 380, size: 32, color: C.blue, visible: false });
-        const bad = s.tex(`${tup(MR_BAD[0])},\\ ${tup(MR_BAD[1])}:\\ ${tup(MR_BAD[1])} = ${t(MR_BAD_K)}${tup(MR_BAD[0])}`, { x: 480, y: 440, size: 34, color: C.yellow, visible: false });
-        const good = s.tex(`\\operatorname{Row}A:\\ ${MR_ECH.map(tup).join(',\\ ')}\\ \\checkmark`, { x: 480, y: 530, size: 36, color: C.green, visible: false });
-        return { lA, A, W, colNote, bad, good };
+        const bad = s.tex(`\\text{basis? } ${tup(MR_BAD[0])},\\ ${tup(MR_BAD[1])}`, { x: 480, y: 430, size: 34, color: C.yellow, visible: false });
+        const why = s.tex(`${tup(MR_BAD[1])} = ${t(MR_BAD_K)}${tup(MR_BAD[0])}`, { x: 480, y: 480, size: 32, color: C.yellow, visible: false });
+        const good = s.tex(`\\operatorname{Row}A:\\ ${MR_ECH.map(tup).join(',\\ ')}\\ \\checkmark`, { x: 480, y: 540, size: 36, color: C.green, visible: false });
+        return { lA, A, W, sim, colNote, bad, why, good };
       },
       steps: [
         {
           say: 'Reduce this matrix. Along the way rows two and three swap, and the echelon form\'s nonzero rows are its rows one and two. For a basis of $\\operatorname{Col}A${col A}, you go back to the pivot columns of $A${A}, and that\'s right.',
           do: async (s, o) => {
-            await s.all(o.lA.fadeIn(), o.A.fadeIn(), o.W.fadeIn());
+            await s.all(o.lA.fadeIn(), o.A.fadeIn(), o.W.fadeIn(), o.sim.fadeIn());
             for (const st of MR_FWD) await o.W.rowOp(st);
             await s.all(o.W.note(), o.W.highlightRow(0, C.green), o.W.highlightRow(1, C.green));
-            await o.colNote.fadeIn();
+            await s.all(o.colNote.fadeIn(), ...MR_PIV.map((j) => o.A.highlightCol(j, C.blue)));
           },
         },
         {
           say: 'Here\'s the trap: doing the same for rows. Rows one and two of $A${A} are $(1, 2)${one, two} and $(2, 4)${two, four}, and the second is twice the first. They\'re dependent, so they\'re not a basis of anything two dimensional.',
           do: async (s, o) => {
+            await o.A.clearHighlights();
             await s.all(o.colNote.fadeOut(), o.A.highlightRow(0, C.yellow), o.A.highlightRow(1, C.yellow));
             await o.bad.write();
             await s.strike(o.bad, { color: 'yellow' });
+            await o.why.fadeIn();
           },
         },
         {
@@ -505,25 +510,25 @@ export default {
       title: 'Basis Theorem and the IMT, continued',
       scene(s) {
         const thm = s.defCard({
-          x: 480, y: 125, width: 860, kind: 'theorem', title: 'Theorem 12 (Basis Theorem)',
-          body: 'In a $p$-dimensional space, any $p$ linearly independent vectors form a basis, and so do any $p$ vectors that span it.',
+          x: 480, y: 128, width: 860, kind: 'theorem', title: 'Theorem 12 (Basis Theorem)',
+          body: 'In a $p$-dimensional space, any $p$ linearly independent vectors are a basis, and so are any $p$ vectors that span it.',
           visible: false,
         });
         const p = s.plane({ x: 690, y: 390, width: 320, range: [-3, 3, -2, 2.5], labels: false, visible: false });
         const u = p.vector([1, 1], { color: C.blue, label: '\\mathbf{u}', transform: false, visible: false });
         const v = p.vector([2, -1], { color: C.red, label: '\\mathbf{v}', transform: false, visible: false });
         const note = s.text('Two independent vectors in $\\mathbb{R}^2$: no need to check spanning.', { x: 260, y: 390, width: 380, size: 30, visible: false });
-        const head = s.tex('A\\ n\\times n \\text{ invertible} \\iff', { x: 250, y: 245, size: 34, visible: false });
-        const M = s.matrix(IMT_A, { x: 730, y: 375, size: 44, visible: false });
-        const rk = s.tex(`\\operatorname{rank}A = ${IMT_RED.rank} = n`, { x: 730, y: 545, size: 32, color: C.green, visible: false });
+        const head = s.tex('A\\ n\\times n \\text{ invertible} \\iff', { x: 50, y: 255, size: 34, anchor: [0, 0.5], visible: false });
+        const M = s.matrix(IMT_A, { x: 770, y: 375, size: 44, visible: false });
+        const rk = s.tex(`\\operatorname{rank}A = ${IMT_RED.rank} = n`, { x: 770, y: 545, size: 32, color: C.green, visible: false });
         const imt = [
-          '\\text{m. columns form a basis of } \\mathbb{R}^n',
+          '\\text{m. columns: a basis of } \\mathbb{R}^n',
           '\\text{n. } \\operatorname{Col}A = \\mathbb{R}^n',
           '\\text{o. } \\dim\\operatorname{Col}A = n',
           '\\text{p. } \\operatorname{rank}A = n',
           '\\text{q. } \\operatorname{Nul}A = \\{\\mathbf{0}\\}',
           '\\text{r. } \\dim\\operatorname{Nul}A = 0',
-        ].map((tx, i) => s.tex(tx, { x: 50, y: 300 + 48 * i, size: 30, anchor: [0, 0.5], visible: false }));
+        ].map((tx, i) => s.tex(tx, { x: 50, y: 305 + 46 * i, size: 30, anchor: [0, 0.5], visible: false }));
         return { thm, p, u, v, note, head, imt, M, rk };
       },
       steps: [
@@ -587,8 +592,8 @@ export default {
         const panels = threePanels(s, { top: 58, visible: true });
         const items = [
           'Dimension: the size of any basis.',
-          'One reduction gives bases of Row A, Col A and Nul A.',
-          'rank A + dim Nul A = n.',
+          'One reduction: bases of $\\operatorname{Row}A$, $\\operatorname{Col}A$, $\\operatorname{Nul}A$.',
+          '$\\operatorname{rank}A + \\dim\\operatorname{Nul}A = n$.',
         ].map((str, i) => s.text(str, { x: 480, y: 420 + 50 * i, size: 32, visible: false }));
         return { ...panels, items };
       },
@@ -608,7 +613,7 @@ export default {
           },
         },
         {
-          say: 'And rank plus nullity is the number of columns. Next time we use bases to translate between coordinate systems.',
+          say: 'And the rank plus the dimension of the null space is the number of columns. Next time we use bases to translate between coordinate systems.',
           do: (s, o) => o.items[2].fadeIn(),
         },
       ],

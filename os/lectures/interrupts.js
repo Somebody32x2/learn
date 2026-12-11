@@ -1,5 +1,7 @@
 import { C, FILL } from '../../lectern/src/core/stage.js';
 
+const fadeAll = (s, mobs) => s.all(...mobs.map((m) => m.fadeIn()));
+
 export default {
   id: 'interrupts',
   title: 'Interrupts and interrupt handlers',
@@ -13,71 +15,92 @@ export default {
     /* ── 1. interrupt-concept ── */
     { id: 'interrupt-concept', title: 'Device raises an IRQ',
       scene(s) {
-        const cpu = s.rect(380, 80, 200, 100, { fill: FILL.blue, radius: 10 });
-        const cpuLbl = s.text('CPU', { x: 480, y: 120, size: 28, color: C.blue });
-        const prog = s.text('Running user program…', { x: 480, y: 160, size: 18, color: C.muted });
+        const cpu = s.rect(320, 50, 320, 110, { fill: FILL.blue, radius: 10 });
+        const cpuLbl = s.text('CPU', { x: 480, y: 88, size: 28, color: C.blue });
+        const prog = s.text('Running your program', { x: 480, y: 130, size: 24, color: C.muted });
+        const handler = s.text('Running IRQ handler', { x: 480, y: 130, size: 24, color: C.purple, visible: false });
 
-        const disk = s.rect(100, 350, 160, 100, { fill: FILL.green, radius: 10, visible: false });
-        const diskLbl = s.text('Disk', { x: 180, y: 400, size: 22, color: C.green, visible: false });
+        const gic = s.rect(290, 230, 380, 80, { fill: FILL.purple, radius: 10, visible: false });
+        const gicLbl = s.text('Interrupt controller (GIC)', { x: 480, y: 270, size: 24, color: C.purple, visible: false });
 
-        const nic = s.rect(400, 350, 160, 100, { fill: FILL.green, radius: 10, visible: false });
-        const nicLbl = s.text('NIC', { x: 480, y: 400, size: 22, color: C.green, visible: false });
+        const devs = [['Disk', 80], ['NIC', 380], ['Keyboard', 680]].map(([name, x]) => ({
+          box: s.rect(x, 410, 200, 90, { fill: FILL.green, radius: 10, visible: false }),
+          lbl: s.text(name, { x: x + 100, y: 455, size: 24, color: C.green, visible: false }),
+        }));
+        // every device's interrupt line ends at the GIC
+        const wires = [
+          s.line(180, 410, 370, 310, { color: C.muted, width: 3, visible: false }),
+          s.line(480, 410, 480, 310, { color: C.muted, width: 3, visible: false }),
+          s.line(780, 410, 590, 310, { color: C.muted, width: 3, visible: false }),
+        ];
 
-        const kbd = s.rect(700, 350, 160, 100, { fill: FILL.green, radius: 10, visible: false });
-        const kbdLbl = s.text('Keyboard', { x: 780, y: 400, size: 22, color: C.green, visible: false });
-
-        const irqLine = s.arrow(180, 350, 420, 180, { color: C.yellow, visible: false });
-        const irqLbl = s.text('IRQ!', { x: 300, y: 250, size: 24, color: C.yellow, visible: false });
-
-        const handler = s.text('→ CPU jumps to interrupt handler', {
-          x: 480, y: 530, size: 22, color: C.red, visible: false,
-        });
-        return { cpu, cpuLbl, prog, disk, diskLbl, nic, nicLbl, kbd, kbdLbl, irqLine, irqLbl, handler };
+        const irqIn = s.arrow(180, 410, 370, 310, { color: C.yellow, visible: false });
+        const irqLbl = s.text('IRQ', { x: 222, y: 348, size: 24, color: C.yellow, visible: false });
+        const irqUp = s.arrow(480, 230, 480, 162, { color: C.yellow, visible: false });
+        return { cpu, cpuLbl, prog, handler, gic, gicLbl, devs, wires, irqIn, irqLbl, irqUp };
       },
       steps: [
-        { say: 'The CPU is happily executing a user program — maybe your editor or a game.',
+        { say: 'The CPU is running your program: an editor, a game, anything.',
           do: (s, o) => s.all(o.cpu.fadeIn(), o.cpuLbl.fadeIn(), o.prog.fadeIn()) },
-        { say: 'Meanwhile, hardware devices sit on the bus: a disk, a network card, a keyboard.',
-          do: (s, o) => s.all(o.disk.fadeIn(), o.diskLbl.fadeIn(), o.nic.fadeIn(), o.nicLbl.fadeIn(), o.kbd.fadeIn(), o.kbdLbl.fadeIn()) },
-        { say: 'When a device needs attention — say the disk finished a read — it raises an interrupt request, an IRQ.',
-          do: (s, o) => s.all(o.irqLine.fadeIn(), o.irqLbl.fadeIn()) },
-        { say: 'The CPU stops what it was doing and jumps to a kernel function called the interrupt handler.',
-          do: (s, o) => s.all(o.prog.fadeOut(), o.handler.fadeIn()) },
+        { say: 'Meanwhile, devices work on their own: a disk, a network card, a keyboard.',
+          do: (s, o) => fadeAll(s, o.devs.flatMap((d) => [d.box, d.lbl])) },
+        { say: 'Their interrupt lines don\'t go straight to the CPU. On the Pi 5 they all end at one interrupt controller, Arm\'s GIC.',
+          do: (s, o) => fadeAll(s, [o.gic, o.gicLbl, ...o.wires]) },
+        { say: 'When the disk finishes a read, it raises an interrupt request, an IRQ, on its line.',
+          do: (s, o) => s.all(o.irqIn.draw(), o.irqLbl.fadeIn()) },
+        { say: 'The GIC forwards it to a CPU. The CPU stops between two instructions and jumps into the kernel, to the interrupt handler.',
+          do: async (s, o) => {
+            await o.irqUp.draw({ duration: 500 });
+            await s.all(o.prog.fadeOut(), o.handler.fadeIn());
+          } },
       ],
     },
 
     /* ── 2. vector-table ── */
     { id: 'vector-table', title: 'The interrupt vector table',
       scene(s) {
-        const tbl = s.rect(300, 60, 360, 320, { fill: FILL.muted, radius: 10 });
-        const title = s.text('Interrupt Vector Table', { x: 480, y: 90, size: 24, color: C.blue });
+        const tbl = s.rect(60, 50, 500, 270, { fill: FILL.muted, radius: 10 });
+        const title = s.text('Vector table at VBAR_EL1', { x: 310, y: 85, size: 24, color: C.blue });
         const rows = [
-          s.text('0  →  divide_error_handler', { x: 480, y: 140, size: 18, color: C.muted, visible: false }),
-          s.text('1  →  debug_handler', { x: 480, y: 170, size: 18, color: C.muted, visible: false }),
-          s.text('…', { x: 480, y: 200, size: 18, color: C.muted, visible: false }),
-          s.text('14 →  page_fault_handler', { x: 480, y: 230, size: 18, color: C.muted, visible: false }),
-          s.text('…', { x: 480, y: 260, size: 18, color: C.muted, visible: false }),
-          s.text('32 →  timer_interrupt', { x: 480, y: 290, size: 18, color: C.yellow, visible: false }),
-          s.text('33 →  keyboard_interrupt', { x: 480, y: 320, size: 18, color: C.yellow, visible: false }),
-          s.text('34 →  disk_interrupt', { x: 480, y: 350, size: 18, color: C.yellow, visible: false }),
-        ];
-        const note = s.text('Entries 0–31: CPU exceptions    32+: device IRQs', {
-          x: 480, y: 430, size: 20, color: C.green, visible: false,
+          ['+0x400', 'Synchronous', 'el0t_64_sync'],
+          ['+0x480', 'IRQ', 'el0t_64_irq'],
+          ['+0x500', 'FIQ', 'el0t_64_fiq'],
+          ['+0x580', 'SError', 'el0t_64_error'],
+        ].map(([off, kind, fn], i) => {
+          const y = 140 + i * 45;
+          return [
+            s.text(off, { x: 84, y, size: 22, font: 'mono', color: C.muted, anchor: [0, 0.5], visible: false }),
+            s.text(kind, { x: 180, y, size: 24, color: C.ink, anchor: [0, 0.5], visible: false }),
+            s.text(fn, { x: 335, y, size: 22, font: 'mono', color: C.muted, anchor: [0, 0.5], visible: false }),
+          ];
         });
-        const arm = s.text('ARM: exception vectors at 0xFFFF0000 (Reset, IRQ, FIQ, …)', {
-          x: 480, y: 480, size: 18, color: C.purple, visible: false,
+
+        const gic = s.rect(600, 50, 300, 270, { fill: FILL.purple, radius: 10, visible: false });
+        const gicTitle = s.text('GIC interrupt IDs', { x: 750, y: 85, size: 24, color: C.purple, visible: false });
+        const ids = [['0–15', 'SGI (IPIs)'], ['16–31', 'PPI (per-CPU)'], ['32+', 'SPI (devices)']].map(([r, what], i) => {
+          const y = 140 + i * 45;
+          return [
+            s.text(r, { x: 620, y, size: 22, font: 'mono', color: C.purple, anchor: [0, 0.5], visible: false }),
+            s.text(what, { x: 712, y, size: 24, color: C.ink, anchor: [0, 0.5], visible: false }),
+          ];
         });
-        return { tbl, title, rows, note, arm };
+        const ask = s.arrow(560, 185, 598, 185, { color: C.yellow, visible: false });
+
+        const x86Box = s.rect(60, 370, 840, 120, { fill: FILL.muted, radius: 10, visible: false });
+        const x86 = s.text('x86 is different: one 256-entry table, the IDT. Vectors 0–31 are CPU exceptions; 32 and up are device IRQs.', {
+          x: 480, y: 430, size: 24, width: 800, color: C.ink, visible: false,
+        });
+        return { tbl, title, rows, gic, gicTitle, ids, ask, x86Box, x86 };
       },
       steps: [
-        { say: 'The CPU needs to know where to jump. It consults an array of handler addresses called the interrupt vector table, or I-V-T.',
+        { say: 'Where does the CPU jump? On AArch64, the register `VBAR_EL1`{V-bar E L one} points at the exception vector table: 16 slots, four kinds of exception for each of four sources. Here is the block for exceptions from a 64-bit user program.',
           do: (s, o) => s.all(o.tbl.fadeIn(), o.title.fadeIn()) },
-        { say: 'The first 32 entries on x86 are CPU exceptions — divide-by-zero, page faults, and so on.',
-          do: (s, o) => s.all(...o.rows.slice(0, 5).map(r => r.fadeIn())) },
-        { say: 'Entries 32 and above belong to device IRQs: the timer, keyboard, disk, network card.',
-          do: (s, o) => s.all(...o.rows.slice(5).map(r => r.fadeIn()), o.note.fadeIn()) },
-        { say: 'On ARM, the exception vector table lives at a fixed address and includes Reset, IRQ, and FIQ entries.',
-          do: (s, o) => o.arm.fadeIn() },
+        { say: 'Each slot handles one kind. Synchronous exceptions come from the instruction itself, like a system call or a page fault; IRQ is a device asking for attention. FIQ and SError are the rare fast-interrupt and system-error cases.',
+          do: (s, o) => s.stagger(o.rows.map((r) => () => fadeAll(s, r)), 250) },
+        { say: 'So every device IRQ lands in the same slot. The kernel then asks the GIC for the interrupt ID: 0 to 15 are interrupts between CPUs, 16 to 31 are private to one CPU, like its timer, and 32 and up are device interrupts.',
+          do: (s, o) => s.all(...o.rows[1].map((t) => t.recolor(C.yellow)), o.ask.draw(), o.gic.fadeIn(), o.gicTitle.fadeIn(), ...o.ids.flat().map((t) => t.fadeIn())) },
+        { say: 'Here\'s the trap if you learned x86 first. There, one 256-entry table mixes both: vectors 0 to 31 are CPU exceptions, 32 and up are device IRQs. On Arm, the vector table only sorts by kind, and the GIC numbers the devices.',
+          do: (s, o) => s.all(o.x86Box.fadeIn(), o.x86.fadeIn()) },
       ],
     },
 
@@ -86,35 +109,36 @@ export default {
     { id: 'handler-flow', title: 'Six steps of interrupt handling',
       scene(s) {
         const steps = [
-          { n: '1', t: 'Save registers (CPU pushes state)' },
-          { n: '2', t: 'Switch to kernel/interrupt stack' },
-          { n: '3', t: 'Look up handler in vector table' },
-          { n: '4', t: 'Call the handler function' },
-          { n: '5', t: 'Acknowledge IRQ to hardware' },
-          { n: '6', t: 'Restore state & return (iret)' },
+          'CPU saves PC and PSTATE, masks IRQs, enters EL1',
+          'Jumps to the IRQ slot: VBAR_EL1 + 0x480',
+          'Entry code saves x0–x30, switches to IRQ stack',
+          'Reads interrupt ID from GIC, calls driver handler',
+          'Signals end of interrupt (EOI) to the GIC',
+          'Restores registers, eret to interrupted code',
         ];
-        const boxes = steps.map((st, i) => {
-          const y = 90 + i * 78;
+        const boxes = steps.map((t, i) => {
+          const y = 50 + i * 84;
+          const hot = i === 3;
           return {
-            box: s.rect(200, y, 560, 60, { fill: i === 3 ? FILL.yellow : FILL.blue, radius: 8, visible: false }),
-            num: s.text(st.n, { x: 240, y: y + 30, size: 24, color: C.red, visible: false }),
-            lbl: s.text(st.t, { x: 510, y: y + 30, size: 20, color: i === 3 ? C.yellow : C.blue, visible: false }),
+            box: s.rect(100, y, 760, 64, { fill: hot ? FILL.yellow : FILL.blue, radius: 8, visible: false }),
+            num: s.text(String(i + 1), { x: 140, y: y + 32, size: 24, color: C.red, visible: false }),
+            lbl: s.text(t, { x: 180, y: y + 32, size: 24, color: hot ? C.yellow : C.blue, anchor: [0, 0.5], visible: false }),
           };
         });
         return { boxes };
       },
       steps: [
-        { say: 'An interrupt triggers a precise six-step sequence. First, the CPU saves the current registers onto the stack.',
+        { say: 'An IRQ starts a fixed sequence. First, the hardware: the CPU finishes its current instruction, saves the program counter in `ELR_EL1`{E L R E L one} and the processor state in `SPSR_EL1`{S P S R E L one}, masks further IRQs, and switches to the kernel\'s exception level, EL1.',
           do: (s, o) => { const b = o.boxes[0]; return s.all(b.box.fadeIn(), b.num.fadeIn(), b.lbl.fadeIn()); } },
-        { say: 'Second, it switches to a dedicated kernel or interrupt stack — user-space stacks are too small.',
+        { say: 'Second, it jumps into the vector table, to the IRQ slot: `VBAR_EL1`{V-bar E L one} plus `0x480`{hex 4 80} for an interrupt that hit a user program.',
           do: (s, o) => { const b = o.boxes[1]; return s.all(b.box.fadeIn(), b.num.fadeIn(), b.lbl.fadeIn()); } },
-        { say: 'Third, the CPU reads the vector table to find the right handler address.',
+        { say: 'Third, Linux\'s entry code saves all the general registers on the task\'s kernel stack, then switches to this CPU\'s own IRQ stack.',
           do: (s, o) => { const b = o.boxes[2]; return s.all(b.box.fadeIn(), b.num.fadeIn(), b.lbl.fadeIn()); } },
-        { say: 'Fourth, it calls the handler — this is your driver code doing the real work.',
+        { say: 'Fourth, the kernel reads the GIC\'s acknowledge register to learn which interrupt it is, finds the IRQ\'s descriptor, and calls the driver\'s handler. That handler is the only part a driver writes.',
           do: (s, o) => { const b = o.boxes[3]; return s.all(b.box.fadeIn(), b.num.fadeIn(), b.lbl.fadeIn()); } },
-        { say: 'Fifth, the handler acknowledges the interrupt to the hardware so it can fire again.',
+        { say: 'Fifth, the kernel\'s interrupt code tells the GIC the interrupt is finished, so that line can be delivered again.',
           do: (s, o) => { const b = o.boxes[4]; return s.all(b.box.fadeIn(), b.num.fadeIn(), b.lbl.fadeIn()); } },
-        { say: 'Sixth, the CPU restores the saved registers and executes `iret`{eye-ret} to return to the interrupted code.',
+        { say: 'Sixth, it restores the registers and executes `eret`{E-ret}, which reloads the program counter and processor state. Unless the kernel reschedules first, the interrupted code picks up exactly where it was.',
           do: (s, o) => { const b = o.boxes[5]; return s.all(b.box.fadeIn(), b.num.fadeIn(), b.lbl.fadeIn()); } },
       ],
     },
@@ -122,18 +146,18 @@ export default {
     /* ── 4. try-interrupt ── */
     { id: 'try-interrupt', kind: 'try', title: 'Sleeping in interrupt context',
     say: 'Your turn.',
-      prompt: 'Your interrupt handler calls `kmalloc(GFP_KERNEL)`{k-malloc GFP kernel}. What happens?',
+      prompt: 'Your interrupt handler calls `kmalloc(size, GFP_KERNEL)`. What happens?',
       answer: { type: 'choice', value: 'bug-sleep' },
       choices: [
-        { id: 'bug-sleep', label: 'BUG: scheduling while atomic — the kernel warns or crashes', why: 'Correct — GFP_KERNEL can sleep, but interrupt context cannot be scheduled away.' },
-        { id: 'works', label: 'It works fine — kmalloc always succeeds', why: 'No — GFP_KERNEL may sleep waiting for memory, which is illegal in interrupt context.' },
-        { id: 'returns-null', label: 'kmalloc returns NULL silently', why: 'No — the kernel detects the scheduling attempt and raises a BUG, not a quiet NULL.' },
+        { id: 'bug-sleep', label: 'A bug: the allocation may sleep, and interrupt context cannot sleep', why: 'Correct. `GFP_KERNEL` lets the allocator sleep to reclaim memory, but a handler is not a task the scheduler can put to sleep. A debug kernel reports "BUG: sleeping function called from invalid context"; a real sleep gives "scheduling while atomic" and can hang the CPU.' },
+        { id: 'works', label: 'It works fine: kmalloc always succeeds', why: 'It can look fine while free memory is plentiful, because the allocator never has to wait. Under memory pressure `GFP_KERNEL` sleeps to reclaim pages, and that is illegal in interrupt context.' },
+        { id: 'returns-null', label: 'kmalloc notices the context and returns NULL', why: 'No: kmalloc does not fail because of where it is called. `NULL` only means no memory; the danger here is sleeping, which the kernel reports as a BUG.' },
       ],
-      hint: 'Think about what `GFP_KERNEL`{GFP kernel} allows that interrupt context forbids.',
+      hint: 'Think about what `GFP_KERNEL` allows the allocator to do that interrupt context forbids.',
       solution: [
-        'Interrupt handlers run with preemption disabled — they cannot sleep or be scheduled away.',
-        '`kmalloc(GFP_KERNEL)`{k-malloc GFP kernel} is allowed to sleep while waiting for free pages.',
-        'In interrupt context, use `GFP_ATOMIC`{GFP atomic} instead — it never sleeps, but may fail if memory is tight.',
+        'A handler runs in interrupt (atomic) context: it borrowed the CPU from whatever was running, so there is no task of its own to put to sleep.',
+        '`GFP_KERNEL` allows the allocator to sleep while it reclaims or writes back pages. Calling it from a handler is a bug even on the runs where it happens not to sleep.',
+        'In interrupt context use `GFP_ATOMIC`: it never sleeps, dips into emergency reserves, and may return `NULL`, so check the result.',
       ],
     },
 
@@ -142,34 +166,35 @@ export default {
       scene(s) {
         const code = s.code([
           'int ret = request_irq(',
-          '    irq_num,         /* IRQ line number  */',
+          '    irq,             /* Linux IRQ number  */',
           '    my_handler,      /* handler function  */',
           '    IRQF_SHARED,     /* flags             */',
-          '    "my_device",     /* device name       */',
-          '    dev_id           /* cookie for shared */',
-          ');',
-        ].join('\n'), { lang: 'c', x: 100, y: 80, size: 20 });
+          '    "my_device",     /* name in /proc     */',
+          '    dev);            /* dev_id cookie     */',
+          'if (ret)             /* 0 or -errno       */',
+          '    return ret;',
+        ].join('\n'), { lang: 'c', x: 80, y: 50, size: 22, anchor: [0, 0], visible: false });
 
         const sig = s.code(
-          'irqreturn_t my_handler(int irq, void *dev_id)',
-          { lang: 'c', x: 100, y: 370, size: 20, visible: false },
+          'irqreturn_t my_handler(int irq, void *dev_id);',
+          { lang: 'c', x: 80, y: 345, size: 22, anchor: [0, 0], visible: false },
         );
 
-        const retvals = s.text('Returns IRQ_HANDLED or IRQ_NONE', {
-          x: 480, y: 440, size: 20, color: C.green, visible: false,
+        const retvals = s.text('Returns IRQ_HANDLED (mine) or IRQ_NONE (not mine)', {
+          x: 80, y: 410, size: 24, color: C.green, anchor: [0, 0.5], visible: false,
         });
 
-        const free = s.code('free_irq(irq_num, dev_id);', {
-          lang: 'c', x: 100, y: 500, size: 20, visible: false,
+        const free = s.code('free_irq(irq, dev);', {
+          lang: 'c', x: 80, y: 460, size: 22, anchor: [0, 0], visible: false,
         });
         return { code, sig, retvals, free };
       },
       steps: [
-        { say: 'A driver registers its interrupt handler by calling `request_irq`{request IRQ}. It passes the IRQ number, a handler function pointer, flags, a name, and a device ID cookie.',
+        { say: 'A driver registers its handler with `request_irq`{request IRQ}: the IRQ number, the handler function, flags, a name, and a device cookie. On the Pi, that number comes from the device tree, through `platform_get_irq`{platform get IRQ}.',
           do: (s, o) => o.code.fadeIn() },
-        { say: 'The handler signature takes the IRQ number and the device ID pointer. It must return `IRQ_HANDLED`{IRQ handled} if it serviced the interrupt, or `IRQ_NONE`{IRQ none} if the interrupt was not for this device.',
+        { say: 'The handler gets the IRQ number and the cookie back. It returns `IRQ_HANDLED`{IRQ handled} if its device raised the interrupt, or `IRQ_NONE`{IRQ none} if it did not.',
           do: (s, o) => s.all(o.sig.fadeIn(), o.retvals.fadeIn()) },
-        { say: 'When the driver unloads, it calls `free_irq`{free IRQ} with the same IRQ number and device ID to unregister.',
+        { say: 'When the driver is removed, it calls `free_irq`{free IRQ} with the same IRQ number and cookie; the cookie says which handler to remove.',
           do: (s, o) => o.free.fadeIn() },
       ],
     },
@@ -178,31 +203,36 @@ export default {
     /* ── 6. shared-irq ── */
     { id: 'shared-irq', title: 'Shared IRQ lines',
       scene(s) {
-        const irqLine = s.rect(430, 60, 100, 480, { fill: FILL.yellow, radius: 6 });
-        const irqLbl = s.text('IRQ 11', { x: 480, y: 90, size: 24, color: C.yellow });
+        const irqLine = s.rect(430, 50, 100, 380, { fill: FILL.yellow, radius: 6, visible: false });
+        const irqLbl = s.text('IRQ 11', { x: 480, y: 85, size: 24, color: C.yellow, visible: false });
 
-        const devA = s.rect(100, 150, 250, 80, { fill: FILL.green, radius: 8, visible: false });
-        const devALbl = s.text('NIC driver', { x: 225, y: 180, size: 20, color: C.green, visible: false });
-        const arrowA = s.arrow(350, 190, 430, 190, { color: C.green, visible: false });
+        const devA = s.rect(90, 140, 260, 80, { fill: FILL.green, radius: 8, visible: false });
+        const devALbl = s.text('NIC driver', { x: 220, y: 180, size: 24, color: C.green, visible: false });
+        const arrowA = s.arrow(350, 180, 430, 180, { color: C.green, visible: false });
 
-        const devB = s.rect(100, 300, 250, 80, { fill: FILL.purple, radius: 8, visible: false });
-        const devBLbl = s.text('Sound card driver', { x: 225, y: 330, size: 20, color: C.purple, visible: false });
-        const arrowB = s.arrow(350, 340, 430, 340, { color: C.purple, visible: false });
+        const devB = s.rect(90, 290, 260, 80, { fill: FILL.purple, radius: 8, visible: false });
+        const devBLbl = s.text('Sound card driver', { x: 220, y: 330, size: 24, color: C.purple, visible: false });
+        const arrowB = s.arrow(350, 330, 430, 330, { color: C.purple, visible: false });
 
-        const check = s.text('Each handler checks its own device status register', {
-          x: 480, y: 570, size: 20, color: C.red, visible: false,
+        const callA = s.arrow(530, 180, 580, 180, { color: C.muted, width: 3, visible: false });
+        const retA = s.text('nic_irq → IRQ_HANDLED', { x: 590, y: 180, size: 22, font: 'mono', color: C.green, anchor: [0, 0.5], visible: false });
+        const callB = s.arrow(530, 330, 580, 330, { color: C.muted, width: 3, visible: false });
+        const retB = s.text('snd_irq → IRQ_NONE', { x: 590, y: 330, size: 22, font: 'mono', color: C.muted, anchor: [0, 0.5], visible: false });
+
+        const check = s.text('Each handler checks its own device\'s status register', {
+          x: 480, y: 495, size: 24, color: C.red, visible: false,
         });
-        return { irqLine, irqLbl, devA, devALbl, arrowA, devB, devBLbl, arrowB, check };
+        return { irqLine, irqLbl, devA, devALbl, arrowA, devB, devBLbl, arrowB, callA, retA, callB, retB, check };
       },
       steps: [
-        { say: 'PCI devices often share the same physical IRQ line. Here, IRQ 11 is shared.',
+        { say: 'Legacy PCI interrupt lines are often shared by several devices. Here, two devices sit on Linux IRQ 11.',
           do: (s, o) => s.all(o.irqLine.fadeIn(), o.irqLbl.fadeIn()) },
-        { say: 'The NIC driver registers on IRQ 11 with the `IRQF_SHARED`{IRQ F shared} flag.',
-          do: (s, o) => s.all(o.devA.fadeIn(), o.devALbl.fadeIn(), o.arrowA.fadeIn()) },
-        { say: 'The sound card driver also registers on IRQ 11. The kernel chains both handlers.',
-          do: (s, o) => s.all(o.devB.fadeIn(), o.devBLbl.fadeIn(), o.arrowB.fadeIn()) },
-        { say: 'When IRQ 11 fires, the kernel calls both handlers. Each one reads its device status register — if the device did not interrupt, it returns `IRQ_NONE`{IRQ none}.',
-          do: (s, o) => o.check.fadeIn() },
+        { say: 'The NIC driver registers on IRQ 11 with the `IRQF_SHARED`{IRQ F shared} flag and a cookie unique to its device.',
+          do: (s, o) => s.all(o.devA.fadeIn(), o.devALbl.fadeIn(), o.arrowA.draw()) },
+        { say: 'The sound card driver registers too, also with `IRQF_SHARED`{IRQ F shared}, and the kernel keeps both handlers in a list for the line. If either one left the flag off, the second `request_irq`{request IRQ} would fail with `EBUSY`{E busy}.',
+          do: (s, o) => s.all(o.devB.fadeIn(), o.devBLbl.fadeIn(), o.arrowB.draw()) },
+        { say: 'Say the NIC fires. The kernel calls every handler on the list, and each reads its own device\'s status register: the NIC\'s handler finds work and returns `IRQ_HANDLED`{IRQ handled}; the sound card\'s finds none and returns `IRQ_NONE`{IRQ none}.',
+          do: (s, o) => s.all(o.callA.draw(), o.retA.fadeIn(), o.callB.draw(), o.retB.fadeIn(), o.check.fadeIn()) },
       ],
     },
 
@@ -211,37 +241,39 @@ export default {
     say: 'Fill in the blanks.',
       prompt: 'Fill in the blanks about interrupt handling.',
       lines: [
-      ["Interrupt handlers run in ", { id: "b1", answer: { type: "text", value: "interrupt", accept: ["interrupt","IRQ","hardirq"] }, width: 5 }, " context."],
-      ["They must not ", { id: "b2", answer: { type: "text", value: "sleep", accept: ["sleep","block"] }, width: 4 }, "."],
-      ["Drivers register handlers with ", { id: "b3", answer: { type: "text", value: "request_irq", accept: ["request_irq"] }, width: 7 }, "."],
-    ],
+        ['\\text{Interrupt handlers run in }', { id: 'b1', answer: { type: 'text', value: 'interrupt', accept: ['interrupt', 'atomic', 'IRQ', 'hardirq', 'hard IRQ'] }, width: 5 }, '\\text{ context.}'],
+        ['\\text{So they must never }', { id: 'b2', answer: { type: 'text', value: 'sleep', accept: ['sleep', 'block'] }, width: 4 }, '\\text{.}'],
+        ['\\text{Drivers register handlers with }', { id: 'b3', answer: { type: 'text', value: 'request_irq', accept: ['request\\_irq', 'request_irq', 'request_irq()'] }, width: 7 }, '\\text{.}'],
+      ],
       solution: [
-        'A device raises an **interrupt request** (`IRQ`{IRQ}).',
-        'You must not **sleep** — functions like `mutex_lock`{mutex lock} or `kmalloc(GFP_KERNEL)`{k-malloc GFP kernel} are forbidden.',
-        'A driver calls `request_irq`{request IRQ}, passing the IRQ number, handler, flags, name, and device ID.',
+        'Interrupt handlers run in **interrupt** (atomic) context: they borrowed the CPU from whatever was running, so there is no task of their own.',
+        'So they must never **sleep**: no `mutex_lock`, no `msleep`, no `kmalloc(GFP_KERNEL)`. Use spinlocks and `GFP_ATOMIC` instead.',
+        'Drivers register handlers with **request_irq**, passing the IRQ number, the handler, flags, a name and the `dev_id` cookie.',
       ],
     },
 
     /* ── 8. interrupt-stack ── */
     { id: 'interrupt-stack', title: 'Per-CPU interrupt stacks',
       scene(s) {
-        const cpus = [0, 1, 2, 3].map(i => {
-          const x = 140 + i * 200;
+        const cpus = [0, 1, 2, 3].map((i) => {
+          const x = 180 + i * 200;
           return {
-            box: s.rect(x - 60, 200, 120, 240, { fill: FILL.blue, radius: 8 }),
-            lbl: s.text(`CPU ${i}`, { x, y: 170, size: 20, color: C.blue }),
-            stack: s.text('IRQ\nstack\n(16 KB)', { x, y: 320, size: 16, color: C.muted }),
+            box: s.rect(x - 90, 110, 180, 310, { fill: FILL.blue, radius: 8, visible: false }),
+            lbl: s.text(`CPU ${i}`, { x, y: 150, size: 24, color: C.blue, visible: false }),
+            stack: s.rect(x - 75, 200, 150, 190, { fill: FILL.purple, radius: 6, visible: false }),
+            name: s.text('IRQ stack', { x, y: 275, size: 24, color: C.purple, visible: false }),
+            size: s.text('16 KB', { x, y: 315, size: 24, color: C.muted, visible: false }),
           };
         });
-        const note = s.text('Each CPU has its own interrupt stack — no locking needed for the stack itself', {
-          x: 480, y: 510, size: 20, color: C.green, visible: false,
+        const note = s.text('One stack per CPU: nothing shared, so nothing to lock', {
+          x: 480, y: 490, size: 24, color: C.green, visible: false,
         });
         return { cpus, note };
       },
       steps: [
-        { say: 'Linux gives each CPU its own dedicated interrupt stack, typically 16 kilobytes.',
-          do: (s, o) => s.all(...o.cpus.flatMap(c => [c.box.fadeIn(), c.lbl.fadeIn(), c.stack.fadeIn()])) },
-        { say: 'Because each CPU has a separate stack, interrupt handlers on different CPUs never contend for stack space.',
+        { say: 'Where does a handler\'s stack come from? On arm64, Linux gives each of the Pi 5\'s four cores its own 16 kilobyte IRQ stack, and the entry code switches onto it.',
+          do: (s, o) => fadeAll(s, o.cpus.flatMap((c) => [c.box, c.lbl, c.stack, c.name, c.size])) },
+        { say: 'Only its own CPU uses each stack, and handlers on one CPU never overlap, so no lock is needed. And a deep handler can\'t overflow the kernel stack of the task it interrupted.',
           do: (s, o) => o.note.fadeIn() },
       ],
     },
@@ -250,32 +282,40 @@ export default {
     /* ── 9. nesting ── */
     { id: 'nesting', title: 'Nesting and disabling IRQs',
       scene(s) {
-        const timeline = s.rect(100, 280, 760, 6, { fill: FILL.muted, radius: 3 });
-        const timeLbl = s.text('time →', { x: 890, y: 284, size: 16, color: C.muted });
+        const timeline = s.rect(80, 240, 720, 6, { fill: FILL.muted, radius: 3, visible: false });
+        const timeLbl = s.text('time →', { x: 850, y: 243, size: 24, color: C.muted, visible: false });
 
-        const irq1 = s.rect(160, 200, 300, 60, { fill: FILL.blue, radius: 6, visible: false });
-        const irq1Lbl = s.text('IRQ 5 handler', { x: 310, y: 230, size: 18, color: C.blue, visible: false });
+        const irq1 = s.rect(140, 160, 300, 64, { fill: FILL.blue, radius: 6, visible: false });
+        const irq1Lbl = s.text('IRQ 5 handler', { x: 290, y: 192, size: 24, color: C.blue, visible: false });
+        const masked = s.text('IRQs masked while a handler runs', { x: 375, y: 272, size: 24, color: C.muted, visible: false });
 
-        const irq2 = s.rect(260, 120, 140, 60, { fill: FILL.red, radius: 6, visible: false });
-        const irq2Lbl = s.text('IRQ 10', { x: 330, y: 150, size: 18, color: C.red, visible: false });
+        const arrive = s.arrow(260, 88, 260, 156, { color: C.yellow, visible: false });
+        const arriveLbl = s.text('IRQ 10 raised → pending', { x: 260, y: 66, size: 24, color: C.yellow, visible: false });
 
-        const disable = s.code('local_irq_disable();\n/* critical section */\nlocal_irq_enable();', {
-          lang: 'c', x: 520, y: 100, size: 18, visible: false,
+        const wait = s.arrow(264, 140, 448, 140, { color: C.yellow, width: 3, dash: true, visible: false });
+        const waitLbl = s.text('waits', { x: 356, y: 118, size: 24, color: C.yellow, visible: false });
+        const irq2 = s.rect(450, 160, 160, 64, { fill: FILL.red, radius: 6, visible: false });
+        const irq2Lbl = s.text('IRQ 10', { x: 530, y: 192, size: 24, color: C.red, visible: false });
+
+        const save = s.code('unsigned long flags;\nlocal_irq_save(flags);    /* mask, remember */\n/* short critical section */\nlocal_irq_restore(flags); /* as it was */', {
+          lang: 'c', x: 80, y: 315, size: 22, anchor: [0, 0], visible: false,
         });
 
-        const warn = s.text('Keep disabled regions tiny — every µs adds latency', {
-          x: 480, y: 530, size: 20, color: C.yellow, visible: false,
+        const warn = s.text('Keep masked regions tiny: every µs adds latency', {
+          x: 480, y: 510, size: 24, color: C.yellow, visible: false,
         });
-        return { timeline, timeLbl, irq1, irq1Lbl, irq2, irq2Lbl, disable, warn };
+        return { timeline, timeLbl, irq1, irq1Lbl, masked, arrive, arriveLbl, wait, waitLbl, irq2, irq2Lbl, save, warn };
       },
       steps: [
-        { say: 'On some architectures, a higher-priority interrupt can preempt a lower-priority handler.',
-          do: (s, o) => s.all(o.timeline.fadeIn(), o.timeLbl.fadeIn(), o.irq1.fadeIn(), o.irq1Lbl.fadeIn()) },
-        { say: 'Here, IRQ 10 arrives while IRQ 5 is being handled. The CPU nests the new handler on top.',
-          do: (s, o) => s.all(o.irq2.fadeIn(), o.irq2Lbl.fadeIn()) },
-        { say: 'If a handler needs exclusive access, it can call `local_irq_disable`{local IRQ disable} to mask interrupts on its CPU.',
-          do: (s, o) => o.disable.fadeIn() },
-        { say: 'But keep disabled regions tiny — every microsecond with interrupts off adds latency to every device.',
+        { say: 'Can an interrupt interrupt a handler? The GIC has priorities, so the hardware could nest them, but Linux doesn\'t: every handler runs with interrupts masked on its CPU.',
+          do: (s, o) => fadeAll(s, [o.timeline, o.timeLbl, o.irq1, o.irq1Lbl, o.masked]) },
+        { say: 'Here, IRQ 10 is raised for this CPU while IRQ 5\'s handler runs. It does not nest: the GIC holds it pending.',
+          do: (s, o) => s.all(o.arrive.draw(), o.arriveLbl.fadeIn()) },
+        { say: 'When IRQ 5\'s handler returns and interrupts are unmasked, the GIC delivers IRQ 10 and its handler runs. The time it waited is interrupt latency.',
+          do: (s, o) => s.all(o.wait.draw(), o.waitLbl.fadeIn(), o.irq2.fadeIn(), o.irq2Lbl.fadeIn()) },
+        { say: 'Ordinary kernel code can mask interrupts too. `local_irq_save`{local IRQ save} masks them on this CPU and remembers the old state; `local_irq_restore`{local IRQ restore} puts it back, which is safer than a plain `local_irq_disable`{local IRQ disable} and enable pair.',
+          do: (s, o) => o.save.fadeIn() },
+        { say: 'But keep masked regions tiny: while they last, every interrupt routed to this CPU waits, just like IRQ 10 did.',
           do: (s, o) => o.warn.fadeIn() },
       ],
     },
@@ -283,19 +323,24 @@ export default {
     /* ── 10. workout-handler ── */
     { id: 'workout-handler', kind: 'workout', title: 'Write a pseudocode handler',
     say: 'Work it out.',
-      prompt: 'Write pseudocode for a keyboard interrupt handler. It should read the scancode from the device register, convert it to a character, and wake up any process waiting for input.',
-      answer: { type: 'proof' },
+      prompt: 'Write pseudocode for a keyboard interrupt handler on a shared line. It should check that its device raised the interrupt, read the scancode from the device\'s data register, convert it to a character, and wake up any process waiting for input.',
+      answer: { type: 'proof', noun: 'handler' },
       hints: [
-        'Read the scancode with something like `inb(KBD_DATA_PORT)`{in-b KBD data port}.',
-        'Use a lookup table to convert the scancode to a character.',
-        'Wake the waiting process with `wake_up`{wake up} on a wait queue.',
+        'The `dev_id` cookie is your device struct. On AArch64 device registers are memory-mapped, so read them with `readl(base + offset)`; there is no x86-style `inb`.',
+        'If the status register says no data is ready, return `IRQ_NONE`: the interrupt belongs to another device on the line.',
+        'Index a lookup table with the scancode, push the character into a buffer, and call `wake_up_interruptible` on the wait queue the reader sleeps on.',
       ],
       solution: [
         'A minimal keyboard handler:',
-        '```\nirqreturn_t kbd_handler(int irq, void *dev_id) {\n    u8 scancode = inb(KBD_DATA_PORT);\n    char ch = scancode_to_char[scancode];\n    buffer_enqueue(ch);\n    wake_up(&kbd_wait_queue);\n    return IRQ_HANDLED;\n}\n```',
-        'The handler reads hardware, stashes data in a buffer, and wakes any blocked reader. No sleeping, no heavy work.',
+        '```c\nirqreturn_t kbd_irq(int irq, void *dev_id)\n{\n    struct kbd *kbd = dev_id;\n\n    if (!(readl(kbd->regs + KBD_STATUS) & KBD_RX_READY))\n        return IRQ_NONE;            /* not ours */\n\n    u8 sc = readl(kbd->regs + KBD_DATA) & 0xff;\n    kfifo_put(&kbd->buf, keymap[sc]);\n    wake_up_interruptible(&kbd->wait);\n    return IRQ_HANDLED;\n}\n```',
+        'Reading the data register also clears the device\'s interrupt. The handler only touches hardware, stashes the character and wakes the reader: no sleeping, no heavy work.',
       ],
-      rubric: ['Check your answer against the solution.'],
+      rubric: [
+        'Returns `IRQ_NONE` when its device did not raise the interrupt.',
+        'Reads the scancode from the device register and converts it with a table.',
+        'Buffers the character and wakes the waiting reader with `wake_up` (or `wake_up_interruptible`).',
+        'Never sleeps: no `mutex_lock`, `msleep` or `GFP_KERNEL` allocation; returns `IRQ_HANDLED`.',
+      ],
     },
 
     /* ── 11. explain-latency ── */
@@ -303,10 +348,10 @@ export default {
     say: 'Explain it back.',
       prompt: 'Why must interrupt handlers finish as quickly as possible? What happens to the rest of the system while a handler runs?',
       points: [
-        'While an interrupt handler runs, the interrupted code — user process or even another kernel path — is frozen on that CPU.',
-        'If the handler is slow, other interrupts queue up, increasing latency for every device: network packets, disk completions, timer ticks.',
-        'Long handlers can cause missed deadlines in real-time tasks and dropped data on devices without large buffers.',
-        'Linux splits work into a fast "top half" (the handler) and a deferred "bottom half" (softirq, tasklet, or workqueue) to keep handlers short.',
+        'While a handler runs, the code it interrupted (a user process or another kernel path) is frozen on that CPU.',
+        'Interrupts are masked on that CPU, so every other interrupt routed there waits: network packets, disk completions and timer ticks all see more latency.',
+        'Long handlers can make real-time tasks miss deadlines and drop data on devices with small buffers.',
+        'Linux splits the work: a short top half (the handler) acknowledges the device, and a bottom half (softirq, tasklet, workqueue or threaded IRQ) does the rest later with interrupts on.',
       ],
     },
   ],

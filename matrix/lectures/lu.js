@@ -212,23 +212,23 @@ export default {
       id: 'why-lu',
       title: 'Why factor?',
       scene(s) {
-        const A = s.matrix(LU.A, { x: 165, y: 190, size: 36, visible: false });
+        const A = s.matrix(LU.A, { x: 150, y: 190, size: 36, visible: false });
         const ax = s.tex('\\mathbf{x} =', { x: 340, y: 190, size: 44, visible: false });
         const colors = [C.blue, C.red, C.teal];
         const bs = BS_MORE.map((b, k) => s.matrix(b.map((v) => [v]), { x: 460 + 125 * k, y: 190, size: 36, color: colors[k], visible: false }));
         const bl = BS_MORE.map((_, k) => s.tex(`\\mathbf{b}_${k + 1}`, { x: 460 + 125 * k, y: 335, size: 36, color: colors[k], visible: false }));
         const again = s.text('row reduce [A | b] … again … and again', { x: 480, y: 420, size: 32, color: C.muted, visible: false });
-        const eq = s.tex('=', { x: 318, y: 190, size: 48, visible: false });
-        const L = s.matrix(L_SHAPE, { x: 475, y: 190, size: 36, color: C.blue, visible: false });
-        const U = s.matrix(U_SHAPE, { x: 765, y: 190, size: 36, color: C.red, visible: false });
-        const lL = s.text('unit lower triangular', { x: 475, y: 325, size: 30, color: C.blue, visible: false });
-        const lU = s.text('an echelon form', { x: 765, y: 325, size: 30, color: C.red, visible: false });
+        const eq = s.tex('=', { x: 300, y: 190, size: 48, visible: false });
+        const L = s.matrix(L_SHAPE, { x: 450, y: 190, size: 36, color: C.blue, visible: false });
+        const U = s.matrix(U_SHAPE, { x: 790, y: 190, size: 36, color: C.red, visible: false });
+        const lL = s.text('unit lower triangular', { x: 450, y: 330, size: 30, color: C.blue, visible: false });
+        const lU = s.text('an echelon form', { x: 790, y: 330, size: 30, color: C.red, visible: false });
         const s1 = s.tex('L\\mathbf{y} = \\mathbf{b}', { x: 280, y: 450, size: 44, visible: false });
         const s2 = s.tex('U\\mathbf{x} = \\mathbf{y}', { x: 680, y: 450, size: 44, visible: false });
         const arr = s.arrow(400, 450, 560, 450, { color: C.muted, visible: false });
         const f1 = s.text('forward, top-down', { x: 280, y: 520, size: 30, color: C.muted, visible: false });
         const f2 = s.text('backward, bottom-up', { x: 680, y: 520, size: 30, color: C.muted, visible: false });
-        const mn = s.text('Same for an m × n matrix A: L is m × m and unit lower triangular, U is an m × n echelon form.', { x: 480, y: 470, size: 30, width: 820, visible: false });
+        const mn = s.text('Same for an $m \\times n$ matrix $A$: $L$ is $m \\times m$ and unit lower triangular, $U$ is an $m \\times n$ echelon form.', { x: 480, y: 470, size: 30, width: 820, visible: false });
         return { A, ax, bs, bl, again, eq, L, U, lL, lU, s1, s2, arr, f1, f2, mn };
       },
       steps: [
@@ -284,7 +284,7 @@ export default {
         const ans = s.tex(`\\mathbf{x} = (${BS.x.map(t).join(', ')})`, { x: 480, y: 450, size: 44, color: C.green, visible: false });
         const chk = checked(s, `A\\mathbf{x} = (${AX.map(t).join(', ')}) = \\mathbf{b}`, { x: 480, y: 525, size: 36, visible: false });
         const fac = s.tex(`${texMat(LU.A)} = ${texMat(LU.L)}${texMat(LU.U)}`, { x: 480, y: 280, size: 36, visible: false });
-        const facL = s.text('A = LU', { x: 480, y: 150, size: 34, color: C.muted, visible: false });
+        const facL = s.text('$A = LU$', { x: 480, y: 150, size: 34, color: C.muted, visible: false });
         return { head, left, right, lt, rt, ys, xs, ans, chk, fac, facL };
       },
       steps: [
@@ -302,7 +302,7 @@ export default {
             const b = o.head.partBox('ux');
             o.br = s.brace(b.x, b.y + b.h + 4, b.x + b.w, b.y + b.h + 4, { label: '\\mathbf{y}', side: 'below', size: 32, labelColor: C.red, visible: false });
             await s.all(o.br.draw(), o.head.color('ux', C.red));
-            await s.all(o.left.fadeIn(), o.lt.fadeIn(), o.right.fadeIn({ delay: 200 }), o.rt.fadeIn({ delay: 200 }));
+            await s.all(o.br.fadeOut(), o.left.fadeIn(), o.lt.fadeIn(), o.right.fadeIn({ delay: 200 }), o.rt.fadeIn({ delay: 200 }));
           },
         },
         {
@@ -429,12 +429,12 @@ export default {
       id: 'why-multipliers',
       title: 'Why the multipliers go straight in',
       scene(s) {
-        const l1 = s.tex('E_3E_2E_1A = U', { x: 480, y: 60, size: 40, visible: false });
-        const l2 = s.tex('A = (E_3E_2E_1)^{-1}U = E_1^{-1}E_2^{-1}E_3^{-1}\\,U', { x: 480, y: 125, size: 40, visible: false });
-        const Es = ELEM.map((E, k) => s.matrix(E, { x: 180 + 300 * k, y: 292, size: 30, visible: false }));
-        const El = LU.fwd.map((st, k) => s.tex(`E_${k + 1}`, { x: 180 + 300 * k, y: 178, size: 32, visible: false }));
-        const ops = LU.fwd.map((st, k) => s.tex(texRowOp(st), { x: 180 + 300 * k, y: 412, size: 30, color: C.muted, visible: false }));
-        const eqL = s.tex('= L', { x: 345, y: 480, size: 40, visible: false });
+        const l1 = s.tex('E_3E_2E_1A = U', { x: 480, y: 52, size: 36, visible: false });
+        const l2 = s.tex('A = (E_3E_2E_1)^{-1}U = E_1^{-1}E_2^{-1}E_3^{-1}\\,U', { x: 480, y: 112, size: 36, visible: false });
+        const Es = ELEM.map((E, k) => s.matrix(E, { x: 180 + 300 * k, y: 290, size: 30, visible: false }));
+        const El = LU.fwd.map((st, k) => s.tex(`E_${k + 1}`, { x: 180 + 300 * k, y: 172, size: 32, visible: false }));
+        const ops = LU.fwd.map((st, k) => s.tex(texRowOp(st), { x: 180 + 300 * k, y: 410, size: 30, color: C.muted, visible: false }));
+        const eqL = s.tex('= L', { x: 330, y: 480, size: 40, visible: false });
         const L = s.matrix(LU.L.map((row, i) => row.map((v, j) => (j < i ? BLANK : v))), { x: 480, y: 480, size: 30, visible: false });
         return { l1, l2, Es, El, ops, eqL, L };
       },
@@ -471,13 +471,14 @@ export default {
         {
           say: 'That gives Lay\'s shortcut. Take each pivot column as it stands when you reach it during the reduction, from the pivot down, and divide by the pivot. Those columns, side by side, are the columns of $L${L}.',
           do: async (s, o) => {
-            await s.all(o.Es.map((E) => E.fadeOut()), o.El.map((e) => e.fadeOut()), o.ops.map((e) => e.fadeOut()), o.eqL.fadeOut(), o.L.moveTo(760, 330));
+            await s.all(o.l1.fadeOut(), o.l2.fadeOut(), o.Es.map((E) => E.fadeOut()), o.El.map((e) => e.fadeOut()), o.ops.map((e) => e.fadeOut()), o.eqL.fadeOut(), o.L.moveTo(760, 298));
             const stTex = (c) =>
               `\\begin{bmatrix}${c.state.map((row, i) => row.map((v, j) => (j === c.c && i >= c.c ? `\\col{yellow}{${t(v)}}` : t(v))).join(' & ')).join(' \\\\ ')}\\end{bmatrix}`;
             o.cols = LAY_COLS.map((c, k) =>
-              s.tex(`${stTex(c)} \\;\\;\\div ${par(c.pivot)} \\;\\to\\; ${texVec(c.div)}`, { x: 320, y: [232, 364, 496][k], size: 30, visible: false }),
+              s.tex(`${stTex(c)} \\;\\;\\div ${par(c.pivot)} \\;\\to\\; ${texVec(c.div)}`, { x: 320, y: [118, 298, 478][k], size: 30, visible: false }),
             );
             for (const [k, c] of LAY_COLS.entries()) {
+              await o.L.clearHighlights({ duration: 150 });
               await s.all(o.cols[k].write({ duration: 700 }), o.L.highlightCol(c.c, C.yellow));
               await s.wait(300);
             }
@@ -511,14 +512,14 @@ export default {
       id: 'mistake-sign',
       title: 'The trap: the sign of the multiplier',
       scene(s) {
-        const L = s.matrix(WRONG_L, { x: 140, y: 210, size: 34, visible: false });
-        const U = s.matrix(LU.U, { x: 390, y: 210, size: 34, visible: false });
+        const At = s.tex('A =', { x: 530, y: 450, size: 36, visible: false });
+        const L = s.matrix(WRONG_L, { x: 150, y: 210, size: 34, visible: false });
+        const U = s.matrix(LU.U, { x: 395, y: 210, size: 34, visible: false });
         const eq = s.tex('=', { x: 535, y: 210, size: 44, visible: false });
         const P = s.matrix(WRONG, { x: 710, y: 210, size: 34, visible: false });
-        const lt = s.tex('L\\ (\\text{wrong})', { x: 140, y: 90, size: 32, color: C.yellow, visible: false });
-        const ut = s.tex('U', { x: 390, y: 90, size: 32, visible: false });
-        const pt = s.tex('LU', { x: 710, y: 90, size: 32, visible: false });
-        const At = s.tex('A =', { x: 530, y: 450, size: 36, visible: false });
+        const lt = s.tex('L\\ (\\text{wrong})', { x: 150, y: 75, size: 32, color: C.yellow, visible: false });
+        const ut = s.tex('U', { x: 395, y: 75, size: 32, visible: false });
+        const pt = s.tex('LU', { x: 710, y: 75, size: 32, visible: false });
         const A = s.matrix(LU.A, { x: 710, y: 450, size: 34, visible: false });
         const op = s.tex(`${texRowOp(LU.fwd[0])}`, { x: 230, y: 420, size: 34, visible: false });
         const rule = s.tex(`\\text{subtract } ${t(LU.L[1][0])}R_1 \\Rightarrow \\ell_{21} = ${t(LU.L[1][0])}`, { x: 230, y: 490, size: 32, color: C.green, visible: false });
@@ -546,7 +547,7 @@ export default {
           say: '$L${L} records the number you subtract, $2${two}, not $-2${minus two}. Fix it, and the product comes back to $A${A}.',
           do: async (s, o) => {
             await s.all(o.box.fadeOut(), o.rule.write());
-            await s.all(o.L.setEntry(1, 0, LU.L[1][0]), o.lt.swap('L'));
+            await s.all(o.L.setEntry(1, 0, LU.L[1][0]), o.lt.swap('L'), o.lt.recolor(C.green));
             await o.L.clearHighlights();
             await o.P.setRows(mul(LU.L, LU.U));
             await o.P.clearHighlights();
@@ -566,8 +567,8 @@ export default {
         const no = s.tex(`u_{11} = ${t(SWAP[0][0])} \\;\\Rightarrow\\; \\ell\\, u_{11} = 0 \\neq ${t(SWAP[1][0])}`, { x: 480, y: 520, size: 34, color: C.yellow, visible: false });
         const P = s.tex(`P = ${texMat(SWAP_P)}`, { x: 690, y: 160, size: 36, visible: false });
         const pa = s.tex(`PA = ${texMat(SWAP_PA)} = LU`, { x: 690, y: 290, size: 36, visible: false });
-        const sw = s.text('Software factors PA = LU, recording the row swaps in P.', { x: 480, y: 440, size: 30, color: C.muted, visible: false });
-        const us = s.text('In this course, we factor matrices that reduce without swaps.', { x: 480, y: 510, size: 30, visible: false });
+        const sw = s.text('Software factors $PA = LU$; $P$ holds the swaps.', { x: 480, y: 440, size: 30, color: C.muted, visible: false });
+        const us = s.text('This course: only matrices that need no swaps.', { x: 480, y: 510, size: 30, visible: false });
         return { m, why, no, P, pa, sw, us };
       },
       steps: [
@@ -621,7 +622,7 @@ export default {
       answer: { type: 'choice', value: 'a' },
       choices: [
         { id: 'a', label: 'Solve $L\\mathbf{y} = \\mathbf{b}$, then $U\\mathbf{x} = \\mathbf{y}$', why: 'Right: $A\\mathbf{x} = L(U\\mathbf{x})$, so first find $\\mathbf{y} = U\\mathbf{x}$ from $L\\mathbf{y} = \\mathbf{b}$, then $\\mathbf{x}$.' },
-        { id: 'b', label: 'Solve $U\\mathbf{y} = \\mathbf{b}$, then $L\\mathbf{x} = \\mathbf{y}$', why: '$A\\mathbf{x} = L(U\\mathbf{x})$: L is applied last, so it\'s undone first.' },
+        { id: 'b', label: 'Solve $U\\mathbf{y} = \\mathbf{b}$, then $L\\mathbf{x} = \\mathbf{y}$', why: '$A\\mathbf{x} = L(U\\mathbf{x})$: $L$ is applied last, so it\'s undone first.' },
         { id: 'c', label: 'Compute $A^{-1}$ and multiply $A^{-1}\\mathbf{b}$', why: 'Works, but wastes the factorization: computing $A^{-1}$ costs more than the two triangular solves.' },
       ],
       hint: 'Write $A\\mathbf{x}$ as $L(U\\mathbf{x})$. Which matrix acts last?',
@@ -655,9 +656,9 @@ export default {
         const eq = s.tex('=', { x: 318, y: 210, size: 48, visible: false });
         const L = s.matrix(LU.L, { x: 475, y: 210, size: 36, visible: false });
         const U = s.matrix(LU.U, { x: 765, y: 210, size: 36, visible: false });
-        const r1 = s.text('elimination, recorded: the multipliers fill L', { x: 480, y: 370, size: 30, color: C.muted, visible: false });
+        const r1 = s.text('elimination, recorded: the multipliers fill $L$', { x: 480, y: 370, size: 30, color: C.muted, visible: false });
         const r2 = s.tex('L\\mathbf{y} = \\mathbf{b}\\ \\ (\\text{forward}), \\qquad U\\mathbf{x} = \\mathbf{y}\\ \\ (\\text{backward})', { x: 480, y: 460, size: 38, visible: false });
-        const r3 = s.text('two triangular solves for every new b', { x: 480, y: 530, size: 30, color: C.muted, visible: false });
+        const r3 = s.text('two triangular solves for every new $\\mathbf{b}$', { x: 480, y: 530, size: 30, color: C.muted, visible: false });
         return { A, eq, L, U, r1, r2, r3 };
       },
       steps: [

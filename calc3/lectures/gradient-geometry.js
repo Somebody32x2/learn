@@ -36,7 +36,15 @@ function gradOf(f, partials, vars, samples) {
   for (const p of samples) assert(closeV(gradient(f, p), ps.map((g) => g(...p))), `partials of ${f.text} at ${p}`);
   return ps;
 }
+const SAMPLES2 = [[0.3, -0.7], [1.2, 0.4], [1, 2]];
 const SAMPLES3 = [[0.3, -0.7, 1.1], [1.2, 0.4, 0.5], [1, 2, 3]];
+/** Values written as a sum in TeX ('2 + 6 - 1'), checked against their total. */
+function sumTex(vals, total) {
+  assert(close(vals.reduce((a, b) => a + b, 0), total), `sum ${vals} = ${total}`);
+  return vals.map((v, i) => (i === 0 ? n(v) : v < 0 ? ` - ${n(-v)}` : ` + ${n(v)}`)).join('');
+}
+/** ∇f = ⟨…⟩ as TeX from checked partials. */
+const gradTex = (ps, name = 'f') => `\\nabla ${name} = \\langle ${ps.map((g) => g.tex).join(', ')}\\rangle`;
 /** Point-normal form a(x − p) + … as TeX, and its expanded right side n·p. */
 function pnTex(N, Pt) {
   return N.map((c, i) => {
@@ -73,11 +81,23 @@ const Q = [Q_R * Math.cos(Q_ANG), Q_R * Math.sin(Q_ANG)];
 const Q_T = [-Math.sin(Q_ANG), Math.cos(Q_ANG)];
 const Q_G = gradient(BOWL, Q);
 assert(close(BOWL(...Q), 2) && close(dot(Q_G, Q_T), 0), 'gradient ⟂ tangent on the circle');
+/** The gradients written beside each map, and the bowl's length 2√(x² + y²). */
+const GRAD1 = [
+  gradOf(BOWL, ['2x', '2y'], XY, SAMPLES2),
+  gradOf(SAD, ['2x', '-2y'], XY, SAMPLES2),
+  gradOf(PROD, ['y', 'x'], XY, SAMPLES2),
+].map((ps) => gradTex(ps));
+assert(SAMPLES2.every((p) => close(norm(gradient(BOWL, p)), 2 * Math.hypot(...p))), '|∇f| = 2√(x² + y²)');
 
 /** Beat 2: min, max, saddle. */
 const MIN = fn('x^2 + y^2');
 const MAX = fn('-x^2 - y^2');
 assert(closeV(gradient(MIN, [1, 0.5]), [2, 1]) && closeV(gradient(MAX, [1, 0.5]), [-2, -1]), 'min out, max in');
+const GRAD2 = {
+  min: gradTex(gradOf(MIN, ['2x', '2y'], XY, SAMPLES2)),
+  max: gradTex(gradOf(MAX, ['-2x', '-2y'], XY, SAMPLES2)),
+  saddle: gradTex(gradOf(SAD, ['2x', '-2y'], XY, SAMPLES2)),
+};
 
 /** Beat 3: contours of r = √(x²+y²) at 1, 2, 3; P on the middle one, to the right. */
 const RAD = fn('sqrt(x^2 + y^2)');
@@ -96,6 +116,7 @@ const GB4 = gradient(ELL, B4).map(snap);
 const TRUE4 = { a: GA4[1] === 0, b: GB4[0] === 0, c: GA4.every((x) => x === 0), d: GA4[0] === 0, e: GA4[0] > 0, f: GB4[1] < 0 };
 const ANS4 = Object.keys(TRUE4).filter((k) => TRUE4[k]);
 assert(ANS4.join() === 'a,b,e', 'try-contour-partials is a, b, e');
+const GELL = gradTex(gradOf(ELL, ['2x', '8y'], XY, SAMPLES2));
 
 /** Beat 5: the ellipsoid x² + 2y² + 3z² = 6 at (1, 1, 1). */
 const ELLIPSOID = fn('x^2 + 2y^2 + 3z^2', XYZ);
@@ -107,6 +128,7 @@ const E_N = E_G.map((x) => x / 2); // ⟨1, 2, 3⟩
 const E_D = dot(E_N, E_P); // 6
 assert(close(ELLIPSOID(...E_P), E_C) && closeV(E_G, [2, 4, 6]) && E_D === 6, 'ellipsoid plane x + 2y + 3z = 6');
 const E_AXES = [1, 2, 3].map((k) => Math.sqrt(E_C / k)); // √6, √3, √2
+const E_PLANE2 = `${planeText(E_G)} = ${dot(E_G, E_P)}`; // 2x + 4y + 6z = 12
 
 /** Beat 6: x²y + yz³ + xz = 5 at (1, 2, 1). */
 const M = fn('x^2 y + y z^3 + x z', XYZ);
@@ -119,6 +141,17 @@ assert(close(M(...M_P), M_C) && closeV(M_G, [5, 2, 7]), 'level-plane-2 gradient'
 /** The surface solved for y: y = (5 − xz)/(x² + z³) (a graph over the xz-plane). */
 const M_Y = (x, z) => (M_C - x * z) / (x * x + z ** 3);
 assert(close(M_Y(1, 1), 2) && [[0.7, 1.2], [1.3, 0.8]].every(([x, z]) => close(M(x, M_Y(x, z), z), M_C)), 'solved for y');
+/** The drawn patch (x in M_U, z in M_V) around P: y grows fast as x, z → 0, so it is kept inside the box's 0 ≤ y ≤ 3.6. */
+const M_U = [0.85, 1.7];
+const M_V = [0.85, 1.55];
+const M_YMAX = 3.6;
+assert(linspace(...M_U, 9).every((x) => linspace(...M_V, 9).every((z) => M_Y(x, z) > 0 && M_Y(x, z) < M_YMAX)), 'patch inside the box');
+assert(M_U[0] < M_P[0] && M_P[0] < M_U[1] && M_V[0] < M_P[2] && M_P[2] < M_V[1], 'P on the patch');
+/** The written work: P on the surface, ∇F(P) term by term, the plane's constant. */
+const [MX, MY, MZ] = M_P;
+const M_CHECK = sumTex([MX * MX * MY, MY * MZ ** 3, MX * MZ], M_C); // 2 + 2 + 1
+const M_SUB = `\\langle ${[[2 * MX * MY, MZ], [MX * MX, MZ ** 3], [3 * MY * MZ * MZ, MX]].map((v, i) => sumTex(v, M_G[i])).join(',\\ ')}\\rangle`;
+const M_DSUM = sumTex(M_G.map((g, i) => g * M_P[i]), M_D); // 5 + 4 + 7
 
 /** Beat 7: two blanks. */
 const B7F = fn('xy + yz + zx', XYZ);
@@ -130,6 +163,14 @@ const B7G = fn('x^2 + y - z^3', XYZ);
 const B7Q = [1, 0, 1];
 const B7GN = gradient(B7G, B7Q).map(snap); // ⟨2, 1, −3⟩
 assert(close(B7G(...B7Q), 0) && closeV(B7GN, [2, 1, -3]), 'fill-level-plane line');
+/** The partials the hints and solution show, checked against the functions. */
+const B7DF = `\\langle ${gradOf(B7F, ['y + z', 'x + z', 'x + y'], XYZ, SAMPLES3).map((g) => g.tex).join(', ')}\\rangle`;
+const B7DG = `\\langle ${gradOf(B7G, ['2x', '1', '-3z^2'], XYZ, SAMPLES3).map((g) => g.tex).join(', ')}\\rangle`;
+/** The solution's checks and substitutions. */
+const B7_CHECK = sumTex([B7P[0] * B7P[1], B7P[1] * B7P[2], B7P[2] * B7P[0]], B7F(...B7P)); // 2 + 6 + 3
+const B7_SUB = `\\langle ${[[1, 2], [0, 2], [0, 1]].map((idx, i) => sumTex(idx.map((j) => B7P[j]), B7N[i])).join(',\\ ')}\\rangle`;
+const B7_DSUM = sumTex(B7N.map((g, i) => g * B7P[i]), dot(B7N, B7P)); // 5 + 8 + 9
+const B7G_CHECK = sumTex([B7Q[0] ** 2, B7Q[1], -(B7Q[2] ** 3)], 0); // 1 + 0 - 1
 
 /** Beats 8, 9: the paraboloid z = x² + y² at (1, 2, 5), as the level F = x² + y² − z = 0. */
 const PARA = fn('x^2 + y^2');
@@ -138,6 +179,7 @@ const PP = [1, 2, PARA(1, 2)];
 const PN = gradient(PF, PP).map(snap); // ⟨2, 4, −1⟩
 const PG2 = gradient(PARA, PP.slice(0, 2)).map(snap); // ⟨2, 4⟩
 assert(PP[2] === 5 && closeV(PN, [2, 4, -1]) && closeV(PG2, PN.slice(0, 2)), 'graph as a level set');
+const PFG = gradTex(gradOf(PF, ['2x', '2y', '-1'], XYZ, SAMPLES3), 'F');
 /** The tangent plane z = 5 + 2(x − 1) + 4(y − 2) and F's plane agree at sample points. */
 assert(linspace(-1, 2, 5).every((x) => linspace(-1, 2, 5).every((y) => {
   const z = PP[2] + PG2[0] * (x - PP[0]) + PG2[1] * (y - PP[1]);
@@ -163,17 +205,21 @@ function levelItem({ a, p, x0 }) {
   const tex = `${F.tex} = ${k}`;
   const ptTex = `(${x0.join(', ')})`;
   const d = dot(G, x0);
+  const par = (v) => (v < 0 ? `(${v})` : String(v));
+  const subTex = terms.map(({ c, p: q }, i) => (q === 1 ? String(c) : `${c * q}\\cdot ${par(x0[i])}${q > 2 ? `^${q - 1}` : ''}`));
+  const kSum = sumTex(terms.map(({ c, p: q }, i) => c * x0[i] ** q), k);
+  const dSum = sumTex(G.map((g, i) => g * x0[i]), d);
   return {
     prompt: `Find the tangent plane and the normal line to the surface $$${tex}$$ at the point $${ptTex}$. Enter the **normal line** (any parametrization, like \`<1, 2, 3> + t<4, 5, 6>\`); write the plane on paper.`,
     answer: { type: 'line', point: x0.slice(), direction: G },
     hints: [
       `The surface is a level set of $F(x,y,z) = ${F.tex}$, so $\\nabla F = \\langle ${partTex.join(', ')}\\rangle$ is normal to it.`,
-      `Check the point is on the surface: $F${ptTex} = ${k}$. Then evaluate $\\nabla F${ptTex}$.`,
+      `Check the point is on the surface: $F${ptTex} = ${kSum} = ${k}$. Then evaluate $\\nabla F${ptTex}$.`,
     ],
     solution: [
-      `$F(x,y,z) = ${F.tex}$, and the surface is the level set $F = ${k}$ (check: $F${ptTex} = ${k}$).`,
-      `$\\nabla F = \\langle ${partTex.join(', ')}\\rangle$, so $\\nabla F${ptTex} = ${texVec(G)}$: a normal vector.`,
-      `Tangent plane: $${pnTex(G, x0)}$, i.e. $${planeText(G)} = ${d}$.`,
+      `$F(x,y,z) = ${F.tex}$, and the surface is the level set $F = ${k}$. Check the point: $F${ptTex} = ${kSum} = ${k}$.`,
+      `$\\nabla F = \\langle ${partTex.join(', ')}\\rangle$, so $$\\nabla F${ptTex} = \\langle ${subTex.join(',\\ ')}\\rangle = ${texVec(G)},$$ a normal vector.`,
+      `Tangent plane: $${pnTex(G, x0)}$. Multiply out and move the constants to the right: $$${planeText(G)} = ${dSum} = ${d}.$$`,
       `Normal line: $\\vec r(t) = ${texVec(x0)} + t${texVec(G)}$. Check: at $t = 0$ it is the point, and its direction is the plane's normal.`,
     ],
   };
@@ -203,15 +249,16 @@ function mapSet(p, f, levels, { field = true } = {}) {
   return { map, g };
 }
 
-/** Three panels of beat 2 (and the summary). */
+/** Three panels of beat 2, each with its gradient written under the map. */
 function panel(s, x, f, kind, title) {
   const p = s.plane({ x, y: 270, width: 260, range: [-2.2, 2.2, -2.2, 2.2], labels: false, visible: false });
   const map = p.contours(f, kind === 'saddle' ? [-3, -1.5, 0, 1.5, 3] : kind === 'min' ? [0.5, 1.5, 3] : [-3, -1.5, -0.5], { visible: false });
-  const g = p.gradientField(f, { step: 0.8, normalize: true, maxLen: 0.5, colorBy: null, color: C.purple, visible: false });
+  const g = p.gradientField(f, { step: 0.8, maxLen: 0.55, colorBy: null, color: C.purple, visible: false });
   const crit = p.critical([0, 0], kind, { visible: false });
-  const cap = s.text(title, { x, y: 455, size: 30, visible: false });
+  const grad = s.tex(GRAD2[kind], { x, y: 432, size: 30, color: C.purple, visible: false });
+  const cap = s.text(title, { x, y: 482, size: 30, visible: false });
   const eq = s.tex(`f = ${f.tex}`, { x, y: 95, size: 30, visible: false });
-  return { p, map, g, crit, cap, eq };
+  return { p, map, g, crit, grad, cap, eq };
 }
 
 // ---------------------------------------------------------------- the lecture
@@ -230,7 +277,7 @@ export default {
       id: 'perp-level',
       title: 'Gradients cross contours at right angles',
       scene(s) {
-        const p = s.plane({ x: 705, y: 300, width: 420, range: [-2.6, 2.6, -2.6, 2.6], labels: false, names: ['x', 'y'], visible: false });
+        const p = s.plane({ x: 690, y: 300, width: 420, range: [-2.6, 2.6, -2.6, 2.6], labels: false, names: ['x', 'y'], visible: false });
         const A = mapSet(p, BOWL, BOWL_LEVELS);
         const B = mapSet(p, SAD, SAD_LEVELS);
         const Cc = mapSet(p, PROD, PROD_LEVELS);
@@ -239,48 +286,60 @@ export default {
         const g = p.vector(Q_G.map((x) => 0.35 * x), { tail: Q, color: C.purple, label: '\\nabla f', visible: false });
         const L = { x: 45, anchor: [0, 0.5] };
         const hero = s.tex(`f = ${BOWL.tex}`, { ...L, y: 80, size: 40, visible: false });
-        const r1 = s.tex('\\text{along a contour: } \\nabla f\\cdot\\vec T = 0', { ...L, y: 160, size: 30, visible: false });
+        const r1 = s.tex('\\text{along a contour: } D_{\\vec T} f = 0', { ...L, y: 160, size: 30, visible: false });
         const r2 = s.tex('\\Rightarrow\\ \\nabla f \\perp \\text{contour}', { ...L, y: 225, size: 32, color: C.purple, visible: false });
-        const r3 = s.text('points toward higher labels', { ...L, y: 310, size: 30, visible: false });
-        const r4 = s.text('longer where contours crowd', { ...L, y: 360, size: 30, visible: false });
-        return { p, A, B, Cc, q, t, g, hero, r1, r2, r3, r4 };
+        const r3 = s.text('points uphill, to higher labels', { ...L, y: 300, size: 30, visible: false });
+        const r3m = s.tex(`${GRAD1[0]} = 2\\langle x, y\\rangle`, { ...L, y: 350, size: 30, color: C.purple, visible: false });
+        const r4 = s.text('longer where contours crowd', { ...L, y: 415, size: 30, visible: false });
+        const r4m = s.tex('|\\nabla f| = 2\\sqrt{x^2 + y^2}', { ...L, y: 465, size: 30, color: C.purple, visible: false });
+        const note = s.text('$D_{\\vec T} f$: slope of $f$ along the unit vector $\\vec T$', { ...L, y: 535, size: 28, color: C.muted, visible: false });
+        return { p, A, B, Cc, q, t, g, hero, r1, r2, r3, r3m, r4, r4m, note };
       },
       steps: [
         {
-          say: 'Here is the contour map of $f = x^2 + y^2${f equals x squared plus y squared}. Walk along the level curve through a point: $f${f} stays the same, so the directional derivative along the curve is zero.',
+          say: 'Here is the contour map of $f = x^2 + y^2${f equals x squared plus y squared}. Walk along the level curve through this point, in the direction $\\vec T${T}: $f${f} stays the same, so the directional derivative $D_{\\vec T} f${D sub T of f} is zero.',
           do: async (s, o) => {
             await s.all(o.hero.write(), o.p.fadeIn({ shift: [0, 0] }), o.p.draw({ duration: 600 }));
             await o.A.map.draw({ duration: 1000 });
             await s.all(o.A.map.highlight(2, { color: C.blue }), o.q.draw());
-            await s.all(o.t.grow(), o.r1.write());
+            await s.all(o.t.grow(), o.r1.write(), o.note.fadeIn({ delay: 400 }));
           },
+          hold: 2500,
         },
         {
-          say: 'But that derivative is $\\nabla f\\cdot\\vec T${grad f dot T}. A zero dot product means perpendicular: the gradient crosses the contour at a right angle. That happens everywhere at once.',
+          say: 'But that derivative is $\\nabla f\\cdot\\vec T${grad f dot T}. A zero dot product means perpendicular: the gradient crosses the contour at a right angle. The same holds at every point, so the whole gradient field crosses the circles squarely.',
           do: async (s, o) => {
-            await s.all(o.g.grow(), o.r2.write());
+            await s.all(o.g.grow(), o.r1.swap('\\text{along a contour: } \\nabla f\\cdot\\vec T = 0'), o.r2.write({ delay: 300 }));
             await o.A.map.unhighlight();
             await o.A.g.draw();
           },
         },
         {
-          say: 'The arrows point toward higher labels, uphill. And they are longer where the contours crowd together, where the surface is steep.',
+          say: 'The arrows point toward higher labels, uphill. Here $\\nabla f = \\langle 2x, 2y\\rangle${grad f equals two x, two y}, twice the position vector, so every arrow points straight out from the origin, where the labels grow.',
           do: async (s, o) => {
-            await s.all(o.r3.fadeIn(), o.t.fadeOut(), o.g.fadeOut(), o.q.fadeOut());
+            await s.all(o.r3.fadeIn(), o.t.fadeOut(), o.g.fadeOut(), o.q.fadeOut(), o.note.fadeOut());
+            await o.r3m.write();
+          },
+        },
+        {
+          say: 'And the arrows are longer where the contours crowd together, where the surface is steep. Their length, $2\\sqrt{x^2 + y^2}${two root x squared plus y squared}, grows as you move out, just where the circles get closer together.',
+          do: async (s, o) => {
             await o.r4.fadeIn();
+            await o.r4m.write();
           },
         },
         {
           say: 'The same rule holds for any function. Here is the saddle $x^2 - y^2${x squared minus y squared}, and then $xy${x y}: every arrow crosses its contour at a right angle.',
           do: async (s, o) => {
-            await s.all(o.A.map.fadeOut(), o.A.g.fadeOut(), o.hero.swap(`f = ${SAD.tex}`));
+            await s.all(o.A.map.fadeOut(), o.A.g.fadeOut(), o.r4m.fadeOut(), o.hero.swap(`f = ${SAD.tex}`), o.r3m.swap(GRAD1[1]));
             await o.B.map.draw({ duration: 900 });
             await o.B.g.draw({ duration: 900 });
             await s.wait(800);
-            await s.all(o.B.map.fadeOut(), o.B.g.fadeOut(), o.hero.swap(`f = ${PROD.tex}`));
+            await s.all(o.B.map.fadeOut(), o.B.g.fadeOut(), o.hero.swap(`f = ${PROD.tex}`), o.r3m.swap(GRAD1[2]));
             await o.Cc.map.draw({ duration: 900 });
             await o.Cc.g.draw({ duration: 900 });
           },
+          hold: 2500,
         },
       ],
     },
@@ -295,7 +354,7 @@ export default {
           panel(s, 480, MAX, 'max', 'arrows in: max'),
           panel(s, 785, SAD, 'saddle', 'mixed: saddle'),
         ];
-        const rule = s.text('perpendicular · uphill · longer where steep', { x: 480, y: 530, size: 30, color: C.purple, visible: false });
+        const rule = s.text('perpendicular · uphill · longer where steep', { x: 480, y: 542, size: 30, color: C.purple, visible: false });
         return { ps, rule };
       },
       steps: [
@@ -306,22 +365,24 @@ export default {
             await s.all(...o.ps.map((q) => q.map.draw({ duration: 900 })));
             await o.rule.fadeIn();
           },
+          hold: 2500,
         },
         {
           say: 'Arrows all pointing away from a point: you are at the bottom of a pit, a minimum. All pointing toward it: the top of a hill, a maximum.',
           do: async (s, o) => {
             for (const q of o.ps.slice(0, 2)) {
               await q.g.draw({ duration: 900 });
-              await s.all(q.crit.draw(), q.cap.fadeIn());
+              await s.all(q.crit.draw(), q.grad.fadeIn(), q.cap.fadeIn());
             }
           },
+          hold: 2500,
         },
         {
           say: 'A mix, out along one axis and in along the other: that\'s a saddle.',
           do: async (s, o) => {
             const q = o.ps[2];
             await q.g.draw({ duration: 900 });
-            await s.all(q.crit.draw(), q.cap.fadeIn());
+            await s.all(q.crit.draw(), q.grad.fadeIn(), q.cap.fadeIn());
           },
         },
       ],
@@ -335,10 +396,10 @@ export default {
       say: 'Which way does the gradient point at P?',
       prompt: 'The level curves of $f$ are labelled $1, 2, 3$. Which way does $\\nabla f(P)$ point?',
       figure(s) {
-        const p = s.plane({ x: 480, y: 300, width: 580, height: 570, range: [-3.5, 3.5, -3.5, 3.5], labels: false, names: ['x', 'y'] });
+        const p = s.plane({ x: 480, y: 300, width: 540, height: 540, range: [-3.5, 3.5, -3.5, 3.5], labels: false, names: ['x', 'y'] });
         p.contours(RAD, [1, 2, 3], { labels: true, labelSize: 56, width: 5, ramp: false, color: C.blue });
         p.point(P3, { color: C.ink, r: 12 });
-        p.label(P3, 'P', { size: 64, anchor: 'above left' });
+        p.label(P3, 'P', { size: 64, anchor: 'below right' });
       },
       answer: { type: 'choice', value: ANS3 },
       choices: [
@@ -362,12 +423,12 @@ export default {
       say: 'Exam style: select all the true statements.',
       prompt: 'Contour map of $f$. At $A$ the level curve has a vertical tangent, at $B$ a horizontal one. Select **ALL** true statements.',
       figure(s) {
-        const p = s.plane({ x: 480, y: 300, width: 860, height: 560, range: [-3.4, 3.4, -2.2, 2.2], labels: false, names: ['x', 'y'] });
+        const p = s.plane({ x: 480, y: 300, width: 816, height: 528, range: [-3.4, 3.4, -2.2, 2.2], labels: false, names: ['x', 'y'] });
         p.contours(ELL, [1, 4, 9], { labels: true, labelSize: 56, width: 5, ramp: false, color: C.blue });
         p.point(A4, { color: C.ink, r: 12 });
         p.point(B4, { color: C.ink, r: 12 });
-        p.label(A4, 'A', { size: 64, anchor: 'below left' });
-        p.label(B4, 'B', { size: 64, anchor: 'above left' });
+        p.label(A4, 'A', { size: 64, anchor: 'below right' });
+        p.label([-0.45, 1.24], 'B', { size: 56, anchor: 'center' });
       },
       answer: { type: 'multi', value: ANS4 },
       choices: [
@@ -382,7 +443,7 @@ export default {
       solution: [
         'At $A$ the tangent is vertical, so $\\nabla f(A)$ is horizontal: $f_y(A) = 0$. It points toward larger labels, to the right ($4 \\to 9$), so $f_x(A) > 0$.',
         'At $B$ the tangent is horizontal, so $\\nabla f(B)$ is vertical: $f_x(B) = 0$. Going up from $B$ the labels grow, so $f_y(B) > 0$.',
-        `For instance $f = ${ELL.tex}$ gives $\\nabla f(A) = ${vec(GA4)}$ at $A = ${pt(A4)}$ and $\\nabla f(B) = ${vec(GB4)}$ at $B = ${pt(B4)}$.`,
+        `For instance $f = ${ELL.tex}$ has $${GELL}$, so $\\nabla f(A) = ${vec(GA4)}$ at $A = ${pt(A4)}$ and $\\nabla f(B) = ${vec(GB4)}$ at $B = ${pt(B4)}$.`,
       ],
     },
 
@@ -391,42 +452,56 @@ export default {
       id: 'level-surface-plane',
       title: 'Tangent planes to level surfaces',
       scene(s) {
-        const sp = s.space3d({ x: 680, y: 300, size: 400, range: 2.8, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 665, y: 300, size: 400, range: 2.8, yaw: CAM[0], pitch: CAM[1], visible: false });
         const E = sp.parametric(P.ellipsoid({ a: E_AXES[0], b: E_AXES[1], c: E_AXES[2] }), { color: C.blue, opacity: 0.55, mesh: 8, res: [32, 18], visible: false });
         const dotP = sp.point(E_P, { color: C.ink, visible: false });
         const nv = sp.vector(E_G.map((x) => 0.22 * x), { tail: E_P, color: C.purple, label: '\\nabla F', visible: false });
         const T = sp.plane({ normal: E_N, d: E_D }, { center: E_P, extent: 1.1, color: C.green, opacity: 0.4, visible: false });
         const L = { x: 45, anchor: [0, 0.5] };
-        const hero = s.tex(`${ELLIPSOID.tex} = ${E_C}`, { ...L, y: 80, size: 38, visible: false });
-        const at = s.tex(`P = ${pt(E_P)}`, { ...L, y: 140, size: 32, color: C.muted, visible: false });
-        const r1 = s.tex(`\\nabla F = \\langle ${DE.map((g) => g.tex).join(', ')}\\rangle`, { ...L, y: 220, size: 34, visible: false });
-        const r2 = s.tex(`\\nabla F(P) = ${vec(E_G)}`, { ...L, y: 285, size: 34, color: C.purple, visible: false });
-        const card = s.defCard({ kind: 'theorem', x: 240, y: 395, width: 410, title: 'Tangent plane to F = c', body: '$\\nabla F(P)\\cdot(\\vec x - P) = 0$', visible: false });
-        const r3 = s.tex(`\\col{green}{${planeText(E_N)} = ${E_D}}`, { ...L, y: 515, size: 38, visible: false });
-        return { sp, E, dotP, nv, T, hero, at, r1, r2, card, r3 };
+        const hero = s.tex(`${ELLIPSOID.tex} = ${E_C}`, { ...L, y: 58, size: 36, visible: false });
+        const at = s.tex(`F = ${ELLIPSOID.tex},\\ \\ P = ${pt(E_P)}`, { ...L, y: 104, size: 28, color: C.muted, visible: false });
+        const r1 = s.tex(`\\nabla F = \\langle ${DE.map((g) => g.tex).join(', ')}\\rangle`, { ...L, y: 156, size: 32, visible: false });
+        const r2 = s.tex(`\\nabla F(P) = ${vec(E_G)}`, { ...L, y: 206, size: 32, color: C.purple, visible: false });
+        const card = s.defCard({ kind: 'theorem', x: 250, y: 312, width: 400, title: 'Tangent plane to $F = c$', body: '$\\nabla F(P)\\cdot(\\vec x - P) = 0$', visible: false });
+        const xnote = s.tex('\\vec x = \\langle x, y, z\\rangle', { ...L, y: 401, size: 28, color: C.muted, visible: false });
+        const pn = s.tex(pnTex(E_G, E_P), { ...L, y: 447, size: 30, visible: false });
+        const mid = s.tex(E_PLANE2, { ...L, y: 493, size: 30, visible: false });
+        const r3 = s.tex(`\\col{green}{${planeText(E_N)} = ${E_D}}`, { ...L, y: 541, size: 34, visible: false });
+        return { sp, E, dotP, nv, T, hero, at, r1, r2, card, xnote, pn, mid, r3 };
       },
       steps: [
         {
-          say: 'One dimension up, the same fact holds. On the ellipsoid $x^2 + 2y^2 + 3z^2 = 6${x squared plus two y squared plus three z squared equals six}, a level surface of $F${F}, the gradient of $F${F} is perpendicular to the surface.',
+          say: 'One dimension up, the same fact holds. The ellipsoid $x^2 + 2y^2 + 3z^2 = 6${x squared plus two y squared plus three z squared equals six} is a level surface of $F${F}, and at the point $(1,1,1)${one, one, one} the gradient of $F${F} is perpendicular to the surface.',
           do: async (s, o) => {
             await s.all(o.sp.draw(), o.hero.write(), o.at.fadeIn({ delay: 400 }));
             await s.all(o.E.grow({ duration: 1400 }), o.dotP.draw({ delay: 900 }));
-            await s.all(o.r1.write(), o.r2.write({ delay: 600 }), o.nv.grow({ delay: 600 }));
           },
+        },
+        {
+          say: 'Its three partials give $\\nabla F = \\langle 2x, 4y, 6z\\rangle${grad F equals two x, four y, six z}. At $P${P} that is $\\langle 2, 4, 6\\rangle${two, four, six}: the purple arrow, sticking straight out of the ellipsoid.',
+          do: async (s, o) => {
+            await o.r1.write();
+            await s.all(o.r2.write(), o.nv.grow());
+          },
+          hold: 2000,
         },
         {
           say: 'So $\\nabla F(P)${grad F at P} is a normal vector, and the tangent plane is $\\nabla F(P)\\cdot(\\vec x - P) = 0${grad F at P, dot x minus P, equals zero}.',
           do: async (s, o) => {
-            await o.card.reveal();
+            await s.all(o.card.reveal(), o.xnote.fadeIn({ delay: 800 }));
             await o.T.fadeIn({ shift: [0, 0] });
           },
+          hold: 2500,
         },
         {
           say: 'Here: two, four, six, dotted with $x - 1${x minus one}, $y - 1${y minus one}, $z - 1${z minus one}. Divide by two: $x + 2y + 3z = 6${x plus two y plus three z equals six}.',
           do: async (s, o) => {
+            await o.pn.write();
+            await o.mid.write();
             await o.r3.write();
             await o.sp.orbit(60, 5000);
           },
+          hold: 3000,
         },
       ],
     },
@@ -438,16 +513,17 @@ export default {
       scene(s) {
         const L = { x: 45, anchor: [0, 0.5] };
         const rows = [
-          [`${M.tex} = ${M_C}`, 70, 36, C.ink],
-          [`P = ${pt(M_P)}`, 122, 32, C.muted],
-          [`\\nabla F = \\langle ${DM.map((g) => g.tex).join(',\\ ')}\\rangle`, 190, 30, C.ink],
-          [`\\nabla F(P) = ${vec(M_G)}`, 255, 32, C.blue],
-          [pnTex(M_G, M_P), 330, 30, C.ink],
-          [`${planeText(M_G)} = ${M_D}`, 390, 32, C.green],
-          [`\\vec r(t) = ${texVec(M_P)} + t${texVec(M_G)}`, 465, 30, C.blue],
-        ].map(([t, y, size, color]) => s.tex(t, { ...L, y, size, color, visible: false }));
-        const sp = s.space3d({ x: 760, y: 300, size: 240, range: [[0, 2], [0, 3.6], [0, 2]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
-        const S = sp.parametric((u, v) => [u, M_Y(u, v), v], { u: [0.6, 1.6], v: [0.55, 1.5], color: C.blue, opacity: 0.55, mesh: 6, res: 24, visible: false });
+          [`${M.tex} = ${M_C}`, 62, 36, C.ink],
+          [`P = ${pt(M_P)}:\\ \\ ${M_CHECK} = ${M_C}\\ \\col{green}{\\checkmark}`, 114, 30, C.muted],
+          [`\\nabla F = \\langle ${DM.map((g) => g.tex).join(',\\ ')}\\rangle`, 172, 30, C.ink],
+          [`\\nabla F(P) = ${M_SUB}`, 226, 30, C.purple],
+          [`= ${vec(M_G)}`, 274, 30, C.purple, 160],
+          [pnTex(M_G, M_P), 340, 30, C.ink],
+          [`${planeText(M_G)} = ${M_DSUM} = ${M_D}`, 395, 30, C.green],
+          [`\\vec r(t) = ${texVec(M_P)} + t${texVec(M_G)}`, 465, 30, C.purple],
+        ].map(([t, y, size, color, x = L.x]) => s.tex(t, { ...L, x, y, size, color, visible: false }));
+        const sp = s.space3d({ x: 755, y: 300, size: 250, range: [[0, 2], [0, M_YMAX], [0, 2]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const S = sp.parametric((u, v) => [u, M_Y(u, v), v], { u: M_U, v: M_V, color: C.blue, opacity: 0.55, mesh: 6, res: 24, visible: false });
         const dotP = sp.point(M_P, { color: C.ink, visible: false });
         const nv = sp.vector(M_G.map((x) => 0.12 * x), { tail: M_P, color: C.purple, label: '\\nabla F', visible: false });
         const T = sp.plane({ normal: M_G, d: M_D }, { center: M_P, extent: 0.55, color: C.green, opacity: 0.4, visible: false });
@@ -456,28 +532,38 @@ export default {
       },
       steps: [
         {
-          say: 'A messier one: $x^2y + yz^3 + xz = 5${x squared y plus y z cubed plus x z equals five} at $(1,2,1)${one, two, one}. First the three partials, then plug in the point: five, two, seven.',
+          say: 'A messier one: $x^2y + yz^3 + xz = 5${x squared y plus y z cubed plus x z equals five} at $(1,2,1)${one, two, one}. First check the point is on the surface: two plus two plus one is five.',
           do: async (s, o) => {
-            await s.all(o.rows[0].write(), o.rows[1].fadeIn({ delay: 300 }), o.sp.draw());
-            await s.all(o.rows[2].write(), o.S.grow({ duration: 1300 }), o.dotP.draw({ delay: 800 }));
-            await s.all(o.rows[3].write(), o.nv.grow());
+            await s.all(o.rows[0].write(), o.sp.draw());
+            await s.all(o.rows[1].write(), o.S.grow({ duration: 1300 }), o.dotP.draw({ delay: 800 }));
           },
+        },
+        {
+          say: 'Then the three partials, and plug in the point: five, two, seven.',
+          do: async (s, o) => {
+            await o.rows[2].write();
+            await o.rows[3].write();
+            await s.all(o.rows[4].write(), o.nv.grow());
+          },
+          hold: 3000,
         },
         {
           say: 'The point and the normal give the plane: $5(x-1) + 2(y-2) + 7(z-1) = 0${five times x minus one, plus two times y minus two, plus seven times z minus one, equals zero}.',
           do: async (s, o) => {
-            await o.rows[4].write();
             await o.rows[5].write();
+            await o.rows[6].write();
             await o.T.fadeIn({ shift: [0, 0] });
           },
+          hold: 3000,
         },
         {
           say: 'And the normal line is the point plus $t${t} times the gradient: it pierces the surface straight through, at a right angle.',
           do: async (s, o) => {
-            await o.rows[6].write();
+            await o.rows[7].write();
             await o.line.draw();
             await o.sp.orbit(40, 4500);
           },
+          hold: 2500,
         },
       ],
     },
@@ -490,12 +576,12 @@ export default {
       say: 'Two quick ones: a tangent plane and a normal line.',
       prompt: `(a) The tangent plane to $${B7F.tex} = ${B7F(...B7P)}$ at $${pt(B7P)}$: type an equation (like \`2x - y + z = 3\`). (b) The normal line to $${B7G.tex} = 0$ at $${pt(B7Q)}$: type a line (like \`<1, 0, 2> + t<3, 1, -1>\`).`,
       lines: [
-        ['\\text{(a)}', { id: 'plane', answer: { type: 'equation', value: B7_KEY, vars: XYZ }, hint: '$\\nabla F = \\langle y + z, x + z, x + y\\rangle$; evaluate at the point.' }],
-        ['\\text{(b)}', { id: 'line', answer: { type: 'line', point: B7Q, direction: B7GN }, hint: '$\\nabla G = \\langle 2x, 1, -3z^2\\rangle$ at the point is the direction.' }],
+        ['\\text{(a)}', { id: 'plane', answer: { type: 'equation', value: B7_KEY, vars: XYZ }, hint: `With $F = ${B7F.tex}$, $\\nabla F = ${B7DF}$; evaluate it at the point.` }],
+        ['\\text{(b)}', { id: 'line', answer: { type: 'line', point: B7Q, direction: B7GN }, hint: `With $G = ${B7G.tex}$, $\\nabla G = ${B7DG}$; at the point it is the line's direction.` }],
       ],
       solution: [
-        `$\\nabla F = \\langle y + z, x + z, x + y\\rangle$, so $\\nabla F${pt(B7P)} = ${vec(B7N)}$. The plane: $${pnTex(B7N, B7P)}$, i.e. $${B7_KEY}$.`,
-        `$\\nabla G = \\langle 2x, 1, -3z^2\\rangle$, so $\\nabla G${pt(B7Q)} = ${vec(B7GN)}$, and the normal line is $\\vec r(t) = ${texVec(B7Q)} + t${texVec(B7GN)}$.`,
+        `With $F = ${B7F.tex}$, first check the point: $F${pt(B7P)} = ${B7_CHECK} = ${B7F(...B7P)}$. Then $\\nabla F = ${B7DF}$, so $$\\nabla F${pt(B7P)} = ${B7_SUB} = ${vec(B7N)}.$$ The plane: $${pnTex(B7N, B7P)}$; multiplying out, $${planeText(B7N)} = ${B7_DSUM} = ${dot(B7N, B7P)}$.`,
+        `With $G = ${B7G.tex}$, check: $G${pt(B7Q)} = ${B7G_CHECK} = 0$. Then $\\nabla G = ${B7DG}$, so $\\nabla G${pt(B7Q)} = ${vec(B7GN)}$, and the normal line is $\\vec r(t) = ${texVec(B7Q)} + t${texVec(B7GN)}$.`,
       ],
     },
 
@@ -504,24 +590,27 @@ export default {
       id: 'graph-as-level',
       title: 'A graph is a level surface',
       scene(s) {
-        const sp = s.space3d({ x: 700, y: 305, size: 330, range: [[-2.6, 2.6], [-2.6, 2.6], [0, 6.6]], floor: true, yaw: -45, pitch: 20, visible: false });
+        const sp = s.space3d({ x: 740, y: 305, size: 330, range: [[-2.6, 2.6], [-2.6, 2.6], [0, 6.6]], floor: true, yaw: -45, pitch: 20, visible: false });
         const S = sp.surface(PARA, { domain: { disk: 2.5 }, color: C.blue, opacity: 0.55, mesh: 8, visible: false });
         const T = sp.plane({ normal: PN, d: PN[0] * PP[0] + PN[1] * PP[1] + PN[2] * PP[2] }, { center: PP, extent: 0.9, color: C.green, opacity: 0.45, visible: false });
         const nv = sp.vector(PN.map((x) => 0.35 * x), { tail: PP, color: C.purple, label: '\\vec N', visible: false });
         const L = { x: 45, anchor: [0, 0.5] };
-        const hero = s.tex(`z = ${PARA.tex}\\ \\text{ at } ${pt(PP)}`, { ...L, y: 80, size: 36, visible: false });
-        const r1 = s.tex(`F = ${PF.tex} = 0`, { ...L, y: 160, size: 36, visible: false });
-        const r2 = s.tex(`\\nabla F = \\langle f_x, f_y, -1\\rangle = ${vec(PN)}`, { ...L, y: 240, size: 32, color: C.purple, visible: false });
-        const r3 = s.tex(`${pnTex(PN, PP)}`, { ...L, y: 320, size: 30, visible: false });
-        const r4 = s.tex(`\\col{green}{z = ${PP[2]} + ${PG2[0]}(x - ${PP[0]}) + ${PG2[1]}(y - ${PP[1]})}`, { ...L, y: 395, size: 32, visible: false });
-        const r5 = s.text('the linearization, as before', { ...L, y: 460, size: 30, color: C.muted, visible: false });
-        return { sp, S, T, nv, hero, r1, r2, r3, r4, r5 };
+        const hero = s.tex(`z = f(x, y) = ${PARA.tex}`, { ...L, y: 62, size: 36, visible: false });
+        const at = s.tex(`P = ${pt(PP)},\\ \\ ${PP[2]} = ${PP[0]}^2 + ${PP[1]}^2`, { ...L, y: 108, size: 28, color: C.muted, visible: false });
+        const r1 = s.tex(`F = ${PF.tex} = 0`, { ...L, y: 162, size: 34, visible: false });
+        const r2 = s.tex(`${PFG} = \\langle f_x, f_y, -1\\rangle`, { ...L, y: 217, size: 30, color: C.purple, visible: false });
+        const r2b = s.tex(`\\nabla F(P) = ${vec(PN)}`, { ...L, y: 267, size: 32, color: C.purple, visible: false });
+        const r3 = s.tex(`${pnTex(PN, PP)}`, { ...L, y: 327, size: 30, visible: false });
+        const r4 = s.tex(`\\col{green}{z = ${PP[2]} + ${PG2[0]}(x - ${PP[0]}) + ${PG2[1]}(y - ${PP[1]})}`, { ...L, y: 387, size: 32, visible: false });
+        const r5 = s.text('the linearization, as before:', { ...L, y: 445, size: 30, color: C.muted, visible: false });
+        const r6 = s.tex(`f(${PP[0]}, ${PP[1]}) = ${PP[2]},\\ f_x(${PP[0]}, ${PP[1]}) = ${PG2[0]},\\ f_y(${PP[0]}, ${PP[1]}) = ${PG2[1]}`, { ...L, y: 492, size: 28, color: C.muted, visible: false });
+        return { sp, S, T, nv, hero, at, r1, r2, r2b, r3, r4, r5, r6 };
       },
       steps: [
         {
           say: 'Here is a nice consequence. Take the graph $z = x^2 + y^2${z equals x squared plus y squared} and move everything to one side: it is the zero level of $F = x^2 + y^2 - z${F equals x squared plus y squared minus z}.',
           do: async (s, o) => {
-            await s.all(o.sp.draw(), o.hero.write(), o.S.grow({ delay: 300 }));
+            await s.all(o.sp.draw(), o.hero.write(), o.at.fadeIn({ delay: 400 }), o.S.grow({ delay: 300 }));
             await o.r1.write();
           },
         },
@@ -529,7 +618,9 @@ export default {
           say: 'Its gradient is $\\langle f_x, f_y, -1\\rangle${f sub x, f sub y, minus one}: here $\\langle 2, 4, -1\\rangle${two, four, minus one}, sticking out of the surface.',
           do: async (s, o) => {
             await s.all(o.r2.write(), o.nv.grow());
+            await o.r2b.write();
           },
+          hold: 2500,
         },
         {
           say: 'Its plane, solved for $z${z}, is exactly the tangent plane you got from the linearization. One method covers both kinds of surface.',
@@ -537,8 +628,10 @@ export default {
             await o.r3.write();
             await s.all(o.r4.write(), o.T.fadeIn({ shift: [0, 0] }));
             await o.r5.fadeIn();
+            await o.r6.write();
             await o.sp.orbit(20, 3500);
           },
+          hold: 3000,
         },
       ],
     },
@@ -559,20 +652,21 @@ export default {
         const drop = sp.path([[PP[0], PP[1], 0], PP], { color: C.muted, width: 2.5, dash: true, visible: false });
         const L = { x: 45, anchor: [0, 0.5] };
         const bad = s.tex(`\\nabla f = ${vec(PG2)} \\perp \\text{surface}`, { ...L, y: 110, size: 34, color: C.yellow, visible: false });
-        const r1 = s.tex(`\\nabla f = ${vec(PG2)}\\ \\text{is in the xy-plane,}`, { ...L, y: 230, size: 30, visible: false });
+        const r1 = s.tex(`\\nabla f = ${vec(PG2)}\\ \\text{is in the } xy\\text{-plane,}`, { ...L, y: 230, size: 30, visible: false });
         const r1b = s.tex('\\perp \\text{ the contour } x^2 + y^2 = 5', { ...L, y: 285, size: 30, visible: false });
         const r2 = s.tex(`\\vec N = \\nabla F = ${vec(PN)} \\perp \\text{surface}`, { ...L, y: 380, size: 32, color: C.purple, visible: false });
-        const r3 = s.text('F has three variables; f has two.', { ...L, y: 450, size: 30, color: C.muted, visible: false });
+        const r3 = s.text('$F$ has three variables; $f$ has two.', { ...L, y: 450, size: 30, color: C.muted, visible: false });
         return { sp, S, nvR, wrong, ring, ringFloor, gFloor, gLab, drop, bad, r1, r1b, r2, r3 };
       },
       steps: [
         {
-          say: 'Here\'s the trap. For $f(x,y) = x^2 + y^2${f of x, y equals x squared plus y squared}, is $\\nabla f = \\langle 2, 4\\rangle${grad f equals two, four} perpendicular to the surface? Drawn at the point, it\'s a horizontal arrow, but the surface there is steep: it isn\'t perpendicular to the surface at all.',
+          say: 'Here\'s the trap. For $f(x,y) = x^2 + y^2${f of x, y equals x squared plus y squared}, is $\\nabla f = \\langle 2, 4\\rangle${grad f equals two, four} perpendicular to the surface? Drawn at the point, it\'s a flat arrow with no $z${z}-component, and a graph is never vertical, so its normal always has one. No: it isn\'t the normal.',
           do: async (s, o) => {
             await o.sp.draw();
             await s.all(o.bad.write(), o.wrong.grow());
             await s.strike(o.bad, { color: 'red' });
           },
+          hold: 2500,
         },
         {
           say: 'The gradient of a two-variable function is a two-dimensional vector. It lives on the map, under the surface, perpendicular to the contour $x^2 + y^2 = 5${x squared plus y squared equals five}.',
@@ -630,7 +724,7 @@ export default {
         const E = sp.parametric(P.ellipsoid({ a: E_AXES[0], b: E_AXES[1], c: E_AXES[2] }), { color: C.blue, opacity: 0.55, mesh: 6, res: [28, 16], visible: false });
         const nv = sp.vector(E_G.map((x) => 0.22 * x), { tail: E_P, color: C.purple, visible: false });
         const T = sp.plane({ normal: E_N, d: E_D }, { center: E_P, extent: 1, color: C.green, opacity: 0.4, visible: false });
-        const c1 = s.text('∇f ⟂ level curves, uphill', { x: 250, y: 475, size: 30, visible: false });
+        const c1 = s.tex('\\nabla f \\perp \\text{level curves, uphill}', { x: 250, y: 475, size: 32, visible: false });
         const c2 = s.tex('\\nabla F(P)\\cdot(\\vec x - P) = 0', { x: 700, y: 475, size: 32, visible: false });
         const next = s.text('Next: where the gradient vanishes', { x: 480, y: 545, size: 30, color: C.muted, visible: false });
         return { p, map, g, sp, E, nv, T, c1, c2, next };

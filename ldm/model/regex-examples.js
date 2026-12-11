@@ -326,7 +326,7 @@ export const WRITE_FAMILIES = {
     pred: (w) => w.length > 0 && w[0] === a && w.at(-1) === b,
     idea:
       a === b
-        ? `The one-symbol string $${a}$ starts and ends with $${a}$, and $${a}${ANY}^{*}${a}$ misses it, so add it with $\\cup$.`
+        ? `The one-symbol string $${a}$ starts and ends with $${a}$, and $${texOf(`${a}${ANY}*${a}`)}$ misses it, so add it with $\\cup$.`
         : `The first and last symbols are fixed and anything goes between; they differ, so the string has length at least 2.`,
   }),
   noPair: ({ c }) => ({

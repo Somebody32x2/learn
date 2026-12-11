@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Daily narration run, from cron on the Pi after the Gemini free tier resets (03:00 US Eastern):
-# records what is ready (missing Fish clips, then up to $GEMINI_REQUESTS Gemini requests), commits the courses'
-# audio/ here, copies the public courses' audio/ to the hub repo, runs its tests, and commits and pushes both.
+# records what is ready (missing Fish clips, at most $FISH_CLIPS a night, then up to $GEMINI_REQUESTS Gemini requests),
+# commits the courses' audio/ here, copies the public courses' audio/ to the hub repo, runs its tests, and commits and
+# pushes both. The Fish cap spreads a large backlog over a few nights (free tier, fair use); a lecture switches to
+# Fish only once all of its clips are made.
 #
 #   lectern/tts/daily.sh          LECTERN (this repo) and LEARN_HUB (the public hub repo) default to ~/Coding/…
 #
@@ -10,12 +12,13 @@ set -euo pipefail
 LECTERN=${LECTERN:-$HOME/Coding/learn-lectern}
 HUB=${LEARN_HUB:-$HOME/Coding/learn}
 GEMINI=${GEMINI_REQUESTS:-9}
+FISH=${FISH_CLIPS:-1000}
 day=$(date +%F)
 status=0
 
 cd "$LECTERN"
 git pull --ff-only --quiet
-node lectern/tts/gen.mjs --gemini "$GEMINI" || status=$? # keep and publish what was made even if a request failed
+node lectern/tts/gen.mjs --gemini "$GEMINI" --max "$FISH" || status=$? # keep and publish what was made even if a request failed
 
 # "+slug" public, "-slug" private, from voices.mjs
 mapfile -t courses < <(node --input-type=module -e "const { COURSES } = await import('./lectern/tts/voices.mjs'); for (const [s, c] of Object.entries(COURSES)) console.log((c.private ? '-' : '+') + s)")

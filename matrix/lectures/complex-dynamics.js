@@ -117,6 +117,8 @@ const AT_C = solve(fromCols(AT_EIG.map((e) => e.v)), AT_X0).x;
 const SADDLE = mat([[1, 2], [2, 1]]);
 const SADDLE_EIG = rationalEigen(SADDLE).map(({ value }) => ({ value, v: posFirst(eigenspace(SADDLE, value)[0]) }));
 const SPIRAL = rotScale([[-1, -2], [2, -1]]);
+/** Beat 10: the spiral's eigenvalues, but not in rotation–scaling form, so the answer isn't read off beat 9's stage. */
+const CLS = rotScale([[1, -4], [2, -3]]);
 
 /**
  * Lay 5.7 real solutions for the spiral: λ = a + bi with eigenvector v (second entry 1, from row 2 of A − λI);
@@ -157,15 +159,16 @@ const M = (rows) => rows.map((r) => r.map(String));
 /** wo-rot-scale: prompt, answer C, hints and solution for a matrix with eigenvalues a ± bi. */
 function rotItem(A0) {
   const R = rotScale(A0);
+  const co = (s) => (s === '1' ? '' : s === '-1' ? '-' : `(${s})`);
   const rowTex = R.useRow2
-    ? `(${t(R.A[1][0])})v_1 + (${ztex(R.AmL[1][1])})v_2 = 0`
-    : `(${ztex(R.AmL[0][0])})v_1 + (${t(R.A[0][1])})v_2 = 0`;
+    ? `${co(t(R.A[1][0]))}v_1 + ${co(ztex(R.AmL[1][1]))}v_2 = 0`
+    : `${co(ztex(R.AmL[0][0]))}v_1 + ${co(t(R.A[0][1]))}v_2 = 0`;
   return {
-    prompt: `$A = ${texMat(R.A)}$. Find the rotation–scaling matrix $C$ of Theorem 9, so that $A = PCP^{-1}$.`,
+    prompt: `$A = ${texMat(R.A)}$. Using the eigenvalue $\\lambda = a - bi$ with $b > 0$, find the rotation–scaling matrix $C$ of Theorem 9, so that $A = PCP^{-1}$.`,
     answer: { type: 'matrix', value: M(R.C) },
     hints: [
       `The characteristic equation is $${charTex(R.tr, R.dt)} = 0$ (trace $${t(R.tr)}$, determinant $${t(R.dt)}$).`,
-      'Theorem 9 uses the eigenvalue with the minus sign, $\\lambda = a - bi$ with $b > 0$, and puts $a$ on the diagonal of $C$, $-b$ above it and $b$ below.',
+      'Write the eigenvalue with the minus sign as $\\lambda = a - bi$ ($b > 0$). Theorem 9 puts $a$ on the diagonal of $C$, $-b$ above it and $b$ below.',
     ],
     solution: [
       `Trace $${t(R.tr)}$ and determinant $${t(R.dt)}$ give $${charTex(R.tr, R.dt)} = 0$, so $\\lambda = ${t(R.a)} \\pm ${R.b.eq(1) ? '' : t(R.b)}i$. Take $\\lambda = ${ztex(R.lam)}$: $a = ${t(R.a)}$, $b = ${t(R.b)}$, and $C = ${texMat(R.C)}$.`,
@@ -354,7 +357,7 @@ export default {
         const spans = ROT_VECS.map((v, k) => p.span(v, { color: cols[k], width: 2, dash: '6 6', visible: false }));
         const vs = ROT_VECS.map((v, k) => p.vector(v, { color: cols[k], visible: false }));
         const ch = s.tex(`\\begin{vmatrix} -\\lambda & -1 \\\\ 1 & -\\lambda \\end{vmatrix} = ${charTex(ROT.tr, ROT.dt)}`, { x: 240, y: 275, size: 32, visible: false });
-        const roots = s.tex(`${charTex(ROT.tr, ROT.dt)} = 0 \\;\\Rightarrow\\; \\lambda = \\pm i`, { x: 240, y: 360, size: 34, color: C.purple, visible: false });
+        const roots = s.tex(`${charTex(ROT.tr, ROT.dt)} = 0 \\;\\Rightarrow\\; \\lambda = \\pm i`, { x: 240, y: 360, size: 32, color: C.purple, visible: false });
         const ev = s.tex(`A${zvecTex(ROT_V)} = ${zvecTex(ROT_AV)} = ${ztex(ROT_I)}${zvecTex(ROT_V)}`, { x: 240, y: 470, size: 32, color: C.purple, visible: false });
         return { A, rot, p, spans, vs, ch, roots, ev };
       },
@@ -389,23 +392,24 @@ export default {
       id: 'rotation-scaling',
       title: 'Rotation–scaling matrices',
       scene(s) {
-        const L = (tex, y, opts = {}) => s.tex(tex, { x: 220, y, size: 36, visible: false, ...opts });
+        const L = (tex, y, opts = {}) => s.tex(tex, { x: 235, y, size: 36, visible: false, ...opts });
         const Cm = L('C = \\begin{bmatrix} a & -b \\\\ b & a \\end{bmatrix}', 95, { size: 40 });
-        const lam = L('\\lambda = a \\pm bi', 180, { color: C.purple });
+        const lam = L('\\lambda = a \\pm bi', 188, { color: C.purple });
         const rf = L('C = r\\begin{bmatrix} \\cos\\varphi & -\\sin\\varphi \\\\ \\sin\\varphi & \\cos\\varphi \\end{bmatrix}', 275, { size: 32 });
         const r = L('r = \\sqrt{a^2 + b^2} = |\\lambda|', 360, { size: 34 });
-        const out = s.text('$r > 1$: spirals out', { x: 220, y: 450, size: 32, color: C.blue, visible: false });
-        const inn = s.text('$r < 1$: spirals in', { x: 220, y: 510, size: 32, color: C.red, visible: false });
+        const out = s.text('$r > 1$: spirals out', { x: 235, y: 450, size: 32, color: C.blue, visible: false });
+        const inn = s.text('$r < 1$: spirals in', { x: 235, y: 510, size: 32, color: C.red, visible: false });
         const p = s.plane({ x: 680, y: 300, width: 400, range: [-3.5, 3.5, -3.5, 3.5], labels: false, visible: false });
         const AB = [2.4, 1.6];
         const ab = p.vector(AB, { color: C.green, visible: false });
         const da = planePath(s, p, [[AB[0], 0], AB], { color: C.muted, width: 2, dash: '6 5', visible: false });
-        const la = p.label([AB[0] * 0.7, -0.4], 'a', { size: 34, visible: false });
-        const lb = p.label([AB[0] + 0.35, AB[1] / 2], 'b', { size: 34, visible: false });
-        const lr = p.label([AB[0] / 2 - 0.35, AB[1] / 2 + 0.35], 'r', { size: 34, color: C.green, visible: false });
+        const la = p.label([AB[0] * 0.7, -0.48], 'a', { size: 34, visible: false });
+        const lb = p.label([AB[0] + 0.3, 0.5], 'b', { size: 34, visible: false });
+        const lr = p.label([1.4, 1.55], 'r', { size: 34, color: C.green, visible: false });
         const phi = Math.atan2(AB[1], AB[0]);
-        const arc = planePath(s, p, Array.from({ length: 25 }, (_, k) => [0.9 * Math.cos((phi * k) / 24), 0.9 * Math.sin((phi * k) / 24)]), { color: C.purple, visible: false });
-        const lphi = p.label([1.25 * Math.cos(phi / 2), 1.25 * Math.sin(phi / 2)], '\\varphi', { size: 34, color: C.purple, visible: false });
+        // Labels sit inside grid cells, clear of the axes, the grid lines and the vector.
+        const arc = planePath(s, p, Array.from({ length: 25 }, (_, k) => [1.15 * Math.cos((phi * k) / 24), 1.15 * Math.sin((phi * k) / 24)]), { color: C.purple, visible: false });
+        const lphi = p.label([1.65, 0.5], '\\varphi', { size: 34, color: C.purple, visible: false });
         const spiral = (rr, deg, x0, n) => {
           const a = (deg * Math.PI) / 180;
           return Array.from({ length: n + 1 }, (_, k) => rotNum([x0 * rr ** k, 0], a * k));
@@ -490,26 +494,27 @@ export default {
       title: 'Worked example',
       scene(s) {
         const L = (tex, x, y, opts = {}) => s.tex(tex, { x, y, size: 34, visible: false, ...opts });
-        const A = L(`A = ${texMat(WK.A)}`, 165, 95, { size: 38 });
+        const A = L(`A = ${texMat(WK.A)}`, 190, 95, { size: 38 });
         const trdet = L(`\\operatorname{tr} A = ${t(WK.tr)},\\ \\det A = ${t(WK.dt)}`, 220, 185, { size: 32 });
         const ch = L(`${charTex(WK.tr, WK.dt)} = 0`, 220, 240, { size: 32, color: C.purple });
         const lamL = L(`\\lambda = ${WK_LAM_TEX};\\ \\text{use } ${ztex(WK.lam)}`, 225, 292, { size: 32, color: C.purple });
-        const aml = s.tex(`A - \\lambda I = \\begin{bmatrix} ${ztex(WK.AmL[0][0])} & ${ztex(WK.AmL[0][1])} \\\\ \\part{r2}{${ztex(WK.AmL[1][0])}} & \\part{r2}{${ztex(WK.AmL[1][1])}} \\end{bmatrix}`, { x: 240, y: 390, size: 30, visible: false });
+        const aml = s.tex(`A - \\lambda I = \\begin{bmatrix} ${ztex(WK.AmL[0][0])} & ${ztex(WK.AmL[0][1])} \\\\ \\part{r2}{${ztex(WK.AmL[1][0])}} & \\part{r2}{${ztex(WK.AmL[1][1])}} \\end{bmatrix}`, { x: 250, y: 390, size: 28, visible: false });
         const row = L(`${WK.A[1][0].eq(1) ? '' : t(WK.A[1][0])}v_1 + (${ztex(WK.AmL[1][1])})\\,v_2 = 0`, 220, 490, { size: 32, color: C.yellow });
-        const v = L(`\\mathbf{v} = ${zvecTex(WK.v)} = \\begin{bmatrix} \\part{re}{${t(WK.P[0][0])}} \\\\ \\part{re}{${t(WK.P[1][0])}} \\end{bmatrix} + i\\begin{bmatrix} \\part{im}{${t(WK.P[0][1])}} \\\\ \\part{im}{${t(WK.P[1][1])}} \\end{bmatrix}`, 690, 95, { size: 30, color: C.purple });
-        const pLab = s.tex('P = [\\operatorname{Re}\\mathbf{v}\\ \\ \\operatorname{Im}\\mathbf{v}] =', { x: 765, y: 220, size: 30, anchor: [1, 0.5], visible: false });
-        const P = s.matrix(WK.P, { x: 848, y: 220, size: 32, visible: false });
-        const cLab = s.tex('C = \\begin{bmatrix} a & -b \\\\ b & a \\end{bmatrix} =', { x: 765, y: 345, size: 30, anchor: [1, 0.5], visible: false });
-        const Cm = s.matrix(WK.C, { x: 848, y: 345, size: 32, visible: false });
-        const check = L(`AP = PC = ${texMat(WK.AP)}`, 670, 470, { size: 32, color: C.green });
-        const ck = s.tex('\\checkmark', { x: 906, y: 470, size: 40, color: C.green, visible: false });
+        const v = L(`\\mathbf{v} = ${zvecTex(WK.v)} = \\begin{bmatrix} \\part{re}{${t(WK.P[0][0])}} \\\\ \\part{re}{${t(WK.P[1][0])}} \\end{bmatrix} + i\\begin{bmatrix} \\part{im}{${t(WK.P[0][1])}} \\\\ \\part{im}{${t(WK.P[1][1])}} \\end{bmatrix}`, 660, 95, { size: 28, color: C.purple });
+        // Right column: labels end at x 745, matrices (≈140 px wide at size 32) centered at 835 stay inside x 920.
+        const pLab = s.tex('P = [\\operatorname{Re}\\mathbf{v}\\ \\ \\operatorname{Im}\\mathbf{v}] =', { x: 745, y: 215, size: 30, anchor: [1, 0.5], visible: false });
+        const P = s.matrix(WK.P, { x: 835, y: 215, size: 32, visible: false });
+        const cLab = s.tex('C = \\begin{bmatrix} a & -b \\\\ b & a \\end{bmatrix} =', { x: 745, y: 352, size: 30, anchor: [1, 0.5], visible: false });
+        const Cm = s.matrix(WK.C, { x: 835, y: 352, size: 32, visible: false });
+        const check = L(`AP = PC = ${texMat(WK.AP)}`, 650, 482, { size: 32, color: C.green });
+        const ck = s.tex('\\checkmark', { x: 880, y: 482, size: 40, color: C.green, visible: false });
         const thm = s.defCard({
-          x: 230, y: 305, width: 390, kind: 'theorem', title: 'Theorem 9', size: 30, visible: false,
+          x: 230, y: 320, width: 360, kind: 'theorem', title: 'Theorem 9', size: 30, visible: false,
           body: 'For a real $2\\times 2$ matrix $A$ with eigenvalue $\\lambda = a - bi$, $b \\neq 0$, and eigenvector $\\mathbf{v}$: $A = PCP^{-1}$, where $P = [\\operatorname{Re}\\mathbf{v}\\ \\operatorname{Im}\\mathbf{v}]$ and $C = \\begin{bmatrix} a & -b \\\\ b & a \\end{bmatrix}$.',
         });
-        const conj = L(`\\lambda = ${ztex(WK_BAR.lam)}:\\ \\bar{\\mathbf{v}} = (${WK_BAR.v.map(ztex).join(', ')})`, 235, 230, { size: 30, color: C.purple });
-        const p2 = L(`P' = ${texMat(WK_BAR.P)}`, 235, 330, { size: 32 });
-        const ct = L(`P'^{-1}AP' = ${texMat(WK_BAR.C)} = C^T`, 245, 445, { size: 30, color: C.yellow });
+        const conj = L(`\\lambda = ${ztex(WK_BAR.lam)}:\\ \\bar{\\mathbf{v}} = (${WK_BAR.v.map(ztex).join(', ')})`, 225, 260, { size: 26, color: C.purple });
+        const p2 = L(`P' = ${texMat(WK_BAR.P)}`, 235, 345, { size: 32 });
+        const ct = L(`P'^{-1}AP' = ${texMat(WK_BAR.C)} = C^T`, 240, 445, { size: 28, color: C.yellow });
         const turn = s.text('turns the other way', { x: 240, y: 525, size: 30, color: C.yellow, visible: false });
         return { A, trdet, ch, lamL, aml, row, v, pLab, P, cLab, Cm, check, ck, thm, conj, p2, ct, turn };
       },
@@ -588,10 +593,10 @@ export default {
         const ys = Array.from({ length: K }, (_, k) => [2 * Math.cos(k * phi), 2 * Math.sin(k * phi)]);
         const ld = ys.map((y) => left.point(y, { color: C.blue, r: 6, visible: false }));
         const rd = ys.map((y) => right.point([P[0][0] * y[0] + P[0][1] * y[1], P[1][0] * y[0] + P[1][1] * y[1]], { color: C.blue, r: 6, visible: false }));
-        const grow = (u) => [0.02 * 5 ** (u / (2 * phi)) * Math.cos(u), 0.02 * 5 ** (u / (2 * phi)) * Math.sin(u)];
-        const KS = [0, 1, 2, 3, 4, 5, 6];
-        const lsp = planePath(s, left, curve(I2, grow, 0, 6 * phi), { color: C.red, width: 3, visible: false });
-        const rsp = planePath(s, right, curve(P, grow, 0, 6 * phi), { color: C.red, width: 3, visible: false });
+        const grow = (u) => [0.2 * 5 ** (u / (2 * phi)) * Math.cos(u), 0.2 * 5 ** (u / (2 * phi)) * Math.sin(u)];
+        const KS = [0, 1, 2, 3];
+        const lsp = planePath(s, left, curve(I2, grow, 0, 3 * phi), { color: C.red, width: 3, visible: false });
+        const rsp = planePath(s, right, curve(P, grow, 0, 3 * phi), { color: C.red, width: 3, visible: false });
         const ldots = KS.map((k) => left.point(grow(k * phi), { color: C.red, r: 6, visible: false }));
         const rdots = KS.map((k) => right.point(curve(P, grow, k * phi, k * phi, 1)[0], { color: C.red, r: 6, visible: false }));
         const r5 = s.text('Without the $1/\\sqrt{5}$: $r = \\sqrt{5}$, spiraling out', { x: 480, y: 545, size: 30, color: C.red, visible: false });
@@ -607,7 +612,7 @@ export default {
           },
         },
         {
-          say: 'In standard coordinates, $P${P} distorts that circle into an ellipse. So $A${A} moves points around an ellipse, turning by the same angle each step.',
+          say: 'In standard coordinates, $P${P} stretches that circle into an ellipse. So $A/\\sqrt{5}${A over root five} walks points around the ellipse: each dot is the image of a dot on the circle. The steps only look uneven because $P${P} distorts angles.',
           do: async (s, o) => {
             await s.all(o.right.draw({ duration: 700 }), o.rt.fadeIn(), o.arr.draw(), o.arrLab.fadeIn({ delay: 300 }));
             await o.ellipse.draw({ duration: 800 });
@@ -671,7 +676,7 @@ export default {
         const lhs = L("\\mathbf{x}' = \\part{l}{\\lambda\\mathbf{v}}\\,e^{\\lambda t}", 345);
         const rhs = L('A\\mathbf{x} = \\part{r}{A\\mathbf{v}}\\,e^{\\lambda t}', 410);
         const res = L('A\\mathbf{v} = \\lambda\\mathbf{v}', 500, { size: 40, color: C.purple });
-        const box = s.surround({ x: 40, y: 470, w: 230, h: 62 }, { color: C.purple, visible: false });
+        const box = s.surround(res, { color: C.purple, visible: false });
         const p = s.plane({ x: 690, y: 300, width: 380, range: [-3, 3, -3, 3], labels: false, visible: false });
         const A = N(AT);
         const field = [];
@@ -769,8 +774,8 @@ export default {
       title: 'Saddles and spirals',
       scene(s) {
         const mk = (x, A, kind, head, label, spansFrom) => {
-          const p = s.plane({ x, y: 290, width: 330, range: [-3, 3, -3, 3], labels: false, visible: false });
-          const h = s.tex(head, { x, y: 75, size: 30, visible: false });
+          const p = s.plane({ x, y: 295, width: 330, range: [-3, 3, -3, 3], labels: false, visible: false });
+          const h = s.tex(head, { x, y: 78, size: 30, visible: false });
           const spans = spansFrom.map((e) => p.span(N([e.v])[0], { color: C.purple, width: 2.5, visible: false }));
           const trs = portrait(s, p, A, kind, { color: C.blue });
           const lab = s.text(label, { x, y: 490, size: 32, weight: 600, visible: false });
@@ -778,14 +783,14 @@ export default {
         };
         const sad = mk(250, SADDLE, 'saddle', `${texMat(SADDLE)}:\\ \\lambda = ${SADDLE_EIG.map((e) => t(e.value)).join(',\\ ')}`, 'saddle', SADDLE_EIG);
         const spi = mk(710, SPIRAL.A, 'spiral', `${texMat(SPIRAL.A)}:\\ \\lambda = ${t(SPIRAL.a)} \\pm ${t(SPIRAL.b)}i`, 'spiral point (sink)', []);
-        const names = s.text('Lay: attractor (sink) · repeller (source) · saddle point · spiral point', { x: 480, y: 555, size: 30, color: C.muted, visible: false });
-        const R = (tex, y, opts = {}) => s.tex(tex, { x: 250, y, size: 32, visible: false, ...opts });
+        const names = s.text('Lay\u2019s names for the origin:\n\u2022 attractor (sink)\n\u2022 repeller (source)\n\u2022 saddle point\n\u2022 spiral point', { x: 270, y: 300, width: 440, align: 'left', size: 30, visible: false });
+        const R = (tex, y, opts = {}) => s.tex(tex, { x: 270, y, size: 32, visible: false, ...opts });
         const real = [
           R(`\\lambda = ${ztex(SP_REAL.lam)},\\ \\ \\mathbf{v} = ${zvecTex(SP_REAL.v)}`, 115, { color: C.purple }),
-          R(`\\mathbf{v}e^{\\lambda t} = ${expTex(SPIRAL.a)}(\\cos ${t(SPIRAL.b)}t + i\\sin ${t(SPIRAL.b)}t)\\,\\mathbf{v}`, 210, { size: 30 }),
-          R(`\\mathbf{y}_1 = \\operatorname{Re} = ${SP_REAL.y1}`, 300, { color: C.blue }),
-          R(`\\mathbf{y}_2 = \\operatorname{Im} = ${SP_REAL.y2}`, 400, { color: C.red }),
-          R('\\mathbf{x}(t) = c_1\\mathbf{y}_1(t) + c_2\\mathbf{y}_2(t)', 490, { color: C.green }),
+          R(`e^{\\lambda t} = ${expTex(SPIRAL.a)}(\\cos ${t(SPIRAL.b)}t + i\\sin ${t(SPIRAL.b)}t)`, 205, { size: 30 }),
+          R(`\\mathbf{y}_1 = \\operatorname{Re}(\\mathbf{v}e^{\\lambda t}) = ${SP_REAL.y1}`, 295, { size: 28, color: C.blue }),
+          R(`\\mathbf{y}_2 = \\operatorname{Im}(\\mathbf{v}e^{\\lambda t}) = ${SP_REAL.y2}`, 390, { size: 28, color: C.red }),
+          R('\\mathbf{x}(t) = c_1\\mathbf{y}_1(t) + c_2\\mathbf{y}_2(t)', 478, { color: C.green }),
         ];
         return { sad, spi, names, real };
       },
@@ -808,7 +813,7 @@ export default {
           },
         },
         {
-          say: 'For real solutions, take $\\mathbf{v}e^{\\lambda t}${v e to the lambda t} with $\\lambda = -1 + 2i${lambda equals minus one plus two i} and split it. Its real part and its imaginary part are both real solutions, and every real solution combines them.',
+          say: 'For real solutions, take $\\lambda = -1 + 2i${lambda equals minus one plus two i} with its eigenvector $\\mathbf{v}${v}, expand $e^{\\lambda t}${e to the lambda t} with Euler\'s formula, and split $\\mathbf{v}e^{\\lambda t}${v e to the lambda t} into real and imaginary parts. Both parts are real solutions, and every real solution combines them.',
           do: async (s, o) => {
             await s.all(o.sad.p.fadeOut(), o.sad.h.fadeOut(), o.sad.lab.fadeOut());
             await s.stagger(o.real.map((m) => () => m.write({ duration: 800 })), 900);
@@ -816,7 +821,10 @@ export default {
         },
         {
           say: 'Lay\'s names for the origin: an attractor or sink, a repeller or source, a saddle point, and a spiral point.',
-          do: (s, o) => o.names.fadeIn(),
+          do: async (s, o) => {
+            await s.all(o.real.map((m) => m.fadeOut()));
+            await o.names.fadeIn();
+          },
         },
       ],
     },
@@ -827,18 +835,18 @@ export default {
       kind: 'try',
       title: 'Your turn',
       say: 'Classify the origin. Look at the eigenvalues, and especially their real part.',
-      prompt: `Classify the origin for $\\mathbf{x}' = A\\mathbf{x}$ with $A = ${texMat(SPIRAL.A)}$.`,
+      prompt: `Classify the origin for $\\mathbf{x}' = A\\mathbf{x}$ with $A = ${texMat(CLS.A)}$.`,
       answer: { type: 'choice', value: 'c' },
       choices: [
         { id: 'a', label: 'Saddle point', why: 'A saddle needs real eigenvalues of opposite sign; these are complex.' },
-        { id: 'b', label: 'Spiral source', why: `The real part $${t(SPIRAL.a)}$ is negative, so $${expTex(SPIRAL.a)}$ decays: trajectories spiral in.` },
-        { id: 'c', label: 'Spiral sink (attractor)', why: `Right: $\\lambda = ${t(SPIRAL.a)} \\pm ${t(SPIRAL.b)}i$; complex means spiral, negative real part means in.` },
+        { id: 'b', label: 'Spiral source', why: `The positive entry $${t(CLS.A[0][0])}$ on the diagonal doesn't decide it: the real part of $\\lambda$ is half the trace, $${t(CLS.a)}$, which is negative, so $${expTex(CLS.a)}$ decays and trajectories spiral in.` },
+        { id: 'c', label: 'Spiral sink (attractor)', why: `Right: $\\lambda = ${t(CLS.a)} \\pm ${t(CLS.b)}i$; complex means spiral, negative real part means in.` },
         { id: 'd', label: 'Repeller', why: 'A repeller pushes everything away; here the real part is negative.' },
       ],
-      hint: 'Complex eigenvalues mean rotation; the sign of the real part decides in or out.',
+      hint: 'Find the eigenvalues from the trace and determinant. Complex eigenvalues mean rotation; the sign of the real part decides in or out.',
       solution: [
-        `Trace $${t(SPIRAL.tr)}$, determinant $${t(SPIRAL.dt)}$: $${charTex(SPIRAL.tr, SPIRAL.dt)} = 0$, so $\\lambda = ${t(SPIRAL.a)} \\pm ${t(SPIRAL.b)}i$.`,
-        `Solutions look like $${expTex(SPIRAL.a)}(\\cos ${t(SPIRAL.b)}t,\\ \\sin ${t(SPIRAL.b)}t)$ in suitable coordinates: they rotate, and the factor $${expTex(SPIRAL.a)}$ shrinks them.`,
+        `Trace $${t(CLS.tr)}$, determinant $${t(CLS.dt)}$: $${charTex(CLS.tr, CLS.dt)} = 0$, so $\\lambda = ${t(CLS.a)} \\pm ${t(CLS.b)}i$. (The diagonal entries $${t(CLS.A[0][0])}$ and $${t(CLS.A[1][1])}$ don't decide anything one at a time; only their sum, the trace, does.)`,
+        `Solutions look like $${expTex(CLS.a)}(\\cos ${t(CLS.b)}t,\\ \\sin ${t(CLS.b)}t)$ in suitable coordinates: they rotate, and the factor $${expTex(CLS.a)}$ shrinks them.`,
         'So the origin is a **spiral point** that attracts: a spiral sink.',
       ],
     },
@@ -852,19 +860,19 @@ export default {
         const box = s.surround(claim, { color: C.yellow, visible: false });
         const mk = (x, a) => {
           const A = mat([[a, -2], [2, a]]);
-          const p = s.plane({ x, y: 285, width: 290, range: [-3, 3, -3, 3], labels: false, visible: false });
-          const h = s.tex(`\\lambda = \\part{a}{${t(a)}} \\pm \\part{b}{2}i`, { x, y: 115, size: 32, visible: false });
+          const p = s.plane({ x, y: 292, width: 290, range: [-3, 3, -3, 3], labels: false, visible: false });
+          const h = s.tex(`\\lambda = \\part{a}{${t(a)}} \\pm \\part{b}{2}i`, { x, y: 117, size: 32, visible: false });
           const trs = portrait(s, p, A, a < 0 ? 'spiral' : 'spiralOut', { color: a < 0 ? C.blue : C.red });
-          const lab = s.text(a < 0 ? '$a < 0$: decays, spirals in' : '$a > 0$: grows, spirals out', { x, y: 458, size: 30, color: a < 0 ? C.blue : C.red, visible: false });
+          const lab = s.text(a < 0 ? '$a < 0$: decays, spirals in' : '$a > 0$: grows, spirals out', { x, y: 465, size: 28, color: a < 0 ? C.blue : C.red, visible: false });
           return { p, h, trs, lab };
         };
         const L = mk(250, -1), R = mk(710, 1);
-        const eu = s.tex('e^{(a + bi)t} = \\part{g}{e^{at}}\\,(\\part{r}{\\cos bt + i\\sin bt})', { x: 480, y: 540, size: 38, visible: false });
+        const eu = s.tex('e^{(a + bi)t} = \\part{g}{e^{at}}\\,(\\part{r}{\\cos bt + i\\sin bt})', { x: 480, y: 532, size: 36, visible: false });
         return { claim, box, L, R, eu };
       },
       steps: [
         {
-          say: 'Here\'s the trap: judging stability by $b${b}, the imaginary part. These two matrices have the same $b = 2${b equals two}, and one spirals in while the other spirals out.',
+          say: 'Here\'s the trap: judging stability by $b${b}, the imaginary part. These two systems have the same $b = 2${b equals two}, and one spirals in while the other spirals out.',
           do: async (s, o) => {
             await s.all(o.claim.write(), o.box.draw({ delay: 300 }));
             await s.all(o.L.p.draw({ duration: 600 }), o.R.p.draw({ duration: 600 }), o.L.h.fadeIn(), o.R.h.fadeIn());
@@ -939,9 +947,9 @@ export default {
           return { p, lab, show };
         });
         const lines = [
-          'Complex eigenvalues: rotation and scaling, $A = PCP^{-1}$',
+          'Complex $\\lambda$: rotation and scaling, $A = PCP^{-1}$',
           '$\\mathbf{x}\' = A\\mathbf{x}$: combine eigenfunctions $\\mathbf{v}e^{\\lambda t}$',
-          'Signs of the eigenvalues (or real parts) decide the picture',
+          'Signs (or real parts) of $\\lambda$ decide the picture',
         ].map((str, i) => s.text(str, { x: 480, y: 390 + 60 * i, size: 30, visible: false }));
         return { panels, lines };
       },
@@ -955,7 +963,7 @@ export default {
           do: (s, o) => s.all(o.panels[0].show(), o.lines[1].fadeIn({ delay: 300 })),
         },
         {
-          say: 'And the signs of the eigenvalues, or of their real parts, decide the picture: both positive gives a repeller, opposite signs a saddle. Next we turn to orthogonality.',
+          say: 'And the signs of the eigenvalues, or of their real parts, decide the picture: both positive gives a repeller, opposite signs a saddle. Next comes the midterm review, and then orthogonality.',
           do: async (s, o) => {
             await s.all(o.panels[1].show(), o.panels[2].show());
             await o.lines[2].fadeIn();

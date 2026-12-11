@@ -185,12 +185,12 @@ function drawCross(rand) {
 
 /** Beat 2's picture: a, b, their parallelogram and a × b at full length. */
 function crossSpace(s, opts = {}) {
-  const sp = s.space3d({ x: 690, y: 315, size: 380, range: [[-10.5, 3], [-1.5, 7.5], [-2.5, 9.5]], ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false, ...opts });
+  const sp = s.space3d({ x: 690, y: 315, size: 380, range: [[-10.5, 3], [-1.5, 7.5], [-2.5, 9.5]], ticks: 0, yaw: 10, pitch: 15, visible: false, ...opts });
   const a = sp.vector(A2, { color: C.blue, label: '\\vec a', visible: false });
   const b = sp.vector(B2, { color: C.red, label: '\\vec b', visible: false });
   const par = sp.parallelogram(A2, B2, { color: C.muted, opacity: 0.35, visible: false });
   const n = sp.vector(X2, { color: C.purple, width: 6, visible: false });
-  n.tag = sp.label3d(scale(0.7, X2), '\\vec a\\times\\vec b', { color: C.purple, size: 32, anchor: 'right', backing: true, visible: false });
+  n.tag = sp.label3d(X2, '\\vec a\\times\\vec b', { color: C.purple, size: 32, away: [0, 0, 0], gap: 12, backing: true, visible: false });
   const r1 = sp.rightAngle([0, 0, 0], A2, X2, { size: 0.9, color: C.ink, visible: false });
   const r2 = sp.rightAngle([0, 0, 0], B2, X2, { size: 0.9, color: C.ink, visible: false });
   return { sp, a, b, par, n, r1, r2 };
@@ -202,11 +202,11 @@ function floorSpace(s, opts = {}) {
   const b = sp.vector(B5, { tail: T5, color: C.red, label: '\\vec b', visible: false });
   const par = sp.parallelogram(A5, B5, { at: T5, color: C.muted, opacity: 0.35, visible: false });
   const n = sp.vector(X5, { tail: T5, color: C.purple, width: 6, visible: false });
-  n.tag = sp.label3d(add(T5, [0, 0, 3.2]), '\\vec a\\times\\vec b', { color: C.purple, size: 32, anchor: 'right', backing: true, visible: false });
+  n.tag = sp.label3d(add(T5, [0, 0, 3.2]), '\\vec a\\times\\vec b', { color: C.purple, size: 32, anchor: 'left', backing: true, visible: false });
   return { sp, a, b, par, n };
 }
-/** Where beat 5's vectors start: off the z-axis, so a × b doesn't hide behind it. */
-const T5 = [-0.5, -1.5, 0];
+/** Where beat 5's vectors start: off the z-axis (so a × b doesn't hide behind it) and clear of the x-axis name. */
+const T5 = [0, -2.5, 0];
 
 // ---------------------------------------------------------------- the lecture
 
@@ -224,21 +224,21 @@ export default {
       id: 'determinants',
       title: 'Determinants by expansion',
       scene(s) {
-        const m2 = s.matrix(M2, { x: 190, y: 190, size: 44, brackets: '||', visible: false });
+        const m2 = s.matrix(M2, { x: 210, y: 190, size: 44, brackets: '||', visible: false });
         const b00 = m2.cellBox(0, 0);
         const b11 = m2.cellBox(1, 1);
         const b10 = m2.cellBox(1, 0);
         const b01 = m2.cellBox(0, 1);
         const down = s.line(b00.cx + 22, b00.cy + 22, b11.cx - 22, b11.cy - 22, { color: C.green, width: 4, visible: false });
         const up = s.line(b10.cx + 22, b10.cy - 22, b01.cx - 22, b01.cy + 22, { color: C.red, width: 4, visible: false });
-        const v2 = s.tex(`= \\col{green}{${M2[0][0]}\\cdot${M2[1][1]}} - \\col{red}{${M2[0][1]}\\cdot${M2[1][0]}} = ${DET2}`, { x: 190, y: 340, size: 34, visible: false });
+        const v2 = s.tex(`= \\col{green}{${M2[0][0]}\\cdot${M2[1][1]}} - \\col{red}{${M2[0][1]}\\cdot${M2[1][0]}} = ${DET2}`, { x: 210, y: 340, size: 34, visible: false });
         const m3 = s.matrix(M3, { x: 640, y: 210, size: 40, brackets: '||', visible: false });
         const signs = ['+', '-', '+'].map((t, j) => {
           const b = m3.cellBox(0, j);
           return s.tex(t, { x: b.cx, y: b.y - 34, size: 36, color: C.yellow, visible: false });
         });
         const work = s.tex('\\phantom{0}', { x: 640, y: 400, size: 34, visible: false });
-        const total = s.tex(`${M3[0].map((x, j) => `${j === 0 ? '' : j % 2 ? '-' : '+'}${j === 0 ? x : pr(x)}${pr(MIN3[j])}`).join(' ')} = \\col{green}{${DET3}}`, { x: 480, y: 515, size: 36, visible: false });
+        const total = s.tex(`${M3[0].map((x, j) => `${j === 0 ? '' : j % 2 ? '-' : '+'}${x < 0 ? pr(x) : x}${pr(MIN3[j])}`).join(' ')} = \\col{green}{${DET3}}`, { x: 480, y: 515, size: 36, visible: false });
         return { m2, down, up, v2, m3, signs, work, total };
       },
       steps: [
@@ -315,7 +315,7 @@ export default {
           say: 'And its length is the area of the parallelogram: here root two hundred thirty, about fifteen.',
           do: async (s, o) => {
             await s.all(o.par.indicate(), o.rows[4].write());
-            await o.sp.orbit(-30, 3000);
+            await o.sp.orbit(-50, 3500);
           },
         },
       ],
@@ -328,11 +328,11 @@ export default {
       scene(s) {
         const m = s.matrix([IJK, A2, B2], { x: 185, y: 175, size: 40, brackets: '||', visible: false });
         const rowsTex = [
-          `\\hat\\imath\\,\\big(${minorTex(A2, B2, 0)}\\big) = ${MIN2[0]}\\,\\hat\\imath`,
-          `\\part{minus}{-}\\,\\hat\\jmath\\,\\big(${minorTex(A2, B2, 1)}\\big) = ${X2[1] < 0 ? '' : '+'}${X2[1]}\\,\\hat\\jmath`,
-          `+\\,\\hat k\\,\\big(${minorTex(A2, B2, 2)}\\big) = ${X2[2] < 0 ? '' : '+'}${X2[2]}\\,\\hat k`,
+          `+\\;\\hat\\imath\\,\\big(${minorTex(A2, B2, 0)}\\big) = ${MIN2[0]}\\,\\hat\\imath`,
+          `\\part{minus}{-}\\;\\hat\\jmath\\,\\big(${minorTex(A2, B2, 1)}\\big) = ${X2[1] < 0 ? '' : '+'}${X2[1]}\\,\\hat\\jmath`,
+          `+\\;\\hat k\\,\\big(${minorTex(A2, B2, 2)}\\big) = ${X2[2] < 0 ? '' : '+'}${X2[2]}\\,\\hat k`,
         ];
-        const rows = rowsTex.map((t, i) => s.tex(t, { x: 370, y: 95 + 70 * i, size: 32, anchor: [0, 0.5], visible: false }));
+        const rows = rowsTex.map((t, i) => s.tex(t, { x: 360, y: 95 + 70 * i, size: 32, anchor: [0, 0.5], visible: false }));
         const res = s.tex(`\\vec a\\times\\vec b = \\col{green}{${vtex(X2)}}`, { x: 480, y: 340, size: 40, visible: false });
         const c1 = s.tex(`\\vec a\\cdot(\\vec a\\times\\vec b) = ${dotTex(A2, X2)} = 0\\ \\col{green}{\\checkmark}`, { x: 480, y: 440, size: 32, visible: false });
         const c2 = s.tex(`\\vec b\\cdot(\\vec a\\times\\vec b) = ${dotTex(B2, X2)} = 0\\ \\col{green}{\\checkmark}`, { x: 480, y: 510, size: 32, visible: false });
@@ -353,7 +353,7 @@ export default {
           do: async (s, o) => {
             await s.all(o.m.highlightRow(0, C.muted), o.m.highlightCol(1, C.muted), o.m.highlightCell(0, 1, C.yellow));
             await o.rows[1].write();
-            await s.ring([o.rows[1], 'minus'], { color: 'yellow' });
+            await s.ring([o.rows[1], 'minus'], { color: 'yellow', pad: 3 });
             await o.m.clearHighlights();
             await s.all(o.m.highlightRow(0, C.muted), o.m.highlightCol(2, C.muted), o.m.highlightCell(0, 2, C.yellow));
             await o.rows[2].write();
@@ -407,9 +407,9 @@ export default {
         o.card = s.defCard({
           kind: 'theorem',
           title: 'The cross product',
-          x: 245,
-          y: 165,
-          width: 440,
+          x: 250,
+          y: 172,
+          width: 410,
           tex: '\\begin{aligned} |\\vec a\\times\\vec b| &= |\\vec a|\\,|\\vec b|\\sin\\theta \\\\[3pt] \\vec b\\times\\vec a &= -\\,\\vec a\\times\\vec b \\\\[3pt] \\vec a \\parallel \\vec b &\\Rightarrow \\vec a\\times\\vec b = \\vec 0 \\end{aligned}',
           visible: false,
         });
@@ -481,7 +481,7 @@ export default {
         { id: 'c', label: '$\\hat k\\times(\\hat\\jmath\\times\\hat\\imath) = \\vec 0$', why: 'True: $\\hat\\jmath\\times\\hat\\imath = -\\hat k$, and $\\hat k\\times(-\\hat k) = \\vec 0$.' },
         { id: 'd', label: 'There are unit vectors $\\vec U, \\vec V$ with $|\\vec U\\times\\vec V| = 2$', why: 'False: $|\\vec U\\times\\vec V| = 1\\cdot 1\\cdot|\\sin\\theta| \\le 1$.' },
       ],
-      hint: 'Use parallel ⇒ zero, the anticommutative rule, and the basis cycle $\\hat\\imath\\to\\hat\\jmath\\to\\hat k$.',
+      hint: 'Use three facts: parallel vectors have zero cross product, swapping the order flips the sign, and the basis cycle $\\hat\\imath\\to\\hat\\jmath\\to\\hat k$.',
       solution: [
         '**(a)** $\\langle 2,4,6\\rangle$ is twice $\\langle 1,2,3\\rangle$; parallel vectors span a flat parallelogram, so the cross product is $\\vec 0$.',
         '**(c)** Against the cycle, $\\hat\\jmath\\times\\hat\\imath = -\\hat k$, and a vector crossed with a multiple of itself is $\\vec 0$.',
@@ -546,23 +546,24 @@ export default {
       id: 'mistake-middle',
       title: 'The trap: the middle sign',
       scene(s) {
-        const sp = s.space3d({ x: 705, y: 300, size: 360, range: 3.4, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 715, y: 300, size: 360, range: 3.4, yaw: -40, pitch: 30, visible: false });
         const k = 3 / norm(X8);
         const a = sp.vector(A8, { color: C.blue, label: '\\vec a', visible: false });
         const b = sp.vector(unit(B8).map((x) => x * 3), { color: C.red, label: '\\vec b', visible: false });
         const par = sp.parallelogram(A8, scale(3 / norm(B8), B8), { color: C.muted, opacity: 0.3, visible: false });
         const wrong = sp.vector(scale(k, W8), { color: C.yellow, width: 6, label: '\\text{wrong}', visible: false });
         const right = sp.vector(scale(k, X8), { color: C.green, width: 6, label: '\\text{right}', visible: false });
-        const ra = sp.rightAngle([0, 0, 0], A8, X8, { size: 0.45, color: C.ink, visible: false });
+        const ra = sp.rightAngle([0, 0, 0], A8, X8, { size: 0.5, color: C.ink, visible: false });
+        const rb = sp.rightAngle([0, 0, 0], B8, X8, { size: 0.5, color: C.ink, visible: false });
         const rows = [
-          `${vtex(A8)} \\times ${vtex(B8)}`,
+          `\\vec a\\times\\vec b = ${vtex(A8)} \\times ${vtex(B8)}`,
           `\\col{yellow}{= ${vtex(W8)}\\ \\ ?}`,
-          `${vtex(A8)}\\cdot${vtex(W8)} = ${dot(A8, W8)} \\ne 0`,
+          `\\vec a\\cdot${vtex(W8)} = ${dot(A8, W8)} \\ne 0`,
           `= \\col{green}{${vtex(X8)}}`,
-          `${vtex(A8)}\\cdot${vtex(X8)} = 0\\ \\col{green}{\\checkmark}`,
+          `\\vec a\\cdot${vtex(X8)} = ${dot(A8, X8)}\\ \\col{green}{\\checkmark}`,
         ].map((t, i) => s.tex(t, { ...L, y: [85, 160, 250, 370, 450][i], size: 32, visible: false }));
-        const note = s.text('drawn the same length', { x: 705, y: 545, size: 30, color: C.muted, visible: false });
-        return { sp, a, b, par, wrong, right, ra, rows, note };
+        const note = s.text('lengths not to scale', { x: 715, y: 545, size: 30, color: C.muted, visible: false });
+        return { sp, a, b, par, wrong, right, ra, rb, rows, note };
       },
       steps: [
         {
@@ -574,19 +575,19 @@ export default {
           },
         },
         {
-          say: 'Its length is even right, so only the dot check catches it: dot it with a and you get twenty-eight, not zero. The arrow leans off the perpendicular.',
+          say: 'Its length is even right, so only the dot check catches it: dot it with a and you get twenty-eight, not zero. This arrow is not perpendicular to a.',
           do: async (s, o) => {
             await o.rows[2].write();
             await s.strike(o.rows[1], { color: 'red' });
-            await o.sp.orbit(40, 3000);
           },
         },
         {
-          say: 'With the minus in place the answer is zero, seven, fourteen, and the check gives zero: it stands at a right angle to the parallelogram.',
+          say: 'With the minus in place the answer is zero, seven, fourteen. Now the check gives zero, and the arrow stands at right angles to both a and b.',
           do: async (s, o) => {
             await s.all(o.rows[3].write(), o.wrong.fadeOut());
             await s.all(o.right.grow(), o.rows[4].write());
-            await o.ra.fadeIn({ shift: [0, 0] });
+            await s.all(o.ra.fadeIn({ shift: [0, 0] }), o.rb.fadeIn({ shift: [0, 0] }));
+            await o.sp.orbit(-25, 3500);
           },
         },
       ],
@@ -597,7 +598,7 @@ export default {
       id: 'triple-product',
       title: 'Volume of a parallelepiped',
       scene(s) {
-        const sp = s.space3d({ x: 722, y: 300, size: 330, range: [[-0.5, 2.6], [-0.5, 4.3], [0, 3.6]], floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 715, y: 300, size: 330, range: [[-0.5, 2.6], [-0.5, 4.3], [0, 3.6]], floor: true, yaw: -50, pitch: 25, visible: false });
         const box = sp.parallelepiped(VB, VC, VA, { color: C.blue, opacity: 0.3, visible: false });
         const base = sp.parallelogram(VB, VC, { color: C.yellow, opacity: 0.55, visible: false });
         const vs = [[VA, C.blue, '\\vec A'], [VB, C.red, '\\vec B'], [VC, C.orange, '\\vec C']].map(([v, c, l]) => sp.vector(v, { color: c, label: l, visible: false }));
@@ -607,8 +608,8 @@ export default {
           '\\text{volume} = \\text{base} \\times \\text{height}',
           `\\text{base} = |\\vec B\\times\\vec C| = ${texNum(BASE9)}`,
           `h = \\frac{|\\vec A\\cdot(\\vec B\\times\\vec C)|}{|\\vec B\\times\\vec C|}`,
-          `\\vec A\\cdot(\\vec B\\times\\vec C) = ${vm([VA, VB, VC])} = ${DET9}`,
-          `V = |${DET9}| = \\col{green}{${Math.abs(DET9)}}`,
+          `\\vec A\\cdot(\\vec B\\times\\vec C) = ${vm([VA, VB, VC])}`,
+          `= ${DET9},\\ \\ \\text{so}\\ \\ V = \\left|${DET9}\\right| = \\col{green}{${Math.abs(DET9)}}`,
         ].map((t, i) => s.tex(t, { ...L, y: [70, 150, 245, 370, 490][i], size: 30, visible: false }));
         return { sp, box, base, vs, h, hl, rows };
       },
@@ -633,7 +634,7 @@ export default {
           do: async (s, o) => {
             await o.rows[3].write({ duration: 1200 });
             await o.rows[4].write();
-            await o.sp.orbit(40, 4500);
+            await s.all(o.hl.fadeOut(), o.sp.orbit(35, 4500));
           },
         },
       ],
@@ -645,7 +646,7 @@ export default {
       kind: 'try',
       title: 'Your turn',
       say: 'Think about directions, not formulas.',
-      prompt: `How many unit vectors are perpendicular to both $${vtex(N10a)}$ and $${vtex(N10b)}$?`,
+      prompt: `How many unit vectors are perpendicular to both $\\vec u = ${vtex(N10a)}$ and $\\vec v = ${vtex(N10b)}$?`,
       figure(s) {
         const sp = s.space3d({ x: 480, y: 310, size: 500, range: 3.3, yaw: CAM[0], pitch: CAM[1] });
         sp.parallelogram(N10a, N10b, { color: C.muted, opacity: 0.35 });
@@ -686,7 +687,7 @@ export default {
       say: 'In your own words: why is the length of a cross product an area, and when is it zero?',
       prompt: 'Why is $|\\vec A\\times\\vec B|$ the area of the parallelogram spanned by $\\vec A$ and $\\vec B$, and when is it zero?',
       points: [
-        'Area of a parallelogram = base × height = $|\\vec A|\\,\\cdot|\\vec B|\\sin\\theta$.',
+        'Take $\\vec A$ as the base: the height is $|\\vec B|\\sin\\theta$, so the area is $|\\vec A|\\,|\\vec B|\\sin\\theta$.',
         'That is exactly the length of the cross product, $|\\vec A\\times\\vec B| = |\\vec A|\\,|\\vec B|\\sin\\theta$.',
         'It is zero exactly when $\\sin\\theta = 0$ (the vectors are parallel) or one of them is $\\vec 0$: the parallelogram is flat.',
         'A triangle on the same two edges has half that area.',
@@ -699,13 +700,13 @@ export default {
       title: 'What you have now',
       scene(s) {
         const m = s.matrix(M3, { x: 185, y: 250, size: 34, brackets: '||', visible: false });
-        const o = floorSpace(s, { x: 480, y: 250, size: 260, ticks: 0 });
+        const o = floorSpace(s, { x: 465, y: 250, size: 240, ticks: 0 });
         o.a.label.set({ opacity: 0 });
         o.b.label.set({ opacity: 0 });
         o.m = m;
-        o.c = s.space3d({ x: 775, y: 250, size: 250, range: [[-0.5, 2.6], [-0.5, 4.4], [0, 3.6]], ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
+        o.c = s.space3d({ x: 778, y: 250, size: 230, range: [[-0.5, 2.6], [-0.5, 4.4], [0, 3.6]], ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
         o.box = o.c.parallelepiped(VB, VC, VA, { color: C.blue, opacity: 0.4, visible: false });
-        o.caps = ['\\text{determinants}', '\\vec a\\times\\vec b:\\ \\perp,\\ \\text{area}', '|\\vec A\\cdot(\\vec B\\times\\vec C)|'].map((t, i) => s.tex(t, { x: [185, 480, 775][i], y: 450, size: 30, visible: false }));
+        o.caps = ['\\text{determinants}', '\\vec a\\times\\vec b:\\ \\perp,\\ \\text{area}', '|\\vec A\\cdot(\\vec B\\times\\vec C)|'].map((t, i) => s.tex(t, { x: [185, 465, 778][i], y: 450, size: 30, visible: false }));
         o.next = s.text('Next: planes, where the cross product earns its keep', { x: 480, y: 535, size: 30, color: C.muted, visible: false });
         return o;
       },

@@ -19,7 +19,7 @@ function factor(n) {
   return out;
 }
 const N_FACTORS = factor(N);
-const N_TEX = `${EUCLID.join(' \\cdot ')} + 1 = ${N} = ${N_FACTORS.join(' \\cdot ')}`;
+const N_Q_TEX = `${EUCLID.join(' \\cdot ')} + 1 = ${N}`;
 const N_REMAINDERS = EUCLID.map((p) => N % p); // all 1: no listed prime divides N
 
 // ---------------------------------------------------------------- local helpers
@@ -43,10 +43,10 @@ export default {
       id: 'stuck-direct',
       title: 'When direct proof gets stuck',
       scene(s) {
-        const thm = s.tex('\\textbf{Theorem.}\\ \\text{For } n \\in \\mathbb{Z}\\text{, if } \\part{h}{n^2 \\text{ is even}}\\text{, then } \\part{c}{n \\text{ is even}}.', { y: 52, size: 34, visible: false });
+        const thm = s.tex('\\textbf{Theorem.}\\ \\text{For } n \\in \\mathbb{Z}\\text{, if } \\part{h}{n^2 \\text{ is even}}\\text{, then } \\part{c}{n \\text{ is even}}.', { y: 52, size: 30, visible: false });
         const pad = s.scratch({ x: 40, y: 90, w: 540, h: 250, title: 'a direct attempt', visible: false });
-        const q1 = s.text('even?', { x: 750, y: 250, size: 32, color: C.red, visible: false });
-        const q2 = s.text('an integer, even?', { x: 750, y: 300, size: 32, color: C.red, visible: false });
+        const q1 = s.text('Is $\\sqrt{2k}$ even?', { x: 750, y: 250, size: 32, color: C.red, visible: false });
+        const q2 = s.text('Is it an integer?', { x: 750, y: 300, size: 32, color: C.red, visible: false });
         const n = s.tex('n', { x: 300, y: 450, size: 44, visible: false });
         const n2 = s.tex('n^2', { x: 660, y: 450, size: 44, visible: false });
         const up = s.arrow(340, 432, 615, 432, { color: C.green, width: 4, visible: false });
@@ -103,12 +103,12 @@ export default {
       id: 'contrapositive',
       title: 'Prove the contrapositive',
       scene(s) {
-        const thm = s.tex('\\textbf{Theorem.}\\ \\text{For } n \\in \\mathbb{Z}\\text{, if } \\part{h}{n^2 \\text{ is even}}\\text{, then } \\part{c}{n \\text{ is even}}.', { y: 52, size: 34 });
+        const thm = s.tex('\\textbf{Theorem.}\\ \\text{For } n \\in \\mathbb{Z}\\text{, if } \\part{h}{n^2 \\text{ is even}}\\text{, then } \\part{c}{n \\text{ is even}}.', { y: 52, size: 30 });
         for (const e of thm.part('h')) e.style.color = C.blue;
         for (const e of thm.part('c')) e.style.color = C.green;
         const chip = s.implication({ items: ['n^2 \\text{ even}', 'n \\text{ even}'], x: 480, y: 116, size: 40 });
         const eq = s.tex('\\equiv\\quad n \\text{ odd} \\implies n^2 \\text{ odd}', { x: 250, y: 178, size: 32, color: C.yellow, visible: false });
-        const law = s.text('lecture 2: $p \\to q \\;\\equiv\\; \\neg q \\to \\neg p$', { x: 695, y: 178, size: 30, color: C.muted, visible: false });
+        const law = s.text('lecture 2: $p \\to q \\;\\equiv\\; \\neg q \\to \\neg p$', { x: 690, y: 178, size: 28, color: C.muted, visible: false });
         const p = s.proof({ y: 212, width: 900, height: 358, size: 30 });
         return { thm, chip, eq, law, p };
       },
@@ -150,7 +150,7 @@ export default {
             await o.p.add('**Proof.** Let $n \\in \\mathbb{Z}$.', { kind: 'assume', why: 'two directions' });
             await o.p.add('($\\Rightarrow$) $n = 2k$ gives $n^2 = 2(2k^2)$, even.', { why: 'direct' });
             await o.p.add('($\\Leftarrow$) If $n^2$ is even, then $n$ is even.', { why: 'contrapositive, above' });
-            await o.p.add('Therefore $n$ is even $\\Leftrightarrow$ $n^2$ is even.', { kind: 'conclude', why: 'both directions' });
+            await o.p.add('Therefore $n$ is even $\\iff$ $n^2$ is even.', { kind: 'conclude', why: 'both directions' });
             await o.p.qed();
           },
         },
@@ -162,17 +162,18 @@ export default {
       id: 'contra-reals',
       title: 'A contrapositive with “or”',
       scene(s) {
-        const thm = s.text('**Theorem.** For $x, y \\in \\mathbb{R}$: if $x + y \\ge 2$, then $x \\ge 1$ or $y \\ge 1$.', { y: 52, size: 32, visible: false });
+        const thm = s.tex('\\textbf{Theorem.}\\ \\text{For } x, y \\in \\mathbb{R}\\text{: } x + y \\ge 2 \\implies x \\ge 1 \\text{ or } y \\ge 1.', { y: 52, size: 28, visible: false });
         const from = s.symbols(['\\neg', '(', 'x \\ge 1', '\\;\\lor\\;', 'y \\ge 1', ')'], { y: 130, size: 42, visible: false });
         const to = s.symbols(['x < 1', '\\;\\land\\;', 'y < 1'], { y: 220, size: 42, visible: false });
         const dm = s.text('De Morgan', { x: 760, y: 175, size: 30, color: C.muted, italic: true, visible: false });
-        const contra = s.tex('\\text{Contrapositive: if } \\part{h}{x < 1 \\text{ and } y < 1}\\text{, then } \\part{c}{x + y < 2}.', { y: 305, size: 34, visible: false });
-        const pf = s.text('**Proof.** We prove the contrapositive. Suppose $x < 1$ and $y < 1$.', { y: 360, size: 30, color: C.blue, visible: false });
-        const l1 = s.tex('x < 1', { x: 480, y: 410, size: 36, anchor: [1, 0.5], visible: false });
-        const l2 = s.tex('+\\quad y < 1', { x: 480, y: 468, size: 36, anchor: [1, 0.5], visible: false });
-        const bar = s.line(300, 500, 490, 500, { width: 3, visible: false });
-        const l3 = s.tex('x + y < 2', { x: 480, y: 532, size: 36, anchor: [1, 0.5], color: C.green, visible: false });
-        const done = s.text('contrapositive proved, so the theorem holds ∎', { x: 730, y: 500, size: 30, width: 340, color: C.green, visible: false });
+        const contra = s.tex('\\text{Contrapositive: if } \\part{h}{x < 1 \\text{ and } y < 1}\\text{, then } \\part{c}{x + y < 2}.', { y: 290, size: 30, visible: false });
+        // left: the written proof (wraps); right: the two inequalities added in a column
+        const pf = s.text('**Proof.** We prove the contrapositive. Suppose $x < 1$ and $y < 1$. Add the two inequalities:', { x: 70, y: 330, anchor: [0, 0], size: 30, width: 430, align: 'left', color: C.blue, visible: false });
+        const l1 = s.tex('x < 1', { x: 760, y: 350, size: 36, anchor: [1, 0.5], visible: false });
+        const l2 = s.tex('+\\quad y < 1', { x: 760, y: 405, size: 36, anchor: [1, 0.5], visible: false });
+        const bar = s.line(575, 437, 770, 437, { width: 3, visible: false });
+        const l3 = s.tex('x + y < 2', { x: 760, y: 470, size: 36, anchor: [1, 0.5], color: C.green, visible: false });
+        const done = s.text('Contrapositive proved, so the theorem holds. ∎', { y: 525, size: 30, color: C.green, visible: false });
         return { thm, from, to, dm, contra, pf, l1, l2, bar, l3, done };
       },
       steps: [
@@ -228,7 +229,7 @@ export default {
       answer: { type: 'choice', value: 'a' },
       choices: [
         { id: 'a', label: '“Suppose $n$ is even.”', why: 'The contrapositive is “if $n$ is even, then $3n + 2$ is even”: assume the negated conclusion.' },
-        { id: 'b', label: '“Suppose $3n + 2$ is even.”', why: 'That assumes the negated hypothesis, which leads nowhere useful: it is the start of the inverse.' },
+        { id: 'b', label: '“Suppose $3n + 2$ is even.”', why: 'That assumes the negated hypothesis: it starts a proof of the inverse, “if $3n + 2$ is even, then $n$ is even”, which is not equivalent to the original.' },
         { id: 'c', label: '“Suppose $n$ is odd.”', why: 'That is the conclusion itself; assuming it proves nothing.' },
         { id: 'd', label: '“Suppose $3n + 2$ is odd and $n$ is even.”', why: 'That is the start of a proof by contradiction, a different method.' },
       ],
@@ -261,9 +262,9 @@ export default {
       },
       steps: [
         {
-          say: 'To prove $P${P} by contradiction, start by assuming the opposite of what you want, and say so: suppose, for contradiction, not $P${P}.',
+          say: 'To prove $P${P} by contradiction, start by assuming the opposite of what you want, and say so: suppose not $P${P}, for contradiction.',
           do: async (s, o) => {
-            await o.p.add('Suppose, for contradiction, $\\neg P$.', { kind: 'assume' });
+            await o.p.add('Suppose $\\neg P$, for contradiction.', { kind: 'assume' });
           },
         },
         {
@@ -274,7 +275,7 @@ export default {
           },
         },
         {
-          say: 'A true assumption can never lead to a falsehood. The table shows it: not $P${P} implies false is true only when $P${P} is true. So the assumption was false, and $P${P} holds.',
+          say: 'Valid reasoning from a true assumption never reaches a falsehood. The table shows it: not $P${P} implies false is true only when $P${P} is true. So the assumption was false, and $P${P} holds.',
           do: async (s, o) => {
             await o.t.fadeIn();
             await o.t.fillColumn('np', { gap: 200 });
@@ -354,12 +355,13 @@ export default {
         {
           say: 'Now the theorem we proved by contrapositive does the work: $a^2${a squared} even means $a${a} is even, so $a = 2c${a equals two c}. Substituting gives $b^2 = 2c^2${b squared equals two c squared}, and the same theorem makes $b${b} even.',
           do: async (s, o) => {
-            o.l5 = o.p.add('So $a$ is even: $a = 2c$ for some $c \\in \\mathbb{Z}$.', { why: '$n^2$ even ⇒ $n$ even' });
+            o.l5 = o.p.add('So $a$ is even: $a = 2c$ for some $c \\in \\mathbb{Z}$.', { why: 'theorem above' });
             await o.l5;
             await o.p.highlight(o.l5, 'yellow');
             const w = o.p.lineBox(o.l5, 'why');
             const sb = o.strip.box();
-            const arr = s.arrow(w.cx, w.y - 4, sb.x + sb.w - 40, sb.y + sb.h + 4, { color: C.yellow, width: 3, layer: 'front', visible: false });
+            // straight up through the gap between the statements and the reason column, so it crosses no text
+            const arr = s.arrow(w.x - 12, w.y + 4, w.x - 12, sb.y + sb.h + 4, { color: C.yellow, width: 3, layer: 'front', visible: false });
             await arr.draw({ duration: 600 });
             await o.strip.indicate({ color: C.yellow });
             await arr.fadeOut();
@@ -417,17 +419,17 @@ export default {
       id: 'primes-infinite',
       title: 'Infinitely many primes',
       scene(s) {
-        const p = s.proof({ y: 22, width: 900, height: 548, size: 30, whyWidth: 240 });
+        const p = s.proof({ y: 30, width: 900, height: 540, size: 30, whyWidth: 240 });
         const ask = s.text('Is $N$ itself prime?', { y: 150, size: 34, visible: false });
-        const calc = s.tex(N_TEX, { y: 250, size: 38, color: C.yellow, visible: false });
-        const calcNote = s.text('$N$ need not be prime: its prime factors are just not on the list', { y: 340, size: 30, color: C.muted, visible: false });
+        const calc = s.tex(N_Q_TEX, { y: 250, size: 36, color: C.yellow, visible: false });
+        const calcNote = s.text('$N$ need not be prime: its prime factors are just not on the list.', { y: 350, size: 30, width: 860, color: C.muted, visible: false });
         return { p, ask, calc, calcNote };
       },
       steps: [
         {
           say: 'Euclid’s proof. Suppose, for contradiction, that there are only finitely many primes, and list all of them: $p_1${p one} through $p_k${p k}.',
           do: async (s, o) => {
-            await o.p.add('**Proof.** Suppose, for contradiction, that $p_1, \\dots, p_k$ are all the primes.', { kind: 'assume', why: 'assumption' });
+            await o.p.add('**Proof.** Suppose, for contradiction, that $p_1, \\dots, p_k$ are all the primes.', { kind: 'assume', why: 'for contradiction' });
           },
         },
         {
@@ -436,7 +438,7 @@ export default {
             o.lN = o.p.add('Let $N = p_1 p_2 \\cdots p_k + 1$.', { why: 'a new number' });
             await o.lN;
             await o.p.highlight(o.lN, 'yellow');
-            await o.p.add('$N > 1$, so some prime $p$ divides $N$.', { why: 'prime factor (lect. 16)' });
+            await o.p.add('$N > 1$, so some prime $p$ divides $N$.', { why: 'lecture 16' });
             await o.p.add('$p = p_i$ for some $i$, so $p_i \\mid p_1 \\cdots p_k$.', { why: 'list complete' });
           },
         },
@@ -451,7 +453,7 @@ export default {
           },
         },
         {
-          say: 'Careful: the proof does not say $N${N} is prime. With the first six primes, $N = 30031${N equals thirty thousand thirty-one}, which is $59 \\cdot 509${fifty-nine times five hundred nine}: new primes, not on the list.',
+          say: 'Careful: the proof does not say $N${N} is prime. With the first six primes, $N = 30031${N equals thirty thousand thirty-one}. Is that prime? Check it next.',
           do: async (s, o) => {
             await o.p.fadeOut();
             await o.ask.fadeIn();
@@ -489,17 +491,17 @@ export default {
       title: 'Choosing a method',
       scene(s) {
         const col = (x, head, color, body, ex) => ({
-          frame: s.rect(x - 135, 40, 270, 410, { color, fill: FILL[color === C.blue ? 'blue' : color === C.teal ? 'teal' : 'red'], radius: 14, width: 2, visible: false }),
-          head: s.text(head, { x, y: 82, size: 32, weight: 600, color, visible: false }),
-          body: s.text(body, { x, y: 120, size: 30, width: 244, anchor: [0.5, 0], visible: false }),
-          ex: s.text(ex, { x, y: 405, size: 30, color: C.muted, visible: false }),
+          frame: s.rect(x - 138, 36, 276, 420, { color, fill: FILL[color === C.blue ? 'blue' : color === C.teal ? 'teal' : 'red'], radius: 14, width: 2, visible: false }),
+          head: s.text(head, { x, y: 76, size: 30, weight: 600, color, visible: false }),
+          body: s.text(body, { x, y: 110, size: 30, width: 244, anchor: [0.5, 0], visible: false }),
+          ex: s.text(ex, { x, y: 424, size: 28, color: C.muted, visible: false }),
         });
         const cols = [
-          col(185, 'direct', C.blue, 'the hypothesis unpacks into something you can compute with', '$n$ odd ⇒ $n^2$ odd'),
+          col(184, 'direct', C.blue, 'the hypothesis unpacks into something you can compute with', '$n$ odd ⇒ $n^2$ odd'),
           col(480, 'contrapositive', C.teal, 'the negated conclusion unpacks better than the hypothesis', '$n^2$ even ⇒ $n$ even'),
-          col(775, 'contradiction', C.red, 'the conclusion is negative: irrational, infinitely many, no largest, not equal', '$\\sqrt 2 \\notin \\mathbb{Q}$'),
+          col(776, 'contradiction', C.red, 'the conclusion is negative: irrational, infinitely many, no largest, not equal', '$\\sqrt 2 \\notin \\mathbb{Q}$'),
         ];
-        const foot = s.text('A “contradiction” that never uses its assumption is a direct proof in disguise.', { y: 510, size: 30, width: 860, visible: false });
+        const foot = s.text('A “contradiction” that never uses its assumption is a direct proof in disguise.', { y: 515, size: 30, width: 860, visible: false });
         return { cols, foot };
       },
       steps: [
@@ -535,16 +537,17 @@ export default {
       id: 'contradiction-pitfalls',
       title: 'Assume the right thing',
       scene(s) {
-        const head = s.text('To prove $p \\to q$ by contradiction, assume its negation:', { y: 50, size: 32, visible: false });
+        const head = s.text('$p \\to q$ by contradiction: assume its negation', { y: 50, size: 30, visible: false });
         const neg = s.tex('\\neg(p \\to q) \\;\\equiv\\; \\part{p}{p} \\land \\part{nq}{\\neg q}', { y: 120, size: 44, visible: false });
         const wrong = s.text('“Suppose $\\neg p$.”', { x: 250, y: 200, size: 32, color: C.red, visible: false });
+        const wrongMark = s.text('✗', { x: 110, y: 200, size: 32, color: C.red, visible: false });
         const wrongWhy = s.text('not the negation of $p \\to q$', { x: 640, y: 200, size: 30, color: C.red, visible: false });
-        const right = s.text('“Suppose, for contradiction, that $p$ and $\\neg q$.”', { y: 280, size: 32, color: C.blue, visible: false });
+        const right = s.text('“Suppose, for contradiction, that $p$ and $\\neg q$.”', { y: 280, size: 30, color: C.blue, visible: false });
         const listHead = s.text('The contradiction must contradict something:', { x: 100, y: 370, size: 30, anchor: [0, 0.5], weight: 600, visible: false });
         const items = ['• a hypothesis (often $p$ itself)', '• an earlier line of the proof', '• a known fact ($1 \\ne 0$, lowest terms, …)'].map((str, i) =>
           s.text(str, { x: 120, y: 420 + i * 48, size: 30, anchor: [0, 0.5], visible: false }),
         );
-        return { head, neg, wrong, wrongWhy, right, listHead, items };
+        return { head, neg, wrong, wrongMark, wrongWhy, right, listHead, items };
       },
       steps: [
         {
@@ -560,7 +563,7 @@ export default {
           do: async (s, o) => {
             await o.wrong.fadeIn();
             await o.wrongWhy.fadeIn();
-            await s.strike(o.wrong);
+            await o.wrongMark.fadeIn();
             await o.right.fadeIn();
           },
         },
@@ -642,7 +645,7 @@ export default {
       scene(s) {
         const items = [
           recapItem(s, '• Contrapositive: when the negated conclusion unpacks better. First line: “We prove the contrapositive.”', 130),
-          recapItem(s, '• Contradiction: for negative conclusions. Assume $p \\land \\neg q$, and name what you contradict.', 270),
+          recapItem(s, '• Contradiction: for negative conclusions. Assume $p$ and $\\neg q$, and name what you contradict.', 270),
           recapItem(s, 'Next: cases, counterexamples, and “exactly one”.', 420, C.blue),
         ];
         return { items };

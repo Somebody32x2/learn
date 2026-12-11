@@ -31,8 +31,8 @@ const PP12_SIZE = 2 ** P12.length; // |P(P({1,2}))| = 16
 function nested(s, { x, y, R, r, dx = -30, dy = 25, outer = 'B', inner = 'A' }) {
   const big = s.circle(x, y, R, { color: C.ink, width: 3, visible: false });
   const small = s.circle(x + dx, y + dy, r, { color: C.ink, width: 3, visible: false });
-  const bigName = s.tex(outer, { x: x + R * 0.72 + 18, y: y - R * 0.72 - 12, size: 38, visible: false });
-  const smallName = s.tex(inner, { x: x + dx + r * 0.8 + 16, y: y + dy + r * 0.8, size: 36, visible: false });
+  const bigName = s.tex(outer, { x: x + R * 0.72 + 28, y: Math.max(y - R * 0.72 - 22, 55), size: 38, visible: false });
+  const smallName = s.tex(inner, { x: x + dx + r * 0.8 + 24, y: y + dy + r * 0.8 + 8, size: 36, visible: false });
   return {
     big, small, bigName, smallName,
     cx: x + dx, cy: y + dy,
@@ -74,10 +74,10 @@ export default {
         const left = s.tex('\\{1, 2, 3\\}', { x: 330, y: 70, size: 44, visible: false });
         const eq = s.tex('=', { x: 480, y: 70, size: 48, color: C.green, visible: false });
         const right = s.tex('\\{3, 2, 1, \\part{d}{1}\\}', { x: 640, y: 70, size: 44, visible: false });
-        const builder = s.tex('\\{\\, n \\in \\mathbb{Z} \\part{st}{\\ :\\ } n \\text{ is even} \\,\\} = \\{\\dots, -4, -2, 0, 2, 4, \\dots\\}', { x: 480, y: 165, size: 36, visible: false });
+        const builder = s.tex('\\{\\, n \\in \\mathbb{Z} \\part{st}{\\ :\\ } n \\text{ is even} \\,\\} = \\{\\dots, -2, 0, 2, \\dots\\}', { x: 480, y: 165, size: 36, visible: false });
         const nat = s.tex('\\mathbb{N} = \\{1, 2, 3, \\dots\\}', { x: 270, y: 260, size: 38, visible: false });
-        const others = s.text('$\\mathbb{Z}$ integers, $\\mathbb{Q}$ rationals, $\\mathbb{R}$ reals', { x: 680, y: 260, size: 30, visible: false });
-        const zero = s.text('our convention: $0 \\notin \\mathbb{N}$', { x: 270, y: 318, size: 30, color: C.yellow, visible: false });
+        const others = s.text('$\\mathbb{Z}$ integers\n$\\mathbb{Q}$ rationals\n$\\mathbb{R}$ reals', { x: 600, y: 272, size: 30, anchor: [0, 0.5], align: 'left', visible: false });
+        const zero = s.text('our convention: $0 \\notin \\mathbb{N}$', { x: 270, y: 328, size: 30, color: C.yellow, visible: false });
         const intv = s.tex('[1, 3) = \\{\\, x \\in \\mathbb{R} : 1 \\le x < 3 \\,\\}', { x: 480, y: 395, size: 36, visible: false });
         const nl = s.numberLine({ x: 480, y: 490, width: 720, range: [-1, 5], ticks: 1, visible: false });
         return { left, eq, right, builder, nat, others, zero, intv, nl };
@@ -127,15 +127,15 @@ export default {
       id: 'member-subset',
       title: 'Element versus subset',
       scene(s) {
-        const card = s.defCard({ y: 72, size: 34, title: false, tex: 'A \\subseteq B \\iff \\forall x\\,(\\part{h}{x \\in A} \\to \\part{c}{x \\in B})', visible: false });
+        const card = s.defCard({ y: 78, size: 34, title: false, tex: 'A \\subseteq B \\iff \\forall x\\,(\\part{h}{x \\in A} \\to \\part{c}{x \\in B})', visible: false });
         const pic = nested(s, { x: 250, y: 345, R: 165, r: 78, dx: -35, dy: 30 });
         const x = labeledDot(s, pic.cx - 20, pic.cy + 15, 'x', C.blue);
         const xa = s.tex('1 \\in \\{1, 2\\}', { x: 700, y: 175, size: 38, visible: false });
         const xs = s.tex('\\{1\\} \\subseteq \\{1, 2\\}', { x: 700, y: 255, size: 38, visible: false });
-        const bad = s.tex('\\{1\\} \\in \\{1, 2\\}', { x: 700, y: 335, size: 38, visible: false });
-        const badWhy = s.text('$\\{1\\}$ is not an element of $\\{1, 2\\}$', { x: 690, y: 390, size: 30, color: C.red, visible: false });
-        const proper = s.tex('A \\subsetneq B:\\ A \\subseteq B,\\ A \\ne B', { x: 690, y: 480, size: 32, visible: false });
-        const properEx = s.tex('\\{1\\} \\subsetneq \\{1, 2\\}', { x: 700, y: 535, size: 32, color: C.green, visible: false });
+        const bad = s.tex('\\{1\\} \\in \\{1, 2\\}', { x: 700, y: 325, size: 38, visible: false });
+        const badWhy = s.text('the elements of $\\{1, 2\\}$\nare the numbers $1$ and $2$', { x: 700, y: 400, size: 30, color: C.red, visible: false });
+        const proper = s.tex('A \\subsetneq B:\\ A \\subseteq B,\\ A \\ne B', { x: 700, y: 485, size: 32, visible: false });
+        const properEx = s.tex('\\{1\\} \\subsetneq \\{1, 2\\}', { x: 700, y: 538, size: 32, color: C.green, visible: false });
         return { card, pic, x, xa, xs, bad, badWhy, proper, properEx };
       },
       steps: [
@@ -147,7 +147,7 @@ export default {
           },
         },
         {
-          say: 'Mixing them up is a real error: $\\{1\\}${the set containing one} is not an element of $\\{1, 2\\}${the set one, two}, because its elements are the numbers one and two, not sets.',
+          say: 'Mixing them up is a real error: $\\{1\\}${the set containing one} is not an element of $\\{1, 2\\}${the set one, two}, because the elements of that set are the numbers one and two, not sets.',
           do: async (s, o) => {
             await o.bad.write();
             await o.badWhy.fadeIn();
@@ -216,7 +216,7 @@ export default {
         const never = s.text('always false', { x: 0, y: 215, size: 30, color: C.yellow, visible: false });
         const vac = s.text('so the conditional is (vacuously) true', { y: 270, size: 30, color: C.green, visible: false });
         const uniq = s.tex('\\varnothing_1 \\subseteq \\varnothing_2 \\text{ and } \\varnothing_2 \\subseteq \\varnothing_1 \\implies \\varnothing_1 = \\varnothing_2', { y: 370, size: 36, visible: false });
-        const uniqNote = s.text('(two empty sets are subsets of each other, so they are equal)', { y: 430, size: 30, color: C.muted, visible: false });
+        const uniqNote = s.text('each is a subset of the other, so they are equal', { y: 430, size: 30, color: C.muted, visible: false });
         // the boxes: ∅ (an empty box) and {∅} (a box holding an empty box)
         const box1 = s.rect(180, 180, 200, 170, { color: C.blue, width: 4, radius: 10, visible: false });
         const box2 = s.rect(560, 180, 220, 170, { color: C.teal, width: 4, radius: 10, visible: false });
@@ -242,7 +242,7 @@ export default {
             await o.unpack.color('h', C.yellow);
             const b = o.unpack.partBox('h');
             o.never.set({ x: b.cx });
-            o.ringH = s.ring([o.unpack, 'h'], { color: 'yellow', pad: 4, shape: 'box' });
+            o.ringH = s.ring([o.unpack, 'h'], { color: 'yellow', pad: 2, shape: 'box' });
             await s.all(o.ringH, o.never.fadeIn());
             await o.vac.fadeIn();
           },
@@ -285,8 +285,8 @@ export default {
         const defB = s.tex('B = \\{\\, n \\in \\mathbb{Z} : 2 \\mid n \\,\\}', { x: 60, y: 110, size: 34, anchor: [0, 0.5], visible: false });
         const claim = s.tex('\\textbf{Claim. } A \\subseteq B', { x: 60, y: 168, size: 34, anchor: [0, 0.5], visible: false });
         const pic = nested(s, { x: 760, y: 126, R: 80, r: 36, dx: -20, dy: 16 });
-        const x = labeledDot(s, pic.cx - 6, pic.cy + 4, 'x', C.blue);
-        const p = s.proof({ y: 215, width: 900, height: 360, size: 31 });
+        const x = labeledDot(s, pic.cx - 12, pic.cy + 10, 'x', C.blue);
+        const p = s.proof({ y: 215, width: 880, height: 350, size: 31 });
         return { defA, defB, claim, pic, x, p };
       },
       steps: [
@@ -338,7 +338,7 @@ export default {
         const divider = s.line(480, 225, 480, 500, { color: C.line, width: 2, visible: false });
         const col = (x, head, lines) => ({
           head: s.tex(head, { x, y: 245, size: 32, color: C.blue, visible: false }),
-          lines: lines.map((t, i) => s.tex(t, { x: x - 205, y: 291 + i * 45, size: 30, anchor: [0, 0.5], visible: false })),
+          lines: lines.map((t, i) => s.tex(t, { x: x - 200, y: 291 + i * 45, size: 30, anchor: [0, 0.5], visible: false })),
         });
         const L = col(250, '\\textbf{Proof.}\\ (\\subseteq)', [
           '\\text{Let } x \\in A. \\text{ Then}',
@@ -384,7 +384,7 @@ export default {
           },
         },
         {
-          say: 'Label each direction so the reader knows which inclusion each half proves. Both inclusions hold, so the sets are equal.',
+          say: 'Each half is labelled with the inclusion it proves, so the reader always knows which direction is being shown. Both inclusions hold, so the sets are equal.',
           do: async (s, o) => {
             await o.L.head.swap('\\textbf{Proof.}\\ (\\subseteq)\\ \\checkmark');
             await o.L.head.recolor(C.green);
@@ -422,8 +422,8 @@ export default {
       title: 'Showing A is not a subset of B',
       scene(s) {
         const claim = s.tex('\\{\\, n \\in \\mathbb{Z} : 2 \\mid n \\,\\} \\not\\subseteq \\{\\, n \\in \\mathbb{Z} : 4 \\mid n \\,\\}', { y: 54, size: 36, visible: false });
-        const pic = nested(s, { x: 245, y: 340, R: 170, r: 85, dx: 30, dy: 35, outer: 'A', inner: 'B' });
-        const names = s.text('$A$: evens  ·  $B$: multiples of $4$', { x: 245, y: 540, size: 30, color: C.muted, visible: false });
+        const pic = nested(s, { x: 245, y: 340, R: 170, r: 85, dx: -30, dy: 35, outer: 'A', inner: 'B' });
+        const names = s.text('$A$: evens  ·  $B$: $4 \\mid n$', { x: 245, y: 542, size: 30, color: C.muted, visible: false });
         const inB = [
           s.tex('4', { x: pic.cx - 30, y: pic.cy - 20, size: 32, color: C.muted, visible: false }),
           s.tex('8', { x: pic.cx + 30, y: pic.cy + 30, size: 32, color: C.muted, visible: false }),
@@ -441,7 +441,7 @@ export default {
         {
           say: 'To show a set is not a subset, negate the definition. Not every $x${x} in $A${A} is in $B${B} means: there exists an $x${x} in $A${A} that is not in $B${B}.',
           do: async (s, o) => {
-            await o.claim.fadeIn();
+            await s.all(o.claim.fadeIn(), o.names.fadeIn());
             await o.neg1.write();
             await o.neg2.write();
             await s.all(o.neg2.color('a', C.blue), o.neg2.color('b', C.red), o.neg2.color('ex', C.yellow));
@@ -451,7 +451,7 @@ export default {
           say: 'So one element is enough. In the picture, the evens contain the multiples of four, and we need an even number outside the inner circle. Two will do.',
           do: async (s, o) => {
             await o.pic.show();
-            await s.all(o.names.fadeIn(), ...o.inB.map((m, i) => m.fadeIn({ delay: 200 + i * 150 })));
+            await s.all(...o.inB.map((m, i) => m.fadeIn({ delay: 200 + i * 150 })));
             await o.two.show();
             await o.two.dot.flash({ color: C.red });
           },
@@ -485,7 +485,7 @@ export default {
         const aDef = s.tex('A = \\{a, b, c\\}', { x: 720, y: 125, size: 36, visible: false });
         // the cube: one node per subset, level = size
         const levelY = [520, 395, 265, 140];
-        const xs = { 1: [150, 290, 430], 2: [150, 290, 430] };
+        const xs = { 1: [130, 290, 450], 2: [130, 290, 450] };
         const count = [0, 0, 0, 0];
         const nodes = PABC.map((X) => {
           const lv = X.length;
@@ -597,7 +597,7 @@ export default {
         const para = s.tex('R \\in R \\iff R \\notin R', { x: 480, y: 250, size: 44, color: C.red, visible: false });
         const notSet = s.stamp('not a set', { x: 800, y: 200, color: 'red', size: 32 });
         const safe = s.tex('\\{\\, x \\in \\part{A}{A} : P(x) \\,\\}', { x: 480, y: 390, size: 44, visible: false });
-        const safeWhy = s.text('build new sets inside a set you already have: always safe', { x: 480, y: 470, size: 30, color: C.green, visible: false });
+        const safeWhy = s.text('carved out of an existing set $A$: always safe', { x: 480, y: 470, size: 30, color: C.green, visible: false });
         return { roster, aDef, good, bad, card, russell, para, notSet, safe, safeWhy };
       },
       steps: [
@@ -658,7 +658,7 @@ export default {
       answer: { type: 'proof' },
       hints: [
         'Two directions. For (⇒) take $X \\in \\mathcal{P}(A)$, and then an element $x \\in X$.',
-        'For (⇐), which element of $\\mathcal{P}(A)$ is the obvious one to use?',
+        'For (⇐), which element of $\\mathcal{P}(A)$ can you always name?',
       ],
       solution: [
         '**Proof.** Let $A$ and $B$ be sets.',
@@ -683,7 +683,7 @@ export default {
       prompt: 'Explain the difference between $x \\in A$ and $X \\subseteq A$, and describe how to prove that two sets are equal.',
       points: [
         '$\\in$ is membership (one object belongs to the set); $X \\subseteq A$ means every element of $X$ is an element of $A$.',
-        'A set can be both an element and a subset of another set, e.g. $\\{1\\}$ and $\\{1, \\{1\\}\\}$.',
+        'A set can be both an element and a subset of another set: $\\{1\\} \\in \\{1, \\{1\\}\\}$ and $\\{1\\} \\subseteq \\{1, \\{1\\}\\}$.',
         'Prove $A \\subseteq B$ by element chasing: “Let $x \\in A$ … so $x \\in B$.”',
         'Prove $A = B$ by proving both inclusions, $A \\subseteq B$ and $B \\subseteq A$.',
       ],
@@ -695,9 +695,9 @@ export default {
       title: 'Recap',
       scene(s) {
         const items = [
-          recapItem(s, '• A set is its elements: roster $\\{1, 2, 3\\}$ or set-builder $\\{n \\in \\mathbb{Z} : P(n)\\}$; our $\\mathbb{N}$ starts at $1$.', 110),
-          recapItem(s, '• $\\in$ versus $\\subseteq$. Prove $A \\subseteq B$ by chasing an element; $A = B$ by both inclusions; $A \\not\\subseteq B$ by one element.', 235),
-          recapItem(s, '• $\\mathcal{P}(A)$ is the set of all subsets, and $\\lvert \\mathcal{P}(A) \\rvert = 2^n$.', 360),
+          recapItem(s, '• A set is its elements: roster $\\{1, 2, 3\\}$ or set-builder $\\{n \\in \\mathbb{Z} : P(n)\\}$; our $\\mathbb{N}$ starts at $1$.', 100),
+          recapItem(s, '• $\\in$ versus $\\subseteq$. Prove $A \\subseteq B$ by chasing an element; $A = B$ by both inclusions; $A \\not\\subseteq B$ by one element.', 228),
+          recapItem(s, '• $\\mathcal{P}(A)$ is the set of all subsets of $A$; if $\\lvert A \\rvert = n$, then $\\lvert \\mathcal{P}(A) \\rvert = 2^n$.', 355),
           recapItem(s, 'Next: combining sets with union, intersection and complement.', 470, C.blue),
         ];
         return { items };
@@ -712,7 +712,7 @@ export default {
           do: (s, o) => o.items[1].fadeIn({ shift: [-16, 0] }),
         },
         {
-          say: 'The power set collects all subsets, and an $n${n} element set has $2^n${two to the n} of them. Next time we combine sets: unions, intersections and complements.',
+          say: 'The power set collects all subsets, and an $n${n}-element set has $2^n${two to the n} of them. Next time we combine sets: unions, intersections and complements.',
           do: async (s, o) => {
             await o.items[2].fadeIn({ shift: [-16, 0] });
             await o.items[3].fadeIn({ shift: [-16, 0] });

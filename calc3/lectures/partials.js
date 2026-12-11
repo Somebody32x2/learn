@@ -155,11 +155,16 @@ assert(sgn(SAD_D.A[0]) === '> 0' && sgn(SAD_D.D[0]) === '> 0' && sgn(SAD_D.C[0])
 
 /** Beat 10 (try-contour): x² + y² with four points. */
 const BOWL = fn('x^2 + y^2');
+const BOWL_FX = checkPartial(BOWL, fn('2x'), 0, 'bowl f_x');
 const BOWL_LEVELS = [1, 4, 9];
 const TC_PTS = { P: [2, 0], Q: [0, 2], R: [-2, 0], S: [Math.SQRT2, Math.SQRT2] };
 const TC_PTS_TEX = { P: '(2, 0)', Q: '(0, 2)', R: '(-2, 0)', S: '(\\sqrt2, \\sqrt2)' };
-const TC_ANSWER = Object.keys(TC_PTS).filter((k) => Math.abs(partial(BOWL, TC_PTS[k], 0)) < 1e-9);
+const TC_FX = Object.fromEntries(Object.entries(TC_PTS).map(([k, p]) => [k, BOWL_FX(...p)]));
+const TC_ANSWER = Object.keys(TC_PTS).filter((k) => Math.abs(TC_FX[k]) < 1e-9);
 assert(TC_ANSWER.join() === 'Q', 'try-contour answer is Q');
+assert(close(TC_FX.S, 2 * Math.SQRT2), 'f_x at S is 2 sqrt 2');
+/** Where the level labels of the try-contour map sit: inside each circle, on the empty lower-left diagonal. */
+const TC_LABEL_AT = (c) => [Math.cos((5 * Math.PI) / 4) * (Math.sqrt(c) - 0.4), Math.sin((5 * Math.PI) / 4) * (Math.sqrt(c) - 0.4)];
 
 // ---------------------------------------------------------------- workout: partials at a point
 
@@ -190,9 +195,10 @@ const WO_TEMPLATES = [
       const b = r.pick([1, 2, 3]);
       const c = r.pick([-4, -3, -2, 2, 3, 4]);
       const yb = b === 1 ? 'y' : `y^${b}`;
-      const f = fn(`x^${a}${yb} + ${c}x`);
-      const fx = fn(`${a}x^${a - 1}${yb} + ${c}`);
-      const fy = fn(`${b}x^${a}${b === 1 ? '' : b === 2 ? 'y' : `y^${b - 1}`}`);
+      const sc = `${c < 0 ? '-' : '+'} ${Math.abs(c)}`;
+      const f = fn(`x^${a}${yb} ${sc}x`);
+      const fx = fn(`${a}${a === 2 ? 'x' : `x^${a - 1}`}${yb} ${sc}`);
+      const fy = fn(`${b === 1 ? '' : b}x^${a}${b === 1 ? '' : b === 2 ? 'y' : `y^${b - 1}`}`);
       return {
         f,
         fx,
@@ -329,7 +335,7 @@ export default {
         const sp = s.space3d({ x: 730, y: 300, size: 290, range: [[0, 2], [1, 3], [-10.5, 4.5]], aspect: [1, 1, 0.16], ticks: 0, floor: true, yaw: CAM[0], pitch: 25, visible: false });
         const S = sp.surface(POLY, { domain: [0, 2, 1, 3], colorBy: 'height', opacity: 0.6, mesh: 8, res: 24, visible: false });
         const dot = S.point(0.2, 2.8, { color: C.yellow, r: 11, visible: false });
-        const goal = sp.label3d([...POLY_AT, POLY_L], `(${POLY_AT}, ${n(POLY_L)})`, { size: 32, anchor: 'left', offset: [26, -10], backing: true, visible: false });
+        const goal = sp.label3d([...POLY_AT, POLY_L], `(${POLY_AT}, ${n(POLY_L)})`, { size: 32, anchor: 'right', offset: [18, -26], backing: true, visible: false });
         return { head, rows, ex1, ex2, zz, stamp, sp, S, dot, goal };
       },
       steps: [
@@ -356,7 +362,6 @@ export default {
             await s.all(o.head.fadeOut(), ...o.rows.map((r) => r.fadeOut()));
             await o.zz.write();
             await o.stamp.slam();
-            await o.sp.orbit(40, 3500);
           },
         },
       ],
@@ -378,7 +383,7 @@ export default {
         const gY = ax.graph(() => ALONG_YAXIS, { domain: [0.04, R2], color: YS, visible: false });
         const kX = ax.marker(R2, { graph: gX, color: XS, visible: false });
         const kY = ax.marker(R2, { graph: gY, color: YS, visible: false });
-        const sp = s.space3d({ x: 690, y: 265, size: 340, range: [[-1.5, 1.5], [-1.5, 1.5], [-1.3, 1.3]], ticks: 0, yaw: CAM[0], pitch: 28, visible: false });
+        const sp = s.space3d({ x: 690, y: 265, size: 380, range: [[-1.9, 1.9], [-1.9, 1.9], [-1.3, 1.3]], ticks: 0, yaw: CAM[0], pitch: 28, visible: false });
         const S = sp.surface(SQ, { domain: { polar: { r: [0.03, R2] } }, color: C.blue, opacity: 0.55, mesh: [8, 12], res: 32, visible: false });
         const tX = S.sliceCurve('y', 0, { color: XS, visible: false });
         const tY = S.sliceCurve('x', 0, { color: YS, visible: false });
@@ -458,7 +463,7 @@ export default {
         {
           say: 'But be careful with the other direction. If every path you try agrees, that only makes you suspect the limit exists. There are infinitely many paths, and some functions agree on every line and still fail along a parabola.',
           do: async (s, o) => {
-            await s.all(o.note.fadeIn(), o.sp.orbit(50, 4500));
+            await s.all(o.note.fadeIn(), ...o.tags.map((t) => t.fadeOut()), o.sp.orbit(50, 4500));
           },
         },
         {
@@ -487,7 +492,7 @@ export default {
         p.vector([-1.15, 0], { tail: [1.4, 0], color: XS, width: 6 });
         p.vector([0, -1.15], { tail: [0, 1.4], color: YS, width: 6 });
         p.label([0.9, 0], 'y = 0', { size: 46, color: XS, anchor: 'below' });
-        p.label([0, 0.9], 'x = 0', { size: 46, color: YS, anchor: 'right' });
+        p.label([0.12, 0.9], 'x = 0', { size: 46, color: YS, anchor: 'right' });
       },
       answer: { type: 'choice', value: 'dne' },
       choices: [
@@ -516,24 +521,32 @@ export default {
         const xP = sp.slicePlane({ axis: 'x', value: HA[0], color: YS, visible: false });
         const xT = S.sliceCurve('x', HA[0], { color: YS, visible: false });
         const dot = sp.point(P0, { color: C.ink, r: 8, visible: false });
-        const tX = tangentSeg(sp, P0, [1, 0, HX], 1.4, { color: C.yellow, visible: false });
+        const tX = tangentSeg(sp, P0, [1, 0, HX], 2, { color: C.yellow, width: 6, visible: false });
         const tY = tangentSeg(sp, P0, [0, 1, HY], 1.1, { color: C.yellow, visible: false });
         const h0 = HS[0];
-        const sec = sp.segment(P0, [HA[0] + h0, HA[1], HILL(HA[0] + h0, HA[1])], { color: C.green, width: 4, visible: false });
+        /** The secant line through (a, b, f(a, b)) and (a + h, b, f(a + h, b)), drawn a little past both points. */
+        const secEnds = (h) => {
+          const m = secant(h);
+          const e = 0.5;
+          return [[HA[0] - e, HA[1], H0 - e * m], [HA[0] + h + e, HA[1], H0 + (h + e) * m]];
+        };
+        const sec = sp.segment(...secEnds(h0), { color: C.green, width: 4, visible: false });
+        const secQ = S.point(HA[0] + h0, HA[1], { color: C.green, visible: false });
         const hero = s.tex(`f = ${HILL.tex}`, { ...L, x: 50, y: 72, size: 38, visible: false });
         const rowX = s.tex(`\\begin{aligned}&\\col{orange}{y = ${HA[1]}}:\\ z = ${n(HILL_YS)} - x^2\\\\ &f_x(${HA}) = ${n(HX)}\\end{aligned}`, { ...L, x: 50, y: 172, size: 30, visible: false });
         const rowY = s.tex(`\\begin{aligned}&\\col{teal}{x = ${HA[0]}}:\\ z = ${n(HILL_XS)} - 3y^2\\\\ &f_y(${HA}) = ${n(HY)}\\end{aligned}`, { ...L, x: 50, y: 292, size: 30, visible: false });
         const card = s.defCard({
-          x: 240,
+          x: 265,
           y: 270,
-          width: 400,
+          width: 440,
           size: 28,
           title: 'Partial derivative',
           tex: '\\begin{aligned}&f_x(a,b) = \\lim\\nolimits_{h\\to0} Q,\\\\ &Q = \\dfrac{f(a+h,\\,b)-f(a,b)}{h}\\end{aligned}',
           visible: false,
         });
-        const sl = s.tex(`\\text{secant slope: } ${dec(secant(h0))}`, { ...L, x: 50, y: 440, size: 32, color: C.green, visible: false });
-        return { sp, S, yP, yT, xP, xT, dot, tX, tY, sec, hero, rowX, rowY, card, sl };
+        const slTex = (h) => `\\text{secant slope: } {${dec(secant(h))}}`;
+        const sl = s.tex(slTex(h0), { ...L, x: 50, y: 440, size: 32, color: C.green, visible: false });
+        return { sp, S, yP, yT, xP, xT, dot, tX, tY, sec, secEnds, secQ, hero, rowX, rowY, card, sl, slTex };
       },
       steps: [
         {
@@ -545,31 +558,29 @@ export default {
           },
         },
         {
-          say: 'Its slope at $x = 2${x equals two} is the partial derivative $f_x${f sub x}. Look along the slice: the curve falls with slope minus four.',
+          say: 'Its slope at $x = 2${x equals two} is the partial derivative $f_x${f sub x}. Turn to look straight along the slice: the curve falls, and its tangent has slope minus four.',
           do: async (s, o) => {
             await s.all(o.sp.rotate(...ALONG_Y, { duration: 1400 }), o.S.setOpacity(0.25, { duration: 1400 }));
             await s.all(o.tX.draw({ duration: 900 }), o.rowX.write());
-            await s.all(o.sp.rotate(...CAM, { duration: 1400 }), o.S.setOpacity(0.5, { duration: 1400 }));
           },
         },
         {
           say: 'Hold $x${x} fixed instead and you get the other partial, $f_y${f sub y}: the slope of the slice $x = 2${x equals two}, in the y-direction. Here it is minus six.',
           do: async (s, o) => {
-            await s.all(o.yP.fadeOut(), o.xP.fadeIn({ shift: [0, 0] }));
+            await s.all(o.sp.rotate(...CAM, { duration: 1400 }), o.S.setOpacity(0.5, { duration: 1400 }), o.yP.fadeOut(), o.xP.fadeIn({ shift: [0, 0] }));
             await o.xT.draw({ duration: 1000 });
-            await s.all(o.sp.rotate(...ALONG_X, { duration: 1400 }), o.S.setOpacity(0.25, { duration: 1400 }));
+            await s.all(o.sp.rotate(...ALONG_X, { duration: 1400 }), o.S.setOpacity(0.25, { duration: 1400 }), o.yT.fadeOut(), o.tX.fadeOut());
             await s.all(o.tY.draw({ duration: 900 }), o.rowY.write());
-            await s.all(o.sp.rotate(...CAM, { duration: 1400 }), o.S.setOpacity(0.5, { duration: 1400 }));
           },
         },
         {
           say: 'Formally, $f_x${f sub x} is the one-variable derivative with $y${y} frozen: a limit of secant slopes along the slice. As $h${h} shrinks, the secant swings into the tangent, and its slope heads to minus four.',
           do: async (s, o) => {
-            await s.all(o.xP.fadeOut(), o.xT.fadeOut(), o.tY.fadeOut(), o.yT.fadeIn(), o.rowX.fadeOut(), o.rowY.fadeOut());
+            await s.all(o.xP.fadeOut(), o.xT.fadeOut(), o.tY.fadeOut(), o.rowX.fadeOut(), o.rowY.fadeOut(), o.yT.fadeIn(), o.tX.fadeIn(), o.sp.rotate(...ALONG_Y, { duration: 1400 }));
             await o.card.reveal();
-            await s.all(o.sec.draw(), o.sl.fadeIn());
+            await s.all(o.sec.draw(), o.secQ.draw(), o.sl.fadeIn());
             for (const h of HS.slice(1)) {
-              await s.all(o.sec.moveTo([[...HA, H0], [HA[0] + h, HA[1], HILL(HA[0] + h, HA[1])]], { duration: 900 }), o.sl.swap(`\\text{secant slope: } ${dec(secant(h))}`, { duration: 400 }));
+              await s.all(o.sec.moveTo(o.secEnds(h), { duration: 900 }), o.secQ.slide([HA[0] + h, HA[1]], { duration: 900 }), o.sl.swap(o.slTex(h), { duration: 400 }));
             }
           },
         },
@@ -642,7 +653,7 @@ export default {
       solution: [
         `Hold $y$ constant: $f_x = ${fn(F7X).tex}$ (the $y$ term is a constant, its derivative is $0$).`,
         `Hold $x$ constant: $f_y = ${fn(F7Y).tex}$ (now $-4x$ is the constant).`,
-        `At $(${F7_AT})$: $f_x = 3\\cdot 1\\cdot 4 - 4 = ${n(F7X_AT)}$.`,
+        `At $(${F7_AT})$: $f_x = 3\\cdot ${F7_AT[0] ** 2}\\cdot ${F7_AT[1] ** 2} - 4 = ${n(F7X_AT)}$.`,
       ],
     },
 
@@ -655,30 +666,38 @@ export default {
         const root = node('f = x^3y^2 + e^{xy}', 480, 55, 34);
         const fx = node(`f_x = 3x^2y^2 + y\\,e^{xy}`, 240, 160);
         const fy = node(`f_y = 2x^3y + x\\,e^{xy}`, 720, 160);
-        const fxx = node('f_{xx} = 6xy^2 + y^2e^{xy}', 170, 275);
-        const fyy = node('f_{yy} = 2x^3 + x^2e^{xy}', 800, 275);
-        const fxy = node('f_{xy} = 6x^2y + e^{xy} + xy\\,e^{xy}', 480, 375);
-        const fyx = node('f_{yx} = 6x^2y + e^{xy} + xy\\,e^{xy}', 480, 460);
-        /** An arrow from a's bottom (at fraction `from` of its width) to b's top centre, or to b's left / right side. */
-        const edge = (a, b, color, label, { from = 0.5, to = 'top', dx = 22, at = 0.5 } = {}) => {
+        const fxx = node('f_{xx} = 6xy^2 + y^2e^{xy}', 185, 275, 28);
+        const fyy = node('f_{yy} = 2x^3 + x^2e^{xy}', 775, 275, 28);
+        // The mixed pair is staggered so the arrow from f_y can pass right of f_xy on its way to f_yx's right end.
+        const fxy = node('f_{xy} = 6x^2y + e^{xy} + xy\\,e^{xy}', 450, 385, 28);
+        const fyx = node('f_{yx} = 6x^2y + e^{xy} + xy\\,e^{xy}', 510, 470, 28);
+        /**
+         * An arrow from a's bottom (at fraction `from` of its width) to b's top (at fraction `toAt`) or to b's right side.
+         * The ∂ tag sits 30 px off the line at fraction `at` of the way, on the left of the direction of travel
+         * (`side: 1`) or its right (`side: -1`).
+         */
+        const edge = (a, b, color, label, { from = 0.5, to = 'top', toAt = 0.5, at = 0.5, side = 1 } = {}) => {
           const A = a.box();
           const B = b.box();
           const x1 = A.x + A.w * from;
           const y1 = A.y + A.h + 4;
-          const [x2, y2] = to === 'left' ? [B.x - 8, B.y + B.h / 2] : to === 'right' ? [B.x + B.w + 8, B.y + B.h / 2] : [B.x + B.w / 2, B.y - 4];
+          const [x2, y2] = to === 'right' ? [B.x + B.w + 22, B.y + B.h / 2] : [B.x + B.w * toAt, B.y - 4];
           const line = s.arrow(x1, y1, x2, y2, { color, width: 3, head: 12, visible: false });
-          const tag = s.tex(label, { x: x1 + (x2 - x1) * at + dx, y: y1 + (y2 - y1) * at, size: 30, color, visible: false });
+          const len = Math.hypot(x2 - x1, y2 - y1);
+          const nx = (side * (y1 - y2)) / len;
+          const ny = (side * (x2 - x1)) / len;
+          const tag = s.tex(label, { x: x1 + (x2 - x1) * at + 30 * nx, y: y1 + (y2 - y1) * at + 30 * ny, size: 30, color, visible: false });
           return { line, tag };
         };
         const edges = {
-          x: edge(root, fx, XS, '\\partial_x', { from: 0.3, dx: -28 }),
-          y: edge(root, fy, YS, '\\partial_y', { from: 0.7, dx: 28 }),
-          xx: edge(fx, fxx, XS, '\\partial_x', { from: 0.4, dx: -28 }),
-          xy: edge(fx, fxy, YS, '\\partial_y', { from: 0.95, to: 'left', dx: -36, at: 0.7 }),
-          yx: edge(fy, fyx, XS, '\\partial_x', { from: 0.05, to: 'right', dx: -32, at: 0.4 }),
-          yy: edge(fy, fyy, YS, '\\partial_y', { from: 0.6, dx: 28 }),
+          x: edge(root, fx, XS, '\\partial_x', { from: 0.3 }),
+          y: edge(root, fy, YS, '\\partial_y', { from: 0.7, toAt: 0.3, side: -1 }),
+          xx: edge(fx, fxx, XS, '\\partial_x', { from: 0.2 }),
+          xy: edge(fx, fxy, YS, '\\partial_y', { from: 0.9, toAt: 0.25, side: -1 }),
+          yx: edge(fy, fyx, XS, '\\partial_x', { from: 0, to: 'right', at: 0.65, side: -1 }),
+          yy: edge(fy, fyy, YS, '\\partial_y', { from: 0.8, side: -1 }),
         };
-        const card = s.text('Clairaut: equal when continuous', { x: 480, y: 535, size: 30, color: C.green, visible: false });
+        const card = s.text('Clairaut: equal when continuous', { x: 480, y: 545, size: 30, color: C.green, visible: false });
         return { root, fx, fy, fxx, fyy, fxy, fyx, edges, card };
       },
       steps: [
@@ -707,7 +726,6 @@ export default {
           say: "Look: the two mixed partials agree. That's no accident. Clairaut's theorem says they're always equal when they're continuous, which covers every function you'll meet in practice.",
           do: async (s, o) => {
             await s.all(o.fxy.recolor(C.green), o.fyx.recolor(C.green));
-            await s.surround(s.group(o.fxy, o.fyx), { color: C.green, visible: false }).draw();
             await o.card.fadeIn();
           },
         },
@@ -723,7 +741,7 @@ export default {
         const map = p.contours(SAD, SAD_LEVELS, { labels: true, visible: false });
         const keys = Object.keys(SAD_PTS);
         const dots = Object.fromEntries(keys.map((k) => [k, p.point(SAD_PTS[k], { color: C.ink, r: 8, visible: false })]));
-        const tags = Object.fromEntries(keys.map((k) => [k, p.label(SAD_PTS[k], k, { size: 34, anchor: k === 'D' ? 'above right' : 'below left', visible: false })]));
+        const tags = Object.fromEntries(keys.map((k) => [k, p.label(SAD_PTS[k], k, { size: 34, anchor: k === 'D' ? 'below right' : 'below left', visible: false })]));
         const east = Object.fromEntries(keys.map((k) => [k, p.vector([0.6, 0], { tail: SAD_PTS[k], color: XS, width: 5, visible: false })]));
         const north = Object.fromEntries(keys.map((k) => [k, p.vector([0, 0.6], { tail: SAD_PTS[k], color: YS, width: 5, visible: false })]));
         const hero = s.tex(`f = ${SAD.tex}`, { ...L, x: 50, y: 80, size: 38, visible: false });
@@ -732,8 +750,8 @@ export default {
             k,
             {
               name: s.tex(`${k}:`, { ...L, x: 50, y: 175 + 75 * i, size: 32, visible: false }),
-              fx: s.tex(`\\col{orange}{f_x ${sgn(SAD_D[k][0])}}`, { ...L, x: 110, y: 175 + 75 * i, size: 32, visible: false }),
-              fy: s.tex(`\\col{teal}{f_y ${sgn(SAD_D[k][1])}}`, { ...L, x: 270, y: 175 + 75 * i, size: 32, visible: false }),
+              fx: s.tex(`\\col{orange}{f_x ${sgn(SAD_D[k][0])}}`, { ...L, x: 130, y: 175 + 75 * i, size: 32, visible: false }),
+              fy: s.tex(`\\col{teal}{f_y ${sgn(SAD_D[k][1])}}`, { ...L, x: 300, y: 175 + 75 * i, size: 32, visible: false }),
             },
           ]),
         );
@@ -778,10 +796,12 @@ export default {
       prompt: `The contour map of $f(x,y) = ${BOWL.tex}$ is drawn with levels ${BOWL_LEVELS.join(', ')}. Select **all** the points where $f_x = 0$.`,
       figure(s) {
         const p = s.plane({ x: 480, y: 300, width: 540, height: 540, range: [-3.3, 3.3, -3.3, 3.3], labels: false, names: ['x', 'y'] });
-        p.contours(BOWL, BOWL_LEVELS, { labels: true, width: 4 });
+        const map = p.contours(BOWL, BOWL_LEVELS, { width: 4 });
+        for (const c of BOWL_LEVELS) p.label(TC_LABEL_AT(c), String(c), { size: 44, color: map.level(c).color, anchor: [0.5, 0.5] });
+        const anchors = { P: 'below right', Q: 'above left', R: 'below left', S: 'above right' };
         for (const [k, pt] of Object.entries(TC_PTS)) {
           p.point(pt, { color: C.ink, r: 12 });
-          p.label(pt, k, { size: 56, anchor: k === 'R' || k === 'Q' ? 'above left' : 'above right' });
+          p.label(pt, k, { size: 48, anchor: anchors[k] });
         }
       },
       answer: { type: 'multi', value: TC_ANSWER },
@@ -789,9 +809,9 @@ export default {
         id: k,
         label: `$${k} = ${TC_PTS_TEX[k]}$`,
         why: {
-          P: 'At $(2,0)$ the circle is vertical: walking east crosses levels, so $f_x = 4$. (There $f_y = 0$.)',
+          P: `At $(2,0)$ the circle is vertical: walking east crosses levels, so $f_x = ${n(TC_FX.P)}$. (There $f_y = 0$.)`,
           Q: 'Right: at the top of the circle it is horizontal, so walking east stays on the level: $f_x = 0$.',
-          R: 'At $(-2,0)$ the circle is vertical too: walking east goes **down** the levels, $f_x = -4$.',
+          R: `At $(-2,0)$ the circle is vertical too: walking east goes **down** the levels, $f_x = ${n(TC_FX.R)}$.`,
           S: 'At $(\\sqrt2, \\sqrt2)$ the circle is slanted: walking east climbs, $f_x = 2\\sqrt2$.',
         }[k],
       })),
@@ -813,7 +833,7 @@ export default {
         const good = s.tex(`= \\frac{2x}{x^2+y^2}\\ \\to\\ \\col{green}{${n(LOG_X_AT)}}`, { ...L, x: 50, y: 335, size: 38, visible: false });
         const note = s.tex('y^2 \\text{ is a constant, like } 7', { ...L, x: 50, y: 430, size: 32, color: C.muted, visible: false });
         const at = s.tex(`\\text{at } (${LOG_AT})`, { ...L, x: 50, y: 500, size: 30, color: C.muted, visible: false });
-        const ax = s.axes({ x: 700, y: 320, width: 400, height: 340, range: [-1, 3, 0.8, 3.2], names: ['x', 'z'], labels: false, visible: false });
+        const ax = s.axes({ x: 700, y: 320, width: 400, height: 340, range: [-1, 3, 0, 3.2], names: ['x', 'z'], labels: false, visible: false });
         const slice = (x) => LOG(x, LOG_AT[1]);
         const g = ax.graph(slice, { domain: [-1, 3], color: XS, visible: false });
         g.name = s.tex(`\\col{orange}{y = ${LOG_AT[1]}:\\ z = \\ln(x^2 + ${LOG_AT[1] ** 2})}`, { x: 700, y: 95, size: 32, visible: false });

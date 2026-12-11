@@ -154,13 +154,15 @@ const PT_NUM = (() => {
 function axesScene(s, { x = 665, width = 420, visible = false } = {}) {
   const p = s.plane({ x, y: 300, width, range: [-3, 3, -3, 3], names: ['x_1', 'x_2'], visible });
   const ell = p.polygon(ellipsePts(A2, Number(LEVEL)), { color: C.blue, visible });
-  const us = [V1, V2].map((v, k) => p.vector(nums(v).map((c) => c / Math.sqrt(N5)), { color: C.purple, label: `\\mathbf{u}_${k + 1}`, labelSize: 32, visible: false }));
+  const us = [V1, V2].map((v) => p.vector(nums(v).map((c) => c / Math.sqrt(N5)), { color: C.purple, visible: false }));
+  // Placed off the spans and the tick column; default transform so they ride applyMatrix.
+  const ul = [[0.55, 0.85], [-0.95, 0.55]].map((pt, k) => p.label(pt, `\\mathbf{u}_${k + 1}`, { color: C.purple, size: 32, visible: false }));
   const spans = [V1, V2].map((v) => p.span(nums(v), { color: C.purple, dash: '8 6', width: 2.5, visible: false }));
   const yl = [
-    p.label([2.75, 0.35], 'y_1', { color: C.purple, size: 32, transform: false, visible: false }),
-    p.label([0.4, 2.75], 'y_2', { color: C.purple, size: 32, transform: false, visible: false }),
+    p.label([2.7, 0.5], 'y_1', { color: C.purple, size: 32, transform: false, visible: false }),
+    p.label([0.5, 2.7], 'y_2', { color: C.purple, size: 32, transform: false, visible: false }),
   ];
-  return { p, ell, us, spans, yl };
+  return { p, ell, us, ul, spans, yl };
 }
 
 // ---------------------------------------------------------------- workouts
@@ -170,14 +172,19 @@ function qMatrixItem(A0) {
   const A = mat(A0);
   const x = [1, -1, 2];
   const val = qAt(A, x);
-  const cross = [[0, 1], [0, 2], [1, 2]].filter(([i, j]) => !A[i][j].zero);
-  const missing = [[0, 1], [0, 2], [1, 2]].filter(([i, j]) => A[i][j].zero).map(([i, j]) => `$${X[i]}${X[j]}$`);
+  const Ax = mulVec(A, vec(x));
+  const pairs = [[0, 1], [0, 2], [1, 2]];
+  const cross = pairs.filter(([i, j]) => !A[i][j].zero);
+  const missing = pairs.filter(([i, j]) => A[i][j].zero);
+  // Q(x) term by term, in qTex's order (squares, then cross terms), zero terms skipped.
+  const termVals = [...[0, 1, 2].map((i) => A[i][i].mul(F(x[i] * x[i]))), ...cross.map(([i, j]) => A[i][j].mul(F(2 * x[i] * x[j])))].filter((v, k) => !(k < 3 ? A[k][k] : F(1)).zero);
+  const sumTex = termVals.map((v, k) => (k === 0 ? t(v) : v.sign() < 0 ? ` - ${t(v.abs())}` : ` + ${t(v)}`)).join('');
   return {
     prompt: `Find the (symmetric) matrix $A$ of the quadratic form $$Q(\\mathbf{x}) = ${qTex(A)}$$ so that $Q(\\mathbf{x}) = \\mathbf{x}^TA\\mathbf{x}$.`,
     answer: { type: 'matrix', value: A.map((r) => r.map(String)) },
     hints: [
       `The diagonal holds the coefficients of the squares: $${A.map((r, i) => t(r[i])).join(', ')}$.`,
-      `Halve each cross coefficient and put one half in position $(i, j)$, the other in $(j, i)$.${missing.length ? ` There is no ${missing.join(' or ')} term, so those entries are $0$.` : ''}`,
+      `Halve each cross coefficient and put one half in position $(i, j)$, the other in $(j, i)$.${missing.length ? ` There is no ${missing.map(([i, j]) => `$${X[i]}${X[j]}$`).join(' or ')} term, so ${missing.map(([i, j]) => `$a_{${i + 1}${j + 1}} = a_{${j + 1}${i + 1}} = 0$`).join(' and ')}.` : ''}`,
     ],
     solution: [
       `Squares go on the diagonal: $a_{11} = ${t(A[0][0])}$, $a_{22} = ${t(A[1][1])}$, $a_{33} = ${t(A[2][2])}$.`,
@@ -185,7 +192,7 @@ function qMatrixItem(A0) {
         ? `Each cross term $c\\,x_ix_j$ splits as $a_{ij} = a_{ji} = c/2$: ${cross.map(([i, j]) => `$${t(A[i][j].mul(F(2)))}${X[i]}${X[j]} \\to a_{${i + 1}${j + 1}} = a_{${j + 1}${i + 1}} = ${t(A[i][j])}$`).join(', ')}.`
         : 'There are no cross terms, so every off-diagonal entry is $0$.',
       `So $A = ${texMat(A)}$.`,
-      `Check with $\\mathbf{x} = (1, -1, 2)$: substituting into $Q$ gives $${t(val)}$, and $\\mathbf{x}^TA\\mathbf{x} = ${t(val)}$ too.`,
+      `Check with $\\mathbf{x} = (1, -1, 2)$: term by term, $Q = ${sumTex} = ${t(val)}$; and $A\\mathbf{x} = ${rowTex(Ax)}$, so $\\mathbf{x}^TA\\mathbf{x} = ${t(val)}$ too.`,
     ],
   };
 }
@@ -280,7 +287,7 @@ export default {
       title: 'The matrix of a quadratic form',
       scene(s) {
         const q = s.tex(`Q(\\mathbf{x}) = \\part{a}{${t(A2[0][0])}}x_1^2 + \\part{b}{${t(A2[0][1].mul(F(2)))}}x_1x_2 + \\part{c}{${t(A2[1][1])}}x_2^2`, { x: 480, y: 90, size: 48, visible: false });
-        const aEq = s.tex('A =', { x: 315, y: 270, size: 48, visible: false });
+        const aEq = s.tex('A =', { x: 305, y: 270, size: 48, visible: false });
         const m = s.matrix(A2, { x: 480, y: 270, size: 52, visible: false });
         const sym = s.tex('A^T = A', { x: 740, y: 270, size: 40, color: C.green, visible: false });
         const half = s.tex('\\div 2', { x: 640, y: 175, size: 34, color: C.yellow, visible: false });
@@ -368,14 +375,14 @@ export default {
       scene(s) {
         const ax = axesScene(s);
         const lx = 225;
-        const aT = s.tex(`A = ${texMat(A2)} = PDP^T`, { x: lx, y: 85, size: 32, visible: false });
+        const aT = s.tex(`A = ${texMat(A2)} = PDP^T`, { x: lx, y: 80, size: 32, visible: false });
         const pT = s.tex(`P = ${P_TEX}`, { x: lx, y: 185, size: 32, color: C.purple, visible: false });
-        const dT = s.tex(`D = ${texMat([[L1, F(0)], [F(0), L2]])}`, { x: lx, y: 280, size: 32, color: C.purple, visible: false });
-        const sub1 = s.tex('\\mathbf{x}^TA\\mathbf{x} = \\mathbf{y}^T(P^TAP)\\mathbf{y}', { x: lx, y: 365, size: 30, visible: false });
-        const sub2 = s.tex('= \\mathbf{y}^TD\\mathbf{y}', { x: lx, y: 420, size: 30, visible: false });
+        const dT = s.tex(`D = ${texMat([[L1, F(0)], [F(0), L2]])}`, { x: lx, y: 290, size: 32, color: C.purple, visible: false });
+        const sub1 = s.tex('\\mathbf{x}^TA\\mathbf{x} = \\mathbf{y}^T(P^TAP)\\mathbf{y}', { x: lx, y: 372, size: 30, visible: false });
+        const sub2 = s.tex('= \\mathbf{y}^TD\\mathbf{y}', { x: lx, y: 426, size: 30, visible: false });
         const res = s.tex(`Q = ${t(L1)}y_1^2 + ${L2.eq(1) ? '' : t(L2)}y_2^2`, { x: lx, y: 510, size: 40, color: C.green, visible: false });
-        const qlab = s.tex(`Q(\\mathbf{x}) = ${t(LEVEL)}`, { x: 800, y: 548, size: 32, color: C.blue, visible: false });
-        const pat = s.defCard({ kind: 'theorem', title: 'The Principal Axes Theorem', body: 'If $A$ is symmetric, an orthogonal change of variable $\\mathbf{x} = P\\mathbf{y}$ turns $\\mathbf{x}^TA\\mathbf{x}$ into $\\mathbf{y}^TD\\mathbf{y}$, with no cross-product term.', x: lx, y: 270, width: 400, size: 30, visible: false });
+        const qlab = s.tex(`Q(\\mathbf{x}) = ${t(LEVEL)}`, { x: 800, y: 542, size: 32, color: C.blue, visible: false });
+        const pat = s.defCard({ kind: 'theorem', title: 'The Principal Axes Theorem', body: 'If $A$ is symmetric, an orthogonal change of variable $\\mathbf{x} = P\\mathbf{y}$ turns $\\mathbf{x}^TA\\mathbf{x}$ into $\\mathbf{y}^TD\\mathbf{y}$, with no cross-product term.', x: 242, y: 265, width: 390, size: 30, visible: false });
         return { ...ax, aT, pT, dT, sub1, sub2, res, qlab, pat };
       },
       steps: [
@@ -384,7 +391,7 @@ export default {
           do: async (s, o) => {
             await s.all(o.p.draw({ duration: 900 }), o.aT.write());
             await s.all(o.ell.draw(), o.qlab.fadeIn());
-            await s.all(o.spans.map((l) => l.draw()), o.us.map((u) => u.grow({ delay: 300 })));
+            await s.all(o.spans.map((l) => l.draw()), o.us.map((u) => u.grow({ delay: 300 })), o.ul.map((l) => l.draw()));
             await s.all(o.pT.write(), o.dT.write({ delay: 500 }));
           },
         },
@@ -418,7 +425,7 @@ export default {
       id: 'try-new-form',
       kind: 'try',
       title: 'Your turn',
-      say: 'Your turn. No need to find P: think about what ends up on the diagonal.',
+      say: 'Your turn. No need to find P: think about what ends up on the diagonal of D.',
       prompt: `After the change of variable $\\mathbf{x} = P\\mathbf{y}$ with an orthonormal eigenvector matrix $P$ (larger coefficient first), $Q(\\mathbf{x}) = ${qTex(TN)}$ becomes:`,
       answer: { type: 'choice', value: 'b' },
       choices: [
@@ -440,16 +447,18 @@ export default {
       title: 'Classifying by eigenvalues (Theorem 5)',
       scene(s) {
         const head = s.tex('Q = \\lambda_1y_1^2 + \\lambda_2y_2^2 + \\cdots + \\lambda_ny_n^2', { x: 480, y: 60, size: 40, visible: false });
-        const def = s.text('**Positive definite:** $Q(\\mathbf{x}) > 0$ for every $\\mathbf{x} \\neq \\mathbf{0}$.', { x: 480, y: 118, size: 30, color: C.purple, visible: false });
+        const def = s.text('**Positive definite:** $Q(\\mathbf{x}) > 0$ for every $\\mathbf{x} \\neq \\mathbf{0}$.', { x: 480, y: 118, size: 30, visible: false });
         const k = 0.28;
+        // Column centers and per-surface heights: each wireframe's bounding box spans y ≈ 180–316 (computed from surfacePath).
+        const cols = [195, 480, 765];
         const surf = [
-          [(a, b) => k * (3 * a * a + b * b), C.blue],
-          [(a, b) => -k * (3 * a * a + b * b), C.red],
-          [(a, b) => k * (3 * a * a - b * b), C.orange],
-        ].map(([f, c], i) => s.path(surfacePath([170, 480, 790][i], 285, 78, f), { color: c, width: 2, visible: false }));
-        const conds = ['\\text{all } \\lambda_i > 0', '\\text{all } \\lambda_i < 0', '\\text{mixed signs}'].map((tx, i) => s.tex(tx, { x: [170, 480, 790][i], y: 415, size: 32, visible: false }));
-        const names = ['positive definite', 'negative definite', 'indefinite'].map((tx, i) => s.text(tx, { x: [170, 480, 790][i], y: 460, size: 30, color: [C.blue, C.red, C.orange][i], weight: 600, visible: false }));
-        const semi = s.text('Some $\\lambda_i = 0$, the rest $\\ge 0$ (or all $\\le 0$): positive (negative) **semidefinite**. Both signs: indefinite.', { x: 480, y: 535, size: 30, width: 860, color: C.muted, visible: false });
+          [(a, b) => k * (3 * a * a + b * b), C.blue, 305],
+          [(a, b) => -k * (3 * a * a + b * b), C.red, 191],
+          [(a, b) => k * (3 * a * a - b * b), C.orange, 268],
+        ].map(([f, c, cy], i) => s.path(surfacePath(cols[i], cy, 78, f), { color: c, width: 2, visible: false }));
+        const conds = ['\\text{all } \\lambda_i > 0', '\\text{all } \\lambda_i < 0', '\\text{mixed signs}'].map((tx, i) => s.tex(tx, { x: cols[i], y: 385, size: 32, visible: false }));
+        const names = ['positive definite', 'negative definite', 'indefinite'].map((tx, i) => s.text(tx, { x: cols[i], y: 430, size: 28, color: [C.blue, C.red, C.orange][i], weight: 600, visible: false }));
+        const semi = s.text('Some $\\lambda_i = 0$ and the rest one sign: **semidefinite**. Zeros with both signs: still indefinite.', { x: 480, y: 515, size: 30, width: 860, color: C.muted, visible: false });
         return { head, def, surf, conds, names, semi };
       },
       steps: [
@@ -484,25 +493,26 @@ export default {
       id: 'mistake-diagonal',
       title: 'The trap: reading signs off the diagonal',
       scene(s) {
-        const lx = 255;
+        const lx = 262;
         const q = s.tex(`Q(\\mathbf{x}) = ${qTex(TN)}`, { x: lx, y: 80, size: 34, visible: false });
-        const aEq = s.tex('A =', { x: lx - 115, y: 190, size: 40, visible: false });
-        const m = s.matrix(TN, { x: lx + 30, y: 190, size: 40, visible: false });
-        const ask = s.text('diagonal > 0 ⇒ definite?', { x: lx, y: 300, size: 30, color: C.yellow, visible: false });
-        const test = s.tex(`Q(${TRAP_X.join(', ')}) = 1 - 4 + 1 = ${t(TRAP_Q)}`, { x: lx, y: 400, size: 32, color: C.yellow, visible: false });
+        const aEq = s.tex('A =', { x: lx - 115, y: 200, size: 40, visible: false });
+        const m = s.matrix(TN, { x: lx + 30, y: 200, size: 40, visible: false });
+        const ask = s.text('diagonal > 0 $\\Rightarrow$ definite?', { x: lx, y: 315, size: 30, color: C.yellow, visible: false });
+        const test = s.tex(`Q(${TRAP_X.join(', ')}) = 1 - 4 + 1 = ${t(TRAP_Q)}`, { x: lx, y: 405, size: 30, color: C.yellow, visible: false });
         const fix = s.tex(`\\lambda = ${TN_E.map(t).join(',\\ ')}:\\ \\text{indefinite}`, { x: lx, y: 480, size: 34, color: C.green, visible: false });
         const R = 3;
-        const p = s.plane({ x: 715, y: 300, width: 360, range: [-R, R, -R, R], labels: false, names: ['x_1', 'x_2'], visible: false });
+        const p = s.plane({ x: 712, y: 300, width: 400, range: [-R, R, -R, R], labels: false, names: ['x_1', 'x_2'], visible: false });
         const pos = hyperbola(TN, 2, R).map((pts) => s.path(pathOn(p, pts), { color: C.blue, width: 3, visible: false }));
         const neg = hyperbola(TN, Number(TRAP_Q), R).map((pts) => s.path(pathOn(p, pts), { color: C.yellow, width: 3, visible: false }));
         const pt = p.point(TRAP_X, { color: C.yellow, r: 10, visible: false });
-        const ptLab = p.label(TRAP_X, `Q = ${t(TRAP_Q)}`, { color: C.yellow, size: 30, offset: [64, 42], visible: false });
+        // Inside the hollow of the Q = −2 branch through (1, −1): ≥ 14 px clear of both curves and the axes.
+        const ptLab = p.label([2, -1.7], `Q = ${t(TRAP_Q)}`, { color: C.yellow, size: 30, visible: false });
         const posLab = p.label([2.2, 2.55], 'Q = 2', { color: C.blue, size: 30, visible: false });
         return { q, aEq, m, ask, test, fix, p, pos, neg, pt, ptLab, posLab };
       },
       steps: [
         {
-          say: 'Here\'s the trap. Both diagonal entries of this matrix are positive, so it\'s tempting to call $Q${Q} positive definite.',
+          say: 'Here\'s the trap. This is the form from a minute ago, and you already know its eigenvalues. But suppose you only looked at the diagonal: both entries are positive, so it\'s tempting to call $Q${Q} positive definite.',
           do: async (s, o) => {
             await o.q.write();
             await s.all(o.aEq.fadeIn(), o.m.fadeIn());
@@ -520,7 +530,7 @@ export default {
           },
         },
         {
-          say: 'The eigenvalues tell the truth: $3${three} and $-1${minus one}. Mixed signs, so $Q${Q} is indefinite. Check the eigenvalues, or test a vector, never just the diagonal.',
+          say: 'The eigenvalues tell the truth: $3${three} and $-1${minus one}. Mixed signs, so $Q${Q} is indefinite. One negative value rules out definite; only the eigenvalues settle it, never the diagonal.',
           do: (s, o) => o.fix.write(),
         },
       ],
@@ -594,13 +604,14 @@ export default {
         const ax = axesScene(s, { x: 690, width: 400, visible: true });
         ax.spans.forEach((l) => l.show());
         ax.us.forEach((u) => u.show());
+        ax.ul.forEach((l) => l.show());
         const lines = [
           ['Q(\\mathbf{x}) = \\mathbf{x}^TA\\mathbf{x},\\ A^T = A', C.blue],
           ['\\text{axes} = \\text{eigenvectors}', C.purple],
           ['\\text{coefficients} = \\text{eigenvalues}', C.purple],
           ['\\text{signs of } \\lambda_i \\Rightarrow \\text{type}', C.green],
-        ].map(([tx, c], i) => s.tex(tx, { x: 245, y: 130 + 100 * i, size: 32, color: c, visible: false }));
-        const next = s.text('Next: every matrix, square or not, gets its own principal axes.', { x: 480, y: 547, size: 30, color: C.muted, visible: false });
+        ].map(([tx, c], i) => s.tex(tx, { x: 250, y: 130 + 100 * i, size: 30, color: c, visible: false }));
+        const next = s.text('Next: principal axes for every matrix (the SVD).', { x: 480, y: 545, size: 30, color: C.muted, visible: false });
         return { ...ax, lines, next };
       },
       steps: [

@@ -92,7 +92,8 @@ assert(close(XYZ6[0], Math.sqrt(3)) && close(XYZ6[1], 1), 'beat 6 point');
 /** Beat 7: the coordinate surfaces. */
 const CYL_R = 3;
 const HP_T = PI / 3;
-const SPH_R = Math.sqrt(25);
+const SPH_R2 = 25;
+const SPH_R = Math.sqrt(SPH_R2);
 
 /** Beat 8: xy²z in cylindrical coordinates. */
 for (const t of THETAS) {
@@ -137,18 +138,18 @@ export default {
       id: 'polar-point',
       title: 'Distance and direction',
       scene(s) {
-        const p = polarPlane(s, { x: 730, y: 300, width: 390, visible: false });
+        const p = polarPlane(s, { x: 745, y: 300, width: 340, visible: false });
         const grid = p.polarGrid({ rMax: 3, rStep: 1, thetaStep: PI / 6, visible: false });
         const pt = p.polarPoint(P1, { visible: false });
         const legX = seg(p, [0, 0], [XY1[0], 0], { color: C.orange, width: 5, label: 'x', labelAt: 0.5, visible: false });
         const legY = seg(p, [XY1[0], 0], XY1, { color: C.teal, width: 5, visible: false });
         const yTag = p.label([XY1[0], XY1[1] / 2], 'y', { size: 32, color: C.teal, anchor: 'right', visible: false });
-        const tag = p.label(XY1, `(1, \\sqrt{3})`, { size: 32, color: C.green, anchor: 'right', offset: [14, 0], visible: false });
+        const tag = p.label(XY1, `(${n(XY1[0])}, ${n(XY1[1])})`, { size: 32, color: C.green, anchor: 'right', offset: [14, 0], visible: false });
         const hero = s.tex(`(r, \\theta) = \\left(${n(P1[0])}, ${n(P1[1])}\\right)`, { ...L, x: 45, y: 80, size: 44, visible: false });
         const card = s.defCard({
-          x: 255,
+          x: 295,
           y: 250,
-          width: 450,
+          width: 510,
           title: 'Polar coordinates',
           tex: '\\begin{aligned} x &= r\\cos\\theta & r^2 &= x^2 + y^2 \\\\ y &= r\\sin\\theta & \\tan\\theta &= \\frac{y}{x} \\end{aligned}',
           visible: false,
@@ -176,11 +177,11 @@ export default {
           },
         },
         {
-          say: 'For the point two, pi over three: two times cos of pi over three is one, and two times sine of pi over three is root three.',
+          say: 'For the point two, pi over three: two times cos of pi over three is one, and two times sine of pi over three is root three. So the point is one, root three.',
           do: async (s, o) => {
             await o.rows[0].write();
             await o.rows[1].write();
-            await o.tag.draw();
+            await s.all(o.grid.fadeOut(), o.tag.draw());
           },
         },
       ],
@@ -191,8 +192,8 @@ export default {
       id: 'quadrant-trap',
       title: 'Back to polar, and the quadrant trap',
       scene(s) {
-        const p = s.plane({ x: 690, y: 300, width: 440, range: [-2.2, 2.2, -2.2, 2.2], grid: false, labels: false, names: ['x', 'y'], visible: false });
-        const grid = p.polarGrid({ rMax: 2, rStep: 1, thetaStep: PI / 4, visible: false });
+        const p = s.plane({ x: 735, y: 300, width: 360, range: [-1.8, 1.8, -1.8, 1.8], grid: false, labels: false, names: ['x', 'y'], visible: false });
+        const grid = p.polarGrid({ rMax: 1, rStep: 1, thetaStep: PI / 4, visible: false });
         const dot = p.point(Q2, { color: C.blue, visible: false });
         const tag = p.label(Q2, `(${n(Q2[0])}, ${n(Q2[1])})`, { size: 32, color: C.blue, anchor: 'below', offset: [0, 6], visible: false });
         const bad = p.polarPoint([R2, ATAN2], { color: C.yellow, arcColor: C.yellow, labels: false, visible: false });
@@ -201,7 +202,7 @@ export default {
           `r = \\sqrt{(${n(Q2[0])})^2 + (${n(Q2[1])})^2} = ${n(R2)}`,
           `\\arctan\\frac{y}{x} = \\arctan ${n(Q2[1] / Q2[0])} = \\col{yellow}{${n(ATAN2)}}`,
           `\\theta = ${n(ATAN2)} + \\pi = \\col{green}{${n(T2)}}`,
-        ].map((t, i) => s.tex(t, { ...L, x: 45, y: 130 + 110 * i, size: 36, visible: false }));
+        ].map((t, i) => s.tex(t, { ...L, x: 45, y: 130 + 110 * i, size: 34, visible: false }));
         const look = s.text('Always look at the picture.', { ...L, x: 45, y: 500, size: 32, color: C.green, visible: false });
         return { p, grid, dot, tag, bad, good, rows, look };
       },
@@ -242,9 +243,9 @@ export default {
       say: 'Your turn. Find the polar coordinates of this point, and watch the quadrant.',
       prompt: 'Find polar coordinates $(r, \\theta)$ of the point $(-\\sqrt{3}, 1)$ with $r > 0$ and $0 \\le \\theta < 2\\pi$. Enter them as `r, theta` (exact: `pi` and `sqrt` work).',
       figure(s) {
-        const p = s.plane({ x: 480, y: 320, width: 800, height: 480, range: [-2.4, 1.4, -0.6, 1.7], labels: false, names: ['x', 'y'] });
+        const p = s.plane({ x: 480, y: 320, width: 800, height: 480, range: [-2.8, 1.2, -0.6, 1.8], grid: false, labels: false, names: ['x', 'y'] });
         p.point(Q3, { color: C.blue, r: 14 });
-        p.label(Q3, '(-\\sqrt{3}, 1)', { size: 64, color: C.blue, anchor: 'above' });
+        p.label(Q3, `(${n(Q3[0])}, ${n(Q3[1])})`, { size: 64, color: C.blue, anchor: 'above' });
       },
       answer: { type: 'point', value: KEY3 },
       hint: 'The point is in quadrant II. What angle does $\\arctan(y/x)$ give, and where does that point?',
@@ -261,7 +262,7 @@ export default {
       id: 'polar-curves',
       title: 'Curves in polar',
       scene(s) {
-        const p = s.plane({ x: 705, y: 300, width: 400, range: [-2.6, 3, -1.6, 4.6], grid: false, labels: false, names: ['x', 'y'], visible: false });
+        const p = s.plane({ x: 715, y: 300, width: 390, range: [-2.6, 3, -1.6, 4.9], grid: false, labels: false, names: ['x', 'y'], visible: false });
         const grid = p.polarGrid({ rMax: 4, rStep: 1, thetaStep: PI / 6, visible: false });
         const a = p.polarCurve(CIRC_A, { theta: [0, PI], color: C.blue, width: 5, visible: false });
         const b = p.polarCurve(CIRC_B, { theta: [0, PI], color: C.red, width: 5, visible: false });
@@ -273,8 +274,11 @@ export default {
           'x^2 + y^2 = 2x',
           '\\col{green}{(x - 1)^2 + y^2 = 1}',
         ].map((t, i) => s.tex(t, { ...L, x: 45, y: 170 + 68 * i, size: 36, visible: false }));
-        const why = s.text('multiply by r', { ...L, x: 330, y: 170, size: 30, color: C.muted, visible: false });
-        const sine = s.tex('\\col{red}{r = 4\\sin\\theta}:\\ \\ x^2 + (y - 2)^2 = 4', { ...L, x: 45, y: 440, size: 34, visible: false });
+        const why = s.text('multiply by r', { ...L, x: 300, y: 170, size: 30, color: C.muted, visible: false });
+        const sine = [
+          '\\col{red}{r = 4\\sin\\theta} \\;\\Longrightarrow\\; x^2 + y^2 = 4y',
+          '\\col{green}{x^2 + (y - 2)^2 = 4}',
+        ].map((t, i) => s.tex(t, { ...L, x: 45, y: 420 + 70 * i, size: 30, visible: false }));
         return { p, grid, a, b, ca, cb, hero, rows, why, sine };
       },
       steps: [
@@ -296,12 +300,12 @@ export default {
           },
         },
         {
-          say: 'The sine version sits above the origin. $r = 4\\sin\\theta${r equals four sine theta} becomes $x^2 + y^2 = 4y${x squared plus y squared equals four y}: the circle of radius two centered at zero, two.',
+          say: 'The sine version sits above the origin. $r = 4\\sin\\theta${r equals four sine theta} becomes $x^2 + y^2 = 4y${x squared plus y squared equals four y}, and completing the square gives $x^2 + (y - 2)^2 = 4${x squared plus y minus two squared equals four}: the circle of radius two centered at zero, two.',
           do: async (s, o) => {
-            await o.sine.write();
+            await o.sine[0].write();
             await o.b.sweep({ duration: 3600 });
             o.b.hideRay();
-            await o.cb.draw();
+            await s.all(o.sine[1].write(), o.cb.draw());
           },
         },
       ],
@@ -329,19 +333,19 @@ export default {
       id: 'cylindrical',
       title: 'Cylindrical: polar plus height',
       scene(s) {
-        const sp = s.space3d({ x: 665, y: 280, size: 350, range: [[-1, 3], [-1, 3], [0, 3.6]], floor: true, yaw: 45, pitch: 24, visible: false });
+        const sp = s.space3d({ x: 685, y: 280, size: 330, range: [[-1, 3], [-1, 3], [0, 3.6]], floor: true, yaw: 45, pitch: 24, visible: false });
         const cc = sp.cylCoords(P6, { arc: 0.2, visible: false });
-        const tag = sp.label3d(XYZ6, '(\\sqrt{3}, 1, 3)', { color: C.green, size: 32, anchor: 'right', backing: true, visible: false });
+        const tag = sp.label3d(XYZ6, `(${n(XYZ6[0])}, ${n(XYZ6[1])}, ${n(XYZ6[2])})`, { color: C.green, size: 32, anchor: 'right', backing: true, visible: false });
         const card = s.defCard({
-          x: 215,
+          x: 250,
           y: 175,
-          width: 360,
+          width: 420,
           title: 'Cylindrical coordinates',
           tex: '\\begin{aligned} x &= r\\cos\\theta \\\\ y &= r\\sin\\theta \\\\ z &= z \\end{aligned}',
           visible: false,
         });
-        const hero = s.tex(`(r, \\theta, z) = (${n(P6[0])}, ${n(P6[1])}, ${n(P6[2])})`, { x: 215, y: 375, size: 34, visible: false });
-        const res = s.tex(`(x, y, z) = \\col{green}{(${n(XYZ6[0])}, ${n(XYZ6[1])}, ${n(XYZ6[2])})}`, { x: 215, y: 455, size: 34, visible: false });
+        const hero = s.tex(`(r, \\theta, z) = (${n(P6[0])}, ${n(P6[1])}, ${n(P6[2])})`, { x: 250, y: 375, size: 34, visible: false });
+        const res = s.tex(`(x, y, z) = \\col{green}{(${n(XYZ6[0])}, ${n(XYZ6[1])}, ${n(XYZ6[2])})}`, { x: 250, y: 455, size: 34, visible: false });
         return { sp, cc, tag, card, hero, res };
       },
       steps: [
@@ -380,13 +384,13 @@ export default {
         const cone = sp.parametric(P.cone({ k: 1, h: [0, 5] }), { color: C.red, opacity: 0.55, mesh: [12, 5], res: [32, 10], visible: false });
         const sph = sp.parametric(P.sphere({ r: SPH_R }), { color: C.blue, opacity: 0.6, mesh: [12, 6], res: [32, 18], visible: false });
         const rows = [
-          ['r = 3', 'cylinder'],
+          [`r = ${CYL_R}`, 'cylinder'],
           [`\\theta = ${n(HP_T)}`, 'half-plane'],
           ['z = r^2', 'paraboloid'],
           ['\\col{red}{z = r}', 'cone'],
-          ['r^2 + z^2 = 25', 'sphere'],
+          [`r^2 + z^2 = ${SPH_R2}`, 'sphere'],
         ].map(([eq, name], i) => s.tex(`${eq}:\\ \\text{${name}}`, { ...L, x: 45, y: 110 + 85 * i, size: 36, visible: false }));
-        const xyz = s.tex('= x^2 + y^2 + z^2', { ...L, x: 75, y: 500, size: 32, color: C.green, visible: false });
+        const xyz = s.tex(`\\Longleftrightarrow\\ x^2 + y^2 + z^2 = ${SPH_R2}`, { ...L, x: 75, y: 510, size: 32, color: C.green, visible: false });
         return { sp, cyl, hp, hpRay, hpArc, par, cone, sph, rows, xyz };
       },
       steps: [
@@ -401,7 +405,7 @@ export default {
           say: 'Fix the angle instead, $\\theta = \\frac{\\pi}{3}${theta equals pi over three}: every distance and every height, but one direction. With $r \\ge 0${r at least zero}, that is a half-plane hinged on the z-axis.',
           do: async (s, o) => {
             await s.all(o.cyl.fadeOut(), o.rows[1].write());
-            await s.all(o.sp.rotate(10, 28, { duration: 1300 }), o.hpRay.draw({ duration: 900 }), o.hpArc.fadeIn({ delay: 500 }));
+            await s.all(o.sp.rotate(-10, 28, { duration: 1300 }), o.hpRay.draw({ duration: 900 }), o.hpArc.fadeIn({ delay: 500 }));
             await o.hp.grow({ duration: 1200 });
           },
         },
@@ -454,14 +458,14 @@ export default {
       id: 'mistake-negative-r',
       title: 'The trap: forgetting what r ≥ 0 means',
       scene(s) {
-        const mk = (x) => s.space3d({ x, y: 300, size: 300, range: 3, aspect: 'cube', ticks: 0, floor: true, yaw: -60, pitch: 24, visible: false });
+        const mk = (x) => s.space3d({ x, y: 300, size: 300, range: 3, aspect: 'cube', ticks: 0, floor: true, yaw: -20, pitch: 24, visible: false });
         const a = mk(245);
         const b = mk(715);
         const half = a.parametric(P.halfPlane({ theta: HP_T, r: 2.8, h: [-2.5, 2.5] }), { color: C.blue, opacity: 0.6, mesh: 4, visible: false });
         const full = b.parametric(P.halfPlane({ theta: HP_T, r: 2.8, h: [-2.5, 2.5] }), { color: C.blue, opacity: 0.6, mesh: 4, visible: false });
         const other = b.parametric(P.halfPlane({ theta: HP_T, r: 2.8, h: [-2.5, 2.5] }), { u: [-2.8, 0], color: C.yellow, opacity: 0.55, mesh: 4, along: '-u', visible: false });
         const dot = b.point([NEG_XY[0], NEG_XY[1], 0], { color: C.yellow, r: 8, visible: false });
-        const dotTag = b.label3d([NEG_XY[0], NEG_XY[1], 0], `r = ${n(NEG[0])}`, { color: C.yellow, size: 30, anchor: 'right', backing: true, visible: false });
+        const dotTag = b.label3d([NEG_XY[0], NEG_XY[1], 0], `r = ${n(NEG[0])}`, { color: C.yellow, size: 30, anchor: 'left', offset: [-20, 0], backing: true, visible: false });
         const tA = s.tex(`\\theta = ${n(HP_T)},\\ r \\ge 0`, { x: 245, y: 72, size: 32, visible: false });
         const tB = s.tex(`\\theta = ${n(HP_T)},\\ r \\text{ any sign}`, { x: 715, y: 72, size: 32, visible: false });
         const cA = s.text('a half-plane', { x: 245, y: 540, size: 30, color: C.green, visible: false });
@@ -478,7 +482,7 @@ export default {
           },
         },
         {
-          say: 'If negative $r${r} is allowed, a negative distance walks backwards, through the axis, and the other half joins in. So read the convention before you name the surface.',
+          say: 'If negative $r${r} is allowed, a negative distance walks backwards through the axis: $r = -2${r equals minus two} at angle pi over three lands on the far side, in yellow. The other half joins in and you get the whole plane. So read the convention before you name the surface.',
           do: async (s, o) => {
             await s.all(o.b.draw(), o.tB.write());
             await o.full.grow({ duration: 1300 });

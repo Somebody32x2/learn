@@ -53,20 +53,32 @@ agree((y) => integrate((x) => XY(x, y), y, sq(y)), (y) => (y ** 2 - y ** 3) / 2,
 const P3 = integrate((x) => x ** 3, 0, 1);
 const P5 = integrate((x) => x ** 5, 0, 1);
 if (!close(LENS_I, (P3 - P5) / 2) || !close(LENS_I, LENS_II)) throw new Error('double-general: lens orders differ');
+/** Beat 2, horizontal strips: [y³/6 − y⁴/8] from 0 to 1 = 1/6 − 1/8. */
+const LENS_II_PARTS = [integrate((y) => (y * y) / 2, 0, 1), integrate((y) => y ** 3 / 2, 0, 1)];
+if (!close(LENS_II_PARTS[0] - LENS_II_PARTS[1], LENS_II)) throw new Error('double-general: lens type II parts');
 
 /** Beat 3: the triangle under y = 1 − x, f = x + y. */
 const TRI = { x: [0, 1], y: [0, (x) => 1 - x], tex: { a: '0', b: '1', hi: 'y = 1 - x' } };
 const TRI_V = integrate2((x, y) => x + y, 0, 1, 0, (x) => 1 - x);
 agree((x) => integrate((y) => x + y, 0, 1 - x), (x) => (1 - x * x) / 2, PTS, 'triangle inner');
+agree((x) => x * (1 - x) + (1 - x) ** 2 / 2, (x) => (1 - x * x) / 2, PTS, 'triangle plug-in');
+/** [x/2 − x³/6] from 0 to 1 = 1/2 − 1/6. */
+const TRI_PARTS = [integrate(() => 0.5, 0, 1), integrate((x) => (x * x) / 2, 0, 1)];
+if (!close(TRI_PARTS[0] - TRI_PARTS[1], TRI_V)) throw new Error('double-general: triangle parts');
 
 /** Beat 4: triangle (0,0), (2,0), (2,4); volume under z = x²y. */
 const TB_F = (x, y) => x * x * y;
 const TB = {
   a: integrate2(TB_F, 0, 2, 0, (x) => 2 * x),
   b: integrate2(TB_F, 0, 2, (x) => 2 * x, 4),
-  d: integrate2((y, x) => TB_F(x, y), 0, 4, 0, (y) => y / 2),
+  ii: integrate2((y, x) => TB_F(x, y), 0, 4, (y) => y / 2, 2), // the same triangle with horizontal strips
 };
 agree((x) => integrate((y) => TB_F(x, y), 0, 2 * x), (x) => 2 * x ** 4, PTS, 'try-bounds inner');
+if (!close(TB.a, TB.ii, 1e-6)) throw new Error('double-general: try-bounds orders differ');
+/** Other order: inner ∫_{y/2}^2 x²y dx = 8y/3 − y⁴/24; outer [4y²/3 − y⁵/120] from 0 to 4. */
+agree((y) => integrate((x) => TB_F(x, y), y / 2, 2), (y) => (8 * y) / 3 - y ** 4 / 24, PTS, 'try-bounds inner dx');
+const TB_II_PARTS = [(4 * 4 ** 2) / 3, 4 ** 5 / 120];
+if (!close(TB_II_PARTS[0] - TB_II_PARTS[1], TB.ii, 1e-6)) throw new Error('double-general: try-bounds parts');
 
 /** Beat 5: between x = y² and x = y + 2. */
 const PY = [bisect((y) => y * y - y - 2, -2, 0), bisect((y) => y * y - y - 2, 0, 3)]; // −1, 2
@@ -78,6 +90,10 @@ const PARA_I = [
 const PARA_A = integrate2((y) => 1, PY[0], PY[1], (y) => y * y, (y) => y + 2);
 const PARA_A_I = integrate2(() => 1, 0, 1, (x) => -sq(x), sq) + integrate2(() => 1, 1, 4, (x) => x - 2, sq);
 if (!close(PARA_A, PARA_A_I, 1e-6)) throw new Error('double-general: parabola areas differ');
+/** Antiderivative of y + 2 − y² at the two ends: 10/3 and −7/6. */
+const PARA_F = (y) => (y * y) / 2 + 2 * y - y ** 3 / 3;
+const PARA_ENDS = [PARA_F(PY[1]), PARA_F(PY[0])];
+if (!close(PARA_ENDS[0] - PARA_ENDS[1], PARA_A, 1e-6)) throw new Error('double-general: parabola antiderivative');
 
 /** Beat 6: between y = x² and y = 2x. */
 const FA_B = bisect((x) => x * x - 2 * x, 1, 3); // 2
@@ -126,6 +142,7 @@ const SU_TOP = Math.sqrt(4);
 const SU_I = integrate2(() => 1, 0, 4, 0, sq);
 const SU_II = integrate2(() => 1, 0, SU_TOP, (y) => y * y, 4);
 if (!close(SU_I, SU_II, 1e-6)) throw new Error('double-general: setup orders differ');
+if (!close((2 / 3) * 4 ** 1.5, SU_I, 1e-6) || !close(4 * SU_TOP - SU_TOP ** 3 / 3, SU_II, 1e-6)) throw new Error('double-general: setup antiderivatives');
 
 // ---------------------------------------------------------------- workout: reverse to integrate
 
@@ -216,14 +233,14 @@ export default {
       id: 'type-i',
       title: 'Vertical strips',
       scene(s) {
-        const p = unitPlane(s, { x: 650, y: 300, width: 520, visible: false });
+        const p = unitPlane(s, { x: 680, y: 300, width: 460, visible: false });
         const R = p.region(lens(), { visible: false });
-        const st = R.strip(0.5, { visible: false });
-        const enter = s.tex('\\text{enters on } \\col{green}{y = x^2}', { x: 215, y: 120, size: 34, visible: false });
-        const leave = s.tex('\\text{leaves on } \\col{red}{y = x}', { x: 215, y: 180, size: 34, visible: false });
-        const int = s.tex('\\int_{\\part{a}{0}}^{\\part{b}{1}}\\!\\int_{\\part{lo}{\\col{green}{x^2}}}^{\\part{hi}{\\col{red}{x}}} f\\,dy\\,dx', { x: 215, y: 320, size: 40, visible: false });
-        const inner = s.tex('\\text{inner limits: depend on } x', { x: 220, y: 440, size: 30, visible: false });
-        const outer = s.tex('\\text{outer limits: numbers}', { x: 220, y: 490, size: 30, visible: false });
+        const st = R.strip(0.6, { visible: false });
+        const enter = s.tex('\\text{enters on } \\col{green}{y = x^2}', { x: 225, y: 120, size: 34, visible: false });
+        const leave = s.tex('\\text{leaves on } \\col{red}{y = x}', { x: 225, y: 180, size: 34, visible: false });
+        const int = s.tex('\\int_{\\part{a}{0}}^{\\part{b}{1}}\\!\\int_{\\part{lo}{\\col{green}{x^2}}}^{\\part{hi}{\\col{red}{x}}} f\\,dy\\,dx', { x: 225, y: 320, size: 40, visible: false });
+        const inner = s.tex('\\text{inner limits: depend on } x', { x: 232, y: 440, size: 30, visible: false });
+        const outer = s.tex('\\text{outer limits: numbers}', { x: 232, y: 490, size: 30, visible: false });
         return { p, R, st, enter, leave, int, inner, outer };
       },
       steps: [
@@ -242,10 +259,11 @@ export default {
           do: async (s, o) => {
             await o.int.write({ duration: 1300 });
             await s.all(s.ring([o.int, 'lo'], { color: 'green' }), s.ring([o.int, 'hi'], { color: 'red' }));
-            await o.st.slideTo(0.25, { duration: 900 });
-            await o.st.slideTo(0.75, { duration: 1200 });
+            await o.st.slideTo(0.3, { duration: 900 });
+            await o.st.slideTo(0.6, { duration: 1100 });
             await o.inner.fadeIn();
           },
+          hold: 2500,
         },
         {
           say: 'Now sweep the strip across the region. It starts at $x = 0${x equals zero} and stops at $x = 1${x equals one}: the outer limits are plain numbers. That\'s a type one region.',
@@ -264,10 +282,10 @@ export default {
       id: 'type-i-eval',
       title: 'Evaluating it',
       scene(s) {
-        const p = unitPlane(s, { x: 700, y: 300, width: 380, range: [-0.2, 1.75, -0.25, 1.3] });
+        const p = unitPlane(s, { x: 730, y: 300, width: 360, range: [-0.2, 1.75, -0.25, 1.3], step: 0.6 });
         const R = p.region(lens(), {});
-        const st = R.strip(0.5, { labelSize: 30 });
-        const pad = s.scratch({ x: 40, y: 40, w: 430, h: 520, title: '$f(x, y) = xy$', visible: false });
+        const st = R.strip(0.35, { labelSize: 30 });
+        const pad = s.scratch({ x: 40, y: 40, w: 480, h: 525, title: '', visible: false });
         return { p, R, st, pad };
       },
       steps: [
@@ -277,21 +295,36 @@ export default {
             await o.pad.reveal();
             await o.pad.add('\\int_0^1\\!\\int_{x^2}^{x} xy\\,dy\\,dx', { tex: true });
             await o.pad.add(dfrac('= \\int_0^1 \\Big[\\frac{x y^2}{2}\\Big]_{y = x^2}^{y = x} dx'), { color: 'blue', tex: true });
+            await o.pad.add(dfrac('= \\int_0^1 \\frac{x\\cdot x^2 - x\\,(x^2)^2}{2}\\,dx'), { color: 'blue', tex: true });
             await o.pad.add(dfrac('= \\int_0^1 \\frac{x^3 - x^5}{2}\\,dx'), { color: 'blue', tex: true });
           },
+          hold: 3000,
         },
         {
           say: 'What\'s left is an ordinary integral in $x${x}, from zero to one. It comes out to one twenty-fourth.',
           do: async (s, o) => {
+            await o.pad.add(dfrac('= \\Big[\\frac{x^4}{8} - \\frac{x^6}{12}\\Big]_0^1'), { tex: true });
             await o.pad.add(dfrac(`= ${texNum(P3 / 2)} - ${texNum(P5 / 2)} = \\col{green}{${texNum(LENS_I)}}`), { tex: true });
           },
+          hold: 2500,
         },
         {
           say: 'Now describe the same region with horizontal strips. Each one runs from the line $x = y${x equals y} on the left to the parabola $x = \\sqrt y${x equals root y} on the right, for $y${y} from zero to one. Same region, so the same answer.',
           do: async (s, o) => {
             await o.R.switchTo(lensII);
-            await o.R.activeStrip.sweep(0.7, { duration: 1400 });
-            await o.pad.add(dfrac(`\\int_0^1\\!\\int_{y}^{\\sqrt{y}} xy\\,dx\\,dy = ${texNum(LENS_II)}\\ \\checkmark`), { color: 'green', tex: true });
+            await o.R.activeStrip.sweep(0.75, { duration: 1400 });
+            await o.pad.clear();
+            await o.pad.add('\\int_0^1\\!\\int_{y}^{\\sqrt{y}} xy\\,dx\\,dy', { tex: true });
+          },
+        },
+        {
+          say: 'Check it. Now the inner integral is in $x${x}: plug $x = \\sqrt y${x equals root y} and $x = y${x equals y} into $\\frac{x^2 y}{2}${x squared y, over two}, and you get $\\frac{y^2 - y^3}{2}${y squared minus y cubed, over two}. Integrate from zero to one: one sixth minus one eighth, one twenty-fourth again.',
+          do: async (s, o) => {
+            await o.pad.add(dfrac('= \\int_0^1 \\Big[\\frac{x^2 y}{2}\\Big]_{x = y}^{x = \\sqrt{y}} dy'), { color: 'blue', tex: true });
+            await o.pad.add(dfrac('= \\int_0^1 \\frac{(\\sqrt{y})^2\\, y - y^2\\cdot y}{2}\\,dy'), { color: 'blue', tex: true });
+            await o.pad.add(dfrac('= \\int_0^1 \\frac{y^2 - y^3}{2}\\,dy'), { color: 'blue', tex: true });
+            await o.pad.add(dfrac('= \\Big[\\frac{y^3}{6} - \\frac{y^4}{8}\\Big]_0^1'), { tex: true });
+            await o.pad.add(dfrac(`= ${texNum(LENS_II_PARTS[0])} - ${texNum(LENS_II_PARTS[1])} = \\col{green}{${texNum(LENS_II)}}\\ \\checkmark`), { tex: true });
           },
         },
       ],
@@ -302,19 +335,21 @@ export default {
       id: 'triangle',
       title: 'A triangle',
       scene(s) {
-        const p = unitPlane(s, { x: 245, y: 270, width: 380, visible: false });
+        const p = unitPlane(s, { x: 245, y: 270, width: 380, step: 1, visible: false });
         const R = p.region(TRI, { visible: false });
-        const st = R.strip(0.4, { visible: false });
-        const e1 = s.tex('\\int_0^1\\!\\int_0^{\\col{red}{1 - x}} (x + y)\\,dy\\,dx', { x: 690, y: 150, size: 34, visible: false });
-        const e2 = s.tex('= \\int_0^1 \\Big[xy + \\frac{y^2}{2}\\Big]_{0}^{1 - x}\\,dx', { x: 690, y: 270, size: 32, visible: false });
-        const e3 = s.tex(`= \\int_0^1 \\frac{1 - x^2}{2}\\,dx = \\col{green}{${texNum(TRI_V)}}`, { x: 690, y: 390, size: 32, visible: false });
+        const st = R.strip(0.6, { visible: false });
+        const e1 = s.tex('\\int_0^1\\!\\int_0^{\\col{red}{1 - x}} (x + y)\\,dy\\,dx', { x: 690, y: 105, size: 34, visible: false });
+        const e2 = s.tex('= \\int_0^1 \\Big[xy + \\frac{y^2}{2}\\Big]_{y = 0}^{y = 1 - x}\\,dx', { x: 690, y: 205, size: 30, visible: false });
+        const e3 = s.tex('= \\int_0^1 \\Big(x(1 - x) + \\frac{(1 - x)^2}{2}\\Big)\\,dx', { x: 690, y: 300, size: 30, visible: false });
+        const e4 = s.tex('= \\int_0^1 \\frac{1 - x^2}{2}\\,dx', { x: 690, y: 395, size: 30, visible: false });
+        const e5 = s.tex(`= \\Big[\\frac{x}{2} - \\frac{x^3}{6}\\Big]_0^1 = ${texNum(TRI_PARTS[0])} - ${texNum(TRI_PARTS[1])} = \\col{green}{${texNum(TRI_V)}}`, { x: 690, y: 490, size: 30, visible: false });
         const sp = s.space3d({ x: 680, y: 300, size: 290, range: [[0, 1.15], [0, 1.15], [0, 1.15]], ticks: 0.5, floor: true, yaw: 60, pitch: 22, visible: false });
         const shadow = sp.region({ x: [0, 1], y: [0, (x) => 1 - x] }, { color: C.blue, visible: false });
         const wedge = sp.solid({ domain: { x: [0, 1], y: [0, (x) => 1 - x] }, top: (x, y) => x + y, color: C.blue, opacity: 0.55, visible: false });
-        const slab = wedge.slab('x', 0.1, 0.08, { visible: false });
+        const slab = wedge.slab('x', 0.8, 0.08, { visible: false });
         const zlab = sp.label3d([0, 1, 1.15], 'z = x + y', { color: C.blue, size: 32, visible: false });
         const vol = s.tex(`V = ${texNum(TRI_V)}`, { x: 245, y: 515, size: 36, color: C.green, visible: false });
-        return { p, R, st, e1, e2, e3, sp, shadow, wedge, slab, zlab, vol };
+        return { p, R, st, e1, e2, e3, e4, e5, sp, shadow, wedge, slab, zlab, vol };
       },
       steps: [
         {
@@ -323,25 +358,34 @@ export default {
             await o.p.draw({ duration: 700 });
             await o.R.draw();
             await o.st.draw();
-            await o.st.slideTo(0.7, { duration: 1100 });
+            await o.st.slideTo(0.2, { duration: 1100 });
           },
         },
         {
-          say: 'Integrate $x + y${x plus y} up the strip, then across. The inner integral simplifies to $\\frac{1 - x^2}{2}${one minus x squared, over two}, and the total is one third.',
+          say: 'Integrate $x + y${x plus y} up the strip first, holding $x${x} fixed. Plug the strip\'s ends into the antiderivative, and it simplifies to $\\frac{1 - x^2}{2}${one minus x squared, over two}.',
           do: async (s, o) => {
             await o.e1.write({ duration: 1200 });
             await o.e2.write({ duration: 1000 });
             await o.e3.write({ duration: 1000 });
+            await o.e4.write({ duration: 900 });
           },
+          hold: 3000,
+        },
+        {
+          say: 'Then integrate across, from $x = 0${x equals zero} to $x = 1${x equals one}: one half minus one sixth, which is one third.',
+          do: async (s, o) => {
+            await o.e5.write({ duration: 1100 });
+          },
+          hold: 2500,
         },
         {
           say: 'That one third is a volume: the wedge under the plane $z = x + y${z equals x plus y}, standing on the triangle. Every strip becomes a slice of the wedge, and the inner integral is that slice\'s area.',
           do: async (s, o) => {
-            await s.all(o.e1.fadeOut(), o.e2.fadeOut(), o.e3.fadeOut());
+            await s.all(o.e1.fadeOut(), o.e2.fadeOut(), o.e3.fadeOut(), o.e4.fadeOut(), o.e5.fadeOut());
             await o.sp.fadeIn({ shift: [0, 0] });
             await s.all(o.shadow.fadeIn(), o.wedge.draw({ duration: 1400 }), o.zlab.fadeIn({ delay: 900 }));
-            await s.all(o.slab.fadeIn(), o.st.slideTo(0.14, { duration: 500 }));
-            await s.all(o.slab.moveTo(0.82, { duration: 2400 }), o.st.slideTo(0.86, { duration: 2400 }));
+            await s.all(o.slab.fadeIn(), o.st.slideTo(0.84, { duration: 500 }));
+            await s.all(o.slab.moveTo(0.16, { duration: 2400 }), o.st.slideTo(0.2, { duration: 2400 }));
           },
         },
         {
@@ -378,8 +422,8 @@ export default {
       hint: 'A vertical strip at $x$ starts on the $x$-axis. Where does it stop?',
       solution: [
         'The slanted side runs from $(0,0)$ to $(2,4)$: the line $y = 2x$. A vertical strip at $x$ goes from $y = 0$ up to $y = 2x$, and $x$ runs from $0$ to $2$.',
-        `So $V = \\int_0^2\\!\\int_0^{2x} x^2y\\,dy\\,dx = \\int_0^2 x^2\\cdot\\frac{(2x)^2}{2}\\,dx = \\int_0^2 2x^4\\,dx = ${texNum(TB.a)}$.`,
-        `Check in the other order: horizontal strips run from $x = y/2$ to $x = 2$, and $\\int_0^4\\!\\int_{y/2}^{2} x^2y\\,dx\\,dy = ${texNum(TB.a)}$ too. (Choice b, the other triangle, would give $${texNum(TB.b)}$.)`,
+        `So $$\\begin{aligned} V &= \\int_0^2\\!\\int_0^{2x} x^2y\\,dy\\,dx = \\int_0^2 \\Big[\\frac{x^2y^2}{2}\\Big]_{y = 0}^{y = 2x} dx \\\\ &= \\int_0^2 x^2\\cdot\\frac{(2x)^2}{2}\\,dx = \\int_0^2 2x^4\\,dx = \\Big[\\frac{2x^5}{5}\\Big]_0^2 = ${texNum(TB.a)}. \\end{aligned}$$`,
+        `Check in the other order: horizontal strips run from $x = y/2$ to $x = 2$, for $0 \\le y \\le 4$: $$\\begin{aligned} \\int_0^4\\!\\int_{y/2}^{2} x^2y\\,dx\\,dy &= \\int_0^4 \\Big[\\frac{x^3y}{3}\\Big]_{x = y/2}^{x = 2} dy = \\int_0^4 \\Big(\\frac{8y}{3} - \\frac{y^4}{24}\\Big)\\,dy \\\\ &= \\Big[\\frac{4y^2}{3} - \\frac{y^5}{120}\\Big]_0^4 = ${texNum(TB_II_PARTS[0])} - ${texNum(TB_II_PARTS[1])} = ${texNum(TB.ii)}. \\end{aligned}$$ (Choice b, the other triangle, would give $${texNum(TB.b)}$.)`,
       ],
     },
 
@@ -388,17 +432,20 @@ export default {
       id: 'type-ii',
       title: 'When horizontal is easier',
       scene(s) {
-        const p = s.plane({ x: 700, y: 300, width: 460, range: [-0.7, 4.6, -1.7, 2.7], labels: false, names: ['x', 'y'], visible: false });
+        const p = s.plane({ x: 690, y: 300, width: 440, range: [-0.7, 4.6, -1.7, 2.7], step: 1.5, labels: false, names: ['x', 'y'], visible: false });
         const R = p.region(PARA_I, { visible: false });
         const st = R.strip(0.5, { visible: false });
-        const cut = p.line({ through: [1, 0], dir: [0, 1] }, { color: C.yellow, width: 3, dash: true, visible: false });
-        const two = s.tex('\\text{vertical: two bottoms}', { x: 215, y: 110, size: 30, color: C.yellow, visible: false });
-        const desc = s.tex(`${texNum(PY[0])} \\le y \\le ${texNum(PY[1])}`, { x: 200, y: 245, size: 32, visible: false });
-        const desc2 = s.tex('\\col{green}{y^2} \\le x \\le \\col{red}{y + 2}', { x: 200, y: 190, size: 32, visible: false });
-        const area = s.tex(`A = \\int_{${texNum(PY[0])}}^{${texNum(PY[1])}}\\!\\int_{y^2}^{y + 2} dx\\,dy`, { x: 190, y: 345, size: 32, visible: false });
-        const val = s.tex(`= \\int_{${texNum(PY[0])}}^{${texNum(PY[1])}} (y + 2 - y^2)\\,dy`, { x: 190, y: 445, size: 30, visible: false });
-        const val2 = s.tex(`= \\col{green}{${texNum(PARA_A)}}`, { x: 190, y: 530, size: 32, visible: false });
-        return { p, R, st, cut, two, desc, desc2, area, val, val2 };
+        const cut = p.line({ through: [PARA_I[1].x[0], 0], dir: [0, 1] }, { color: C.yellow, width: 3, dash: true, visible: false });
+        const two = s.tex('\\text{vertical: two bottoms}', { x: 225, y: 110, size: 30, color: C.yellow, visible: false });
+        const bottoms = PARA_I.map((pc, i) => s.tex(`\\col{green}{${pc.tex.lo}}\\ \\ \\text{for } ${pc.x[0]} \\le x \\le ${pc.x[1]}`, { x: 225, y: 175 + 55 * i, size: 30, visible: false }));
+        const meet = s.tex(`(y + ${texNum(-PY[0])})(y - ${texNum(PY[1])}) = 0`, { x: 225, y: 135, size: 30, visible: false });
+        const desc = s.tex(`${texNum(PY[0])} \\le y \\le ${texNum(PY[1])}`, { x: 225, y: 190, size: 32, visible: false });
+        const desc2 = s.tex('\\col{green}{y^2} \\le x \\le \\col{red}{y + 2}', { x: 225, y: 80, size: 32, visible: false });
+        const area = s.tex(`A = \\int_{${texNum(PY[0])}}^{${texNum(PY[1])}}\\!\\int_{y^2}^{y + 2} dx\\,dy`, { x: 225, y: 280, size: 32, visible: false });
+        const val = s.tex(`= \\int_{${texNum(PY[0])}}^{${texNum(PY[1])}} (y + 2 - y^2)\\,dy`, { x: 225, y: 390, size: 30, visible: false });
+        const anti = s.tex(`= \\Big[\\frac{y^2}{2} + 2y - \\frac{y^3}{3}\\Big]_{${texNum(PY[0])}}^{${texNum(PY[1])}}`, { x: 225, y: 345, size: 30, visible: false });
+        const val2 = s.tex(`= ${texNum(PARA_ENDS[0])} - \\left(${texNum(PARA_ENDS[1])}\\right) = \\col{green}{${texNum(PARA_A)}}`, { x: 225, y: 450, size: 30, visible: false });
+        return { p, R, st, cut, two, bottoms, meet, desc, desc2, area, val, anti, val2 };
       },
       steps: [
         {
@@ -409,24 +456,36 @@ export default {
             await o.st.draw();
             await o.st.sweep(2.6, { duration: 2400 });
             await s.all(o.cut.draw(), o.two.fadeIn());
+            await o.bottoms[0].fadeIn();
+            await o.bottoms[1].fadeIn();
           },
+          hold: 2500,
         },
         {
           say: 'Turn the strips sideways. Every horizontal strip enters on the parabola and leaves on the line, all the way up. One formula each: a type two region.',
           do: async (s, o) => {
-            await s.all(o.cut.fadeOut(), o.two.fadeOut());
+            await s.all(o.cut.fadeOut(), o.two.fadeOut(), ...o.bottoms.map((b) => b.fadeOut()));
             await o.R.switchTo(PARA_II);
             await o.R.activeStrip.sweep(1.6, { duration: 1500 });
-            await o.R.activeStrip.sweep(-0.4, { duration: 1500 });
+            await o.R.activeStrip.sweep(-0.6, { duration: 1500 });
             await o.desc2.write();
           },
         },
         {
-          say: 'The outer limits are where the curves meet: $y^2 = y + 2${y squared equals y plus two}, so $y = -1${y equals minus one} and $y = 2${y equals two}. Integrate one over the region, and the area is nine halves.',
+          say: 'The outer limits are where the curves meet: $y^2 = y + 2${y squared equals y plus two}, so $y = -1${y equals minus one} and $y = 2${y equals two}. Integrate one over the region: the inner integral is just the strip\'s length, $y + 2 - y^2${y plus two minus y squared}.',
           do: async (s, o) => {
+            await o.meet.write();
             await o.desc.write();
             await o.area.write();
             await o.val.write({ duration: 1000 });
+          },
+          hold: 3000,
+        },
+        {
+          say: 'Antidifferentiate and plug in both ends: ten thirds, minus minus seven sixths. The area is nine halves.',
+          do: async (s, o) => {
+            await s.all(o.desc2.fadeOut(), o.meet.fadeOut(), o.desc.fadeOut(), o.area.shift(0, -150, { duration: 700 }), o.val.shift(0, -150, { duration: 700 }));
+            await o.anti.write({ duration: 1000 });
             await o.val2.write();
           },
         },
@@ -462,7 +521,7 @@ export default {
       ],
       solution: [
         `The curves meet where $x^2 = 2x$: $x = 0$ and $x = ${texNum(FA_B)}$. In between the line is on top ($2x \\ge x^2$), so each vertical strip runs from $y = x^2$ up to $y = 2x$.`,
-        `$A = \\int_0^{${texNum(FA_B)}}\\!\\int_{x^2}^{2x} dy\\,dx = \\int_0^{${texNum(FA_B)}} (2x - x^2)\\,dx = ${texNum(FA_B ** 2)} - ${texNum(FA_B ** 3 / 3)} = ${texNum(FA_A)}$.`,
+        `$$\\begin{aligned} A &= \\int_0^{${texNum(FA_B)}}\\!\\int_{x^2}^{2x} dy\\,dx = \\int_0^{${texNum(FA_B)}} \\Big[y\\Big]_{y = x^2}^{y = 2x} dx = \\int_0^{${texNum(FA_B)}} (2x - x^2)\\,dx \\\\ &= \\Big[x^2 - \\frac{x^3}{3}\\Big]_0^{${texNum(FA_B)}} = ${texNum(FA_B ** 2)} - ${texNum(FA_B ** 3 / 3)} = ${texNum(FA_A)}. \\end{aligned}$$`,
         `Swapped limits ($2x$ at the bottom, $x^2$ on top) give $${texNum(-FA_A)}$: a negative area is the tell that the lower curve went on top.`,
       ],
     },
@@ -472,13 +531,14 @@ export default {
       id: 'circle-region',
       title: 'Circles: two halves',
       scene(s) {
-        const p = s.plane({ x: 690, y: 300, width: 440, range: [-2.9, 2.9, -2.9, 3.5], labels: false, names: ['x', 'y'], visible: false });
+        const p = s.plane({ x: 690, y: 300, width: 440, range: [-2.9, 2.9, -2.9, 2.9], labels: false, names: ['x', 'y'], visible: false });
         const R = p.region(DISK, { visible: false });
-        const st = R.strip(0.6, { visible: false, labelSize: 30 });
-        const int = s.tex('\\int_{-2}^{2}\\!\\int_{\\col{green}{-\\sqrt{4 - x^2}}}^{\\col{red}{\\sqrt{4 - x^2}}} f\\,dy\\,dx', { x: 230, y: 140, size: 34, visible: false });
-        const area = s.tex(`f = 1:\\ \\ A = ${texNum(DISK_A)}`, { x: 230, y: 265, size: 32, visible: false });
-        const card = s.defCard({ kind: 'note', title: 'Coming soon: polar', x: 235, y: 420, width: 400, body: 'In polar coordinates the disk is just $0 \\le r \\le 2$, $0 \\le \\theta \\le 2\\pi$.', visible: false });
-        return { p, R, st, int, area, card };
+        const st = R.strip(0.6, { visible: false, labels: false });
+        const int = s.tex('\\int_{-2}^{2}\\!\\int_{\\col{green}{-\\sqrt{4 - x^2}}}^{\\col{red}{\\sqrt{4 - x^2}}} f\\,dy\\,dx', { x: 245, y: 120, size: 34, visible: false });
+        const area = s.tex('A = \\int_{-2}^{2} 2\\sqrt{4 - x^2}\\,dx', { x: 245, y: 225, size: 30, visible: false });
+        const area2 = s.tex(`= ${texNum(DISK_A)}`, { x: 245, y: 297, size: 32, color: C.green, visible: false });
+        const card = s.defCard({ kind: 'note', title: 'Coming soon: polar', x: 250, y: 455, width: 410, body: 'In polar coordinates the disk is just $0 \\le r \\le 2$, $0 \\le \\theta \\le 2\\pi$.', visible: false });
+        return { p, R, st, int, area, area2, card };
       },
       steps: [
         {
@@ -490,11 +550,13 @@ export default {
             await o.st.sweep(-1.4, { duration: 2000 });
             await o.int.write({ duration: 1200 });
           },
+          hold: 2500,
         },
         {
           say: 'Put in $f = 1${f equals one} and you get the area, four pi, but only after a trig substitution.',
           do: async (s, o) => {
             await o.area.write();
+            await o.area2.write({ duration: 600 });
             await o.st.sweep(-0.6, { duration: 1800 });
           },
         },
@@ -514,20 +576,23 @@ export default {
       scene(s) {
         const given = s.tex('\\int_0^1\\!\\int_x^1 \\part{g}{\\sin(y^2)}\\,dy\\,dx', { x: 280, y: 90, size: 36, visible: false });
         const stamp = s.stamp('no antiderivative', { x: 280, y: 190, size: 30, rotate: -5 });
-        const r = s.tex('0 \\le x \\le 1,\\ \\ \\col{green}{x} \\le y \\le \\col{red}{1}', { x: 280, y: 260, size: 32, visible: false });
-        const i1 = s.tex('= \\int_0^1\\!\\int_0^{y} \\sin(y^2)\\,dx\\,dy', { x: 280, y: 350, size: 32, visible: false });
-        const i2 = s.tex('= \\int_0^1 \\part{y}{y}\\,\\sin(y^2)\\,dy = \\col{green}{\\frac{1 - \\cos 1}{2}}', { x: 280, y: 460, size: 30, visible: false });
-        const p = unitPlane(s, { x: 730, y: 300, width: 360, range: [-0.6, 1.3, -0.25, 1.3] });
+        const r = s.tex('0 \\le x \\le 1,\\ \\ \\col{green}{x} \\le y \\le \\col{red}{1}', { x: 280, y: 255, size: 32, visible: false });
+        const i1 = s.tex('= \\int_0^1\\!\\int_0^{y} \\sin(y^2)\\,dx\\,dy', { x: 280, y: 340, size: 32, visible: false });
+        const i2 = s.tex('= \\int_0^1 \\part{y}{y}\\,\\sin(y^2)\\,dy', { x: 280, y: 440, size: 30, visible: false });
+        const usub = s.tex('u = y^2,\\ \\ du = 2y\\,dy', { x: 280, y: 290, size: 30, color: C.muted, visible: false });
+        const i3 = s.tex('= \\frac12\\int_0^1 \\sin u\\,du', { x: 280, y: 375, size: 30, visible: false });
+        const i4 = s.tex('= \\frac12\\Big[-\\cos u\\Big]_0^1 = \\col{green}{\\frac{1 - \\cos 1}{2}}', { x: 280, y: 475, size: 30, visible: false });
+        const p = unitPlane(s, { x: 730, y: 300, width: 360, range: [-0.6, 1.3, -0.25, 1.6], step: 1, visible: false });
         const R = p.region(SW_I, { visible: false });
         const st = R.strip(0.35, { visible: false, labelSize: 30 });
-        return { given, stamp, r, i1, i2, p, R, st };
+        return { given, stamp, r, i1, i2, usub, i3, i4, p, R, st };
       },
       steps: [
         {
           say: 'Here\'s an integral you can\'t do as written. The inner integral is in $y${y}, and $\\sin(y^2)${sine of y squared} has no elementary antiderivative.',
           do: async (s, o) => {
             await o.given.write({ duration: 1200 });
-            await s.ring([o.given, 'g'], { color: 'yellow' });
+            o.ringG = await s.ring([o.given, 'g'], { color: 'yellow' });
             await o.stamp.slam();
           },
         },
@@ -539,6 +604,7 @@ export default {
             await o.R.draw();
             await o.st.draw();
           },
+          hold: 2500,
         },
         {
           say: 'Describe the same triangle with horizontal strips. Each one starts at $x = 0${x equals zero} and stops on the diagonal, at $x = y${x equals y}. And $y${y} runs from zero to one.',
@@ -549,12 +615,24 @@ export default {
           },
         },
         {
-          say: 'Now the inner integral is in $x${x}, and it just multiplies by the strip\'s length, $y${y}. That extra $y${y} is exactly what the substitution $u = y^2${u equals y squared} needs. The answer: one minus cosine one, over two.',
+          say: 'Now the inner integral is in $x${x}, and $\\sin(y^2)${sine of y squared} is a constant there: integrating it just multiplies by the strip\'s length, $y${y}.',
           do: async (s, o) => {
             await o.i1.write();
-            await o.i2.write({ duration: 1200 });
-            await s.ring([o.i2, 'y'], { color: 'yellow' });
+            await o.i2.write({ duration: 1000 });
+            o.ringY = await s.ring([o.i2, 'y'], { color: 'yellow' });
           },
+        },
+        {
+          say: 'That extra $y${y} is exactly what the substitution $u = y^2${u equals y squared} needs: $du = 2y\\,dy${d u equals two y d y}, and $u${u} runs from zero to one. The answer: one minus cosine one, over two.',
+          do: async (s, o) => {
+            await s.all(o.given.fadeOut(), o.ringG.fadeOut(), o.stamp.fadeOut(), o.r.fadeOut(), o.ringY.fadeOut());
+            await s.all(o.i1.shift(0, -240, { duration: 700 }), o.i2.shift(0, -240, { duration: 700 }));
+            await o.i1.swap('\\int_0^1\\!\\int_0^{y} \\sin(y^2)\\,dx\\,dy', { duration: 400 });
+            await o.usub.write({ duration: 800 });
+            await o.i3.write({ duration: 900 });
+            await o.i4.write({ duration: 1100 });
+          },
+          hold: 2500,
         },
       ],
     },
@@ -627,12 +705,12 @@ export default {
       id: 'switch-split',
       title: 'A switch that needs two pieces',
       scene(s) {
-        const p = s.plane({ x: 480, y: 205, width: 560, range: [-0.3, 2.3, -0.25, 1.35], step: 0.5, labels: false, names: ['x', 'y'], visible: false });
+        const p = s.plane({ x: 480, y: 195, width: 520, range: [-0.3, 2.3, -0.25, 1.35], step: 1, labels: false, names: ['x', 'y'], visible: false });
         const R = p.region(SPLIT_II, { visible: false });
-        const st = R.strip(0.45, { visible: false, labelSize: 30 });
-        const cut = p.line({ through: [1, 0], dir: [0, 1] }, { color: C.yellow, width: 3, dash: true, visible: false });
+        const st = R.strip(0.85, { visible: false, labelSize: 30 });
+        const cut = p.line({ through: [SPLIT_I[1].x[0], 0], dir: [0, 1] }, { color: C.yellow, width: 3, dash: true, visible: false });
         const e0 = s.tex('\\int_0^1\\!\\int_y^{2 - y} f\\,dx\\,dy', { x: 480, y: 425, size: 32, visible: false });
-        const e1 = s.tex('= \\int_0^1\\!\\int_0^{\\col{red}{x}} f\\,dy\\,dx + \\int_1^2\\!\\int_0^{\\col{red}{2 - x}} f\\,dy\\,dx', { x: 480, y: 522, size: 30, visible: false });
+        const e1 = s.tex('= \\int_0^1\\!\\int_0^{\\col{red}{x}} f\\,dy\\,dx + \\int_1^2\\!\\int_0^{\\col{red}{2 - x}} f\\,dy\\,dx', { x: 480, y: 520, size: 30, visible: false });
         return { p, R, st, cut, e0, e1 };
       },
       steps: [
@@ -644,13 +722,14 @@ export default {
             await o.R.draw();
             await o.st.draw();
           },
+          hold: 2500,
         },
         {
-          say: 'Now stand the strips up. Every vertical strip starts on the $x${x}-axis. But on the left half it stops on $y = x${y equals x}, and on the right half it stops on $y = 2 - x${y equals two minus x}.',
+          say: 'Now stand the strips up. Every vertical strip starts on the $x${x}-axis. On the right half it stops on $y = 2 - x${y equals two minus x}, but on the left half it stops on $y = x${y equals x}.',
           do: async (s, o) => {
             await o.R.switchTo(SPLIT_I);
-            await o.R.activeStrip.slideTo(0.4, { duration: 900 });
-            await o.R.activeStrip.sweep(1.6, { duration: 2400 });
+            await o.R.activeStrip.slideTo(1.6, { duration: 1200 });
+            await o.R.activeStrip.sweep(0.6, { duration: 2400 });
             await o.cut.draw();
           },
         },
@@ -659,6 +738,7 @@ export default {
           do: async (s, o) => {
             await o.e1.write({ duration: 1500 });
           },
+          hold: 3000,
         },
       ],
     },
@@ -671,16 +751,16 @@ export default {
         const good = s.tex('\\int_0^1\\!\\int_x^1 f\\,dy\\,dx', { x: 230, y: 130, size: 44, visible: false });
         const arrow = s.arrow(420, 130, 510, 130, { color: C.muted, visible: false });
         const bad = s.tex('\\int_{\\part{x}{x}}^{1}\\!\\int_0^1 f\\,dx\\,dy', { x: 705, y: 130, size: 44, color: C.yellow, visible: false });
-        const why = s.text('The outer integral is the last one done. Its limits may not depend on any variable: here an x is left over after x was integrated away.', { x: 480, y: 265, size: 30, width: 800, visible: false });
-        const p = unitPlane(s, { x: 200, y: 455, width: 200, names: null, visible: false });
+        const why = s.text('The outer integral is the last one done. Its limits may not depend on any variable: here an x is left over after x was integrated away.', { x: 480, y: 285, size: 30, width: 800, visible: false });
+        const p = unitPlane(s, { x: 180, y: 455, width: 200, names: null, visible: false });
         const R = p.region(SW_II, { visible: false });
         const st = R.strip(0.55, { labels: false, limits: false, visible: false });
-        const right = s.tex('\\int_0^1\\!\\int_x^1 f\\,dy\\,dx = \\int_0^1\\!\\int_0^{y} f\\,dx\\,dy\\ \\col{green}{\\checkmark}', { x: 610, y: 450, size: 34, visible: false });
+        const right = s.tex('\\int_0^1\\!\\int_x^1 f\\,dy\\,dx = \\int_0^1\\!\\int_0^{y} f\\,dx\\,dy\\ \\col{green}{\\checkmark}', { x: 620, y: 450, size: 32, visible: false });
         return { good, arrow, bad, why, p, R, st, right };
       },
       steps: [
         {
-          say: 'Here\'s the trap: trading $dy\\,dx${d y d x} for $dx\\,dy${d x d y} and keeping the limits where they were.',
+          say: 'Here\'s the trap: trading $dy\\,dx${d y d x} for $dx\\,dy${d x d y} and just carrying each pair of limits along with its variable.',
           do: async (s, o) => {
             await o.good.write();
             await o.arrow.draw();
@@ -694,6 +774,7 @@ export default {
             await o.why.fadeIn();
             await s.strike(o.bad, { color: 'red' });
           },
+          hold: 3500,
         },
         {
           say: 'Always redraw the region. It\'s the triangle above the diagonal, and with horizontal strips $x${x} goes from zero to $y${y}.',
@@ -744,7 +825,7 @@ export default {
       solution: [
         'Vertical strips: each starts on $y = 0$ and stops on $y = \\sqrt{x}$, for $0 \\le x \\le 4$. So $\\iint_R f\\,dA = \\int_0^4\\!\\int_0^{\\sqrt{x}} f\\,dy\\,dx$.',
         `Horizontal strips: the curve is $x = y^2$; a strip at height $y$ starts there and stops at $x = 4$. The highest point is $(4, ${texNum(SU_TOP)})$, so $\\iint_R f\\,dA = \\int_0^{${texNum(SU_TOP)}}\\!\\int_{y^2}^{4} f\\,dx\\,dy$.`,
-        `Check with $f = 1$: $\\int_0^4 \\sqrt{x}\\,dx = ${texNum(SU_I)}$ and $\\int_0^2 (4 - y^2)\\,dy = ${texNum(SU_II)}$. Same area.`,
+        `Check with $f = 1$: $$\\int_0^4\\!\\int_0^{\\sqrt{x}} dy\\,dx = \\int_0^4 \\sqrt{x}\\,dx = \\Big[\\frac{2}{3}x^{3/2}\\Big]_0^4 = ${texNum(SU_I)},$$ $$\\int_0^{${texNum(SU_TOP)}}\\!\\int_{y^2}^{4} dx\\,dy = \\int_0^{${texNum(SU_TOP)}} (4 - y^2)\\,dy = \\Big[4y - \\frac{y^3}{3}\\Big]_0^{${texNum(SU_TOP)}} = ${texNum(4 * SU_TOP)} - ${texNum(SU_TOP ** 3 / 3)} = ${texNum(SU_II)}.$$ Same area.`,
       ],
     },
 
@@ -780,7 +861,7 @@ export default {
           'strips give the limits',
           'type I and type II',
           'switch by redrawing',
-        ].map((t, i) => s.text(t, { x: [170, 480, 790][i], y: 430, size: 30, visible: false }));
+        ].map((t, i) => s.text(t, { x: [170, 480, 790][i], y: 430, size: 28, visible: false }));
         const next = s.text('Next: triple integrals over solids', { x: 480, y: 520, size: 32, color: C.muted, visible: false });
         return { ps, R1, s1, R2, s2, R3, s3, caps, next };
       },

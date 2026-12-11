@@ -97,9 +97,9 @@ function paint(tex, name, color) {
 
 // ---------------------------------------------------------------- shared scene builders
 
-/** Beats 1, 9, 13: the triple in space with the plane of v1, v2 (camera yaw −60 puts that plane edge-on). */
+/** Beats 1, 9, 13: the triple in space with the plane of v1, v2 (that plane is exactly edge-on at yaw ≈ −60; EDGE_ON stops just short so the arrows stay apart). */
 function tripleSpace(s, { x = 670, y = 310, size = 420, visible = false, labels = true } = {}) {
-  const sp = s.space({ x, y, size, range: 3.5, yaw: 0, pitch: 20, visible });
+  const sp = s.space({ x, y, size, range: 3.5, yaw: -15, pitch: 20, visible });
   const plane = sp.plane(N(V1), N(V2), { color: C.muted, extent: 1.6, visible: false });
   const vs = TRIPLE.map((v, k) => sp.vector(N(v), { color: COLORS[k], label: labels ? VN[k] : undefined, visible: false }));
   return { sp, plane, vs };
@@ -129,9 +129,9 @@ export default {
       scene(s) {
         const o = tripleSpace(s);
         o.path = o.sp.vector(N(scaleVec(W12[1], V2)), { color: C.green, tail: N(V1), width: 4, visible: false });
-        o.spanL = s.tex('\\operatorname{Span}\\{\\col{blue}{\\mathbf{v}_1}, \\col{red}{\\mathbf{v}_2}\\}: \\text{a plane}', { x: 230, y: 140, size: 36, visible: false });
-        o.eq = s.tex(`\\col{teal}{\\mathbf{v}_3} = ${lin(W12, ['\\col{blue}{\\mathbf{v}_1}', '\\col{red}{\\mathbf{v}_2}'])}`, { x: 230, y: 300, size: 44, visible: false });
-        o.red = s.text('**redundant**: the set is **dependent**', { x: 230, y: 400, size: 32, width: 380, color: C.yellow, visible: false });
+        o.spanL = s.tex('\\operatorname{Span}\\{\\col{blue}{\\mathbf{v}_1}, \\col{red}{\\mathbf{v}_2}\\}: \\text{a plane}', { x: 240, y: 140, size: 34, visible: false });
+        o.eq = s.tex(`\\col{teal}{\\mathbf{v}_3} = ${lin(W12, ['\\col{blue}{\\mathbf{v}_1}', '\\col{red}{\\mathbf{v}_2}'])}`, { x: 240, y: 300, size: 44, visible: false });
+        o.red = s.text('**redundant**: the set is **dependent**', { x: 240, y: 400, size: 32, width: 380, color: C.yellow, visible: false });
         return o;
       },
       steps: [
@@ -147,7 +147,7 @@ export default {
           say: 'Now add a third vector. If it already lies in that plane, it adds nothing new: the span is still the same plane.',
           do: async (s, o) => {
             await o.vs[2].grow({ duration: 1100 });
-            await o.sp.orbit(-30, 2200);
+            await s.all(o.sp.orbit(-30, 2200), o.vs[1].label.fadeOut());
           },
         },
         {
@@ -155,7 +155,7 @@ export default {
           do: async (s, o) => {
             await o.path.grow({ duration: 1000 });
             await o.eq.write();
-            await s.all(o.sp.rotate(...EDGE_ON, { duration: 1600 }), o.vs[1].label.fadeOut(), o.red.fadeIn({ delay: 400 }));
+            await s.all(o.sp.rotate(...EDGE_ON, { duration: 1600 }), o.red.fadeIn({ delay: 400 }));
           },
         },
       ],
@@ -171,10 +171,10 @@ export default {
           body: 'A set $\\{\\mathbf{v}_1, \\dots, \\mathbf{v}_p\\}$ in $\\mathbb{R}^n$ is **linearly independent** if $x_1\\mathbf{v}_1 + \\cdots + x_p\\mathbf{v}_p = \\mathbf{0}$ has only the trivial solution. It is **linearly dependent** if there are weights $c_1, \\dots, c_p$, not all zero, with $c_1\\mathbf{v}_1 + \\cdots + c_p\\mathbf{v}_p = \\mathbf{0}$.',
           visible: false,
         });
-        const left = s.tex('\\text{only } \\mathbf{x} = \\mathbf{0} \\;\\Rightarrow\\; \\text{independent}', { x: 240, y: 360, size: 28, visible: false });
-        const right = s.tex('\\text{a nontrivial } \\mathbf{x} \\;\\Rightarrow\\; \\text{dependent}', { x: 720, y: 360, size: 28, visible: false });
-        const rel = s.tex(`${relTex} = \\mathbf{0}`, { x: 720, y: 440, size: 40, color: C.green, visible: false });
-        const relL = s.text('a **linear dependence relation**', { x: 720, y: 505, size: 30, color: C.green, visible: false });
+        const left = s.tex('\\text{only } \\mathbf{x} = \\mathbf{0} \\;\\Rightarrow\\; \\text{independent}', { x: 240, y: 360, size: 26, visible: false });
+        const right = s.tex('\\text{a nontrivial } \\mathbf{x} \\;\\Rightarrow\\; \\text{dependent}', { x: 700, y: 360, size: 26, visible: false });
+        const rel = s.tex(`${relTex} = \\mathbf{0}`, { x: 700, y: 440, size: 40, color: C.green, visible: false });
+        const relL = s.text('a **linear dependence relation**', { x: 700, y: 505, size: 28, color: C.green, visible: false });
         return { def, left, right, rel, relL };
       },
       steps: [
@@ -205,7 +205,7 @@ export default {
         const m = s.matrix(IND, { x: 250, y: 310, size: 44, visible: false });
         const head = s.tex('A = [\\,\\col{blue}{\\mathbf{v}_1}\\ \\ \\col{red}{\\mathbf{v}_2}\\ \\ \\col{teal}{\\mathbf{v}_3}\\,]', { x: 250, y: 115, size: 38, visible: false });
         const rule = s.text('columns independent $\\iff$ $A\\mathbf{x} = \\mathbf{0}$ has only the trivial solution', { x: 700, y: 115, size: 30, width: 400, visible: false });
-        const free = s.tex('x_3 \\text{ free} \\Rightarrow \\text{a nontrivial solution}', { x: 700, y: 310, size: 30, color: C.yellow, visible: false });
+        const free = s.tex('\\begin{gathered}x_3 \\text{ free} \\\\ \\Rightarrow \\text{a nontrivial solution}\\end{gathered}', { x: 700, y: 300, size: 30, color: C.yellow, visible: false });
         const pick = s.tex(`x_3 = ${t(REL[2])}:\\ \\ x_1 = ${t(REL[0])},\\ x_2 = ${t(REL[1])}`, { x: 700, y: 400, size: 32, visible: false });
         const rel = s.tex(`${relTex} = \\mathbf{0}`, { x: 700, y: 475, size: 36, color: C.green, visible: false });
         return { m, head, rule, free, pick, rel };
@@ -279,7 +279,7 @@ export default {
       kind: 'try',
       title: 'Your turn',
       say: 'Your turn. Think about free variables.',
-      prompt: 'The columns of a $4 \\times 3$ matrix $A$ give an echelon form with pivots in columns 1, 2 and 3. Are the columns of $A$ linearly independent?',
+      prompt: 'An echelon form of a $4 \\times 3$ matrix $A$ has pivots in columns 1, 2 and 3. Are the columns of $A$ linearly independent?',
       answer: { type: 'choice', value: 'yes' },
       choices: [
         { id: 'yes', label: 'Yes', why: 'Right: a pivot in every column means no free variable, so $A\\mathbf{x} = \\mathbf{0}$ has only the trivial solution.' },
@@ -308,10 +308,10 @@ export default {
           return { p, vs, span, fill };
         };
         const L = make(250, TWO_DEP, true);
-        const R = make(710, TWO_IND, false);
+        const R = make(690, TWO_IND, false);
         const lt = s.tex(`${tup(TWO_DEP[1])} = ${t(TWO_K)}${tup(TWO_DEP[0])}`, { x: 250, y: 455, size: 36, color: C.yellow, visible: false });
         const ll = s.text('one line: **dependent**', { x: 250, y: 515, size: 30, visible: false });
-        const rt = s.text('not multiples: **independent**', { x: 710, y: 455, size: 30, visible: false });
+        const rt = s.text('not multiples: **independent**', { x: 690, y: 455, size: 30, visible: false });
         const R2 = R.fill;
         return { L, R, lt, ll, rt, R2 };
       },
@@ -342,9 +342,9 @@ export default {
         const thm8 = s.defCard({ kind: 'theorem', title: 'Theorem 8', x: 480, y: 30, anchor: [0.5, 0], width: 880, body: 'If a set contains more vectors than each vector has entries, $p > n$, then it is linearly dependent.', visible: false });
         const m = s.matrix(MANY_M, { x: 295, y: 300, size: 44, visible: false });
         const thm9 = s.defCard({ kind: 'theorem', title: 'Theorem 9', x: 295, y: 570, anchor: [0.5, 1], width: 510, body: 'A set containing the zero vector is linearly dependent.', visible: false });
-        const p = s.plane({ x: 770, y: 385, width: 250, range: [-1, 6, -1, 8], labelStep: 2, visible: false });
+        const p = s.plane({ x: 770, y: 385, width: 250, range: [-1, 6, -1, 8], labels: false, visible: false });
         const vs = MANY.map((v, k) => p.vector(N(v), { color: COLORS[k], visible: false }));
-        const few = s.tex(`\\begin{gathered}\\{${FEW.map(tup).join(',\\ ')}\\} \\\\ p = ${FEW.length} \\le n = ${FEW[0].length}\\end{gathered}`, { x: 735, y: 275, size: 30, visible: false });
+        const few = s.tex(`\\begin{gathered}\\{${FEW.map(tup).join(',\\ ')}\\} \\\\ p = ${FEW.length} < n = ${FEW[0].length}\\end{gathered}`, { x: 735, y: 275, size: 30, visible: false });
         const fewDep = s.tex(`${tup(FEW[1])} = ${t(FEW[1][0].div(FEW[0][0]))}${tup(FEW[0])}`, { x: 735, y: 370, size: 30, color: C.yellow, visible: false });
         const stamp = s.stamp('still dependent', { x: 735, y: 455, color: 'yellow' });
         return { thm8, m, thm9, p, vs, few, fewDep, stamp };
@@ -469,7 +469,7 @@ export default {
           do: (s, o) => s.stagger(o.ticks.map((tx) => () => tx.fadeIn({ shift: [-12, 0] })), 700),
         },
         {
-          say: 'But together they\'re dependent: $\\mathbf{v}_3${v three} lies in the plane of the other two. Turn it edge-on and all three collapse onto one flat sheet.',
+          say: 'But together they\'re dependent: $\\mathbf{v}_3${v three} lies in the plane of the other two. Turn that plane almost edge-on and all three arrows flatten into one thin sheet.',
           do: async (s, o) => {
             await s.ring(s.group(...o.ticks).box(), { color: C.yellow, shape: 'box', pad: 10 });
             await o.still.fadeIn();
@@ -554,14 +554,14 @@ export default {
       id: 'summary-indep',
       title: 'Summary',
       scene(s) {
-        const p = s.plane({ x: 250, y: 250, width: 320, range: [-2, 3, -1, 3], labels: false, visible: false });
+        const p = s.plane({ x: 250, y: 235, width: 320, range: [-2, 3, -1, 3], labels: false, visible: false });
         const pv = TWO_IND.map((v, k) => p.vector(N(v), { color: COLORS[k], visible: false }));
-        const o = tripleSpace(s, { x: 710, y: 250, size: 330, labels: false });
+        const o = tripleSpace(s, { x: 710, y: 235, size: 330, labels: false });
         o.p = p;
         o.pv = pv;
-        o.lt = s.text('**independent**: only the trivial combination gives $\\mathbf{0}$', { x: 250, y: 450, size: 30, width: 400, visible: false });
-        o.rt = s.text(`**dependent**: $\\mathbf{v}_3 = ${lin(W12)}$`, { x: 710, y: 450, size: 30, width: 420, visible: false });
-        o.test = s.text('Test: a pivot in every column of $A$ $\\iff$ independent columns', { x: 480, y: 545, size: 30, color: C.green, visible: false });
+        o.lt = s.text('**independent**: only the trivial combination gives $\\mathbf{0}$', { x: 250, y: 440, size: 30, width: 400, visible: false });
+        o.rt = s.text(`**dependent**: $\\mathbf{v}_3 = ${lin(W12)}$`, { x: 710, y: 440, size: 30, width: 420, visible: false });
+        o.test = s.text('Independent columns $\\iff$ a pivot in every column', { x: 480, y: 545, size: 30, color: C.green, visible: false });
         return o;
       },
       steps: [
@@ -579,7 +579,7 @@ export default {
         },
         {
           say: 'Next lecture, we stop just combining vectors and let a matrix act on them, as a transformation.',
-          do: (s, o) => o.sp.orbit(40, 3000),
+          do: (s, o) => o.sp.orbit(28, 3000),
         },
       ],
     },

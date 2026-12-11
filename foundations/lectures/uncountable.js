@@ -10,7 +10,7 @@ import { C } from '../../lectern/src/core/stage.js';
 
 // ---------------------------------------------------------------- data (pure, computed)
 
-const ROWS = ['14159265', '71828182', '41521356', '57721566', '30102999', '69314718'].map((r) => [...r].map(Number));
+const ROWS = ['141592', '718281', '415213', '577215', '301029', '693147'].map((r) => [...r].map(Number));
 const RULE = (d) => (Number(d) === 5 ? 4 : 5);
 const DIAG = ROWS.map((r, n) => r[n]);
 const XDIG = DIAG.map(RULE);
@@ -47,6 +47,9 @@ const F = { 1: [1, 2], 2: [1, 3], 3: [] };
 const D = [1, 2, 3].filter((a) => !F[a].includes(a));
 const idxOf = (S) => SUBSETS.findIndex((T) => T.length === S.length && T.every((v, i) => v === S[i]));
 if (Object.values(F).some((S) => idxOf(S) === idxOf(D))) throw new Error('cantor data: D must be missed');
+const TF = { 1: [], 2: [2, 3], 3: [1, 2, 3] };
+const TD = [1, 2, 3].filter((a) => !TF[a].includes(a));
+if (Object.values(TF).some((S) => idxOf(S) === idxOf(TD))) throw new Error('try data: TD must be missed');
 
 // ---------------------------------------------------------------- local helpers
 
@@ -70,7 +73,7 @@ export default {
       id: 'list-attempt',
       title: 'Suppose we could list the reals',
       scene(s) {
-        const sup = s.text('Suppose $(0, 1)$ is countable: a list $r_1, r_2, r_3, \\dots$ contains all of it.', { y: 50, size: 30, visible: false });
+        const sup = s.text('Suppose $r_1, r_2, r_3, \\dots$ lists all of $(0, 1)$.', { y: 50, size: 30, visible: false });
         const g = listGrid(s, { visible: false });
         const goal = s.text('Goal: a number $x \\in (0, 1)$ that is not on the list.', { y: 544, size: 30, color: C.green, visible: false });
         return { sup, g, goal };
@@ -97,7 +100,7 @@ export default {
       title: 'The diagonal',
       scene(s) {
         const g = listGrid(s, { label: 'x' });
-        const rule = s.text('rule: digit $5$, unless the diagonal digit is $5$; then $4$', { y: 50, size: 30, color: C.muted, visible: false });
+        const rule = s.text('new digit: $5$, or $4$ if the diagonal digit is $5$', { y: 50, size: 30, color: C.muted, visible: false });
         const contra = s.text('$x \\in (0, 1)$, yet $x \\ne r_n$ for every $n$: the list misses $x$.', { y: 550, size: 30, color: C.red, visible: false });
         return { g, rule, contra };
       },
@@ -134,8 +137,9 @@ export default {
       id: 'diagonal-proof',
       title: 'Writing it carefully',
       scene(s) {
-        const aside = s.tex('\\boxed{0.0999\\ldots} = \\boxed{0.1000\\ldots}', { x: 480, y: 52, size: 32, color: C.yellow, visible: false });
-        const p = s.proof({ y: 90, width: 900, height: 480, size: 30, whyWidth: 190 });
+        const aside = s.tex('\\boxed{0.0999\\ldots} = \\boxed{0.1000\\ldots}', { x: 480, y: 56, size: 30, color: C.yellow, visible: false });
+        // reason column wide enough for 'digit n differs' on one line: the seven rows then fit the 480-px window
+        const p = s.proof({ y: 90, width: 900, height: 480, size: 30, whyWidth: 230 });
         return { aside, p };
       },
       steps: [
@@ -143,7 +147,7 @@ export default {
           say: 'One subtlety: some numbers have two decimal expansions, like $0.0999\\ldots = 0.1000\\ldots${zero point zero nine nine nine repeating equals zero point one}. Two different digit strings can name the same number, so we fix one expansion for each.',
           do: async (s, o) => {
             await o.aside.fadeIn();
-            await o.p.add('**Proof.** Suppose, for contradiction, $f\\colon \\mathbb{N} \\to (0, 1)$ is onto.', { kind: 'assume', why: 'if countable' });
+            await o.p.add('**Proof.** Suppose $f\\colon \\mathbb{N} \\to (0, 1)$ is onto.', { kind: 'assume', why: 'if countable' });
             o.exp = o.p.add('$f(n) = 0.d_{n1}d_{n2}d_{n3}\\ldots$ (no tail of 9s)', { why: 'decimals' });
             await o.exp;
             await o.p.highlight(o.exp, 'yellow');
@@ -182,8 +186,8 @@ export default {
       answer: { type: 'choice', value: 'a' },
       choices: [
         { id: 'a', label: `$0.${T4X}\\ldots$`, why: `Right: the diagonal is $${[...T4DIAG].join(', ')}$, and only the third digit is a $5$.` },
-        { id: 'b', label: '$0.5555\\ldots$', why: 'The third diagonal digit is $5$, so $x$ needs a $4$ there; otherwise $x$ could equal $r_3$ in that place.' },
-        { id: 'c', label: `$0.${T4PLUS}\\ldots$`, why: 'That is the “add 1 to each digit” rule: a valid diagonal rule, but not the one given.' },
+        { id: 'b', label: '$0.5555\\ldots$', why: 'The third diagonal digit is $5$, so $x$ needs a $4$ there; with a $5$, $x$ would agree with $r_3$ in that place.' },
+        { id: 'c', label: `$0.${T4PLUS}\\ldots$`, why: 'That is the “add 1 to each diagonal digit” rule, not the one given (and it can produce $0$s and $9$s, which the proof avoids).' },
         { id: 'd', label: `$0.${T4DIAG}\\ldots$`, why: 'That is the diagonal itself, which may well be on the list. Each digit must be changed.' },
       ],
       hint: 'Read the $n$-th digit of $r_n$.',
@@ -216,7 +220,7 @@ export default {
           },
         },
         {
-          say: 'There is no reason it should be. These first digits happen to look periodic, but every later digit depends on the rest of the list. The argument only shows that $x${x} is missing from the list, and an irrational $x${x} missing from a list of rationals is no contradiction. This fits the last lecture: the rationals are countable.',
+          say: 'There is no reason it should be. These first six digits happen to repeat, but every later digit of $x${x} depends on the rest of the list, so nothing forces it to keep repeating. The argument only shows that $x${x} is missing, and an irrational number missing from a list of rationals is no contradiction. That fits the last lecture: the rationals are countable.',
           do: (s, o) => o.no.fadeIn(),
         },
         {
@@ -241,13 +245,14 @@ export default {
         const lab = { 0: '0', 0.25: '1/4', 0.5: '1/2', 0.75: '3/4', 1: '1' };
         const nlOpts = { x: 540, width: 600, range: [0, 1], ticks: 0.25, size: 32, labels: (v) => lab[v] ?? null };
         const top = s.numberLine({ ...nlOpts, y: 275, visible: false });
-        const bot = s.numberLine({ ...nlOpts, y: 405, visible: false });
+        const bot = s.numberLine({ ...nlOpts, y: 420, visible: false });
         const tl = s.tex('[0, 1]', { x: 110, y: 275, size: 34, color: C.blue, visible: false });
-        const bl = s.tex('(0, 1)', { x: 110, y: 405, size: 34, color: C.green, visible: false });
+        const bl = s.tex('(0, 1)', { x: 110, y: 420, size: 34, color: C.green, visible: false });
         const X = (v) => 540 + top.toX(v);
-        const maps = [0, 0.25, 0.5, 0.75, 1].map((v) => s.arrow(X(v), 285, X(v / 2 + 0.25), 395, { color: C.teal, width: 3, visible: false }));
-        const sq = s.tex('x \\mapsto x/2 + 1/4 \\colon [0, 1] \\to [1/4, 3/4] \\subseteq (0, 1)', { y: 495, size: 32, color: C.teal, visible: false });
-        const incl = s.text('and $(0, 1) \\hookrightarrow [0, 1]$ by inclusion: so $\\lvert [0, 1] \\rvert = \\lvert (0, 1) \\rvert$', { y: 545, size: 30, visible: false });
+        // the squeeze arrows start below the top line's labels (centred 38 px under it) and stop short of the bottom line
+        const maps = [0, 0.25, 0.5, 0.75, 1].map((v) => s.arrow(X(v), 337, X(v / 2 + 0.25), 408, { color: C.teal, width: 3, visible: false }));
+        const sq = s.tex('x \\mapsto x/2 + 1/4 \\colon [0, 1] \\to [1/4, 3/4] \\subseteq (0, 1)', { y: 505, size: 32, color: C.teal, visible: false });
+        const incl = s.text('and $(0, 1) \\hookrightarrow [0, 1]$ by inclusion: so $\\lvert [0, 1] \\rvert = \\lvert (0, 1) \\rvert$', { y: 548, size: 30, visible: false });
         const r1 = s.tex('(0, 1) \\to (-1, 1),\\quad x \\mapsto 2x - 1', { y: 300, size: 36, visible: false });
         const r2 = s.tex('(-1, 1) \\to \\mathbb{R},\\quad x \\mapsto \\frac{x}{1 - x^2}', { y: 380, size: 36, visible: false });
         const r3 = s.tex('\\lvert (0, 1) \\rvert = \\lvert \\mathbb{R} \\rvert', { y: 480, size: 40, color: C.green, visible: false });
@@ -300,7 +305,7 @@ export default {
       ],
       solution: [
         'The inclusion $x \\mapsto x$ is injective. ($2x$ can leave $[0, 1]$, and $1/x$ lands outside it.)',
-        'The second map has image $[1/4, 3/4] \\subseteq (0, 1)$ and is injective, being a nonconstant linear map. By Schröder–Bernstein, $\\lvert [0, 1] \\rvert = \\lvert (0, 1) \\rvert$. Other constants work too; these are the ones from the slide.',
+        'The second map has image $[1/4, 3/4] \\subseteq (0, 1)$ and is injective, being strictly increasing. By Schröder–Bernstein, $\\lvert [0, 1] \\rvert = \\lvert (0, 1) \\rvert$. Other constants work too; these are the ones from the slide.',
       ],
     },
 
@@ -309,7 +314,7 @@ export default {
       id: 'cantor-theorem',
       title: 'No set is as big as its power set',
       scene(s) {
-        const map = s.mapDiagram({ x: 270, y: 315, gap: 300, spacing: 50, size: 30, labels: ['A', 'P(A)'], name: 'f', domain: ['1', '2', '3'], codomain: SUBSETS.map(setStr), arrows: [], visible: false });
+        const map = s.mapDiagram({ x: 270, y: 315, gap: 300, spacing: 50, size: 30, labels: ['A', '𝒫(A)'], name: 'f', domain: ['1', '2', '3'], codomain: SUBSETS.map(setStr), arrows: [], visible: false });
         const rows = [1, 2, 3].map((a, i) => {
           const inn = F[a].includes(a);
           return {
@@ -319,7 +324,7 @@ export default {
         });
         const def = s.tex('D = \\{a \\in A : a \\notin f(a)\\}', { x: 740, y: 60, size: 30, color: C.purple, visible: false });
         const dval = s.tex(`D = ${setTex(D)}`, { x: 750, y: 370, size: 38, color: C.green, visible: false });
-        const miss = s.text('no arrow reaches $D$, so $f$ is not onto', { x: 740, y: 445, size: 30, width: 360, color: C.green, visible: false });
+        const miss = s.text('no arrow reaches $D$, so $f$ is not onto', { x: 740, y: 445, size: 30, width: 340, color: C.green, visible: false });
         return { map, rows, def, dval, miss };
       },
       steps: [
@@ -347,7 +352,7 @@ export default {
           say: 'The same argument works for every set $A${A}. Suppose $D = f(d)${D equals f of d}. Then $d${d} is in $D${D} exactly when $d${d} is not in $f(d)${f of d}, which is $D${D} itself: a contradiction.',
           do: async (s, o) => {
             await s.all([o.map, o.def, o.dval, o.miss, ...o.rows.flatMap((r) => [r.t, r.v])].map((m) => m.fadeOut()));
-            o.p = s.proof({ y: 60, width: 900, height: 510, size: 30, whyWidth: 230 });
+            o.p = s.proof({ y: 60, width: 900, height: 510, size: 30, whyWidth: 260 });
             await o.p.add('**Proof.** Let $f\\colon A \\to \\mathcal{P}(A)$ be any function.', { kind: 'assume', why: 'arbitrary $f$' });
             await o.p.add('Let $D = \\{a \\in A : a \\notin f(a)\\}$.', { why: 'the diagonal set' });
             await o.p.add('Suppose $D = f(d)$ for some $d \\in A$.', { why: 'for contradiction' });
@@ -373,12 +378,12 @@ export default {
       kind: 'try',
       title: 'Compute $D$',
       say: 'Compute the diagonal set for this function.',
-      prompt: `Let $A = \\{1, 2, 3\\}$ and $f(1) = ${setTex(F[1])}$, $f(2) = ${setTex(F[2])}$, $f(3) = ${setTex(F[3])}$. Find $D = \\{a \\in A : a \\notin f(a)\\}$.`,
-      answer: { type: 'set', value: D.map(String) },
+      prompt: `Let $A = \\{1, 2, 3\\}$ and $f(1) = ${setTex(TF[1])}$, $f(2) = ${setTex(TF[2])}$, $f(3) = ${setTex(TF[3])}$. Find $D = \\{a \\in A : a \\notin f(a)\\}$.`,
+      answer: { type: 'set', value: TD.map(String) },
       hint: 'Check each $a$ against its own image.',
       solution: [
-        `$1 ${F[1].includes(1) ? '\\in' : '\\notin'} ${setTex(F[1])}$; $2 ${F[2].includes(2) ? '\\in' : '\\notin'} ${setTex(F[2])}$; $3 ${F[3].includes(3) ? '\\in' : '\\notin'} ${setTex(F[3])}$.`,
-        `So $D = ${setTex(D)}$, and indeed no $f(a)$ equals it.`,
+        `$1 ${TF[1].includes(1) ? '\\in' : '\\notin'} ${setTex(TF[1])}$; $2 ${TF[2].includes(2) ? '\\in' : '\\notin'} ${setTex(TF[2])}$; $3 ${TF[3].includes(3) ? '\\in' : '\\notin'} ${setTex(TF[3])}$.`,
+        `So $D = ${setTex(TD)}$, and indeed no $f(a)$ equals it.`,
       ],
     },
 
@@ -396,7 +401,7 @@ export default {
         const s1 = s.tex('\\{1, 3, 4, \\dots\\} \\leftrightarrow (1, 0, 1, 1, 0, \\dots)', { x: 680, y: 190, size: 30, visible: false });
         const s2 = s.tex('\\leftrightarrow\\ 0.10110\\ldots \\text{ in binary}', { x: 690, y: 255, size: 32, visible: false });
         const s3 = s.text('subsets of $\\mathbb{N}$ ↔ 0/1 sequences ↔ binary expansions (a sketch)', { x: 690, y: 345, size: 30, width: 400, color: C.muted, visible: false });
-        const q = s.text('?', { x: 330, y: 450, size: 44, weight: 600, color: C.yellow, visible: false });
+        const q = s.text('?', { x: 340, y: 450, size: 44, weight: 600, color: C.yellow, visible: false });
         const ch = s.text('Is there a size strictly between $\\lvert \\mathbb{N} \\rvert$ and $\\lvert \\mathbb{R} \\rvert$? The continuum hypothesis says no. It is independent of the usual axioms (Gödel, Cohen).', { x: 690, y: 430, size: 30, width: 420, visible: false });
         return { mobs, arrows, lt, more, s1, s2, s3, q, ch };
       },
@@ -452,7 +457,7 @@ export default {
         'Sets up the contradiction with an arbitrary listing or surjection $f\\colon \\mathbb{N} \\to S$.',
         'Defines the diagonal sequence explicitly ($t_n = 1 - s_{nn}$) and checks $t \\in S$.',
         'Shows $t$ differs from every $f(n)$ at position $n$.',
-        'Concludes that $S$ is not countable (no surjection from $\\mathbb{N}$, or notes that $S$ is infinite).',
+        'Concludes that $S$ is uncountable: there is no surjection $\\mathbb{N} \\to S$, so $S$ is neither finite nor countably infinite.',
       ],
     },
 

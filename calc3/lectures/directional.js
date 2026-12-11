@@ -47,6 +47,12 @@ function rootTex(len) {
   const r = Math.round(Math.sqrt(k));
   return r * r === k ? String(r) : `\\sqrt{${k}}`;
 }
+/** √k in simplest form (a√b) for a positive integer k. */
+function surdTex(k) {
+  let a = 1, b = k;
+  for (let d = 2; d * d <= b; d++) while (b % (d * d) === 0) (b /= d * d, a *= d);
+  return b === 1 ? String(a) : `${a === 1 ? '' : a}\\sqrt{${b}}`;
+}
 /** A number in TeX with full-size fractions (scratch lines render in text style). */
 const dfrac = (tex) => tex.replaceAll('\\frac', '\\dfrac');
 const pt = (p) => `(${p.map(n).join(', ')})`;
@@ -206,7 +212,7 @@ function duItem({ terms, k, at, dir }) {
       `Gradient: $\\nabla f = \\left\\langle ${partsTex.join(',\\ ')}\\right\\rangle$, so $\\nabla f${ptTex} = ${texVec(G)}$.`,
       `The direction must be a unit vector: $|${dirTex}| = ${lenTex}$, so $\\hat u = \\frac{1}{${lenTex}}${dirTex}$.`,
       `$$D_{\\hat u} f${ptTex} = \\nabla f\\cdot\\hat u = \\frac{${products}}{${lenTex}} = \\frac{${d}}{${lenTex}} = ${keyTex}.$$`,
-      `Check: the slope can't exceed $|\\nabla f| = ${texNum(norm(G))}$ in size, and $|${keyTex}| \\approx ${Math.abs(dot(G, unit(dir))).toFixed(3)}$ doesn't.`,
+      `Check: the slope can't exceed $|\\nabla f| = ${surdTex(dot(G, G))} \\approx ${norm(G).toFixed(2)}$ in size, and $|${keyTex}| \\approx ${Math.abs(dot(G, unit(dir))).toFixed(3)}$ doesn't.`,
     ],
   };
 }
@@ -248,6 +254,8 @@ function generateDu(rand) {
 // ---------------------------------------------------------------- scene helpers
 
 const CAM = [-35, 20];
+/** Beat 5: at the default yaw ∇f = ⟨6, 3, 2⟩ points almost straight at the viewer, so that beat starts turned to show it. */
+const CAM5 = [50, 20];
 
 /**
  * Beat 1's rig: a vertical plane through P1 at heading th, the slice it cuts from the surface, the slice's tangent
@@ -286,7 +294,7 @@ function headingRig(sp) {
     rig.plane.setFnNow(planeFn);
     rig.slice.setPoints(slicePts());
     rig.tan.setPoints(tanPts());
-    rig.u.setCoords([...dirOf(th).map((x) => 0.9 * x), 0]);
+    rig.u.setCoords([...dirOf(th).map((x) => 0.6 * x), 0]);
   };
   rig.set(0);
   return rig;
@@ -314,7 +322,7 @@ function spin(s, o, angle, duration, exact) {
 
 /** The contour plane around P1 (beats 2, 3, 8, 12). */
 function mapAroundP1(s, opts) {
-  return s.plane({ range: [0.2, 3.8, -2.9, 1.3], step: 1, labels: false, names: ['x', 'y'], ...opts });
+  return s.plane({ range: [0.2, 3.8, -2.9, 1.3], step: 1, labels: false, names: ['x', ''], ...opts });
 }
 
 // ---------------------------------------------------------------- the lecture
@@ -334,7 +342,7 @@ export default {
       title: 'A slope for every heading',
       scene(s) {
         const sp = s.space3d({
-          x: 675, y: 300, size: 400, aspect: [1, 1, 0.08], axes: false,
+          x: 680, y: 300, size: 380, aspect: [1, 1, 0.08], axes: false,
           range: [[P1[0] - R1 - 0.2, P1[0] + R1 + 0.2], [P1[1] - R1 - 0.2, P1[1] + R1 + 0.2], Z1],
           ticks: 0, floor: { z: Z1[0] }, yaw: CAM[0], pitch: CAM[1], visible: false,
         });
@@ -347,7 +355,7 @@ export default {
         const north = s.tex(`\\text{north: } \\col{teal}{f_y} = ${n(G1[1])}`, { ...L, y: 222, size: 34, visible: false });
         const read = s.tex(slopeTex(0, false), { ...L, y: 282, size: 36, color: C.green, visible: false });
         const card = s.defCard({
-          x: 240, y: 330, width: 410, title: 'Directional derivative',
+          x: 240, y: 330, width: 380, title: 'Directional derivative',
           body: 'For a unit vector $\\hat u$, $D_{\\hat u}f(\\vec a)$ is the limit as $h \\to 0$ of $\\dfrac{f(\\vec a + h\\hat u) - f(\\vec a)}{h}$.',
           visible: false,
         });
@@ -373,7 +381,7 @@ export default {
           },
         },
         {
-          say: 'Facing the direction of $\\langle 3, -4\\rangle${the vector three, minus four}, the slice goes downhill at a slope of $-8${minus eight}. That slope is the directional derivative.',
+          say: 'Facing the direction of $\\langle 3, -4\\rangle${the vector three, minus four}, the slice goes downhill at a slope of $-8${minus eight}. That slope is the directional derivative, defined by the limit on this card.',
           do: async (s, o) => {
             o.exact = true;
             await turn(s, o, TH_U1 - TAU, 1400);
@@ -393,18 +401,18 @@ export default {
       scene(s) {
         const card = s.defCard({
           kind: 'theorem', y: 95, width: 860, title: false,
-          body: 'For a **unit** vector $\\hat u$:  $D_{\\hat u} f(\\vec a) = \\nabla f(\\vec a)\\cdot\\hat u$.',
+          body: 'If $f$ is differentiable at $\\vec a$ and $\\hat u$ is a **unit** vector, then $D_{\\hat u} f(\\vec a) = \\nabla f(\\vec a)\\cdot\\hat u$.',
           visible: false,
         });
-        const pad = s.scratch({ x: 40, y: 150, w: 470, h: 420, title: `$f = ${F1.tex}$`, visible: false });
+        const pad = s.scratch({ x: 40, y: 165, w: 470, h: 405, title: `$f = ${F1.tex}$`, visible: false });
         const p = mapAroundP1(s, { x: 730, y: 370, width: 340, visible: false });
-        const map = p.contours(F1, LEVELS1, { ramp: false, color: C.muted, width: 2, labels: true, visible: false });
+        const map = p.contours(F1, LEVELS1, { ramp: false, color: C.muted, width: 2, visible: false });
         const d = p.directional(F1, P1, { angle: TH_U1, gscale: 0.2, ulen: 1, uLabel: '\\hat u', gColor: C.purple, projection: false, readout: false, visible: false });
         return { card, pad, p, map, d };
       },
       steps: [
         {
-          say: 'Here is the shortcut. For a unit vector $\\hat u${u hat}, the directional derivative is the gradient dotted with $\\hat u${u hat}. First the gradient: at $(2,-1)${two, minus one} it is $\\langle -4, 7\\rangle${the vector minus four, seven}.',
+          say: 'Here is the shortcut. For a differentiable $f${f} and a unit vector $\\hat u${u hat}, the directional derivative is the gradient dotted with $\\hat u${u hat}. First the gradient: at $(2,-1)${two, minus one} it is $\\langle -4, 7\\rangle${the vector minus four, seven}.',
           do: async (s, o) => {
             await o.card.reveal();
             await o.pad.reveal();
@@ -437,21 +445,23 @@ export default {
       title: 'The circle of slopes',
       scene(s) {
         const L = { x: 50, anchor: [0, 0.5] };
-        const r1 = s.tex('D_{\\hat u} f = \\nabla f\\cdot\\hat u', { ...L, y: 90, size: 38, visible: false });
-        const r2 = s.tex('= |\\nabla f|\\cos\\varphi\\ \\ (|\\hat u| = 1)', { ...L, y: 160, size: 34, visible: false });
-        const rMax = s.tex(`\\varphi = 0:\\ \\ \\col{green}{|\\nabla f| = ${rootTex(G1LEN)}}`, { ...L, y: 260, size: 34, visible: false });
-        const rZero = s.tex('\\varphi = 90^\\circ:\\ \\ 0', { ...L, y: 330, size: 34, visible: false });
-        const rMin = s.tex(`\\varphi = 180^\\circ:\\ \\ \\col{red}{-${rootTex(G1LEN)}}`, { ...L, y: 400, size: 34, visible: false });
-        const cap = s.text('steepest ascent', { ...L, y: 470, size: 30, color: C.green, visible: false });
+        const r1 = s.tex('D_{\\hat u} f = \\nabla f\\cdot\\hat u', { ...L, y: 80, size: 38, visible: false });
+        const r2 = s.tex('= |\\nabla f|\\cos\\varphi\\ \\ (|\\hat u| = 1)', { ...L, y: 145, size: 34, visible: false });
+        const rMax = s.tex(`\\varphi = 0:\\ \\ \\col{green}{|\\nabla f| = ${rootTex(G1LEN)}}`, { ...L, y: 225, size: 34, visible: false });
+        const capMax = s.text('steepest ascent', { ...L, y: 270, size: 30, color: C.green, visible: false });
+        const rZero = s.tex('\\varphi = 90^\\circ:\\ \\ 0', { ...L, y: 325, size: 34, visible: false });
+        const capZero = s.text('along a level curve', { ...L, y: 368, size: 30, color: C.muted, visible: false });
+        const rMin = s.tex(`\\varphi = 180^\\circ:\\ \\ \\col{red}{-${rootTex(G1LEN)}}`, { ...L, y: 420, size: 34, visible: false });
+        const capMin = s.text('steepest descent', { ...L, y: 465, size: 30, color: C.red, visible: false });
         const p = s.plane({ x: 690, y: 310, width: 430, range: [0.7, 3.3, -2.15, 0.85], step: 1, labels: false, names: ['x', 'y'], visible: false });
         const map = p.contours(F1, LEVELS1, { ramp: false, color: C.muted, width: 2, visible: false });
         const d = p.directional(F1, P1, { angle: TH_U1, gscale: 0.17, ulen: 0.75, uLabel: '\\hat u', gColor: C.purple, negColor: C.red, polarPlot: true, readout: false, visible: false });
-        const read = s.tex(roseTex(D1), { x: 200, y: 540, size: 34, visible: false });
-        return { r1, r2, rMax, rZero, rMin, cap, p, map, d, read };
+        const read = s.tex(roseTex(D1), { ...L, y: 535, size: 34, visible: false });
+        return { r1, r2, rMax, capMax, rZero, capZero, rMin, capMin, p, map, d, read };
       },
       steps: [
         {
-          say: 'Why is the gradient so important? A dot product is lengths times the cosine of the angle between, so $D_{\\hat u} f = |\\nabla f|\\cos\\varphi${D u hat f equals the length of grad f times cosine phi}. Turn $\\hat u${u hat} all the way around and the slope traces out this circle.',
+          say: 'Why is the gradient so important? A dot product is the lengths times the cosine of the angle between, and $\\hat u${u hat} has length one, so $D_{\\hat u} f = |\\nabla f|\\cos\\varphi${D u hat f equals the length of grad f times cosine phi}, with $\\varphi${phi} the angle from the gradient to $\\hat u${u hat}. Turn $\\hat u${u hat} all the way around, lay each slope along it, and the tips trace out this circle.',
           do: async (s, o) => {
             await s.all(o.r1.write(), o.p.fadeIn({ shift: [0, 0] }), o.p.draw({ duration: 600 }));
             await s.all(o.r2.write(), o.map.draw({ duration: 800 }), o.d.draw(), o.read.fadeIn());
@@ -462,16 +472,21 @@ export default {
           say: 'It is biggest when $\\hat u${u hat} points along the gradient. That direction is the steepest ascent, and the slope there is $|\\nabla f| = \\sqrt{65}${the length of grad f, root sixty-five}.',
           do: async (s, o) => {
             await spin(s, o, TH_G1 + TAU, 1600, rootTex(G1LEN));
-            await s.all(o.rMax.write(), o.cap.fadeIn());
+            await s.all(o.rMax.write(), o.capMax.fadeIn());
           },
         },
         {
-          say: 'Perpendicular to the gradient the slope is zero: you walk along a level curve. Zero slope in one direction doesn\'t make this a critical point, though: the gradient here is still $\\sqrt{65}${root sixty-five} long. Straight opposite, the slope is most negative, $-\\sqrt{65}${minus root sixty-five}: the steepest descent.',
+          say: 'A quarter turn from the gradient, the slope is zero: you walk along the level curve. Zero slope in one direction doesn\'t make this a critical point, though: the gradient here is still $\\sqrt{65}${root sixty-five} long.',
           do: async (s, o) => {
             await spin(s, o, TH_G1 + TAU + Math.PI / 2, 1300, '0');
-            await o.rZero.write();
+            await s.all(o.rZero.write(), o.capZero.fadeIn());
+          },
+        },
+        {
+          say: 'Face straight against the gradient and the slope is most negative, $-\\sqrt{65}${minus root sixty-five}: the steepest descent.',
+          do: async (s, o) => {
             await spin(s, o, TH_G1 + TAU + Math.PI, 1300, `-${rootTex(G1LEN)}`);
-            await o.rMin.write();
+            await s.all(o.rMin.write(), o.capMin.fadeIn());
           },
         },
       ],
@@ -533,16 +548,16 @@ export default {
       title: 'Three variables, same recipe',
       scene(s) {
         const pad = s.scratch({ x: 40, y: 50, w: 470, h: 470, title: `$f(x,y,z) = ${F5.tex}$ at $(1,2,3)$`, visible: false });
-        const sp = s.space3d({ x: 715, y: 300, size: 330, range: [[0, 2.8], [0, 3.4], [0, 4.4]], floor: true, ticks: 1, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 715, y: 300, size: 330, range: [[0, 2.8], [0, 3.4], [0, 4.4]], floor: true, ticks: 1, yaw: CAM5[0], pitch: CAM5[1], visible: false });
         const lvl = sp.surface((x, y) => LEVEL5 / (x * y), {
           domain: { region: (x, y) => x * y >= LEVEL5 / 4.3, bounds: [0.35, 2.7, 0.35, 3.3] },
           color: C.blue, opacity: 0.3, mesh: 6, res: 26, visible: false,
         });
         const P = sp.point(P5, { color: C.ink, visible: false });
-        const gs = 0.25;
+        const gs = 0.3;
         const g = sp.vector(G5.map((x) => gs * x), { tail: P5, color: C.purple, label: '\\nabla f', visible: false });
-        const u = sp.vector(unit(V5).map((x) => 1.3 * x), { tail: P5, color: C.orange, label: '\\hat u', visible: false });
-        const tag = s.text(`level surface xyz = ${n(LEVEL5)}`, { x: 275, y: 550, size: 30, color: C.blue, visible: false });
+        const u = sp.vector(unit(V5).map((x) => 1.5 * x), { tail: P5, color: C.orange, label: '\\hat u', visible: false });
+        const tag = s.text(`level surface $xyz = ${n(LEVEL5)}$`, { x: 715, y: 55, size: 30, color: C.blue, visible: false });
         return { pad, sp, lvl, P, g, u, tag };
       },
       steps: [
@@ -568,7 +583,7 @@ export default {
           do: async (s, o) => {
             await o.pad.add(dfrac(`D_{\\hat u} f = \\frac{12 - 3 + 4}{${n(V5LEN)}} = \\col{green}{${texNum(D5)}}`), { tex: true });
             await s.all(o.lvl.grow({ duration: 1200 }), o.tag.fadeIn());
-            await o.sp.orbit(50, 4500);
+            await o.sp.orbit(30, 4500);
           },
         },
       ],
@@ -587,7 +602,7 @@ export default {
         const r4 = s.tex(`\\text{max rate: } \\col{green}{|\\nabla f| = \\sqrt{2}}`, { ...L, y: 390, size: 34, visible: false });
         const r5 = s.tex(`\\text{fastest decrease: } \\col{red}{-\\sqrt{2}}`, { ...L, y: 465, size: 34, visible: false });
         const p = s.plane({ x: 710, y: 300, width: 400, range: [-2.4, 2.9, -2.4, 2.9], step: 1, labels: false, names: ['x', 'y'], visible: false });
-        const map = p.contours(F6, [-1, 0, 1, 1.5], { labels: [-1, 0, 1], visible: false });
+        const map = p.contours(F6, [-1, 0, 1, 1.5], { labels: [0, 1], visible: false });
         const tan = p.line({ through: P6, dir: [-G6[1], G6[0]] }, { color: C.muted, width: 2.5, dash: true, visible: false });
         const pt = p.point(P6, { color: C.ink, visible: false });
         const g = p.vector(G6, { tail: P6, color: C.purple, label: '\\nabla f', visible: false });
@@ -629,17 +644,17 @@ export default {
       prompt: `$f(x,y) = ${F7.tex}$ at the point $(3,4)$. Select the **TWO** correct statements.`,
       figure(s) {
         const p = s.plane({ x: 480, y: 300, width: 640, height: 570, range: [-0.5, 6.7, -0.5, 6.7], labels: false, names: ['x', 'y'] });
-        p.contours(F7, [9, 25, 36], { labels: true, labelSize: 56, width: 5 });
+        p.contours(F7, [9, 25, 49], { labels: [9, 49], labelSize: 56, width: 5 });
         p.point(P7, { color: C.ink, r: 12 });
         p.label(P7, '(3,4)', { size: 60, anchor: 'below left' });
       },
       answer: { type: 'multi', value: ['dir', 'rate'] },
       choices: [
-        { id: 'dir', label: `The direction of greatest increase is $${vec(DIR7)}$.`, why: `$\\nabla f(3,4) = ${vec(G7)}$; divided by its length ${n(G7LEN)} that is $${vec(DIR7)}$.` },
+        { id: 'dir', label: `The unit vector in the direction of greatest increase is $${vec(DIR7)}$.`, why: `$\\nabla f(3,4) = ${vec(G7)}$; divided by its length ${n(G7LEN)} that is $${vec(DIR7)}$.` },
         { id: 'rate', label: `The maximum rate of increase is $${n(G7LEN)}$.`, why: `The maximum rate is $|\\nabla f| = |${vec(G7)}| = ${n(G7LEN)}$.` },
         { id: 'rate2', label: `The maximum rate of increase is $${n(G7LEN ** 2)}$.`, why: `That's $|\\nabla f|^2$: $6^2 + 8^2$ without the square root.` },
-        { id: 'perp', label: `The rate of change is zero in the direction $${vec(DIR7)}$.`, why: `Zero is perpendicular to the gradient: along $${vec(PERP7)}$. Along $${vec(DIR7)}$ the rate is the maximum.` },
-        { id: 'dir2', label: `The direction of greatest increase is $${vec(G7)}$.`, why: `Same direction, but a direction should be given as the unit vector $${vec(DIR7)}$.` },
+        { id: 'perp', label: `The rate of change is zero in the direction $${vec(DIR7)}$.`, why: `The rate is zero perpendicular to the gradient: along $${vec(PERP7)}$. Along $${vec(DIR7)}$ the rate is the maximum.` },
+        { id: 'dir2', label: `The unit vector in the direction of greatest increase is $${vec(G7)}$.`, why: `$${vec(G7)}$ points the right way, but it is ${n(G7LEN)} long, not $1$: divide by ${n(G7LEN)} to get $${vec(DIR7)}$.` },
       ],
       hint: '$\\nabla f = \\langle 2x, 2y\\rangle$. Its direction is the steepest way up; its length is the steepest rate.',
       solution: [
@@ -656,7 +671,7 @@ export default {
       scene(s) {
         const L = { x: 50, anchor: [0, 0.5] };
         const bad = s.tex(`${vec(G1)}\\cdot\\langle 3,-4\\rangle = ${n(D1RAW)}`, { ...L, y: 120, size: 34, color: C.yellow, visible: false });
-        const why = s.text(`⟨3, −4⟩ is ${n(V1LEN)} units long, so the "slope" comes out ${n(V1LEN)} times too big.`, { ...L, y: 265, size: 30, width: 430, visible: false });
+        const why = s.text(`⟨3, −4⟩ is ${n(V1LEN)} units long, so the "slope" comes out ${n(V1LEN)} times too big.`, { ...L, y: 265, size: 30, width: 470, align: 'left', visible: false });
         const good = s.tex(`${vec(G1)}\\cdot${vec(U1)} = \\col{green}{${n(D1)}}`, { ...L, y: 390, size: 34, visible: false });
         const stamp = s.stamp(`×${n(V1LEN)}`, { x: 510, y: 120, size: 34, color: 'red', rotate: -8 });
         const rule = s.text('Normalize first, always.', { ...L, y: 480, size: 32, color: C.green, visible: false });
@@ -706,12 +721,12 @@ export default {
         const e1 = s.tex(`${B_ROWS[0][0]}a + ${B_ROWS[0][1]}b = ${B_ROWS[0][2]}`, { ...L, y: 355, size: 36, color: C.blue, visible: false });
         const e2 = s.tex(`${B_ROWS[1][0]}a - ${-B_ROWS[1][1]}b = ${B_ROWS[1][2]}`, { ...L, y: 415, size: 36, color: C.blue, visible: false });
         const ans = s.tex(`\\nabla f = \\col{green}{${vec(B_G)}}`, { ...L, y: 500, size: 40, visible: false });
-        const p = s.plane({ x: 720, y: 300, width: 400, range: [-2, 4.6, -2.6, 4.6], step: 1, labels: false, names: ['x', 'y'], visible: false });
+        const p = s.plane({ x: 715, y: 300, width: 380, range: [-2, 4.6, -2.6, 4.6], step: 1, labels: false, names: ['x', 'y'], visible: false });
         const o0 = p.point([0, 0], { color: C.ink, visible: false });
-        const u1 = p.vector(B_U[0].map((x) => 1.6 * x), { color: C.orange, label: '\\hat u_1', visible: false });
-        const u2 = p.vector(B_U[1].map((x) => 1.6 * x), { color: C.teal, label: '\\hat u_2', visible: false });
         const g = p.vector(B_G, { color: C.purple, label: '\\nabla f', visible: false });
         const perp = p.line({ through: [0, 0], dir: B_U[1] }, { color: C.muted, width: 2, dash: true, visible: false });
+        const u1 = p.vector(B_U[0].map((x) => 1.6 * x), { color: C.orange, label: '\\hat u_1', visible: false });
+        const u2 = p.vector(B_U[1].map((x) => 1.6 * x), { color: C.teal, label: '\\hat u_2', visible: false });
         return { hero, m1, m2, e1, e2, ans, p, o0, u1, u2, g, perp };
       },
       steps: [
@@ -775,7 +790,7 @@ export default {
         const c1 = s.text('gradient, normalize, dot', { ...L, y: 210, size: 30, color: C.muted, visible: false });
         const r2 = s.tex('\\text{steepest ascent: along } \\nabla f', { ...L, y: 300, size: 32, visible: false });
         const r3 = s.tex('\\text{steepest slope: } |\\nabla f|', { ...L, y: 355, size: 32, visible: false });
-        const next = s.text('Next: the gradient and level sets', { ...L, y: 470, size: 32, color: C.muted, visible: false });
+        const next = s.text('Next: gradients and level sets', { ...L, y: 470, size: 32, color: C.muted, visible: false });
         const p = s.plane({ x: 730, y: 300, width: 360, range: [0.7, 3.3, -2.15, 0.85], step: 1, labels: false, names: ['x', 'y'], visible: false });
         const map = p.contours(F1, LEVELS1, { ramp: false, color: C.muted, width: 2, visible: false });
         const d = p.directional(F1, P1, { angle: TH_U1, gscale: 0.17, ulen: 0.75, uLabel: '\\hat u', gColor: C.purple, negColor: C.red, polarPlot: true, readout: false, visible: false });

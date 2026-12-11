@@ -317,8 +317,8 @@ export default {
       scene(s) {
         const vl = s.venn({ x: 250, y: 215, sets: 3, r: 72, visible: false });
         const vr = s.venn({ x: 710, y: 215, sets: 3, r: 72, visible: false });
-        const capL = s.tex('A \\cap (B \\cup C)', { x: 250, y: 415, size: 36, visible: false });
-        const capR = s.tex('(A \\cap B) \\cup (A \\cap C)', { x: 710, y: 415, size: 36, visible: false });
+        const capL = s.tex('A \\cap (B \\cup C)', { x: 250, y: 415, size: 34, visible: false });
+        const capR = s.tex('(A \\cap B) \\cup (A \\cap C)', { x: 710, y: 415, size: 34, visible: false });
         const eq = s.tex('=', { x: 480, y: 415, size: 48, color: C.green, visible: false });
         const head = s.tex('A \\cap (B \\cup C) \\subseteq (A \\cap B) \\cup (A \\cap C)', { x: 480, y: 52, size: 34, visible: false });
         const p = s.proof({ y: 92, width: 900, height: 470, size: 31, visible: false });
@@ -396,13 +396,13 @@ export default {
       title: 'Pictures suggest, proofs decide',
       scene(s) {
         const cx = 480;
-        const cy = 255;
+        const cy = 240;
         const off = 58;
         const R = 112;
         const spec = [['A', -1, -1], ['B', 1, -1], ['C', 1, 1], ['D', -1, 1]];
         const circles = spec.map(([, dx, dy]) => s.circle(cx + dx * off, cy + dy * off, R, { color: C.ink, width: 3, visible: false }));
         const names = spec.map(([n, dx, dy]) => s.tex(n, { x: cx + dx * (off + R * 0.78 + 22), y: cy + dy * (off + R * 0.78 + 8), size: 36, visible: false }));
-        const count = s.text(`four sets need $2^4 = ${2 ** 4}$ regions; four circles make at most $${CIRCLE_REGIONS(4)}$`, { x: 480, y: 480, size: 30, visible: false });
+        const count = s.text(`four sets need $2^4 = ${2 ** 4}$ regions,\nbut four circles make at most $${CIRCLE_REGIONS(4)}$`, { x: 480, y: 462, size: 30, width: 760, visible: false });
         const miss = s.tex('A \\cap C \\text{ without } B \\text{ or } D{:}\\ \\text{no region}', { x: 480, y: 535, size: 32, color: C.red, visible: false });
         // counterexample hunt
         const q = s.tex('A \\setminus (B \\setminus C) \\overset{?}{=} (A \\setminus B) \\setminus C', { x: 480, y: 60, size: 38, visible: false });
@@ -413,8 +413,8 @@ export default {
         const take = s.tex(`A = B = C = ${setTex(ONE)}`, { x: 480, y: 150, size: 40, color: C.blue, visible: false });
         const l = s.tex(`A \\setminus (B \\setminus C) = ${setTex(ONE)} \\setminus ${setTex(BC)} = ${setTex(LEFT)}`, { x: 480, y: 245, size: 38, visible: false });
         const r = s.tex(`(A \\setminus B) \\setminus C = ${setTex(AB)} \\setminus ${setTex(ONE)} = ${setTex(RIGHT)}`, { x: 480, y: 325, size: 38, visible: false });
-        const ne = s.tex(`${setTex(LEFT)} \\ne ${setTex(RIGHT)}`, { x: 480, y: 425, size: 42, color: C.red, visible: false });
-        const verdict = s.stamp('not an identity', { x: 760, y: 425, color: 'red' });
+        const ne = s.tex(`${setTex(LEFT)} \\ne ${setTex(RIGHT)}`, { x: 380, y: 425, size: 42, color: C.red, visible: false });
+        const verdict = s.stamp('not an identity', { x: 690, y: 425, color: 'red' });
         return { circles, names, count, miss, q, vl, vr, capL, capR, take, l, r, ne, verdict };
       },
       steps: [
@@ -426,7 +426,7 @@ export default {
           },
         },
         {
-          say: 'Look for the points in $A${A} and $C${C} but in neither $B${B} nor $D${D}. Their overlap sits entirely inside the other two circles, so that region is missing, and a proof by this picture would skip a case.',
+          say: 'Look for the points in $A${A} and $C${C} but in neither $B${B} nor $D${D}. Every point of the overlap of $A${A} and $C${C} also lies in $B${B} or in $D${D}, so that region is missing, and a proof by this picture would skip a case.',
           do: async (s, o) => {
             await s.all(o.circles[0].recolor(C.red), o.circles[2].recolor(C.red));
             await s.all(o.circles[0].indicate({ color: C.red, scale: 1.03 }), o.circles[2].indicate({ color: C.red, scale: 1.03 }));
@@ -537,8 +537,8 @@ export default {
         const cells = rowsL.map((r, i) => colsL.map((c, j) => s.tex(`(\\col{blue}{${r}}, \\col{teal}{${c}})`, { x: X[j], y: Y[i], size: 34, visible: false })));
         const pl = s.plane({ x: 775, y: 225, width: 220, range: [-0.5, 3.5, -0.5, 3.5], labels: false, visible: false });
         const rr = s.tex('\\mathbb{R} \\times \\mathbb{R}', { x: 775, y: 85, size: 32, visible: false });
-        const swap = s.tex('(1, a) \\ne (a, 1)', { x: 775, y: 375, size: 32, color: C.red, visible: false });
-        const rule = s.tex('(a, b) = (c, d) \\iff a = c \\text{ and } b = d', { x: 330, y: 375, size: 32, visible: false });
+        const swap = s.tex('(2, 1) \\ne (1, 2)', { x: 775, y: 375, size: 32, color: C.red, visible: false });
+        const rule = s.tex('(x, y) = (x\', y\') \\iff x = x\' \\text{ and } y = y\'', { x: 335, y: 375, size: 28, visible: false });
         const size = s.tex(`\\lvert A \\times B \\rvert = \\lvert A \\rvert \\cdot \\lvert B \\rvert = ${rowsL.length} \\cdot ${colsL.length} = ${rowsL.length * colsL.length}`, { x: 480, y: 455, size: 34, color: C.green, visible: false });
         const dist = s.tex('A \\times (B \\cup C) = (A \\times B) \\cup (A \\times C)', { x: 480, y: 525, size: 34, visible: false });
         return { head, colH, rowH, cells, pl, rr, rule, swap, size, dist, rowsL, colsL };
@@ -599,11 +599,11 @@ export default {
         });
         const defU = s.tex('x \\in \\textstyle\\bigcup_{n \\in \\mathbb{N}} A_n \\iff \\exists n \\in \\mathbb{N},\\ x \\in A_n', { x: 480, y: 48, size: 30, visible: false });
         const defI = s.tex('x \\in \\textstyle\\bigcap_{n \\in \\mathbb{N}} A_n \\iff \\forall n \\in \\mathbb{N},\\ x \\in A_n', { x: 480, y: 100, size: 30, visible: false });
-        const family = s.tex('A_n = (-1/n,\\ 1/n)', { x: 605, y: rowY(3), size: 32, anchor: [0, 0.5], visible: false });
+        const family = s.tex('A_n = (-1/n,\\ 1/n)', { x: 608, y: rowY(3), size: 30, anchor: [0, 0.5], visible: false });
         const resU = s.tex('\\textstyle\\bigcup_{n \\in \\mathbb{N}} A_n = (-1, 1)', { x: 250, y: 525, size: 34, color: C.green, visible: false });
         const resI = s.tex('\\textstyle\\bigcap_{n \\in \\mathbb{N}} A_n = \\{0\\}', { x: 710, y: 525, size: 34, color: C.green, visible: false });
         const why = s.tex(`n = ${N0} > 1/${X0}`, { x: 665, y: rowY(4), size: 32, color: C.red, anchor: [0, 0.5], visible: false });
-        const arch = s.text('Archimedean property: lecture 25', { x: 120, y: rowY(4) + 10, size: 30, width: 230, align: 'left', anchor: [0, 0.5], color: C.yellow, visible: false });
+        const arch = s.text('Archimedean\nproperty: lecture 25', { x: 110, y: rowY(4) + 10, size: 30, width: 270, align: 'left', anchor: [0, 0.5], color: C.yellow, visible: false });
         const gen = s.tex('x \\ne 0{:}\\ \\text{choose } n > 1/\\lvert x \\rvert;\\ \\text{then } 1/n < \\lvert x \\rvert, \\text{ so } x \\notin A_n', { x: 480, y: 72, size: 32, color: C.red, visible: false });
         return { nl, X, rowY, bars, defU, defI, family, resU, resI, why, arch, gen };
       },
@@ -634,8 +634,9 @@ export default {
             o.zero = o.nl.point(0, { color: 'green' });
             await o.zero;
             const x = o.X(X0);
-            o.mark = s.line(x, 130, x, 420, { color: C.red, width: 3, dash: true, visible: false });
-            await o.mark.draw({ duration: 600 });
+            o.mark = s.line(x, 140, x, 420, { color: C.red, width: 3, dash: true, visible: false });
+            o.markLabel = s.tex('x = 0.3', { x: x + 10, y: 180, size: 26, anchor: [0, 0.5], color: C.red, visible: false });
+            await s.all(o.mark.draw({ duration: 600 }), o.markLabel.fadeIn());
             const b = o.bars[N0 - 1];
             await s.all(b.line.recolor(C.red), b.name.recolor(C.red), o.why.fadeIn());
             await o.resI.fadeIn();
@@ -690,7 +691,7 @@ export default {
         ];
         const cols = [C.blue, C.red, C.teal, C.orange];
         const blocks = [[165, 185], [165, 320], [355, 160], [355, 300]].map(([x, y], i) => s.tex(`X_{${i + 1}}`, { x, y, size: 34, color: cols[i], visible: false }));
-        const dots = [[120, 215], [205, 170], [130, 290], [210, 350], [320, 175], [400, 185], [310, 260], [395, 330]].map(([x, y]) => {
+        const dots = [[120, 215], [205, 170], [130, 290], [210, 350], [300, 185], [400, 185], [310, 260], [395, 330]].map(([x, y]) => {
           const inside = [x < 260 && y < 250, x < 260 && y >= 250, x >= 260 && y < 210, x >= 260 && y >= 210].indexOf(true);
           return s.dot(x, y, { color: cols[inside], visible: false });
         });
@@ -717,7 +718,7 @@ export default {
           },
         },
         {
-          say: 'Equivalently: every element of the set lies in exactly one block. Not zero blocks, and not two.',
+          say: 'Disjoint and covering together mean: every element of the set lies in exactly one block. Not zero blocks, and not two.',
           do: async (s, o) => {
             await s.stagger(o.dots.map((d) => () => d.draw()), 120);
             await o.dots[4].flash({ color: C.yellow });
@@ -799,10 +800,11 @@ export default {
       title: 'Recap',
       scene(s) {
         const items = [
-          recapItem(s, '• Operations are connectives on membership: $\\cup$ or, $\\cap$ and, $\\setminus$ and not, $^c$ not, $\\triangle$ exclusive or.', 120),
-          recapItem(s, '• Prove identities by element chasing (iff chains or two inclusions); disprove with small concrete sets.', 245),
-          recapItem(s, '• Indexed unions are “there exists $n$”, intersections “for all $n$”; partitions cut a set into disjoint nonempty blocks.', 370),
-          recapItem(s, 'Next: functions.', 490, C.blue),
+          recapItem(s, '• Operations are connectives on membership:\n$\\cup$ or, $\\cap$ and, $\\setminus$ and not, $^c$ not, $\\triangle$ exclusive or.', 100),
+          recapItem(s, '• Prove identities by element chasing; disprove them with small concrete sets.', 205),
+          recapItem(s, '• Indexed unions mean “there exists $n$”, indexed intersections “for all $n$”.', 310),
+          recapItem(s, '• A partition cuts a set into nonempty, pairwise disjoint blocks that cover it.', 415),
+          recapItem(s, 'Next: functions.', 510, C.blue),
         ];
         return { items };
       },
@@ -820,6 +822,7 @@ export default {
           do: async (s, o) => {
             await o.items[2].fadeIn({ shift: [-16, 0] });
             await o.items[3].fadeIn({ shift: [-16, 0] });
+            await o.items[4].fadeIn({ shift: [-16, 0] });
           },
         },
       ],

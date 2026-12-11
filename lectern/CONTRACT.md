@@ -40,13 +40,14 @@ lectern/
   src/core/              dom.js (el, svg, helpers), tween.js (Clock, ease), stage.js (Stage, C, FILL, extend),
                          mobject.js (Mob, Tex, Text, Group, katexHtml, inlineMath), frac.js, linalg.js, answer.js,
                          expr.js (safe expression reader), calc.js (numeric calculus for answer keys),
-                         hash.js (fnv64, clipKey, rng), md.js, highlight.js (syntax highlighter), code-mob.js (CodeMob)
+                         hash.js (fnv64, clipKey, rng), md.js, highlight.js (syntax highlighter), code-mob.js (CodeMob),
+                         ink.js (strokes on paper: hit tests, drawing, cutting pages into images)
   src/viz/               common.js (cards, stamps, scratch, strike, ring, symbols), shapes.js, matrix.js, plane.js,
                          fields.js (2D calculus on planes), space.js (3D, canvas-backed), surface.js (surfaces,
                          curves, solids, fields in 3D), logic.js, sets.js, graph.js (graphs, automata, tapes);
                          index.js registers them all; demos*.js feed #/kit
   src/interlude/         index.js (renderInterlude), try.js, blanks.js, workout.js, explain.js, lab.js, common.js,
-                         samples.js
+                         samples.js, paper.js (pages to write on by hand)
   src/player/            player.js (LecturePlayer), narrator.js, controls.js
   src/pages/             home.js, bank.js (the course menus), menu.js (their shared pieces), kit.js, audit.js
   src/progress/store.js  Store
@@ -150,12 +151,15 @@ string (inline math allowed) or `{ title, url?, detail? }` (title linked when `u
 `{ id, title, goals: [string], beats: [...] }`; `id` equals the course entry's id. Beat ids are stable forever
 (progress keys).
 
-**Scene beat:** `{ id, title, scene(s) → refs, steps: [{ say, do(s, refs) }] }`.
+**Scene beat:** `{ id, title, scene(s) → refs, steps: [{ say, do(s, refs), hold? }] }`.
 - `title` is the slide heading (`h2.fig-title`, a tutor anchor).
 - `say` is one narration clip. Math in narration is `$tex${spoken words}`: captions show the TeX, the voice reads the
   words; a bare `$…$` fails the tests. Pause tags `<short pause>`, `<pause>`, `<long pause>`.
 - `do` returns nothing, a Promise or an array of Promises; the step ends when the clip **and** its animations end.
   Steps must be deterministic given the scene (seeking replays them instantly).
+- Then the player holds the finished step for a moment before the next one starts: 1.2 s, 2 s after a beat's last
+  step (at 1×; scaled by the speed, paused with the lecture). `hold` (ms) replaces that for one step: longer after a
+  step that puts a lot on stage at once (a full integral setup, a table), 0 for a step that flows straight on.
 
 **Interlude beats** (`kind`: try, blanks, workout, explain, lab) share `{ id, kind, title, say?, prompt, figure?(s) }`
 (`prompt`, hints and solutions are Markdown + `$math$`; `figure` builds a small static stage).
@@ -336,7 +340,20 @@ Images (`src/tutor/attach.js`, shown only when the bridge has `images`): every t
 question and the workout's proof / work box take images, pasted, dropped or picked with an attach button (**Add a
 photo** in the workout; a phone offers its camera). Thumbnails wait with a remove button and go out with the message
 (a reply may then have no text); a workout's photos stay attached and go with every grading and help request of the
-card until removed (memory only, not stored). Sent images show as thumbnails under their message.
+card until removed (memory only, not stored). Sent images show as thumbnails under their message. Every reply box but
+a workout's, and the Ask box, also have **Draw**: a sketch pad (not kept) whose drawing joins the attached images.
+
+Paper (`src/interlude/paper.js`, public and private): squared pages to write on with a stylus (S Pen, Apple Pencil),
+a finger or a mouse. A workout has **Work on paper** (open by itself on a device where a stylus has drawn, or when
+the card has kept pages); a try card with a typed answer has **Scratch paper**. The stylus always draws and its side
+button (or eraser end, or the right mouse button) erases whole strokes while held; a finger draws until a stylus has
+been seen, then scrolls, and touches while the stylus is near are the palm (the hand button switches fingers to
+drawing). Undo / redo, colors, pen sizes, more pages, a page that grows as you near its bottom, full screen with the
+problem above (Back, Escape or Done leave it). Pages are kept per card on the device (IndexedDB `lectern-paper`, key
+`<course>:wo:<key>` / `<course>:q:<key>`; never synced), cleared by **New numbers**. In private mode a workout's
+pages with ink go to the tutor first among the images of grading and help (cropped to the ink, tall pages cut
+between lines, PNG on white; the context's `paper` says how many, prompts.js tells the tutor they are handwritten),
+and again with any follow-up after they changed. Ink on the paper is enough to ask for grading.
 
 Links (`src/tutor/links.js`): tutor replies render Markdown links (`md(text, { link: tutorLink })`). The tutor
 links a slide as `lecture:<course>/<lecture>[/<beat>[/<step>]]`, which opens it (a hash change when it is this

@@ -2,43 +2,208 @@
  * Supplementary lecture · Classic Scheduling Policies (OSTEP 7).
  * FIFO, SJF, STCF, Round Robin; turnaround and response time metrics;
  * convoy effect; Gantt chart visualization.
+ *
+ * Every schedule, Gantt bar, average and answer key comes from `run()` below (a unit-step simulator).
  */
-import { C, FILL } from '../../lectern/src/core/stage.js';
+import { C } from '../../lectern/src/core/stage.js';
+
+// ---------------------------------------------------------------- the model
+
+/**
+ * Runs `jobs` ([{ id, arrival, burst }], listed in queue order) under a policy, one time unit at a time.
+ * fifo: arrival order, no preemption · sjf: shortest burst among arrived jobs, no preemption ·
+ * stcf: shortest remaining time, preempts only for a strictly shorter job · rr: FIFO queue, `quantum` units
+ * per turn; a job that arrives during a slice queues ahead of the job that slice preempts.
+ * Ties go to the job that has waited in the queue longest.
+ * → { segs: [{ id, start, end }], done: { id: completion }, first: { id: first run }, turn, resp, end }
+ */
+function run(jobs, policy, quantum = Infinity) {
+  const arrivals = [...jobs].sort((a, b) => a.arrival - b.arrival);
+  const rem = new Map(jobs.map((j) => [j.id, j.burst]));
+  const ready = [];
+  const segs = [];
+  const done = {};
+  const first = {};
+  const takeShortest = () => {
+    let k = 0;
+    for (let i = 1; i < ready.length; i++) if (rem.get(ready[i]) < rem.get(ready[k])) k = i;
+    return ready.splice(k, 1)[0];
+  };
+  let cur = null;
+  let slice = 0;
+  let next = 0;
+  for (let t = 0; rem.size; t++) {
+    while (next < arrivals.length && arrivals[next].arrival <= t) ready.push(arrivals[next++].id);
+    if (cur && policy === 'rr' && slice === quantum) { ready.push(cur); cur = null; }
+    if (cur && policy === 'stcf' && ready.some((id) => rem.get(id) < rem.get(cur))) { ready.push(cur); cur = null; }
+    if (!cur && ready.length) {
+      cur = policy === 'sjf' || policy === 'stcf' ? takeShortest() : ready.shift();
+      slice = 0;
+    }
+    if (!cur) continue;
+    first[cur] ??= t;
+    const last = segs.at(-1);
+    if (last && last.id === cur && last.end === t) last.end = t + 1;
+    else segs.push({ id: cur, start: t, end: t + 1 });
+    rem.set(cur, rem.get(cur) - 1);
+    slice++;
+    if (rem.get(cur) === 0) { rem.delete(cur); done[cur] = t + 1; cur = null; }
+  }
+  const turn = jobs.map((j) => done[j.id] - j.arrival);
+  const resp = jobs.map((j) => first[j.id] - j.arrival);
+  return { segs, done, first, turn, resp, end: segs.at(-1).end };
+}
+
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+const mean = (xs) => sum(xs) / xs.length;
+/** A value rounded to 2 decimals for display ("14.33", "7.5", "16"). */
+const dec = (v) => String(Number(v.toFixed(2)));
+/** "= 16", "= 7.5" or "\approx 14.33" */
+const eqTex = (v) => `${Number(v.toFixed(2)) === v ? '=' : '\\approx'} ${dec(v)}`;
+/** "avg turnaround = (10 + 15 + 18)/3 ≈ 14.33" as TeX; `terms` are the TeX of each job's value. */
+const avgTex = (what, terms, values) =>
+  `\\text{avg ${what}} = \\frac{${terms.join(' + ')}}{${values.length}} ${eqTex(mean(values))}`;
+/** Same average on one line: "avg response = (0 + 2 + 4)/3 = 2". */
+const avgInlineTex = (what, terms, values) =>
+  `\\text{avg ${what}} = (${terms.join(' + ')})/${values.length} ${eqTex(mean(values))}`;
+/** Each job's turnaround written as completion − arrival (just the completion when it arrived at 0). */
+const turnTerms = (jobs, r) => jobs.map((j) => (j.arrival ? `(${r.done[j.id]} - ${j.arrival})` : String(r.done[j.id])));
+const job = (id, arrival, burst) => ({ id, arrival, burst });
+
+const FIFO_JOBS = [job('A', 0, 10), job('B', 0, 5), job('C', 0, 3)];
+const FIFO = run(FIFO_JOBS, 'fifo');
+const SJF = run(FIFO_JOBS, 'sjf');
+const CONVOY_JOBS = [job('A', 0, 100), job('B', 0, 1), job('C', 0, 1)];
+const CONVOY = run(CONVOY_JOBS, 'fifo');
+const STCF_JOBS = [job('A', 0, 10), job('B', 2, 4), job('C', 4, 2)];
+const STCF = run(STCF_JOBS, 'stcf');
+const STCF_AS_SJF = run(STCF_JOBS, 'sjf');
+const RR_JOBS = [job('A', 0, 6), job('B', 0, 6), job('C', 0, 6)];
+const RR_Q = 2;
+const RR = run(RR_JOBS, 'rr', RR_Q);
+const RR_AS_FIFO = run(RR_JOBS, 'fifo');
+
+// try-fifo
+const TF_JOBS = [job('P', 0, 8), job('Q', 0, 4), job('R', 0, 2)];
+const TF = run(TF_JOBS, 'fifo');
+const TF_SJF = run(TF_JOBS, 'sjf');
+// try-rr
+const TR_JOBS = [job('X', 0, 9), job('Y', 0, 6), job('Z', 0, 3)];
+const TR = run(TR_JOBS, 'rr', 3);
+const TR_SLICE_END = TR_JOBS.map((j) => TR.segs.find((g) => g.id === j.id).end);
+
+// ---------------------------------------------------------------- workout (fixed problem + New numbers)
+
+const WORKOUT_JOBS = [job('A', 0, 7), job('B', 2, 4), job('C', 4, 1), job('D', 5, 3)];
+
+const segText = (segs) => segs.map((g) => `${g.id} (${g.start}–${g.end})`).join(', ');
+
+function sjfItem(jobs) {
+  const r = run(jobs, 'sjf');
+  const [a, ...rest] = r.segs;
+  const later = rest.map((g) => jobs.find((j) => j.id === g.id));
+  const total = sum(r.turn);
+  return {
+    prompt: [
+      'Four jobs run under **non-preemptive SJF**:',
+      ...jobs.map((j) => `- ${j.id}: arrives at ${j.arrival}, burst = ${j.burst}`),
+      '',
+      'Sketch the Gantt chart, then enter the **average turnaround time**. (Non-preemptive: a running job keeps the CPU until it finishes; only then does the scheduler pick the shortest waiting job.)',
+    ].join('\n'),
+    answer: { type: 'number', value: `${total}/${jobs.length}` },
+    hints: [
+      `Only ${a.id} has arrived at time 0, and SJF never preempts, so ${a.id} runs 0–${a.end}. Which jobs are waiting at time ${a.end}?`,
+      `By time ${a.end}, ${jobs.slice(1).map((j) => j.id).join(', ')} have all arrived. Each time the CPU frees up, run the waiting job with the shortest burst.`,
+      `Gantt: ${segText(r.segs)}. Turnaround = completion − arrival for each job.`,
+    ],
+    solution: [
+      `${a.id} is the only job at time 0, so it runs first: **${a.id} (0–${a.end})**.`,
+      `At time ${a.end}, ${later.map((j) => `${j.id} (burst ${j.burst})`).join(', ')} are all waiting. Shortest first: ${rest.map((g) => `**${g.id} (${g.start}–${g.end})**`).join(', then ')}.`,
+      `Turnaround: ${r.segs.map((g) => { const j = jobs.find((x) => x.id === g.id); return `${j.id} = ${g.end} − ${j.arrival} = ${g.end - j.arrival}`; }).join(', ')}.`,
+      `Average = (${r.segs.map((g) => r.turn[jobs.findIndex((j) => j.id === g.id)]).join(' + ')}) / ${jobs.length} = ${total}/${jobs.length} = **${dec(total / jobs.length)}**.`,
+    ],
+  };
+}
+
+/** A variant where B, C, D all arrive while A runs, with distinct bursts in a non-arrival order. */
+function sjfVariant(rand) {
+  for (;;) {
+    const a = rand.int(5, 9);
+    const arr = [rand.int(1, 2), rand.int(3, 4), rand.int(4, a - 1)].sort((x, y) => x - y);
+    const bursts = [rand.int(1, 6), rand.int(1, 6), rand.int(1, 6)];
+    if (new Set(bursts).size < 3) continue;
+    if (bursts[0] < bursts[1] && bursts[1] < bursts[2]) continue; // SJF order would equal FIFO order
+    return [job('A', 0, a), job('B', arr[0], bursts[0]), job('C', arr[1], bursts[1]), job('D', arr[2], bursts[2])];
+  }
+}
+
+const WORKOUT = sjfItem(WORKOUT_JOBS);
 
 // ---------------------------------------------------------------- layout helpers
 
 const L = { anchor: [0, 0.5] };
-const AXIS_Y = 420;  // y for Gantt chart time axis
-const BAR_H = 60;    // Gantt bar height
-const BAR_Y = 340;   // Gantt bar top y
+const R = { anchor: [1, 0.5] };
+const JOB_COLORS = { A: C.blue, B: C.red, C: C.teal, D: C.orange };
+const BAR_Y = 250;   // Gantt bar top
+const BAR_H = 56;    // Gantt bar height
+const AXIS_Y = 318;  // time axis
 
-/** Draw a Gantt bar: colored rect + centered label. */
+/** Job table (Job · Arrival · Burst) centered at the top of the stage; each row in its job's color. */
+function jobTable(s, jobs) {
+  const cols = [350, 480, 610];
+  const cell = (str, x, y, color, extra = {}) => s.text(str, { x, y, size: 26, color, visible: false, ...extra });
+  const head = ['Job', 'Arrival', 'Burst'].map((h, i) => cell(h, cols[i], 60, C.muted, { weight: 'bold' }));
+  const rows = jobs.flatMap((j, r) => [j.id, j.arrival, j.burst].map((v, i) => cell(String(v), cols[i], 98 + r * 34, JOB_COLORS[j.id], { weight: i ? undefined : 'bold' })));
+  const mobs = [...head, ...rows];
+  return { mobs, show: () => Promise.all(mobs.map((m) => m.fadeIn())) };
+}
+
+/** One Gantt bar: tinted rect + centered label (no label when `label` is null). */
 function ganttBar(s, x, w, label, color) {
-  const r = s.rect(x, BAR_Y, w, BAR_H, { color, radius: 4, fill: `color-mix(in srgb, ${color} 22%, transparent)`, visible: false });
-  const t = s.text(label, { x: x + w / 2, y: BAR_Y + BAR_H / 2, size: 24, color, weight: 'bold', visible: false });
+  const r = s.rect(x, BAR_Y, w, BAR_H, { color, radius: 4, width: 2, fill: `color-mix(in srgb, ${color} 22%, transparent)`, visible: false });
+  const t = label ? s.text(label, { x: x + w / 2, y: BAR_Y + BAR_H / 2, size: 26, color, weight: 'bold', visible: false }) : null;
   return { r, t };
 }
 
-/** Draw tick marks along a time axis. ticks = [[x, label], ...] */
-function axisTicks(s, ticks) {
-  return ticks.map(([x, label]) => {
-    const mark = s.rect(x, AXIS_Y, 2, 10, { color: C.muted, visible: false });
-    const lbl = s.text(String(label), { x, y: AXIS_Y + 22, size: 18, color: C.muted, visible: false });
-    return { mark, lbl };
-  });
+/** Gantt bars of a schedule, `sc` px per time unit from x = `ox`. */
+const ganttBars = (s, segs, sc, ox, labels = true) =>
+  segs.map((g) => ganttBar(s, ox + g.start * sc, (g.end - g.start) * sc, labels ? g.id : null, JOB_COLORS[g.id]));
+
+/** Time axis: arrow plus tick marks and labels at `ticks` = [[x, label], …]. */
+function timeAxis(s, x1, x2, ticks) {
+  const line = s.arrow(x1, AXIS_Y, x2, AXIS_Y, { color: C.muted, width: 2, visible: false });
+  const marks = ticks.map(([x, label]) => ({
+    mark: s.line(x, AXIS_Y, x, AXIS_Y + 10, { color: C.muted, width: 2, visible: false }),
+    lbl: s.text(String(label), { x, y: AXIS_Y + 30, size: 24, color: C.muted, visible: false }),
+  }));
+  return { line, marks };
 }
 
-/** Fade in an array of {r,t} Gantt bar objects. */
+/** Ticks at every segment boundary of a schedule. */
+const boundaryTicks = (segs, sc, ox) =>
+  [...new Set(segs.flatMap((g) => [g.start, g.end]))].sort((a, b) => a - b).map((t) => [ox + t * sc, t]);
+
 async function showBars(s, bars) {
-  for (const b of bars) await s.all(b.r.draw(), b.t.fadeIn());
+  for (const b of bars) await s.all(b.r.draw(), b.t?.fadeIn());
 }
 
-/** Fade in axis ticks. */
-async function showAxis(s, ticks) {
-  await s.all(...ticks.flatMap(t => [t.mark.fadeIn(), t.lbl.fadeIn()]));
+const showTicks = (s, axis, a = 0, b = axis.marks.length) =>
+  s.all(...axis.marks.slice(a, b).flatMap((t) => [t.mark.fadeIn(), t.lbl.fadeIn()]));
+
+/** Table + Gantt chart (bars, axis) for a schedule at `sc` px/unit from `ox`. */
+function ganttScene(s, jobs, r, { sc = 40, ox = 120, ticks } = {}) {
+  const table = jobTable(s, jobs);
+  const bars = ganttBars(s, r.segs, sc, ox);
+  const axis = timeAxis(s, ox - 10, ox + (r.end + 1) * sc, ticks ?? boundaryTicks(r.segs, sc, ox));
+  return { table, bars, axis };
 }
 
-const JOB_COLORS = { A: C.blue, B: C.red, C: C.teal, D: C.orange };
+/** Draws the axis, the bars in time order, then the tick labels. */
+async function drawGantt(s, o, bars = o.bars) {
+  await o.axis.line.draw();
+  await showBars(s, bars);
+  await showTicks(s, o.axis);
+}
 
 // ---------------------------------------------------------------- the lecture
 
@@ -57,55 +222,44 @@ export default {
       id: 'metrics',
       title: 'Turnaround and response time',
       scene(s) {
-        const title = s.text('Scheduling Metrics', { x: 480, y: 40, size: 40, color: C.blue, visible: false });
-        const note = s.text('This is supplementary material,\nnot part of the CSE 4202 schedule.', { x: 480, y: 90, size: 20, color: C.muted, visible: false });
+        const ttLabel = s.tex('T_{\\text{turnaround}} = T_{\\text{completion}} - T_{\\text{arrival}}', { x: 480, y: 70, size: 36, color: C.blue, visible: false });
+        const ttDesc = s.text('From arrival to completion.', { x: 480, y: 118, size: 26, color: C.muted, visible: false });
+        const rtLabel = s.tex('T_{\\text{response}} = T_{\\text{first run}} - T_{\\text{arrival}}', { x: 480, y: 180, size: 36, color: C.red, visible: false });
+        const rtDesc = s.text('From arrival to the first time on the CPU.', { x: 480, y: 228, size: 26, color: C.muted, visible: false });
 
-        // Turnaround
-        const ttLabel = s.tex('T_{\\text{turnaround}} = T_{\\text{completion}} - T_{\\text{arrival}}', { x: 480, y: 180, size: 32, color: C.blue, visible: false });
-        const ttDesc = s.text('How long from arrival to finish.', { x: 480, y: 220, size: 24, color: C.muted, visible: false });
-
-        // Response
-        const rtLabel = s.tex('T_{\\text{response}} = T_{\\text{first\\_run}} - T_{\\text{arrival}}', { x: 480, y: 310, size: 32, color: C.red, visible: false });
-        const rtDesc = s.text('How long from arrival to first time on CPU.', { x: 480, y: 350, size: 24, color: C.muted, visible: false });
-
-        // Timeline illustration
-        const axisLine = s.arrow(80, 480, 880, 480, { color: C.muted, width: 2, visible: false });
-        const arrMark = s.rect(150, 460, 3, 40, { color: C.green, visible: false });
-        const arrLbl = s.text('arrival', { x: 150, y: 520, size: 18, color: C.green, visible: false });
-        const firstMark = s.rect(380, 460, 3, 40, { color: C.yellow, visible: false });
-        const firstLbl = s.text('first run', { x: 380, y: 520, size: 18, color: C.yellow, visible: false });
-        const compMark = s.rect(750, 460, 3, 40, { color: C.red, visible: false });
-        const compLbl = s.text('completion', { x: 750, y: 520, size: 18, color: C.red, visible: false });
-
-        const respBrace = s.text('← response →', { x: 265, y: 445, size: 18, color: C.yellow, visible: false });
-        const turnBrace = s.text('← turnaround →', { x: 450, y: 435, size: 18, color: C.blue, visible: false });
-
-        return { title, note, ttLabel, ttDesc, rtLabel, rtDesc, axisLine,
-          arrMark, arrLbl, firstMark, firstLbl, compMark, compLbl,
-          respBrace, turnBrace };
+        // one job on a timeline
+        const ax = { arrival: 160, first: 400, done: 760 };
+        const axisLine = s.arrow(80, 450, 880, 450, { color: C.muted, width: 2, visible: false });
+        const mark = (x, label, color) => ({
+          m: s.line(x, 430, x, 470, { color, width: 3, visible: false }),
+          t: s.text(label, { x, y: 494, size: 26, color, visible: false }),
+        });
+        const marks = [mark(ax.arrival, 'arrival', C.ink), mark(ax.first, 'first run', C.red), mark(ax.done, 'completion', C.blue)];
+        const respBrace = s.brace(ax.arrival, 420, ax.first, 420, { side: 'above', label: '\\text{response}', size: 28, color: C.red, visible: false });
+        const turnBrace = s.brace(ax.arrival, 345, ax.done, 345, { side: 'above', label: '\\text{turnaround}', size: 28, color: C.blue, visible: false });
+        return { ttLabel, ttDesc, rtLabel, rtDesc, axisLine, marks, respBrace, turnBrace };
       },
       steps: [
         {
-          say: 'This is supplementary material on classic scheduling, not part of the CSE 4202 schedule. We will study four classic CPU-scheduling policies using two key metrics.',
-          do: async (s, o) => {
-            await s.all(o.title.write(), o.note.fadeIn());
-          },
+          say: 'This is supplementary material, not part of the CSE 4202 schedule. How do you judge a scheduler? With two numbers. Turnaround time is how long a job takes from arrival to completion: $T_{\\text{turnaround}} = T_{\\text{completion}} - T_{\\text{arrival}}${turnaround time equals completion minus arrival}.',
+          do: (s, o) => s.all(o.ttLabel.fadeIn(), o.ttDesc.fadeIn()),
         },
         {
-          say: 'Turnaround time is how long a job takes from arrival to completion. $T_{\\text{turnaround}} = T_{\\text{completion}} - T_{\\text{arrival}}${turnaround time equals completion minus arrival}.',
-          do: async (s, o) => {
-            await s.all(o.ttLabel.fadeIn(), o.ttDesc.fadeIn());
-          },
+          say: 'Response time is how long a job waits before it first gets the CPU: $T_{\\text{response}} = T_{\\text{first run}} - T_{\\text{arrival}}${response time equals first run minus arrival}.',
+          do: (s, o) => s.all(o.rtLabel.fadeIn(), o.rtDesc.fadeIn()),
         },
         {
-          say: 'Response time is how long a job waits before the CPU first touches it. $T_{\\text{response}} = T_{\\text{first run}} - T_{\\text{arrival}}${response time equals first run minus arrival}. Let me show both on a timeline.',
+          say: 'Picture one job on a timeline. It arrives, waits in the queue, runs for the first time, and some time later completes.',
           do: async (s, o) => {
-            await s.all(o.rtLabel.fadeIn(), o.rtDesc.fadeIn());
             await o.axisLine.draw();
-            await s.all(o.arrMark.fadeIn(), o.arrLbl.fadeIn());
-            await s.all(o.firstMark.fadeIn(), o.firstLbl.fadeIn());
-            await s.all(o.compMark.fadeIn(), o.compLbl.fadeIn());
-            await s.all(o.respBrace.fadeIn(), o.turnBrace.fadeIn());
+            for (const k of o.marks) await s.all(k.m.fadeIn(), k.t.fadeIn());
+          },
+        },
+        {
+          say: 'Response time is the gap up to the first run. Turnaround stretches all the way to completion. Batch jobs care about turnaround; interactive jobs care about response.',
+          do: async (s, o) => {
+            await o.respBrace.draw();
+            await o.turnBrace.draw();
           },
         },
       ],
@@ -116,48 +270,22 @@ export default {
       id: 'fifo',
       title: 'FIFO scheduling',
       scene(s) {
-        const title = s.text('FIFO (First In, First Out)', { x: 480, y: 30, size: 36, color: C.blue, visible: false });
-
-        // Job table
-        const hdr = s.text('Job    Arrival   Burst', { font: 'mono', x: 480, y: 80, size: 24, color: C.muted, visible: false });
-        const jobA = s.text(' A        0        10', { font: 'mono', x: 480, y: 110, size: 24, color: C.blue, visible: false });
-        const jobB = s.text(' B        0         5', { font: 'mono', x: 480, y: 140, size: 24, color: C.red, visible: false });
-        const jobC = s.text(' C        0         3', { font: 'mono', x: 480, y: 170, size: 24, color: C.teal, visible: false });
-
-        // Gantt bars: scale = 40px per unit, origin at x=100
-        const sc = 40; const ox = 100;
-        const barA = ganttBar(s, ox, 10 * sc, 'A', C.blue);         // 0–10
-        const barB = ganttBar(s, ox + 10 * sc, 5 * sc, 'B', C.red); // 10–15
-        const barC = ganttBar(s, ox + 15 * sc, 3 * sc, 'C', C.teal);// 15–18
-        const ticks = axisTicks(s, [[ox, 0], [ox + 10 * sc, 10], [ox + 15 * sc, 15], [ox + 18 * sc, 18]]);
-        const axisLine = s.arrow(ox - 10, AXIS_Y, ox + 19 * sc, AXIS_Y, { color: C.muted, width: 2, visible: false });
-
-        // Computation
-        const calc = s.tex('\\text{Avg } T_{\\text{turn}} = \\frac{10 + 15 + 18}{3} = 14.3', { x: 480, y: 510, size: 28, color: C.blue, visible: false });
-
-        return { title, hdr, jobA, jobB, jobC, barA, barB, barC, ticks, axisLine, calc };
+        const g = ganttScene(s, FIFO_JOBS, FIFO);
+        const calc = s.tex(avgTex('turnaround', turnTerms(FIFO_JOBS, FIFO), FIFO.turn), { x: 480, y: 420, size: 34, color: C.blue, visible: false });
+        return { ...g, calc };
       },
       steps: [
         {
-          say: 'First In First Out — the simplest policy. Jobs run in arrival order, no preemption. Here are three jobs, all arriving at time zero.',
-          do: async (s, o) => {
-            await o.title.write();
-            await s.all(o.hdr.fadeIn(), o.jobA.fadeIn(), o.jobB.fadeIn(), o.jobC.fadeIn());
-          },
+          say: 'First In, First Out is the simplest policy: jobs run in arrival order, and a running job keeps the CPU until it finishes. Here are three jobs, all arriving at time zero.',
+          do: (s, o) => o.table.show(),
         },
         {
-          say: 'A runs first for 10 units, then B for 5, then C for 3. Here is the Gantt chart.',
-          do: async (s, o) => {
-            await o.axisLine.draw();
-            await showBars(s, [o.barA, o.barB, o.barC]);
-            await showAxis(s, o.ticks);
-          },
+          say: 'Job A runs first for 10 units, then B for 5, then C for 3. This picture is a Gantt chart: time runs left to right, one bar per stretch on the CPU.',
+          do: (s, o) => drawGantt(s, o),
         },
         {
-          say: 'A finishes at 10, B at 15, C at 18. All arrived at zero, so the average turnaround is 10 plus 15 plus 18 over 3, which is 14.3. That is not great — B and C waited a long time behind A.',
-          do: async (s, o) => {
-            await o.calc.fadeIn();
-          },
+          say: 'Job A finishes at 10, B at 15, C at 18. All arrived at zero, so the average turnaround is 10 plus 15 plus 18 over 3, about 14.33. Not great: B and C spent most of that time waiting behind A.',
+          do: (s, o) => o.calc.fadeIn(),
         },
       ],
     },
@@ -167,47 +295,35 @@ export default {
       id: 'convoy',
       title: 'The convoy effect',
       scene(s) {
-        const title = s.text('Convoy Effect', { x: 480, y: 30, size: 36, color: C.red, visible: false });
-
-        const hdr = s.text('Job    Arrival   Burst', { font: 'mono', x: 480, y: 80, size: 24, color: C.muted, visible: false });
-        const jobA = s.text(' A        0       100', { font: 'mono', x: 480, y: 110, size: 24, color: C.blue, visible: false });
-        const jobB = s.text(' B        0         1', { font: 'mono', x: 480, y: 140, size: 24, color: C.red, visible: false });
-        const jobC = s.text(' C        0         1', { font: 'mono', x: 480, y: 170, size: 24, color: C.teal, visible: false });
-
-        // Gantt: scale down — 7px per unit, origin x=80
-        const sc = 7; const ox = 80;
-        const barA = ganttBar(s, ox, 100 * sc, 'A', C.blue);
-        const barB = ganttBar(s, ox + 100 * sc, 1 * sc, 'B', C.red);
-        const barC = ganttBar(s, ox + 101 * sc, 1 * sc, 'C', C.teal);
-        const ticks = axisTicks(s, [[ox, 0], [ox + 100 * sc, 100], [ox + 101 * sc, 101], [ox + 102 * sc, 102]]);
-        const axisLine = s.arrow(ox - 10, AXIS_Y, ox + 104 * sc, AXIS_Y, { color: C.muted, width: 2, visible: false });
-
-        const calc = s.tex('\\text{Avg } T_{\\text{turn}} = \\frac{100 + 101 + 102}{3} \\approx 101', { x: 480, y: 490, size: 28, color: C.red, visible: false });
-
-        const aside = s.text('Short jobs are stuck behind\nthe long one — a convoy.\nThis is the fundamental\nproblem with FIFO.', { x: 50, y: 240, size: 24, width: 240, color: C.muted, ...L, visible: false });
-
-        return { title, hdr, jobA, jobB, jobC, barA, barB, barC, ticks, axisLine, calc, aside };
+        // 7 px per unit: A is 700 px wide, B and C are 7 px slivers at its right end
+        const sc = 7; const ox = 90;
+        const table = jobTable(s, CONVOY_JOBS);
+        const bars = CONVOY.segs.map((g, i) => ganttBar(s, ox + g.start * sc, (g.end - g.start) * sc, i ? null : g.id, JOB_COLORS[g.id]));
+        const axis = timeAxis(s, ox - 10, ox + 108 * sc, [[ox, 0], [ox + 50 * sc, 50], [ox + 100 * sc, 100]]);
+        const bcX = ox + 101 * sc;
+        const bcLbl = s.text('B and C: 1 unit each', { x: bcX, y: 206, size: 24, color: C.red, ...R, visible: false });
+        const bcArrow = s.arrow(bcX - 4, 222, bcX, BAR_Y - 6, { color: C.red, width: 2, visible: false });
+        const calc = s.tex(avgTex('turnaround', turnTerms(CONVOY_JOBS, CONVOY), CONVOY.turn), { x: 480, y: 420, size: 34, color: C.blue, visible: false });
+        const aside = s.text('Two 1-unit jobs wait 100 units behind job A: a convoy.', { x: 480, y: 486, size: 28, color: C.yellow, visible: false });
+        return { table, bars, axis, bcLbl, bcArrow, calc, aside };
       },
       steps: [
         {
-          say: 'Now consider a worst case. A has burst 100, while B and C each need just 1 unit. All arrive at time zero.',
+          say: 'Now a worse case. Job A needs 100 units, while B and C each need just 1. All three arrive at time zero, with A first in line.',
+          do: (s, o) => o.table.show(),
+        },
+        {
+          say: 'Under FIFO, A holds the CPU for 100 units. B and C sit in the queue the entire time, then run in two tiny slivers at the very end.',
           do: async (s, o) => {
-            await o.title.write();
-            await s.all(o.hdr.fadeIn(), o.jobA.fadeIn(), o.jobB.fadeIn(), o.jobC.fadeIn());
+            await drawGantt(s, o);
+            await s.all(o.bcLbl.fadeIn(), o.bcArrow.draw());
           },
         },
         {
-          say: 'Under FIFO, A hogs the CPU for 100 units. B and C sit in the queue the entire time.',
+          say: 'Average turnaround: 100 plus 101 plus 102 over 3, which is 101. B and C need one unit of work each, yet wait 100 and 101 units. That is the convoy effect: short jobs stuck behind a long one.',
           do: async (s, o) => {
-            await o.axisLine.draw();
-            await showBars(s, [o.barA, o.barB, o.barC]);
-            await showAxis(s, o.ticks);
-          },
-        },
-        {
-          say: 'Average turnaround is about 101. B and C finish almost instantly once they run, but they waited 100 units for A. This is the convoy effect — short jobs stuck behind a long one.',
-          do: async (s, o) => {
-            await s.all(o.calc.fadeIn(), o.aside.fadeIn());
+            await o.calc.fadeIn();
+            await o.aside.fadeIn();
           },
         },
       ],
@@ -219,19 +335,19 @@ export default {
       kind: 'try',
       title: 'Compute FIFO turnaround',
       say: 'Your turn.',
-      prompt: 'Three jobs arrive at time 0 under FIFO scheduling:\n- P (burst = 8)\n- Q (burst = 4)\n- R (burst = 2)\n\nThey run in order P → Q → R. What is the average turnaround time?',
-      answer: { type: 'choice', value: 'B' },
+      prompt: `Three jobs arrive at time 0 and run under FIFO in the order ${TF_JOBS.map((j) => j.id).join(' → ')}:\n${TF_JOBS.map((j) => `- ${j.id} (burst = ${j.burst})`).join('\n')}\n\nWhat is the average turnaround time?`,
+      answer: { type: 'choice', value: 'C' },
       choices: [
-        { id: 'A', label: '4.67',  why: 'That would be the average burst time, not turnaround. Each job must wait for all previous jobs to finish.' },
-        { id: 'B', label: '10.67', why: 'Correct. P finishes at 8, Q at 12, R at 14. Average = (8 + 12 + 14) / 3 = 34 / 3 ≈ 10.67.' },
-        { id: 'C', label: '8.00',  why: 'That is only P\'s turnaround. You need to include Q and R as well.' },
-        { id: 'D', label: '14.00', why: 'That is R\'s turnaround (the last job). The average is lower.' },
+        { id: 'A', label: dec(mean(TF_JOBS.map((j) => j.burst))), why: 'That is the average burst, the time each job spends running. Turnaround also counts the time a job waits for the jobs ahead of it.' },
+        { id: 'B', label: dec(mean(TF_SJF.turn)), why: `That is the shortest-first order (${TF_SJF.segs.map((g) => g.id).join(' → ')}). FIFO keeps the order the jobs came in.` },
+        { id: 'C', label: dec(mean(TF.turn)), why: `Correct. ${TF_JOBS.map((j) => `${j.id} finishes at ${TF.done[j.id]}`).join(', ')}, so the average is (${TF.turn.join(' + ')}) / 3 = ${sum(TF.turn)}/3 ≈ ${dec(mean(TF.turn))}.` },
+        { id: 'D', label: dec(TF.end), why: `That is when the last job finishes, ${TF_JOBS.at(-1).id}'s turnaround alone. The average includes the earlier, shorter turnarounds.` },
       ],
-      hint: 'P runs 0–8, Q runs 8–12, R runs 12–14. Average those completion times (all arrived at 0).',
+      hint: `${TF.segs.map((g) => `${g.id} runs ${g.start}–${g.end}`).join(', ')}. Every job arrived at 0, so each turnaround is just its completion time.`,
       solution: [
-        'Under FIFO, P runs first (0–8), then Q (8–12), then R (12–14).',
-        'Turnaround = completion − arrival. Since all arrive at 0: P = 8, Q = 12, R = 14.',
-        'Average = (8 + 12 + 14) / 3 = **10.67**.',
+        `Under FIFO the jobs run in order: ${TF.segs.map((g) => `${g.id} (${g.start}–${g.end})`).join(', ')}.`,
+        `Turnaround = completion − arrival. All arrive at 0: ${TF_JOBS.map((j) => `${j.id} = ${TF.done[j.id]}`).join(', ')}.`,
+        `Average = (${TF.turn.join(' + ')}) / 3 = ${sum(TF.turn)}/3 ≈ **${dec(mean(TF.turn))}**.`,
       ],
     },
 
@@ -240,47 +356,25 @@ export default {
       id: 'sjf',
       title: 'Shortest Job First (SJF)',
       scene(s) {
-        const title = s.text('SJF — Shortest Job First', { x: 480, y: 30, size: 36, color: C.green, visible: false });
-
-        const hdr = s.text('Job    Arrival   Burst', { font: 'mono', x: 480, y: 80, size: 24, color: C.muted, visible: false });
-        const jobA = s.text(' A        0        10', { font: 'mono', x: 480, y: 110, size: 24, color: C.blue, visible: false });
-        const jobB = s.text(' B        0         5', { font: 'mono', x: 480, y: 140, size: 24, color: C.red, visible: false });
-        const jobC = s.text(' C        0         3', { font: 'mono', x: 480, y: 170, size: 24, color: C.teal, visible: false });
-
-        // SJF order: C(3) | B(5) | A(10)
-        const sc = 40; const ox = 100;
-        const barC = ganttBar(s, ox, 3 * sc, 'C', C.teal);
-        const barB = ganttBar(s, ox + 3 * sc, 5 * sc, 'B', C.red);
-        const barA = ganttBar(s, ox + 8 * sc, 10 * sc, 'A', C.blue);
-        const ticks = axisTicks(s, [[ox, 0], [ox + 3 * sc, 3], [ox + 8 * sc, 8], [ox + 18 * sc, 18]]);
-        const axisLine = s.arrow(ox - 10, AXIS_Y, ox + 19 * sc, AXIS_Y, { color: C.muted, width: 2, visible: false });
-
-        const calc = s.tex('\\text{Avg } T_{\\text{turn}} = \\frac{3 + 8 + 18}{3} = 9.67', { x: 480, y: 510, size: 28, color: C.green, visible: false });
-
-        const vs = s.text('FIFO was 14.3 — SJF saves 33%!', { x: 480, y: 555, size: 22, color: C.muted, visible: false });
-
-        return { title, hdr, jobA, jobB, jobC, barC, barB, barA, ticks, axisLine, calc, vs };
+        const g = ganttScene(s, FIFO_JOBS, SJF);
+        const calc = s.tex(avgTex('turnaround', turnTerms(FIFO_JOBS, SJF).reverse(), SJF.turn), { x: 480, y: 420, size: 34, color: C.green, visible: false });
+        const vs = s.text(`FIFO on the same jobs: ${dec(mean(FIFO.turn))}. Shortest first cuts it by a third.`, { x: 480, y: 486, size: 28, color: C.muted, visible: false });
+        return { ...g, calc, vs };
       },
       steps: [
         {
-          say: 'SJF runs the shortest job first. Same three jobs as before, but now we reorder: C first with burst 3, then B with 5, then A with 10.',
-          do: async (s, o) => {
-            await o.title.write();
-            await s.all(o.hdr.fadeIn(), o.jobA.fadeIn(), o.jobB.fadeIn(), o.jobC.fadeIn());
-          },
+          say: 'Shortest Job First runs the shortest waiting job next. Same three jobs as before, but now the order is C with burst 3, then B with 5, then A with 10.',
+          do: (s, o) => o.table.show(),
         },
         {
           say: 'The Gantt chart: C runs 0 to 3, B runs 3 to 8, A runs 8 to 18.',
-          do: async (s, o) => {
-            await o.axisLine.draw();
-            await showBars(s, [o.barC, o.barB, o.barA]);
-            await showAxis(s, o.ticks);
-          },
+          do: (s, o) => drawGantt(s, o),
         },
         {
-          say: 'C finishes at 3, B at 8, A at 18. Average turnaround is 3 plus 8 plus 18 over 3, which is 9.67. Down from 14.3 under FIFO — a 33 percent improvement. SJF is provably optimal for non-preemptive scheduling when all jobs arrive together.',
+          say: 'C finishes at 3, B at 8, A at 18. Average turnaround is 3 plus 8 plus 18 over 3, about 9.67, down from 14.33 under FIFO. When all jobs arrive together, SJF gives the lowest possible average turnaround.',
           do: async (s, o) => {
-            await s.all(o.calc.fadeIn(), o.vs.fadeIn());
+            await o.calc.fadeIn();
+            await o.vs.fadeIn();
           },
         },
       ],
@@ -291,55 +385,41 @@ export default {
       id: 'stcf',
       title: 'STCF — preemptive SJF',
       scene(s) {
-        const title = s.text('STCF (Shortest Time-to-Completion First)', { x: 480, y: 30, size: 32, color: C.purple, visible: false });
-
-        const hdr = s.text('Job   Arrival   Burst', { font: 'mono', x: 480, y: 76, size: 22, color: C.muted, visible: false });
-        const jobA = s.text(' A       0       10', { font: 'mono', x: 480, y: 102, size: 22, color: C.blue, visible: false });
-        const jobB = s.text(' B       2        4', { font: 'mono', x: 480, y: 128, size: 22, color: C.red, visible: false });
-        const jobC = s.text(' C       4        2', { font: 'mono', x: 480, y: 154, size: 22, color: C.teal, visible: false });
-
-        // STCF order: A(0-2) | B(2-6) | C(6-8) | A(8-18)
-        const sc = 38; const ox = 80;
-        const barA1 = ganttBar(s, ox, 2 * sc, 'A', C.blue);                // 0–2
-        const barB  = ganttBar(s, ox + 2 * sc, 4 * sc, 'B', C.red);        // 2–6
-        const barC  = ganttBar(s, ox + 6 * sc, 2 * sc, 'C', C.teal);       // 6–8
-        const barA2 = ganttBar(s, ox + 8 * sc, 10 * sc, 'A', C.blue);      // 8–18
-        const ticks = axisTicks(s, [
-          [ox, 0], [ox + 2 * sc, 2], [ox + 6 * sc, 6],
-          [ox + 8 * sc, 8], [ox + 18 * sc, 18],
-        ]);
-        const axisLine = s.arrow(ox - 10, AXIS_Y, ox + 19 * sc, AXIS_Y, { color: C.muted, width: 2, visible: false });
-
-        // preempt annotation
-        const preempt = s.text('preempt!', { x: ox + 2 * sc, y: BAR_Y - 20, size: 18, color: C.yellow, visible: false });
-
-        // A: 18-0=18, B: 6-2=4, C: 8-4=4  → avg = 26/3 ≈ 8.67
-        const calc = s.tex('\\text{Avg } T_{\\text{turn}} = \\frac{(18{-}0)+(6{-}2)+(8{-}4)}{3} = \\frac{26}{3} \\approx 8.67', { x: 480, y: 510, size: 26, color: C.purple, visible: false });
-
-        return { title, hdr, jobA, jobB, jobC, barA1, barB, barC, barA2, ticks, axisLine, preempt, calc };
+        const g = ganttScene(s, STCF_JOBS, STCF);
+        const px = 120 + STCF.segs[1].start * 40;
+        const preempt = s.text('preempt A', { x: px, y: 212, size: 24, color: C.yellow, visible: false });
+        const preArrow = s.arrow(px, 226, px, BAR_Y - 4, { color: C.yellow, width: 2, visible: false });
+        const calc = s.tex(avgTex('turnaround', turnTerms(STCF_JOBS, STCF), STCF.turn), { x: 480, y: 420, size: 34, color: C.green, visible: false });
+        const vs = s.text(`Non-preemptive SJF here: A runs 0–${STCF_AS_SJF.done.A}, average ${dec(mean(STCF_AS_SJF.turn))}.`, { x: 480, y: 486, size: 28, color: C.muted, visible: false });
+        return { ...g, preempt, preArrow, calc, vs };
       },
       steps: [
         {
-          say: 'What if jobs arrive at different times? SJF cannot preempt, so a long early job blocks everything. STCF — Shortest Time-to-Completion First — adds preemption. Here A arrives at 0 with burst 10, B at time 2 with burst 4, and C at time 4 with burst 2.',
+          say: 'What if jobs arrive at different times? SJF cannot preempt, so a long job that starts first blocks everyone. Shortest Time-to-Completion First adds preemption. Here A arrives at 0 needing 10, B at time 2 needing 4, and C at time 4 needing 2.',
+          do: (s, o) => o.table.show(),
+        },
+        {
+          say: 'Job A starts at 0. At time 2, B arrives needing 4 units, less than the 8 that A still needs, so STCF preempts A and runs B.',
           do: async (s, o) => {
-            await o.title.write();
-            await s.all(o.hdr.fadeIn(), o.jobA.fadeIn(), o.jobB.fadeIn(), o.jobC.fadeIn());
+            await o.axis.line.draw();
+            await showTicks(s, o.axis, 0, 2);
+            await showBars(s, o.bars.slice(0, 1));
+            await s.all(o.preempt.fadeIn(), o.preArrow.draw());
+            await showBars(s, o.bars.slice(1, 2));
           },
         },
         {
-          say: 'A starts at 0. At time 2, B arrives with 4 units remaining — less than A\'s 8. STCF preempts A and runs B. At time 4, C arrives with 2 units — less than B\'s 2 remaining. It is a tie, so B keeps running. C runs at 6, then A resumes at 8.',
+          say: 'At time 4, C arrives needing 2, but B also has just 2 left. A tie does not preempt, so B finishes at 6. Then C runs to 8, and A resumes for its remaining 8 units, finishing at 16.',
           do: async (s, o) => {
-            await o.axisLine.draw();
-            await showBars(s, [o.barA1]);
-            await o.preempt.fadeIn();
-            await showBars(s, [o.barB, o.barC, o.barA2]);
-            await showAxis(s, o.ticks);
+            await showBars(s, o.bars.slice(2));
+            await showTicks(s, o.axis, 2);
           },
         },
         {
-          say: 'Turnaround for A is 18 minus 0, that is 18. B is 6 minus 2, which is 4. C is 8 minus 4, which is 4. Average: 26 over 3 is about 8.67 — better than non-preemptive SJF on staggered arrivals.',
+          say: 'Turnaround: A is 16 minus 0, B is 6 minus 2, C is 8 minus 4. That is 24 over 3, exactly 8. Non-preemptive SJF would let A run to 10 first and average about 10.67.',
           do: async (s, o) => {
             await o.calc.fadeIn();
+            await o.vs.fadeIn();
           },
         },
       ],
@@ -353,14 +433,14 @@ export default {
       say: 'Fill in the blanks.',
       prompt: 'Complete these sentences about scheduling policies.',
       lines: [
-        [{ tex: '\\text{FIFO suffers from the } \\blank{effect} \\text{ effect.}', blanks: { effect: { answer: { type: 'text', accept: ['convoy', 'Convoy', 'convoy effect'] }, width: 4, hint: 'Short jobs stuck behind a long one...' } } }],
-        [{ tex: '\\text{SJF is optimal for } \\blank{opt} \\text{ scheduling.}', blanks: { opt: { answer: { type: 'text', accept: ['non-preemptive', 'nonpreemptive', 'non preemptive'] }, width: 5, hint: 'SJF never interrupts a running job.' } } }],
-        [{ tex: '\\text{STCF is the } \\blank{version} \\text{ version of SJF.}', blanks: { version: { answer: { type: 'text', accept: ['preemptive', 'Preemptive'] }, width: 5, hint: 'STCF can interrupt the running job when a shorter one arrives.' } } }],
+        ['\\text{Short jobs stuck behind a long one under FIFO: the }', { id: 'effect', answer: { type: 'text', accept: ['convoy', 'convoy effect'] }, hint: 'Think of slow traffic behind a truck.' }, '\\text{ effect.}'],
+        [{ id: 'pre', chips: ['\\text{FIFO}', '\\text{STCF}', '\\text{RR}'], answer: '\\text{STCF}', hint: 'Which policy interrupts the running job when a shorter one arrives?' }, '\\text{ is SJF with preemption.}'],
+        ['\\text{SJF minimizes average turnaround when all jobs }', { id: 'opt', chips: ['\\text{arrive together}', '\\text{have equal bursts}', '\\text{are interactive}'], answer: '\\text{arrive together}', hint: 'With staggered arrivals, a long early job can block a short later one.' }, '.'],
       ],
       solution: [
-        'FIFO suffers from the **convoy** effect: short jobs queue behind long ones.',
-        'SJF is optimal for **non-preemptive** scheduling (all jobs present at start).',
-        'STCF is the **preemptive** version of SJF — it can interrupt the CPU-holder when a shorter job arrives.',
+        'Under FIFO, short jobs queue behind a long one: the **convoy** effect.',
+        '**STCF** is SJF with preemption: when a job arrives needing less time than the running job has left, it takes the CPU.',
+        'SJF minimizes average turnaround when all jobs **arrive together**. With staggered arrivals a long job that started first holds the CPU, and STCF does better.',
       ],
     },
 
@@ -369,58 +449,28 @@ export default {
       id: 'round-robin',
       title: 'Round Robin',
       scene(s) {
-        const title = s.text('Round Robin (quantum = 2)', { x: 480, y: 30, size: 36, color: C.green, visible: false });
-
-        const hdr = s.text('Job    Arrival   Burst', { font: 'mono', x: 480, y: 76, size: 22, color: C.muted, visible: false });
-        const jobA = s.text(' A        0         6', { font: 'mono', x: 480, y: 102, size: 22, color: C.blue, visible: false });
-        const jobB = s.text(' B        0         4', { font: 'mono', x: 480, y: 128, size: 22, color: C.red, visible: false });
-        const jobC = s.text(' C        0         2', { font: 'mono', x: 480, y: 154, size: 22, color: C.teal, visible: false });
-
-        // RR q=2: A(0-2)|B(2-4)|C(4-6)|A(6-8)|B(8-10)|A(10-12)
-        const sc = 60; const ox = 80;
-        const bars = [
-          ganttBar(s, ox,          2 * sc, 'A', C.blue),  // 0–2
-          ganttBar(s, ox + 2 * sc, 2 * sc, 'B', C.red),   // 2–4
-          ganttBar(s, ox + 4 * sc, 2 * sc, 'C', C.teal),  // 4–6
-          ganttBar(s, ox + 6 * sc, 2 * sc, 'A', C.blue),  // 6–8
-          ganttBar(s, ox + 8 * sc, 2 * sc, 'B', C.red),   // 8–10
-          ganttBar(s, ox + 10 * sc, 2 * sc, 'A', C.blue), // 10–12
-        ];
-        const ticks = axisTicks(s, [
-          [ox, 0], [ox + 2 * sc, 2], [ox + 4 * sc, 4], [ox + 6 * sc, 6],
-          [ox + 8 * sc, 8], [ox + 10 * sc, 10], [ox + 12 * sc, 12],
-        ]);
-        const axisLine = s.arrow(ox - 10, AXIS_Y, ox + 13 * sc, AXIS_Y, { color: C.muted, width: 2, visible: false });
-
-        // Turnaround: A finishes 12 → 12, B finishes 10 → 10, C finishes 6 → 6. Avg = 28/3 ≈ 9.33
-        const turnCalc = s.tex('\\text{Avg } T_{\\text{turn}} = \\frac{12 + 10 + 6}{3} \\approx 9.33', { x: 300, y: 510, size: 26, color: C.blue, visible: false });
-
-        // Response: A first run 0 → 0, B first run 2 → 2, C first run 4 → 4. Avg = 6/3 = 2
-        const respCalc = s.tex('\\text{Avg } T_{\\text{resp}} = \\frac{0 + 2 + 4}{3} = 2.0', { x: 700, y: 510, size: 26, color: C.red, visible: false });
-
-        return { title, hdr, jobA, jobB, jobC, bars, ticks, axisLine, turnCalc, respCalc };
+        const g = ganttScene(s, RR_JOBS, RR);
+        const turnCalc = s.tex(avgInlineTex('turnaround', RR.turn.map(String), RR.turn), { x: 480, y: 420, size: 30, color: C.blue, visible: false });
+        const respCalc = s.tex(avgInlineTex('response', RR.resp.map(String), RR.resp), { x: 480, y: 466, size: 30, color: C.red, visible: false });
+        const vs = s.text(`Back to back (FIFO): turnaround ${dec(mean(RR_AS_FIFO.turn))}, response ${dec(mean(RR_AS_FIFO.resp))}.`, { x: 480, y: 516, size: 28, color: C.muted, visible: false });
+        return { ...g, turnCalc, respCalc, vs };
       },
       steps: [
         {
-          say: 'Round Robin gives every job a fixed time slice — the quantum. Here the quantum is 2. Three jobs arrive at time zero: A with burst 6, B with 4, C with 2.',
-          do: async (s, o) => {
-            await o.title.write();
-            await s.all(o.hdr.fadeIn(), o.jobA.fadeIn(), o.jobB.fadeIn(), o.jobC.fadeIn());
-          },
+          say: 'Round Robin runs each job for a fixed time slice, the quantum, then moves it to the back of the queue. Here the quantum is 2, and three jobs arrive at time zero, each needing 6 units.',
+          do: (s, o) => o.table.show(),
         },
         {
-          say: 'We cycle through: A gets 2, then B gets 2, then C gets 2 — C finishes. Back to A for 2 more, B for 2 more — B finishes. A gets its last 2.',
-          do: async (s, o) => {
-            await o.axisLine.draw();
-            await showBars(s, o.bars);
-            await showAxis(s, o.ticks);
-          },
+          say: 'We cycle: A, B, C, two units each, three times around. C finishes last, at 18.',
+          do: (s, o) => drawGantt(s, o),
         },
         {
-          say: 'Turnaround: A finishes at 12, B at 10, C at 6. Average is about 9.33 — worse than SJF. But response time: A waits 0, B waits 2, C waits 4. Average response is just 2. Round Robin is great for responsiveness, not for turnaround.',
-          do: async (s, o) => {
-            await s.all(o.turnCalc.fadeIn(), o.respCalc.fadeIn());
-          },
+          say: 'Each job finishes in its last round: A at 14, B at 16, C at 18, an average turnaround of 16. But every job gets the CPU within 4 units: response times 0, 2 and 4, average 2.',
+          do: (s, o) => s.all(o.turnCalc.fadeIn(), o.respCalc.fadeIn()),
+        },
+        {
+          say: 'Run the same jobs back to back instead, and turnaround drops to 12 while average response jumps to 6. Round Robin buys response time with turnaround.',
+          do: (s, o) => o.vs.fadeIn(),
         },
       ],
     },
@@ -430,48 +480,67 @@ export default {
       id: 'rr-tradeoff',
       title: 'The quantum tradeoff',
       scene(s) {
-        const title = s.text('RR Quantum Tradeoff', { x: 480, y: 30, size: 36, color: C.yellow, visible: false });
+        const col = (x, head, pro, con) => ({
+          head: s.text(head, { x, y: 70, size: 30, color: C.ink, weight: 'bold', visible: false }),
+          pro: s.text(pro, { x, y: 114, size: 26, color: C.green, visible: false }),
+          con: s.text(con, { x, y: 152, size: 26, color: C.yellow, visible: false }),
+        });
+        const small = col(240, 'Small quantum', '✓ Quick response', '✗ Many context switches');
+        const large = col(720, 'Large quantum', '✓ Few context switches', '✗ Slow response');
 
-        // Left side: small quantum
-        const smallHdr = s.text('Small quantum', { x: 240, y: 100, size: 28, color: C.green, weight: 'bold', visible: false });
-        const smallPro = s.text('✓ Good response time', { x: 240, y: 145, size: 24, color: C.green, visible: false });
-        const smallCon = s.text('✗ High context-switch\n   overhead', { x: 240, y: 185, size: 24, color: C.red, visible: false });
+        // the same 8 units of work (A and B, 4 each) at the same scale, with switch overhead drawn muted
+        const unit = 34; const sw = 0.35; const sy = 196; const sh = 34;
+        const strip = (x0, pieces) => {
+          const mobs = [];
+          let x = x0;
+          pieces.forEach((id, i) => {
+            if (i) {
+              mobs.push(s.rect(x, sy, sw * unit, sh, { color: C.muted, width: 0, fill: `color-mix(in srgb, ${C.muted} 45%, transparent)`, visible: false }));
+              x += sw * unit;
+            }
+            const n = pieces.length === 2 ? 4 : 1;
+            mobs.push(s.rect(x, sy, n * unit, sh, { color: JOB_COLORS[id], radius: 3, width: 2, fill: `color-mix(in srgb, ${JOB_COLORS[id]} 22%, transparent)`, visible: false }));
+            x += n * unit;
+          });
+          return mobs;
+        };
+        const smallStrip = strip(62, ['A', 'B', 'A', 'B', 'A', 'B', 'A', 'B']);
+        const largeStrip = strip(578, ['A', 'B']);
+        const smallCap = s.text('quantum 1: 7 switches', { x: 240, y: 256, size: 24, color: C.muted, visible: false });
+        const largeCap = s.text('quantum 4: 1 switch', { x: 720, y: 256, size: 24, color: C.muted, visible: false });
 
-        // Right side: large quantum
-        const largeHdr = s.text('Large quantum', { x: 720, y: 100, size: 28, color: C.green, weight: 'bold', visible: false });
-        const largePro = s.text('✓ Low overhead', { x: 720, y: 145, size: 24, color: C.green, visible: false });
-        const largeCon = s.text('✗ Poor response time\n   → approaches FIFO', { x: 720, y: 185, size: 24, color: C.red, visible: false });
+        const specArrow = s.arrow(100, 330, 860, 330, { color: C.muted, width: 3, visible: false });
+        const specLeft = s.text('tiny quantum: all switching', { x: 100, y: 364, size: 24, color: C.muted, ...L, visible: false });
+        const specRight = s.text('infinite quantum = FIFO', { x: 860, y: 364, size: 24, color: C.muted, ...R, visible: false });
+        const specMid = s.text('sweet spot', { x: 480, y: 302, size: 26, color: C.yellow, weight: 'bold', visible: false });
 
-        // Spectrum arrow
-        const specArrow = s.arrow(100, 300, 860, 300, { color: C.muted, width: 3, visible: false });
-        const specLeft = s.text('q → 0', { font: 'mono', x: 100, y: 330, size: 22, color: C.green, visible: false });
-        const specRight = s.text('q → ∞', { font: 'mono', x: 860, y: 330, size: 22, color: C.red, visible: false });
-        const specMid = s.text('sweet spot', { x: 480, y: 330, size: 22, color: C.yellow, visible: false });
+        const note = s.text('A switch saves registers, changes address space, and leaves the caches and TLB cold.\nLinux 6.12: 0.75 ms × (1 + log₂ CPUs) = 2.25 ms on the 4-core Pi 5.', { x: 480, y: 470, size: 26, width: 840, color: C.muted, visible: false });
 
-        const note = s.text('Context-switch cost (save/restore registers,\nflush TLB/cache) makes tiny quanta impractical.\nTypical Linux default: 4 ms (CFS granularity).', { x: 480, y: 430, size: 22, width: 500, color: C.muted, visible: false });
-
-        return { title, smallHdr, smallPro, smallCon, largeHdr, largePro, largeCon,
-          specArrow, specLeft, specRight, specMid, note };
+        return { small, large, smallStrip, largeStrip, smallCap, largeCap, specArrow, specLeft, specRight, specMid, note };
       },
       steps: [
         {
-          say: 'The quantum size is the central tradeoff in Round Robin. A small quantum means every job gets the CPU quickly — great response time.',
+          say: 'The quantum size is the central tradeoff in Round Robin. A small quantum means every job gets the CPU quickly: great response time.',
+          do: (s, o) => s.all(o.small.head.fadeIn(), o.small.pro.fadeIn()),
+        },
+        {
+          say: 'But each context switch costs time: saving and restoring registers, switching address spaces, and refilling caches the other job evicted. With a tiny quantum, the gray switching time eats into real work.',
           do: async (s, o) => {
-            await o.title.write();
-            await s.all(o.smallHdr.fadeIn(), o.smallPro.fadeIn());
+            await s.all(...o.smallStrip.map((m) => m.fadeIn()), o.smallCap.fadeIn());
+            await o.small.con.fadeIn();
           },
         },
         {
-          say: 'But each context switch costs time — saving registers, flushing caches. Too small a quantum and the CPU spends more time switching than computing.',
+          say: 'A large quantum switches rarely, so the same work finishes sooner. But a job that arrives now may wait a whole quantum per job ahead of it before it first runs.',
           do: async (s, o) => {
-            await o.smallCon.fadeIn();
-            await s.all(o.largeHdr.fadeIn(), o.largePro.fadeIn());
+            await s.all(o.large.head.fadeIn(), o.large.pro.fadeIn());
+            await s.all(...o.largeStrip.map((m) => m.fadeIn()), o.largeCap.fadeIn());
+            await o.large.con.fadeIn();
           },
         },
         {
-          say: 'A large quantum reduces overhead but hurts response. In the extreme, an infinite quantum is just FIFO. The sweet spot depends on workload. Linux CFS uses roughly 4 milliseconds as its default granularity.',
+          say: 'Push it to the extremes: a tiny quantum is all switching, an infinite one is just FIFO. The sweet spot is a slice long enough to amortize the switch. Linux 6.12 uses a base slice of 0.75 milliseconds, scaled up with the CPU count: 2.25 milliseconds on the four-core Pi 5.',
           do: async (s, o) => {
-            await o.largeCon.fadeIn();
             await o.specArrow.draw();
             await s.all(o.specLeft.fadeIn(), o.specRight.fadeIn(), o.specMid.fadeIn());
             await o.note.fadeIn();
@@ -486,20 +555,19 @@ export default {
       kind: 'try',
       title: 'Compute RR response time',
       say: 'Your turn.',
-      prompt: 'Three jobs arrive at time 0 under Round Robin with quantum = 3:\n- X (burst = 9)\n- Y (burst = 6)\n- Z (burst = 3)\n\nSchedule: X(0–3), Y(3–6), Z(6–9), X(9–12), Y(12–15), X(15–18).\nWhat is the average **response** time?',
+      prompt: `Three jobs arrive at time 0 and wait in the order ${TR_JOBS.map((j) => j.id).join(', ')}. They run under Round Robin with quantum = 3:\n${TR_JOBS.map((j) => `- ${j.id} (burst = ${j.burst})`).join('\n')}\n\nWhat is the average **response** time?`,
       answer: { type: 'choice', value: 'C' },
       choices: [
-        { id: 'A', label: '6.0',  why: 'That would be the average turnaround of the first slices, not the response time.' },
-        { id: 'B', label: '0.0',  why: 'Only X has response 0. Y and Z must wait for their first slice.' },
-        { id: 'C', label: '3.0',  why: 'Correct. X first runs at 0 (resp = 0), Y at 3 (resp = 3), Z at 6 (resp = 6). Average = (0 + 3 + 6) / 3 = 3.0.' },
-        { id: 'D', label: '9.0',  why: 'That is too high — check when each job first gets the CPU, not when it finishes.' },
+        { id: 'A', label: dec(mean(TR_SLICE_END)), why: 'That averages when each first slice *ends*. Response time is measured to when the first slice *starts*.' },
+        { id: 'B', label: '0', why: `Only ${TR_JOBS[0].id} starts at 0. The others wait for the slices ahead of them.` },
+        { id: 'C', label: dec(mean(TR.resp)), why: `Correct. ${TR_JOBS.map((j) => `${j.id} first runs at ${TR.first[j.id]}`).join(', ')}, so the average is (${TR.resp.join(' + ')}) / 3 = ${dec(mean(TR.resp))}.` },
+        { id: 'D', label: dec(mean(TR.turn)), why: `That is the average turnaround (${TR.turn.join(', ')}): when each job finishes, not when it first runs.` },
       ],
-      hint: 'Response = first-run − arrival. When does each job first touch the CPU?',
+      hint: 'Response = first run − arrival. In the first round, each job gets one 3-unit slice in queue order: when does each one start?',
       solution: [
-        'X first runs at time 0 → response = 0.',
-        'Y first runs at time 3 → response = 3.',
-        'Z first runs at time 6 → response = 6.',
-        'Average response = (0 + 3 + 6) / 3 = **3.0**.',
+        `Schedule: ${segText(TR.segs)}.`,
+        ...TR_JOBS.map((j) => `${j.id} first runs at time ${TR.first[j.id]} → response = ${TR.resp[TR_JOBS.indexOf(j)]}.`),
+        `Average response = (${TR.resp.join(' + ')}) / 3 = **${dec(mean(TR.resp))}**.`,
       ],
     },
 
@@ -509,24 +577,8 @@ export default {
       kind: 'workout',
       title: 'Work it out: SJF with arrivals',
       say: 'Work it out.',
-      prompt: 'Four jobs under **non-preemptive SJF**:\n\n| Job | Arrival | Burst |\n|-----|---------|-------|\n| A   | 0       | 7     |\n| B   | 2       | 4     |\n| C   | 4       | 1     |\n| D   | 5       | 3     |\n\nDraw the SJF Gantt chart and compute the average turnaround time. (Remember: SJF is non-preemptive, so the running job finishes before the scheduler picks the next shortest.)',
-      answer: { type: 'text', accept: ['7.5', '30/4', '7.5 time units'] },
-      hints: [
-        'A starts at 0 and runs to 7 (no preemption). At time 7, B, C, and D have all arrived.',
-        'At time 7, pick the shortest remaining job: C (burst 1). Then D (burst 3). Then B (burst 4).',
-        'Gantt: A(0–7) | C(7–8) | D(8–11) | B(11–15). Compute each turnaround from arrival.',
-      ],
-      solution: [
-        'A is the only job at time 0, so it runs first: **A(0–7)**.',
-        'At time 7, jobs B (burst 4), C (burst 1), and D (burst 3) are all waiting. Shortest first: **C(7–8)**, then **D(8–11)**, then **B(11–15)**.',
-        'Turnaround: A = 7 − 0 = 7, C = 8 − 4 = 4, D = 11 − 5 = 6, B = 15 − 2 = 13.',
-        'Average = (7 + 4 + 6 + 13) / 4 = 30 / 4 = **7.5**.',
-      ],
-      rubric: [
-        { points: 2, test: 'Correct Gantt chart order: A(0–7), C(7–8), D(8–11), B(11–15)' },
-        { points: 2, test: 'Correct individual turnaround times accounting for arrival' },
-        { points: 1, test: 'Correct average turnaround of 7.5' },
-      ],
+      ...WORKOUT,
+      generate: (rand) => sjfItem(sjfVariant(rand)),
     },
 
     // ------------------------------------------------------------ 12
@@ -534,58 +586,42 @@ export default {
       id: 'comparison',
       title: 'Policy comparison',
       scene(s) {
-        const title = s.text('Policy Comparison', { x: 480, y: 30, size: 36, color: C.purple, visible: false });
+        const colX = [95, 245, 410, 560, 770];
+        const headerY = 70;
+        const headers = ['Policy', 'Preemptive?', 'Turnaround', 'Response', 'Catch'].map((h, i) =>
+          s.text(h, { x: colX[i], y: headerY, size: 26, color: C.muted, weight: 'bold', visible: false }));
+        const headerLine = s.line(50, headerY + 24, 910, headerY + 24, { color: C.muted, width: 2, visible: false });
 
-        // Table header
-        const colX = [120, 310, 500, 680, 850];
-        const headerY = 100;
-        const headers = ['Policy', 'Preemptive?', 'Turnaround', 'Response', 'Problem'].map((h, i) =>
-          s.text(h, { x: colX[i], y: headerY, size: 22, color: C.muted, weight: 'bold', visible: false })
-        );
-        const headerLine = s.rect(60, headerY + 18, 840, 2, { color: C.muted, visible: false });
-
-        // Data rows
+        const good = new Set(['Best*', 'Best', 'Good']);
         const rowData = [
-          ['FIFO',  'No',  'Poor',      'Poor',    'Convoy effect',  C.blue],
-          ['SJF',   'No',  'Optimal*',  'Poor',    'Needs burst info', C.green],
-          ['STCF',  'Yes', 'Optimal',   'Poor',    'Needs burst info', C.purple],
-          ['RR',    'Yes', 'Poor',      'Good',    'High overhead',  C.red],
+          ['FIFO', 'No', 'Poor', 'Poor', 'Convoy effect'],
+          ['SJF', 'No', 'Best*', 'Poor', 'Needs burst lengths'],
+          ['STCF', 'Yes', 'Best', 'Poor', 'Needs burst lengths'],
+          ['RR', 'Yes', 'Poor', 'Good', 'Switch overhead'],
         ];
-        const rows = rowData.map(([pol, pre, turn, resp, prob, color], ri) => {
-          const ry = 150 + ri * 50;
-          const cells = [pol, pre, turn, resp, prob].map((val, ci) =>
-            s.text(val, { x: colX[ci], y: ry, size: 22, color: ci === 0 ? color : C.ink, visible: false })
-          );
-          return cells;
-        });
+        const rows = rowData.map((cells, ri) => cells.map((val, ci) =>
+          s.text(val, { x: colX[ci], y: 132 + ri * 50, size: 26, color: good.has(val) ? C.green : C.ink, weight: ci ? undefined : 'bold', visible: false })));
 
-        const footnote = s.text('*Optimal among non-preemptive when all jobs arrive together.', { x: 480, y: 380, size: 18, color: C.muted, visible: false });
-
-        const insight = s.text('No single policy wins on\nboth turnaround and response.\nThis tension drives every\nreal scheduler design.', { x: 480, y: 480, size: 24, width: 400, color: C.yellow, visible: false });
-
-        return { title, headers, headerLine, rows, footnote, insight };
+        const footnote = s.text('* when all jobs arrive together', { x: 410, y: 334, size: 24, color: C.muted, visible: false });
+        const insight = s.text('No single policy wins on both turnaround and response. That tension drives every real scheduler design.', { x: 480, y: 450, size: 30, width: 640, color: C.yellow, visible: false });
+        return { headers, headerLine, rows, footnote, insight };
       },
       steps: [
         {
-          say: 'Let us compare all four policies side by side.',
-          do: async (s, o) => {
-            await o.title.write();
-            await s.all(...o.headers.map(h => h.fadeIn()), o.headerLine.fadeIn());
-          },
+          say: 'Let us put all four policies side by side.',
+          do: (s, o) => s.all(...o.headers.map((h) => h.fadeIn()), o.headerLine.fadeIn()),
         },
         {
-          say: 'FIFO is simple but suffers from the convoy effect — poor turnaround and response. SJF is optimal for non-preemptive turnaround when all jobs arrive together, but response is still bad. STCF adds preemption for even better turnaround, but still poor response.',
+          say: 'FIFO is simple but suffers from the convoy effect. SJF gives the best average turnaround when all jobs arrive together, and STCF keeps that crown with staggered arrivals. Both need to know burst lengths in advance, and both make long jobs wait.',
           do: async (s, o) => {
-            for (let i = 0; i < 3; i++) {
-              await s.all(...o.rows[i].map(c => c.fadeIn()));
-            }
-          },
-        },
-        {
-          say: 'Round Robin wins on response time but sacrifices turnaround. And it incurs context-switch overhead. The key insight: no single policy is best on every metric. This fundamental tradeoff motivates more sophisticated schedulers like MLFQ.',
-          do: async (s, o) => {
-            await s.all(...o.rows[3].map(c => c.fadeIn()));
+            for (const row of o.rows.slice(0, 3)) await s.all(...row.map((c) => c.fadeIn()));
             await o.footnote.fadeIn();
+          },
+        },
+        {
+          say: 'Round Robin wins on response time but gives up turnaround, and pays for a context switch every quantum. No single policy is best on every metric, and that tension motivates smarter schedulers like MLFQ.',
+          do: async (s, o) => {
+            await s.all(...o.rows[3].map((c) => c.fadeIn()));
             await o.insight.fadeIn();
           },
         },
@@ -600,10 +636,10 @@ export default {
       say: 'Explain it back.',
       prompt: 'Why is there no single best CPU-scheduling policy? What fundamental tradeoff prevents one algorithm from optimizing both turnaround time and response time simultaneously?',
       points: [
-        'Turnaround time is minimized by running short jobs first (SJF/STCF), which means long jobs wait — good aggregate completion but poor individual responsiveness.',
-        'Response time is minimized by giving every job frequent short slices (Round Robin), but the constant switching adds overhead and delays each job\'s total completion.',
-        'Optimizing turnaround favors running jobs to completion without interruption (non-preemptive, batch-oriented). Optimizing response requires preemption and fair sharing.',
-        'Real workloads mix interactive tasks (need low response) and batch tasks (need low turnaround). A scheduler must balance these competing demands — typically with priority levels or feedback (as in MLFQ).',
+        'Average turnaround is minimized by running the shortest remaining work first (SJF, STCF), so long jobs wait, and a job queued behind others gets a slow first response.',
+        'Response time is minimized by time-slicing every ready job (Round Robin), which spreads each job\'s work out so that nearly every job finishes late: turnaround suffers.',
+        'SJF and STCF need burst lengths the OS cannot know in advance; Round Robin needs no knowledge but pays a context switch every quantum.',
+        'Real workloads mix interactive jobs (need low response) with batch jobs (need low turnaround), so a real scheduler balances the two, for example MLFQ, which learns from each job\'s behavior.',
       ],
     },
   ],

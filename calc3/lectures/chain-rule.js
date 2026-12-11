@@ -47,11 +47,15 @@ const P1 = r1(T0);
 const G1 = gradient(F1, P1);
 assert(F1_GRAD.every((g, i) => close(g(...P1), G1[i])), 'grad x^2y');
 const V1 = r1p(T0);
+assert(close(V1[0], -Math.SQRT1_2) && close(V1[1], Math.SQRT1_2), "r'(π/4) = ⟨−1, 1⟩/√2");
 const RATE1 = dot(G1, V1);
 const g1 = (t) => F1(...r1(t));
 assert(close(G1[0], 1) && close(G1[1], 0.5) && close(RATE1, -Math.SQRT2 / 4), 'PLAN: grad (1, 1/2), rate −√2/4');
 assert(close(diff(g1, T0), RATE1), 'the slope of g(t) = f(r(t)) agrees');
 const G1_LEVELS = [-0.3, -0.1, 0.1, 0.3];
+/** The g(t) panel: tall enough for the tangent at π/4 (half-length along the line, data units). */
+const TAN1 = 1.0;
+const G1_TOP = Math.max(g1(T0) + (Math.abs(RATE1) * TAN1) / 2 / Math.hypot(1, RATE1), 0.4) + 0.06;
 
 /** Beats 2, 3, 8: f(u, v) = uv², g(x, y) = (x + y, x − y) at (2, 1). */
 const FU = fn('uv^2', UV);
@@ -79,6 +83,15 @@ const HCX = fn('(x - y)^2 + 2(x^2 - y^2)');
 const HCY = fn('(x - y)^2 - 2(x^2 - y^2)');
 for (const p of [[2, 1], [0.5, 1.3], [-1, 0.4]]) assert(close(HC(...p), H(...p)) && closeM([gradient(HC, p)], [[HCX(...p), HCY(...p)]]), 'composed h and its partials');
 const HCX_PARTS = [(X0[0] - X0[1]) ** 2, 2 * (X0[0] + X0[1]) * (X0[0] - X0[1])]; // 1, 6
+/** Beat 3 figure: h near (2, 1) and its tangent plane of half-width TP3; the z-range holds both. */
+const D3 = [X0[0] - 0.5, X0[0] + 0.5, X0[1] - 0.5, X0[1] + 0.5];
+const TP3 = 0.35;
+const Z3 = (() => {
+  const zs = [];
+  for (let i = 0; i <= 20; i++) for (let j = 0; j <= 20; j++) zs.push(HC(D3[0] + (i / 20) * (D3[1] - D3[0]), D3[2] + (j / 20) * (D3[3] - D3[2])));
+  for (const a of [-1, 1]) for (const b of [-1, 1]) zs.push(H0 + TP3 * (a * DH[0][0] + b * DH[0][1]));
+  return [Math.floor(Math.min(...zs)) - 1, Math.ceil(Math.max(...zs)) + 1];
+})();
 
 /** Beat 4 (try-chain-exam): f = ln(xy²), r(1) = (e, 1/e), r'(1) = ⟨−2, 3⟩. */
 const F4 = fn('ln(xy^2)');
@@ -182,11 +195,11 @@ export default {
         const mv = p.mover(circ, { t: 0.02, velocity: true, scale: 0.9, vLabel: "\\vec r\\,'", visible: false });
         const grad = p.vector(G1.map((g) => 0.6 * g), { tail: P1, color: C.purple, label: '\\nabla f', visible: false });
         const hero = s.tex(`f = ${F1.tex},\\ \\ \\vec r(t) = \\langle \\cos t, \\sin t\\rangle`, { ...L, x: 50, y: 50, size: 32, visible: false });
-        const ax = s.axes({ x: 710, y: 225, width: 360, height: 190, range: [0, Math.PI, -0.45, 0.45], names: ['t', 'g'], labels: false, visible: false });
+        const ax = s.axes({ x: 710, y: 225, width: 360, height: 190, range: [0, 3.5, -0.45, G1_TOP], names: ['t', 'g'], labels: false, visible: false });
         const gr = ax.graph(g1, { domain: [0, Math.PI], color: C.blue, visible: false });
         const gName = s.tex('g(t) = \\cos^2 t\\,\\sin t', { x: 710, y: 92, size: 30, visible: false });
         const mk = ax.marker(0.02, { graph: gr, color: C.orange, visible: false });
-        const tan = gr.tangent(T0, { length: 1.6, color: C.green, visible: false });
+        const tan = gr.tangent(T0, { length: TAN1, color: C.green, visible: false });
         const v1 = s.tex('\\col{purple}{\\nabla f} = \\langle 1, 1/2\\rangle', { x: 710, y: 372, size: 30, visible: false });
         const v1b = s.tex("\\col{red}{\\vec r\\,'} = \\langle -1, 1\\rangle/\\sqrt2", { x: 710, y: 432, size: 30, visible: false });
         const v2 = s.tex(`g'(t) = \\nabla f\\cdot\\vec r\\,' = \\col{green}{${n(RATE1)}}`, { x: 710, y: 520, size: 30, visible: false });
@@ -225,15 +238,16 @@ export default {
       id: 'chain-matrix',
       title: 'The chain rule is matrix multiplication',
       scene(s) {
-        const card = s.defCard({ kind: 'theorem', title: 'Chain rule', x: 480, y: 92, width: 640, tex: 'D(f\\circ g)(\\vec x) = Df\\big(\\part{gx}{g(\\vec x)}\\big)\\,Dg(\\vec x)', visible: false });
+        const card = s.defCard({ kind: 'theorem', title: 'Chain rule', x: 480, y: 92, width: 640, tex: 'D(f\\circ g)(\\vec x) = Df\\,\\part{gx}{\\big(g(\\vec x)\\big)}\\,Dg(\\vec x)', visible: false });
         const ex = s.tex(`f(u,v) = ${FU.tex},\\quad g(x,y) = \\langle ${GXY.join(', ')}\\rangle`, { x: 480, y: 195, size: 32, visible: false });
         const diag = s.tex(`(${X0}) \\xrightarrow{\\;g\\;} \\part{u}{(${U0})} \\xrightarrow{\\;f\\;} ${n(H0)}`, { x: 480, y: 258, size: 34, visible: false });
         const sizes = s.tex('(1\\times 2)(2\\times 2) = 1\\times 2', { x: 480, y: 545, size: 30, color: C.muted, visible: false });
         const mf = s.matrix([DF[0].map((t) => fn(t, UV).tex)], { x: 250, y: 425, size: 40, visible: false });
-        const dot1 = s.tex('\\cdot', { x: 380, y: 425, size: 40, visible: false });
         const mg = s.matrix(DG_AT, { x: 490, y: 425, size: 40, visible: false });
-        const eq = s.tex('=', { x: 618, y: 425, size: 40, visible: false });
-        const mr = s.matrix([['\\phantom{-5}', '\\phantom{-5}']], { x: 742, y: 425, size: 40, visible: false });
+        const mr = s.matrix([DH[0].map((x) => `\\phantom{${n(x)}}`)], { x: 742, y: 425, size: 40, visible: false });
+        const between = (a, b) => (a.box().x + a.box().w + b.box().x) / 2;
+        const dot1 = s.tex('\\cdot', { x: between(mf, mg), y: 425, size: 40, visible: false });
+        const eq = s.tex('=', { x: between(mg, mr), y: 425, size: 40, visible: false });
         const lf = s.tex(`Df(${U0})`, { x: 250, y: 320, size: 30, color: C.green, visible: false });
         const lg = s.tex(`Dg(${X0})`, { x: 490, y: 320, size: 30, visible: false });
         const lr = s.tex(`D(f\\circ g)(${X0})`, { x: 742, y: 320, size: 30, visible: false });
@@ -251,7 +265,7 @@ export default {
         {
           say: 'Evaluate the outer derivative where the inner function lands: at three, one, not at two, one. There $Df${D f} is one, six.',
           do: async (s, o) => {
-            await s.all(s.ring([o.card, 'gx'], { color: 'green' }), s.ring([o.diag, 'u'], { color: 'green' }));
+            await s.all(s.ring([o.card, 'gx'], { color: 'green', shape: 'box', pad: 4 }), s.ring([o.diag, 'u'], { color: 'green' }));
             await s.all(o.mf.fadeIn(), o.lf.fadeIn());
             for (const j of [0, 1]) await o.mf.setEntry(0, j, n(DF_AT[0][j]), { duration: 450 });
             await s.all(o.mg.fadeIn(), o.lg.fadeIn(), o.dot1.fadeIn());
@@ -276,12 +290,13 @@ export default {
       id: 'chain-check',
       title: 'Check by composing',
       scene(s) {
-        const pad = s.scratch({ x: 40, y: 45, w: 510, h: 350, title: 'compose, then differentiate', visible: false });
+        const pad = s.scratch({ x: 40, y: 45, w: 480, h: 350, size: 26, title: 'compose, then differentiate', visible: false });
         const note = s.defCard({ kind: 'note', title: 'On an exam', x: 275, y: 490, width: 470, body: 'Use the chain rule; compose only to **check**.', visible: false });
-        const sp = s.space3d({ x: 722, y: 300, size: 250, range: [[1, 3], [0, 2], [-2, 16]], aspect: 'cube', ticks: 0, floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
-        const S = sp.surface(HC, { domain: [1, 3, 0, 2], color: C.blue, opacity: 0.38, mesh: 8, res: 26, visible: false });
-        const T = sp.tangentPlane(S, X0, { extent: 0.45, color: C.green, opacity: 0.5, lineColors: [C.orange, C.teal], visible: false });
-        const tag = sp.label3d([...X0, H0], `(${X0}, ${n(H0)})`, { size: 30, anchor: 'left', offset: [16, -10], backing: true, visible: false });
+        const sp = s.space3d({ x: 722, y: 300, size: 240, range: [D3.slice(0, 2), D3.slice(2), Z3], aspect: 'cube', ticks: 0, floor: true, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const S = sp.surface(HC, { domain: D3, color: C.blue, opacity: 0.38, mesh: 8, res: 26, visible: false });
+        const T = sp.tangentPlane(S, X0, { extent: TP3, color: C.green, opacity: 0.35, lineColors: [C.orange, C.teal], visible: false });
+        // The plane falls toward +y and −x (h_y < 0 < h_x), so the space above and right of the point stays clear.
+        const tag = sp.label3d([...X0, H0], `(${X0}, ${n(H0)})`, { size: 30, anchor: 'above right', offset: [14, -42], backing: true, visible: false });
         return { pad, note, sp, S, T, tag };
       },
       steps: [
@@ -344,7 +359,10 @@ export default {
           const B = b.box();
           const [x1, y1, x2, y2] = [A.x + A.w / 2, A.y + A.h + 2, B.x + B.w / 2, B.y - 2];
           const line = s.line(x1, y1, x2, y2, { color: C.muted, width: 3, visible: false });
-          const tag = s.tex(label, { x: (x1 + x2) / 2 + side * 48, y: (y1 + y2) / 2, size: 30, color: C.muted, visible: false });
+          // Off the midpoint along the edge's normal, on the outer side (up-left for left edges, up-right for right ones).
+          const len = Math.hypot(x2 - x1, y2 - y1);
+          const [ox, oy] = [(side * (y2 - y1)) / len, (-side * (x2 - x1)) / len];
+          const tag = s.tex(label, { x: (x1 + x2) / 2 + 30 * ox, y: (y1 + y2) / 2 + 30 * oy, size: 30, color: C.muted, visible: false });
           return { line, tag };
         };
         const E = {
@@ -449,7 +467,7 @@ export default {
         const yP = sp.slicePlane({ axis: 'y', value: P7[1], color: XS, visible: false });
         const yT = S.sliceCurve('y', P7[1], { color: XS, visible: false });
         const dot1 = sp.point(P7, { color: C.ink, r: 8, visible: false });
-        const e = 0.45;
+        const e = 0.6;
         const tan = sp.segment([P7[0] - e, P7[1], P7[2] - e * Z7X], [P7[0] + e, P7[1], P7[2] + e * Z7X], { color: C.green, width: 5, visible: false });
         return { hero, r1t, card, v1, v1b, v2, sp, S, yP, yT, dot1, tan };
       },
@@ -476,7 +494,8 @@ export default {
             await o.yP.fadeIn({ shift: [0, 0] });
             await o.yT.draw({ duration: 900 });
             await o.tan.draw();
-            await o.sp.orbit(45, 3500);
+            // Turn to yaw 100: x points right and the slice y = 1 faces the viewer, so the tangent falls left to right (z_x < 0).
+            await o.sp.orbit(135, 5000);
           },
         },
       ],
@@ -487,26 +506,27 @@ export default {
       id: 'mistake-evaluate',
       title: 'The trap: evaluating in the wrong place',
       scene(s) {
-        const bad = s.tex(`Df(\\col{yellow}{${X0}})\\,Dg = ${bmat(DF_WRONG)}${bmat(DG_AT)} = ${bmat(DH_WRONG)}`, { ...L, x: 50, y: 110, size: 32, visible: false });
+        const bad = s.tex(`Df(\\col{yellow}{${X0}})\\,Dg = ${bmat(DF_WRONG)}${bmat(DG_AT)} = \\part{res}{${bmat(DH_WRONG)}}`, { ...L, x: 50, y: 110, size: 32, visible: false });
         const good = s.tex(`Df(\\col{green}{${U0}})\\,Dg = ${bmat(DF_AT)}${bmat(DG_AT)} = \\col{green}{${bmat(DH)}}`, { ...L, x: 50, y: 250, size: 32, visible: false });
         const why = s.tex(`f \\text{ sees } g(${X0}) = (${U0})`, { ...L, x: 50, y: 360, size: 30, color: C.muted, visible: false });
-        const ax = s.axes({ x: 700, y: 445, width: 360, height: 200, range: [1.6, 2.4, 0, 7], names: ['x', 'h'], labels: false, visible: false });
+        // The slice h(x, 1) over x in [1.6, 2.4]; the tangent spans x ± 0.35 so it stays inside the panel.
+        const ax = s.axes({ x: 700, y: 445, width: 360, height: 200, range: [X0[0] - 0.4, X0[0] + 0.4, 0, Math.ceil(HC(X0[0] + 0.4, X0[1]))], names: ['x', ''], labels: false, visible: false });
         const slice = (x) => HC(x, X0[1]);
-        const gr = ax.graph(slice, { domain: [1, 3], color: XS, visible: false });
+        const gr = ax.graph(slice, { domain: [X0[0] - 0.4, X0[0] + 0.4], color: XS, visible: false });
         const gName = s.tex(`h(x, ${X0[1]})`, { x: 640, y: 330, size: 30, color: XS, visible: false });
-        const tan = gr.tangent(X0[0], { length: 7, color: C.green, visible: false });
-        const wrong = ax.graph((x) => H0 + DH_WRONG[0][0] * (x - X0[0]), { domain: [X0[0] - 0.6, X0[0] + 0.6], color: C.yellow, width: 4, dash: true, visible: false });
+        const tan = gr.tangent(X0[0], { length: 0.7 * Math.hypot(1, DH[0][0]), color: C.green, visible: false });
+        const wrong = ax.graph((x) => H0 + DH_WRONG[0][0] * (x - X0[0]), { domain: [X0[0] - 0.4, X0[0] + 0.4], color: C.yellow, width: 4, dash: true, visible: false });
         return { bad, good, why, ax, gr, gName, tan, wrong };
       },
       steps: [
         {
-          say: "Here's the trap: plugging the original point, two, one, into the outer derivative. You get five, minus three. The slope five is visibly wrong: it is not tangent to the slice.",
+          say: "Here's the trap: plugging the original point, two, one, into the outer derivative. You get five, minus three. The slope five is visibly wrong: the dashed line cuts across the slice instead of touching it.",
           do: async (s, o) => {
             await o.bad.write({ duration: 1500 });
             await s.all(o.ax.draw({ duration: 700 }), o.gName.fadeIn());
             await o.gr.draw({ duration: 900 });
             await o.wrong.draw({ duration: 900 });
-            await s.strike(o.bad, { color: 'red' });
+            await s.ring([o.bad, 'res'], { color: 'red', shape: 'box' });
           },
         },
         {

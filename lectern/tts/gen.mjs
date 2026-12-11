@@ -189,13 +189,26 @@ async function fish(voice, say, mp3) {
   const wav = join(WORK, `${sha(JSON.stringify({ FISH_MODEL, body }))}.wav`);
   if (!existsSync(wav)) {
     for (let attempt = 1; ; attempt++) {
-      const res = await fetch('https://api.fish.audio/v1/tts', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key('fish-audio.key')}`, 'Content-Type': 'application/json', model: FISH_MODEL },
-        body: JSON.stringify(body),
-      });
-      if (res.ok) {
-        save(wav, Buffer.from(await res.arrayBuffer()));
+      let res;
+      let audio = null;
+      try {
+        res = await fetch('https://api.fish.audio/v1/tts', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${key('fish-audio.key')}`, 'Content-Type': 'application/json', model: FISH_MODEL },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(120_000),
+        });
+        if (res.ok) audio = Buffer.from(await res.arrayBuffer());
+      } catch (e) {
+        // the connection dropped or hung ("terminated"): no complete audio came back, so nothing to keep; retry
+        if (attempt < 6) {
+          await sleep(2000 * 2 ** attempt);
+          continue;
+        }
+        throw e;
+      }
+      if (audio) {
+        save(wav, audio);
         break;
       }
       const text = await res.text();

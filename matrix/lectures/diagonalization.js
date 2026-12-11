@@ -176,7 +176,7 @@ function eigenPlane(s, { x = 650, y = 300, width = 500, visible = false } = {}) 
   return { p, grid, axes, cell, vecs };
 }
 async function showEigenGrid(s, g) {
-  await s.all(g.axes.map((a) => a.draw({ duration: 600 })), g.grid.map((l, i) => l.fadeIn({ shift: [0, 0], to: 0.4, delay: i * 25 })));
+  await s.all(g.axes.map((a) => a.draw({ duration: 600 })), g.grid.map((l, i) => l.fadeIn({ shift: [0, 0], to: 0.25, delay: i * 25 })));
   await s.all(g.cell.draw(), g.vecs.map((v) => v.grow()));
 }
 
@@ -236,12 +236,12 @@ export default {
       id: 'eigenbasis-grid',
       title: 'In the right basis, A just stretches',
       scene(s) {
-        const At = s.tex(`A = ${texMat(A)}`, { x: 185, y: 110, size: 40, visible: false });
+        const At = s.tex(`A = ${texMat(A)}`, { x: 200, y: 110, size: 40, visible: false });
         const g = eigenPlane(s);
         const sq = g.p.polygon([[0, 0], [1, 0], [1, 1], [0, 1]], { color: C.blue, visible: false });
-        const shear = s.text('turns and stretches', { x: 185, y: 220, size: 30, color: C.muted, visible: false });
-        const eqs = LAMS.map((l, i) => s.tex(`A\\mathbf v_${i + 1} = \\col{purple}{${t(l)}}\\,\\mathbf v_${i + 1}`, { x: 185, y: 300 + 60 * i, size: 36, visible: false }));
-        const Dt = s.tex(`D = ${texMat(D)}`, { x: 185, y: 490, size: 38, color: C.purple, visible: false });
+        const shear = s.text('turns and stretches', { x: 200, y: 220, size: 30, color: C.muted, visible: false });
+        const eqs = LAMS.map((l, i) => s.tex(`A\\mathbf v_${i + 1} = \\col{purple}{${t(l)}}\\,\\mathbf v_${i + 1}`, { x: 200, y: 300 + 60 * i, size: 36, visible: false }));
+        const Dt = s.tex(`D = ${texMat(D)}`, { x: 200, y: 490, size: 38, color: C.purple, visible: false });
         return { At, ...g, sq, shear, eqs, Dt };
       },
       steps: [
@@ -278,7 +278,7 @@ export default {
       id: 'factor',
       title: 'A = PDP⁻¹',
       scene(s) {
-        const top = s.tex(`P = \\begin{bmatrix}${P.map((r) => r.map((x) => `\\col{purple}{${t(x)}}`).join(' & ')).join(' \\\\ ')}\\end{bmatrix},\\quad D = ${texMat(D)},\\quad A = PDP^{-1}`, { x: 480, y: 80, size: 34, visible: false });
+        const top = s.tex(`P = \\begin{bmatrix}${P.map((r) => r.map((x) => `\\col{purple}{${t(x)}}`).join(' & ')).join(' \\\\ ')}\\end{bmatrix},\\quad D = ${texMat(D)},\\quad A = PDP^{-1}`, { x: 480, y: 90, size: 34, visible: false });
         const dg = diagram(s, {
           cx: 480,
           cy: 345,
@@ -286,7 +286,7 @@ export default {
           h: 190,
           nodes: [`\\mathbf x = ${rowTex(XT)}`, `A\\mathbf x = ${rowTex(AXT)}`, `[\\mathbf x]_{\\mathcal B} = ${rowTex(XB)}`, `D[\\mathbf x]_{\\mathcal B} = ${rowTex(DXB)}`],
         });
-        const check1 = s.tex('AP = \\begin{bmatrix}A\\mathbf v_1 & A\\mathbf v_2\\end{bmatrix} = \\begin{bmatrix}\\col{purple}{2}\\mathbf v_1 & \\col{purple}{3}\\mathbf v_2\\end{bmatrix} = PD', { x: 480, y: 260, size: 36, visible: false });
+        const check1 = s.tex(`AP = \\begin{bmatrix}A\\mathbf v_1 & A\\mathbf v_2\\end{bmatrix} = \\begin{bmatrix}\\col{purple}{${t(LAMS[0])}}\\mathbf v_1 & \\col{purple}{${t(LAMS[1])}}\\mathbf v_2\\end{bmatrix} = PD`, { x: 480, y: 260, size: 36, visible: false });
         const check2 = s.tex(`AP = ${texMat(AP)} = PD\\ \\col{green}{\\checkmark}`, { x: 480, y: 400, size: 38, visible: false });
         return { top, dg, check1, check2 };
       },
@@ -366,7 +366,6 @@ export default {
           do: async (s, o) => {
             await o.dk.fadeOut();
             await o.trap.write({ duration: 1300 });
-            await s.strike(o.trap, { color: 'red', dim: false });
             await o.stamp.slam();
           },
         },
@@ -395,10 +394,10 @@ export default {
       title: 'When does it work?',
       scene(s) {
         const cards = [
-          { y: 116, title: 'Theorem 5 (Diagonalization Theorem)', body: 'An $n \\times n$ matrix $A$ is diagonalizable $\\iff$ it has $\\part{k}{n \\text{ independent eigenvectors}}$.' },
-          { y: 276, title: 'Theorem 6', body: 'If $A$ ($n \\times n$) has $\\part{k}{n \\text{ distinct eigenvalues}}$, it is diagonalizable.' },
-          { y: 454, title: 'Theorem 7', body: '$\\dim E_\\lambda \\leq$ the multiplicity of $\\lambda$. $A$ is diagonalizable if and only if its characteristic polynomial factors completely and $\\part{k}{\\dim E_\\lambda = \\text{multiplicity}}$ for each $\\lambda$, that is, $\\textstyle\\sum \\dim E_\\lambda = n$.' },
-        ].map((c) => s.defCard({ y: c.y, width: 880, kind: 'theorem', title: c.title, body: c.body, size: 30, visible: false }));
+          { y: 112, title: 'Theorem 5 (Diagonalization Theorem)', body: 'An $n \\times n$ matrix $A$ is diagonalizable $\\iff$ it has $\\part{k}{n \\text{ independent eigenvectors.}}$' },
+          { y: 274, title: 'Theorem 6', body: 'If $A$ ($n \\times n$) has $\\part{k}{n \\text{ distinct eigenvalues,}}$ it is diagonalizable.' },
+          { y: 456, title: 'Theorem 7', body: '$\\dim E_\\lambda \\leq$ the multiplicity of $\\lambda$, and $A$ is diagonalizable $\\iff$ $\\part{k}{\\textstyle\\sum \\dim E_\\lambda = n\\text{:}}$ the characteristic polynomial factors completely and each $\\dim E_\\lambda$ equals the multiplicity.' },
+        ].map((c) => s.defCard({ y: c.y, width: 880, kind: 'theorem', title: c.title, body: c.body, size: 28, visible: false }));
         return { cards };
       },
       steps: [
@@ -431,20 +430,21 @@ export default {
       id: 'shear-fails',
       title: 'When it fails',
       scene(s) {
-        const At = s.tex(`A = ${texMat(SH)}`, { x: 215, y: 100, size: 40, visible: false });
-        const cp = s.tex(`\\det(A - \\lambda I) = (${t(SH[0][0])} - \\lambda)^2`, { x: 215, y: 200, size: 30, visible: false });
-        const ev = s.tex(`\\lambda = \\col{purple}{${t(SH_EIG[0].value)}}\\ \\text{(twice)}`, { x: 215, y: 260, size: 34, visible: false });
-        const es = s.tex(`E_{${t(SH_EIG[0].value)}} = \\operatorname{Span}\\{${SH_E.map(rowTex).join(', ')}\\}`, { x: 215, y: 345, size: 32, color: C.purple, visible: false });
-        const dim = s.tex(`\\dim E_{${t(SH_EIG[0].value)}} = ${SH_E.length} < 2`, { x: 215, y: 425, size: 36, color: C.yellow, visible: false });
-        const stamp = s.stamp('not diagonalizable', { x: 215, y: 510, color: 'red' });
-        const p = s.plane({ x: 660, y: 300, width: 440, range: [-3, 3, -2.5, 2.5], labels: false, names: ['x_1', 'x_2'], visible: false });
+        const At = s.tex(`A = ${texMat(SH)}`, { x: 240, y: 100, size: 40, visible: false });
+        const cp = s.tex(`\\det(A - \\lambda I) = (${t(SH[0][0])} - \\lambda)^2`, { x: 240, y: 200, size: 30, visible: false });
+        const ev = s.tex(`\\lambda = \\col{purple}{${t(SH_EIG[0].value)}}\\ \\text{(twice)}`, { x: 240, y: 260, size: 34, visible: false });
+        const es = s.tex(`E_{${t(SH_EIG[0].value)}} = \\operatorname{Span}\\{${SH_E.map(rowTex).join(', ')}\\}`, { x: 240, y: 345, size: 32, color: C.purple, visible: false });
+        const dim = s.tex(`\\dim E_{${t(SH_EIG[0].value)}} = ${SH_E.length} < 2`, { x: 240, y: 425, size: 36, color: C.yellow, visible: false });
+        const stamp = s.stamp('not diagonalizable', { x: 240, y: 510, color: 'red' });
+        const p = s.plane({ x: 680, y: 300, width: 440, range: [-3, 3, -2.5, 2.5], labels: false, names: ['x_1', 'x_2'], visible: false });
         const axis = p.span(SH_E[0].map(Number), { color: C.purple, width: 4, visible: false });
         const e1 = p.vector(SH_E[0].map(Number), { color: C.purple, visible: false });
-        const others = [[0, 1], [-1, 1]].map((v, i) => ({
+        const others = [[0, 1], [-1, 2]].map((v, i) => ({
           line: p.span(v, { color: C.muted, width: 2, dash: '8 6', transform: false, visible: false }),
           v: p.vector(v, { color: i ? C.red : C.blue, visible: false }),
         }));
-        return { At, cp, ev, es, dim, stamp, p, axis, e1, others };
+        const x1 = s.tex('x_1', { x: 885, y: 318, size: 26, color: C.purple, visible: false });
+        return { At, cp, ev, es, dim, stamp, p, axis, e1, others, x1 };
       },
       steps: [
         {
@@ -460,6 +460,7 @@ export default {
           say: 'But only one direction of eigenvectors. Apply the shear: the $x_1${x one} axis stays put, and every other vector slides off its line.',
           do: async (s, o) => {
             await o.p.applyMatrix(num(SH), { duration: 1700 });
+            await o.x1.fadeIn();
             await o.es.write();
           },
         },
@@ -510,10 +511,10 @@ export default {
         const vlab = WV.map((_, k) => s.tex(`\\mathbf v_${k + 1}`, { x: vx[k], y: 292, size: 32, color: VCOL[k], visible: false }));
         const vtex = WV.map((v, k) => s.tex(texVec(v), { x: vx[k], y: 425, size: 34, color: VCOL[k], visible: false }));
         const dimNote = s.text('dimension 2: enough', { x: 525, y: 535, size: 30, color: C.purple, visible: false });
-        const Plab = s.tex('P =', { x: 110, y: 300, size: 36, visible: false });
-        const Pm = s.matrix(WP, { x: 300, y: 300, size: 36, visible: false });
-        const Dlab = s.tex('D =', { x: 545, y: 300, size: 36, visible: false });
-        const Dm = s.matrix(WD, { x: 700, y: 300, size: 36, visible: false });
+        const Plab = s.tex('P =', { x: 110, y: 290, size: 36, visible: false });
+        const Pm = s.matrix(WP, { x: 300, y: 290, size: 36, visible: false });
+        const Dlab = s.tex('D =', { x: 530, y: 290, size: 36, visible: false });
+        const Dm = s.matrix(WD, { x: 700, y: 290, size: 36, visible: false });
         for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
           Pm.cell(i, j).style.opacity = '0';
           Dm.cell(i, j).style.opacity = '0';
@@ -522,7 +523,7 @@ export default {
           const b = Pm.colBox(k);
           return center(b);
         });
-        const check = s.tex(`AP = ${texMat(WAP)} = PD\\ \\col{green}{\\checkmark}`, { x: 480, y: 505, size: 30, visible: false });
+        const check = s.tex(`AP = ${texMat(WAP)} = PD\\ \\col{green}{\\checkmark}`, { x: 480, y: 500, size: 30, visible: false });
         return { lab, Am, d1, d2, ev, r2, vlab, vtex, dimNote, Plab, Pm, Dlab, Dm, targets, check };
       },
       steps: [
@@ -612,7 +613,7 @@ export default {
           },
         },
         {
-          say: 'Any order works, as long as the two match. Move $\\mathbf v_3${v three} to the front and its eigenvalue $1${one} to the front too: still $AP = PD${A P equals P D}.',
+          say: 'Any order works, as long as the two match. Move $\\mathbf v_3${v three} to the front of $P${P} and its eigenvalue $1${one} to the front of $D${D}. That puts $D${D} back to $1${one}, $2${two}, $2${two}, the very order that failed, and now $AP = PD${A P equals P D}, because $P${P} changed with it.',
           do: async (s, o) => {
             await o.Pm.m.clearHighlights();
             await s.all(o.Pm.m.setRows(WP2), o.Dm.m.setRows(WD2));
@@ -642,8 +643,8 @@ export default {
       title: 'Matrices of maps relative to a basis',
       scene(s) {
         const dg = diagram(s, {
-          cx: 255,
-          cy: 200,
+          cx: 230,
+          cy: 178,
           w: 280,
           h: 180,
           size: 32,
@@ -656,14 +657,14 @@ export default {
         for (const k of ['Pinv', 'P', 'D']) dg.arrows[k].node.style.color = C.ink;
         dg.labels.Pinv.setTex('');
         dg.labels.P.setTex('');
-        const f1 = s.tex('[T(\\mathbf x)]_{\\mathcal B} = [T]_{\\mathcal B}\\,[\\mathbf x]_{\\mathcal B}', { x: 700, y: 120, size: 34, visible: false });
-        const f2 = s.tex('\\text{column } j \\text{ of } [T]_{\\mathcal B} = [T(\\mathbf b_j)]_{\\mathcal B}', { x: 690, y: 215, size: 30, visible: false });
-        const ex = s.tex("T(p) = p',\\quad \\mathcal B = \\{1,\\ t,\\ t^2\\}", { x: 255, y: 385, size: 32, visible: false });
-        const imgs = s.tex(`\\begin{aligned}${['1', 't', 't^2'].map((b, j) => `T(${b}) &= \\part{i${j}}{${DERIV_IMG[j]}}`).join(' \\\\ ')}\\end{aligned}`, { x: 230, y: 490, size: 30, visible: false });
+        const f1 = s.tex('[T(\\mathbf x)]_{\\mathcal B} = [T]_{\\mathcal B}\\,[\\mathbf x]_{\\mathcal B}', { x: 670, y: 120, size: 34, visible: false });
+        const f2 = s.tex('\\text{column } j \\text{ of } [T]_{\\mathcal B} = [T(\\mathbf b_j)]_{\\mathcal B}', { x: 670, y: 215, size: 30, visible: false });
+        const ex = s.tex("T(p) = p',\\ \\ \\mathcal B = \\{1,\\ t,\\ t^2\\}", { x: 265, y: 372, size: 32, visible: false });
+        const imgs = s.tex(`\\begin{aligned}${['1', 't', 't^2'].map((b, j) => `T(${b}) &= \\part{i${j}}{${DERIV_IMG[j]}}`).join(' \\\\ ')}\\end{aligned}`, { x: 230, y: 475, size: 30, visible: false });
         const Mlab = s.tex('[T]_{\\mathcal B} =', { x: 545, y: 470, size: 30, visible: false });
         const M = s.matrix(DERIV, { x: 720, y: 470, size: 30, visible: false });
         for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) M.cell(i, j).style.opacity = '0';
-        const thm = s.tex('T(\\mathbf x) = A\\mathbf x,\\ \\ \\mathcal B = \\text{columns of } P:\\quad [T]_{\\mathcal B} = P^{-1}AP', { x: 480, y: 420, size: 34, visible: false });
+        const thm = s.tex('T(\\mathbf x) = A\\mathbf x,\\ \\ \\mathcal B = \\text{columns of } P\\colon\\quad [T]_{\\mathcal B} = P^{-1}AP', { x: 480, y: 420, size: 32, visible: false });
         const eig = s.tex('\\text{eigenvector basis} \\Rightarrow [T]_{\\mathcal B} = D', { x: 480, y: 500, size: 34, color: C.purple, visible: false });
         return { dg, f1, f2, ex, imgs, Mlab, M, thm, eig };
       },
@@ -760,7 +761,7 @@ export default {
         '$A = PDP^{-1}$ is equivalent to $AP = PD$, because $P$ is invertible',
         'Column $j$ of $AP$ is $A\\mathbf p_j$; column $j$ of $PD$ is $d_{jj}\\mathbf p_j$',
         'So $A\\mathbf p_j = d_{jj}\\mathbf p_j$ for every $j$',
-        'P is invertible, so its columns are nonzero and independent: they are eigenvectors forming a basis',
+        '$P$ is invertible, so its columns are nonzero and independent: they are eigenvectors forming a basis',
       ],
     },
 
@@ -779,7 +780,7 @@ export default {
           visible: true,
         });
         const g = eigenPlane(s, { x: 710, y: 225, width: 380, visible: true });
-        for (const l of g.grid) l.set({ opacity: 0.4 });
+        for (const l of g.grid) l.set({ opacity: 0.25 });
         for (const m of [...g.axes, g.cell, ...g.vecs]) m.show();
         const items = [
           '\\text{diagonalizable} \\iff \\text{eigenvector basis}',

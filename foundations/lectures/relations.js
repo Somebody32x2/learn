@@ -136,8 +136,8 @@ export default {
         const d = s.mapDiagram({ x: 480, y: 300, domain: ['1', '2', '3'], codomain: ['1', '2', '3'], arrows: [[0, 1], [1, 2], [2, 2]], labels: ['A', 'A'], name: 'f', visible: false });
         const g = s.relationGraph({ x: 250, y: 290, nodes: ['1', '2', '3'], edges: [[0, 1], [1, 2], [2, 2]], radius: 105, visible: false });
         const h = s.relationGraph({ x: 710, y: 290, nodes: ['1', '2', '3'], edges: [[0, 1], [0, 2], [1, 1], [2, 0]], radius: 105, visible: false });
-        const c1 = s.text('one arrow out of each element', { x: 250, y: 450, size: 30, color: C.green, visible: false });
-        const c2 = s.text('two arrows out of $1$', { x: 710, y: 450, size: 30, color: C.red, visible: false });
+        const c1 = s.text('one arrow out of\neach element', { x: 250, y: 455, size: 30, color: C.green, visible: false });
+        const c2 = s.text('two arrows\nout of $1$', { x: 710, y: 455, size: 30, color: C.red, visible: false });
         const stamp = s.stamp('not a function', { x: 710, y: 110, color: 'red' });
         const ok = s.stamp('a function', { x: 250, y: 110, color: 'green' });
         const incl = s.tex('\\{\\text{functions } A \\to A\\} \\subsetneq \\{\\text{relations on } A\\}', { y: 535, size: 36, visible: false });
@@ -176,18 +176,18 @@ export default {
       title: 'Four properties',
       scene(s) {
         const panel = (cx, top, name, def, edges) => ({
-          name: s.text(`**${name}**`, { x: cx, y: top + 22, size: 30, color: C.purple, visible: false }),
-          def: s.tex(def, { x: cx, y: top + 66, size: 30, color: C.purple, visible: false }),
-          g: s.relationGraph({ x: cx, y: top + 190, nodes: ['a', 'b', 'c'], edges, radius: 58, nodeR: 24, size: 30, visible: false }),
+          name: s.text(`**${name}**`, { x: cx, y: top + 18, size: 30, color: C.purple, visible: false }),
+          def: s.tex(def, { x: cx, y: top + 58, size: 30, color: C.purple, visible: false }),
+          g: s.relationGraph({ x: cx, y: top + 198, nodes: ['a', 'b', 'c'], edges, radius: 58, nodeR: 24, size: 30, visible: false }),
         });
         const P = {
           refl: panel(245, 28, 'reflexive', '\\forall a \\in A,\\ a \\mathrel{R} a', [[0, 1]]),
           sym: panel(715, 28, 'symmetric', 'a \\mathrel{R} b \\implies b \\mathrel{R} a', [[0, 1], [1, 2]]),
-          anti: panel(245, 300, 'antisymmetric', 'a \\mathrel{R} b \\land b \\mathrel{R} a \\implies a = b', [[0, 1], [1, 2], [0, 0]]),
-          trans: panel(715, 300, 'transitive', 'a \\mathrel{R} b \\land b \\mathrel{R} c \\implies a \\mathrel{R} c', [[0, 1], [1, 2]]),
+          anti: panel(245, 306, 'antisymmetric', 'a \\mathrel{R} b \\land b \\mathrel{R} a \\implies a = b', [[0, 1], [1, 2], [0, 0]]),
+          trans: panel(715, 306, 'transitive', 'a \\mathrel{R} b \\land b \\mathrel{R} c \\implies a \\mathrel{R} c', [[0, 1], [1, 2]]),
         };
         const vline = s.line(480, 40, 480, 560, { color: C.line, width: 2, visible: false });
-        const hline = s.line(60, 295, 900, 295, { color: C.line, width: 2, visible: false });
+        const hline = s.line(60, 300, 900, 300, { color: C.line, width: 2, visible: false });
         return { P, vline, hline };
       },
       steps: [
@@ -293,18 +293,18 @@ export default {
       id: 'divides-properties',
       title: 'Proving and disproving properties',
       scene(s) {
-        const head = s.text('The relation $a \\mid b$ on $\\mathbb{Z}$ (and on $\\mathbb{N}$), property by property:', { y: 50, size: 30, color: C.muted, visible: false });
+        const head = s.text('$a \\mid b$ on $\\mathbb{Z}$ and on $\\mathbb{N}$, property by property', { y: 50, size: 30, color: C.muted, visible: false });
         const row = (name, y, tex, verdict, ok) => ({
-          name: left(s, `**${name}**`, 40, y, { size: 30 }),
+          name: left(s, `**${name}**`, 50, y, { size: 30 }),
           body: s.tex(tex, { x: 250, y, size: 30, anchor: [0, 0.5], visible: false }),
-          stamp: s.stamp(verdict, { x: 862, y, color: ok ? 'green' : 'red', size: 30 }),
+          stamp: s.stamp(verdict, { x: 848, y, color: ok ? 'green' : 'red', size: 30 }),
         });
         const R = {
           refl: row('reflexive', 100, 'a = a \\cdot 1, \\text{ so } a \\mid a', 'holds', true),
           sym: row('symmetric', 172, '2 \\mid 4 \\text{ but } 4 \\nmid 2', 'fails', false),
-          antiN: row('antisym. ℕ', 280, '\\begin{aligned} &b = ak,\\ a = b\\ell \\Rightarrow a = ak\\ell \\\\ &a \\ne 0 \\Rightarrow k\\ell = 1 \\\\ &k, \\ell > 0 \\Rightarrow k = \\ell = 1 \\Rightarrow a = b \\end{aligned}', 'holds', true),
-          antiZ: row('antisym. ℤ', 400, '2 \\mid -2,\\ \\ -2 \\mid 2, \\ \\text{ but } 2 \\ne -2', 'fails', false),
-          trans: row('transitive', 478, 'a \\mid b,\\ b \\mid c \\Rightarrow a \\mid c \\quad (\\text{lecture } 6)', 'holds', true),
+          antiN: row('antisym. ℕ', 296, '\\begin{aligned} &b = ak,\\ a = b\\ell \\Rightarrow a = ak\\ell \\\\ &a \\ne 0 \\Rightarrow k\\ell = 1 \\\\ &k, \\ell > 0 \\Rightarrow k = \\ell = 1 \\Rightarrow a = b \\end{aligned}', 'holds', true),
+          antiZ: row('antisym. ℤ', 426, '2 \\mid -2,\\ \\ -2 \\mid 2, \\ \\text{ but } 2 \\ne -2', 'fails', false),
+          trans: row('transitive', 504, 'a \\mid b,\\ b \\mid c \\Rightarrow a \\mid c \\quad (\\text{lecture } 6)', 'holds', true),
         };
         return { head, R };
       },
@@ -369,13 +369,13 @@ export default {
         const r = s.relationGraph({ x: 715, y: 332, nodes: ['1', '2', '3'], edges: [[0, 1], [1, 0], [0, 2]], radius: 95, visible: false });
         const eqName = s.tex('=\\ \\text{on } \\{1, 2, 3\\}', { x: 245, y: 148, size: 32, visible: false });
         const rName = s.tex('\\{(1,2), (2,1), (1,3)\\}', { x: 715, y: 148, size: 32, visible: false });
-        const r1 = s.text('$1 \\rightleftarrows 2$: not antisymmetric', { x: 715, y: 440, size: 30, color: C.red, visible: false });
-        const r2 = s.text('$1 \\to 3$ only: not symmetric', { x: 715, y: 485, size: 30, color: C.red, visible: false });
-        const e1 = s.text('no two-way pairs; every arrow', { x: 245, y: 440, size: 30, color: C.green, visible: false });
-        const e2 = s.text('is its own partner', { x: 245, y: 485, size: 30, color: C.green, visible: false });
-        const both = s.stamp('symmetric & antisymmetric', { x: 250, y: 72, color: 'green', size: 28 });
-        const neither = s.stamp('neither', { x: 715, y: 72, color: 'red' });
-        const moral = s.text('Negate the definitions carefully; don’t guess from the names.', { y: 550, size: 30, color: C.muted, visible: false });
+        const r1 = s.text('$1 \\rightleftarrows 2$: not antisymmetric', { x: 715, y: 455, size: 30, color: C.red, visible: false });
+        const r2 = s.text('$1 \\to 3$ only: not symmetric', { x: 715, y: 497, size: 30, color: C.red, visible: false });
+        const e1 = s.text('no two-way pairs', { x: 245, y: 455, size: 30, color: C.green, visible: false });
+        const e2 = s.text('a loop is its own partner', { x: 245, y: 497, size: 30, color: C.green, visible: false });
+        const both = s.stamp('symmetric & antisymmetric', { x: 255, y: 80, color: 'green', size: 28 });
+        const neither = s.stamp('neither', { x: 715, y: 80, color: 'red' });
+        const moral = s.text('Work from the definitions, not the names.', { y: 550, size: 30, color: C.muted, visible: false });
         const divider = s.line(480, 80, 480, 500, { color: C.line, width: 2, visible: false });
         return { eq, r, eqName, rName, r1, r2, e1, e2, both, neither, moral, divider };
       },
@@ -390,7 +390,7 @@ export default {
           },
         },
         {
-          say: 'Equality has no two-way arrows at all, so it is antisymmetric. But each of its arrows is a loop, its own partner, so it is also symmetric.',
+          say: 'Equality has no two-way arrows between different elements, so it is antisymmetric. But each of its arrows is a loop, its own partner, so it is also symmetric.',
           do: async (s, o) => {
             await s.all(o.eq.fadeIn(), o.eqName.fadeIn());
             await o.eq.highlightEdges(() => true, 'green');
@@ -399,7 +399,7 @@ export default {
           },
         },
         {
-          say: 'And the relation on the right is not symmetric either: one goes to three with no way back. It is neither. So negate the definitions carefully, and never guess from the names.',
+          say: 'And the relation on the right is not symmetric either: one goes to three with no way back. It is neither. So work from the definitions, not the names.',
           do: async (s, o) => {
             await o.r.highlightEdges([[0, 2]], 'yellow');
             await o.r2.fadeIn();
@@ -436,13 +436,13 @@ export default {
       id: 'partial-orders',
       title: 'Partial orders and Hasse diagrams',
       scene(s) {
-        const card = s.defCard({ y: 64, title: false, body: 'A **partial order** is reflexive, antisymmetric and transitive.', visible: false });
-        const g = s.relationGraph({ x: 380, y: 340, nodes: D12.map(String), edges: [], radius: 150, visible: false });
-        const t1 = left(s, '$a \\mid b$ on divisors of $12$', 580, 160, { size: 30 });
-        const t2 = left(s, 'up = bigger', 580, 225, { size: 30, color: C.muted });
-        const t3 = left(s, '$4$, $6$ incomparable:', 580, 310, { size: 30, color: C.yellow });
-        const t3b = left(s, '$4 \\nmid 6$ and $6 \\nmid 4$', 580, 355, { size: 30, color: C.yellow });
-        const t4 = left(s, '**Total order**: every two elements comparable. Not this one.', 580, 465, { size: 30, width: 320, align: 'left' });
+        const card = s.defCard({ y: 70, title: false, body: 'A **partial order**: reflexive, antisymmetric, transitive.', visible: false });
+        const g = s.relationGraph({ x: 340, y: 340, nodes: D12.map(String), edges: [], radius: 150, visible: false });
+        const t1 = left(s, '$a \\mid b$ on divisors of $12$', 550, 160, { size: 30 });
+        const t2 = left(s, 'up = bigger', 550, 225, { size: 30, color: C.muted });
+        const t3 = left(s, '$4$, $6$ incomparable:', 550, 310, { size: 30, color: C.yellow });
+        const t3b = left(s, '$4 \\nmid 6$ and $6 \\nmid 4$', 550, 355, { size: 30, color: C.yellow });
+        const t4 = left(s, '**Total order**: every two elements comparable. Not this one.', 550, 465, { size: 30, width: 340, align: 'left' });
         return { card, g, t1, t2, t3, t3b, t4 };
       },
       steps: [
@@ -509,8 +509,8 @@ export default {
         const a1 = s.path(arc(X[0], X[1], 150), { color: C.green, width: 4, visible: false });
         const a2 = s.path(arc(X[1], X[2], 150), { color: C.green, width: 4, visible: false });
         const a3 = s.path(arc(X[0], X[2], 330), { color: C.red, width: 4, dash: '10 7', visible: false });
-        const l1 = s.tex(`${+(NT[1] - NT[0]).toFixed(1)} < 1`, { x: (X[0] + X[1]) / 2, y: 320, size: 30, color: C.green, visible: false });
-        const l2 = s.tex(`${+(NT[2] - NT[1]).toFixed(1)} < 1`, { x: (X[1] + X[2]) / 2, y: 320, size: 30, color: C.green, visible: false });
+        const l1 = s.tex(`${+(NT[1] - NT[0]).toFixed(1)} < 1`, { x: (X[0] + X[1]) / 2, y: 390, size: 30, color: C.green, visible: false });
+        const l2 = s.tex(`${+(NT[2] - NT[1]).toFixed(1)} < 1`, { x: (X[1] + X[2]) / 2, y: 390, size: 30, color: C.green, visible: false });
         const l3 = s.tex(`${+(NT[2] - NT[0]).toFixed(1)} \\ge 1`, { x: (X[0] + X[2]) / 2, y: 228, size: 30, color: C.red, visible: false });
         const disproof = s.tex('0 \\mathrel{R} 0.6,\\ \\ 0.6 \\mathrel{R} 1.2, \\ \\text{ but not } 0 \\mathrel{R} 1.2', { y: 540, size: 34, color: C.red, visible: false });
         return { def, refl, sym, nl, a1, a2, a3, l1, l2, l3, disproof, pts: [] };
@@ -551,7 +551,7 @@ export default {
       title: 'Work it out',
       say: 'Grab paper. Decide which properties this relation has, and justify every answer: a proof for each yes, a counterexample for each no.',
       prompt: 'On $\\mathbb{Z}$ define $a \\mathrel{R} b$ iff $ab \\ge 0$. Which of reflexive, symmetric, antisymmetric, transitive does $R$ have? Enter the properties it has separated by commas (e.g. `reflexive, transitive`), and justify each answer on paper.',
-      answer: { type: 'set', value: WO_ANSWER },
+      answer: { type: 'set', value: WO_ANSWER, placeholder: 'e.g. reflexive, transitive' },
       hints: ['Zero is related to everything.', 'Try a chain through $0$ for transitivity.'],
       solution: [
         '**Reflexive:** for every $a \\in \\mathbb{Z}$, $a \\cdot a = a^2 \\ge 0$, so $a \\mathrel{R} a$.',
@@ -590,9 +590,10 @@ export default {
       title: 'Recap',
       scene(s) {
         const items = [
-          recapItem(s, '• A relation is a set of pairs, drawn as arrows.', 120),
-          recapItem(s, '• Reflexive, symmetric, antisymmetric, transitive: prove with “for all”, disprove with specific elements. Partial orders and Hasse diagrams.', 250),
-          recapItem(s, 'Next: equivalence relations, the formal idea of “the same”.', 400, C.blue),
+          recapItem(s, '• A relation on $A$ is a subset of $A \\times A$, drawn as arrows.', 100),
+          recapItem(s, '• Prove a property with “for all”; disprove it with specific elements.', 198),
+          recapItem(s, '• A partial order is reflexive, antisymmetric and transitive; its Hasse diagram drops loops and implied arrows.', 336),
+          recapItem(s, 'Next: equivalence relations, the formal idea of “the same”.', 474, C.blue),
         ];
         return { items };
       },
@@ -603,11 +604,14 @@ export default {
         },
         {
           say: 'The four properties are proved for all elements and disproved with specific ones. Partial orders are reflexive, antisymmetric and transitive, and Hasse diagrams draw them without clutter.',
-          do: (s, o) => o.items[1].fadeIn({ shift: [-16, 0] }),
+          do: async (s, o) => {
+            await o.items[1].fadeIn({ shift: [-16, 0] });
+            await o.items[2].fadeIn({ shift: [-16, 0] });
+          },
         },
         {
           say: 'Next time: equivalence relations, the formal idea of “the same”.',
-          do: (s, o) => o.items[2].fadeIn({ shift: [-16, 0] }),
+          do: (s, o) => o.items[3].fadeIn({ shift: [-16, 0] }),
         },
       ],
     },

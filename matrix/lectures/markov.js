@@ -126,7 +126,7 @@ function steadyItem(P0) {
       `Row reduce: ${rref(M).steps.map((st) => `$${texRowOp(st)}$ gives $${texMat(st.after)}$`).join('; ')}.`,
       `So $x_1 = ${coef(free(0))}x_3$ and $x_2 = ${coef(free(1))}x_3$ with $x_3$ free. Taking $x_3 = ${w[2]}$ gives the integer null vector $(${w.join(', ')})$.`,
       `Its entries add to $${sum}$, so $\\mathbf q = \\tfrac{1}{${sum}}(${w.join(', ')}) = ${texVec(q)}$.`,
-      `Check: $P\\mathbf q = \\mathbf q$ (each entry of $P\\mathbf q$ works out to the same fraction), and the entries of $\\mathbf q$ are positive and add to $1$.`,
+      `Check: $P\\mathbf q = ${texVec(mulVec(Pm, q))} = \\mathbf q$, and the entries of $\\mathbf q$ are positive and add to $1$.`,
     ],
   };
 }
@@ -248,15 +248,15 @@ export default {
           s.tex(`3^k:\\ \\ ${SIG[1].join(',\\ ')},\\ \\dots`, { x: 690, y: 215, size: 34, color: C.red, visible: false }),
           s.tex(`2^k + 3^k:\\ \\ ${SUMSIG.join(',\\ ')},\\ \\dots`, { x: 692, y: 270, size: 30, color: C.green, visible: false }),
         ];
-        const space = s.text('add and scale term by term: a vector space $\\mathbb{S}$', { x: 680, y: 335, width: 400, size: 30, color: C.muted, visible: false });
+        const space = s.text('add and scale term by term: a vector space $\\mathbb{S}$', { x: 680, y: 342, width: 400, size: 30, color: C.muted, visible: false });
         const eq = s.tex('y_{k+2} - 5y_{k+1} + 6y_k = 0', { x: 480, y: 75, size: 44, visible: false });
         const subs = RATES.map((r, n) => {
           const [a, b, c] = plug(r);
-          return s.tex(`${a}\\cdot ${r}^k ${b < 0 ? '-' : '+'} ${Math.abs(b)}\\cdot ${r}^k + ${c}\\cdot ${r}^k = 0\\ \\col{green}{\\checkmark}`, { x: 690, y: 330 + 60 * n, size: 32, color: n ? C.red : C.blue, visible: false });
+          return s.tex(`${a}\\cdot ${r}^k ${b < 0 ? '-' : '+'} ${Math.abs(b)}\\cdot ${r}^k + ${c}\\cdot ${r}^k = 0\\ \\col{green}{\\checkmark}`, { x: 680, y: 330 + 60 * n, size: 30, color: n ? C.red : C.blue, visible: false });
         });
-        const gen = s.tex('y_k = c_1\\,2^k + c_2\\,3^k', { x: 690, y: 452, size: 40, color: C.green, visible: false });
-        const thm = s.text('Theorem 17: the solutions form a 2-dimensional space', { x: 690, y: 536, width: 400, size: 30, color: C.muted, visible: false });
-        const aux = s.tex(`${AUX_TEX} = 0 \\;\\Rightarrow\\; r = ${RATES.join(',\\ ')}`, { x: 690, y: 265, size: 32, visible: false });
+        const gen = s.tex('y_k = c_1\\,2^k + c_2\\,3^k', { x: 680, y: 448, size: 40, color: C.green, visible: false });
+        const thm = s.text('Theorem 17: the solution space is 2-dimensional', { x: 680, y: 525, width: 440, size: 30, color: C.muted, visible: false });
+        const aux = s.tex(`${AUX_TEX} = 0 \\;\\Rightarrow\\; r = ${RATES.join(',\\ ')}`, { x: 680, y: 265, size: 30, visible: false });
         return { axis, ticks, kName, stems, lists, space, eq, subs, gen, thm, aux };
       },
       steps: [
@@ -323,7 +323,7 @@ export default {
         }
         for (const [i, j] of [[0, 0], [0, 1], [1, 0], [1, 1]]) m.cell(i, j).style.opacity = '0';
         const d = s.tex(`\\det W_0 = ${t(CAS[0][0])}\\cdot ${t(CAS[1][1])} - ${t(CAS[0][1])}\\cdot ${t(CAS[1][0])} = ${t(CAS_DET)} \\neq 0`, { x: 480, y: 465, size: 38, visible: false });
-        const concl = s.text('so $2^k$ and $3^k$ are independent: a basis of the solutions', { x: 480, y: 535, size: 30, color: C.green, visible: false });
+        const concl = s.text('so $2^k$, $3^k$ are independent: a basis of solutions', { x: 480, y: 535, size: 30, color: C.green, visible: false });
         return { l1, l2, sym, kLab, m, fly, d, concl };
       },
       steps: [
@@ -394,9 +394,9 @@ export default {
         const rowLabs = [0, 1].map((i) => s.text(i ? 'S' : 'C', { x: left, y: m.rowBox(i).cy, size: 30, weight: 600, color: C.muted, visible: false }));
         const toLab = s.text('to', { x: left - 44, y: (m.rowBox(0).cy + m.rowBox(1).cy) / 2, size: 30, color: C.muted, visible: false });
         const bottom = m.rowBox(1).y + m.rowBox(1).h;
-        const sums = [0, 1].map((j) => s.tex('\\Sigma = 1', { x: m.colBox(j).cx, y: bottom + 34, size: 30, color: C.green, visible: false }));
+        const sums = [0, 1].map((j) => s.tex('\\Sigma{=}1', { x: m.colBox(j).cx, y: bottom + 34, size: 30, color: C.green, visible: false }));
         const x0 = s.tex(`\\mathbf x_0 = ${decVec(X0)}`, { x: 220, y: 505, size: 36, visible: false });
-        const prob = s.text('a probability vector: entries $\\geq 0$ that add up to $1$', { x: 620, y: 505, width: 400, size: 30, color: C.muted, visible: false });
+        const prob = s.text('a probability vector: entries $\\geq 0$ that add up to $1$', { x: 640, y: 505, width: 470, size: 30, color: C.muted, visible: false });
         return { g, m, fly, fromLab, heads, rowLabs, toLab, sums, x0, prob };
       },
       steps: [
@@ -448,7 +448,7 @@ export default {
           const y = 470 - Number(v) * 380;
           return s.line(ch.xs[i] - 70, y, ch.xs[i] + 70, y, { color: C.green, width: 3, dash: '8 6', layer: 'front', visible: false });
         });
-        const limit = s.tex(`\\mathbf x_k \\to (${ST.q.map((x) => (+Number(x).toFixed(3)).toString()).join(',\\ ')})`, { x: 250, y: 515, size: 36, color: C.green, visible: false });
+        const limit = s.tex(`\\mathbf x_k \\to (${ST.q.map((x) => (+Number(x).toFixed(3)).toString() + '\\ldots').join(',\\ ')})`, { x: 290, y: 515, size: 32, color: C.green, visible: false });
         return { rule, first, year, ch, lines, limit };
       },
       steps: [
@@ -483,9 +483,10 @@ export default {
       title: 'Steady state',
       scene(s) {
         const eq = s.tex('P\\mathbf q = \\mathbf q \\iff (P - I)\\mathbf q = \\mathbf 0', { x: 480, y: 70, size: 40, visible: false });
-        const pmi = s.tex(`P - I = ${decMat(PmI)}`, { x: 260, y: 200, size: 36, visible: false });
-        const times = s.tex('\\times 10:', { x: 95, y: 370, size: 34, color: C.muted, visible: false });
-        const m = s.matrix(PmI10, { x: 260, y: 370, size: 44, visible: false });
+        const pmi = s.tex(`P - I = ${decMat(PmI)}`, { x: 320, y: 200, size: 36, visible: false });
+        const times = s.tex('\\times 10:', { x: 160, y: 370, size: 34, color: C.muted, visible: false });
+        // x 320 keeps the matrix's left edge past 150 px, so the row-op chips sit on its left, inside the stage
+        const m = s.matrix(PmI10, { x: 320, y: 370, size: 44, visible: false });
         const relation = s.tex(`x_1 = ${t(RED10.R[0][1].neg())}x_2`, { x: 770, y: 250, size: 38, visible: false });
         const nul = s.tex(`\\mathbf x = x_2${texVec(ST.w)}`, { x: 770, y: 345, size: 38, visible: false });
         const q = s.tex(`\\mathbf q = \\tfrac{1}{${ST.sum}}(${ST.w.join(', ')}) = \\big(${ST.q.map(t).join(',\\ ')}\\big)`, { x: 690, y: 480, size: 38, color: C.green, visible: false });
@@ -503,8 +504,12 @@ export default {
           say: 'Solve $(P - I)\\mathbf x = \\mathbf 0${P minus I times x equals zero}. Multiply by ten to clear the decimals and row reduce. One free variable: $x_1 = 2x_2${x one equals two x two}.',
           do: async (s, o) => {
             await s.all(o.times.fadeIn(), o.m.fadeIn());
+            await s.wait(500);
+            await o.times.fadeOut({ duration: 300 }); // the row-op chips appear where this label sits
             for (const st of RED10.steps) await o.m.rowOp(st);
             await o.m.note();
+            await o.times.swap('\\sim');
+            await o.times.fadeIn();
             await o.relation.write();
             await o.nul.write();
           },
@@ -524,7 +529,7 @@ export default {
       id: 'lab-steady',
       kind: 'lab',
       title: 'Steady states in the lab',
-      say: 'Here is the matrix calculator from the lab, finding the eigenvalues and eigenvectors of our chain. A steady state is an eigenvector for the eigenvalue one. Then you design a chain with the steady state you want.',
+      say: 'Here is a preview of next lecture: the lab\u2019s matrix calculator finds the eigenvalues and eigenvectors of our chain. A steady state is an eigenvector for the eigenvalue one. Then you design a chain with the steady state you want.',
       prompt: 'The lab\u2019s **matrix calculator** finds eigenvalues and eigenspaces exactly. A steady state is an eigenvector of $P$ for $\\lambda = 1$, scaled so its entries add to $1$.',
       tool: 'matcalc',
       hide: ['presets', 'notes', 'op', 'k', 'B', 'b'],
@@ -586,27 +591,28 @@ export default {
       title: 'Regular chains converge',
       scene(s) {
         const card = s.defCard({
-          y: 140,
+          y: 145,
           width: 880,
           kind: 'theorem',
           title: 'Theorem 18',
           body: 'If $P$ is an $n \\times n$ **regular** stochastic matrix, then $P$ has a unique steady-state vector $\\mathbf q$, and $\\mathbf x_k \\to \\mathbf q$ for **every** initial probability vector $\\mathbf x_0$.',
           visible: false,
         });
-        const reg = s.text('**regular**: some power $P^k$ has only positive entries', { x: 480, y: 290, size: 30, color: C.muted, visible: false });
+        const reg = s.text('**regular**: some power $P^k$ has only positive entries', { x: 480, y: 295, size: 30, color: C.muted, visible: false });
         const Pm = s.matrix(PCELLS, { x: 480, y: 425, size: 44, visible: false });
         const Plab = s.tex('P = P^1 =', { x: 245, y: 425, size: 38, visible: false });
+        const H = 190, B = 462; // bar height for probability 1 and baseline: the tallest bar (x_0 = (1, 0)) stays clear of the card
         const panels = STARTS.map((x0, n) => {
           const cx = 170 + 310 * n;
-          const ch = bars(s, { cx, base: 470, height: 210, gap: 90, w: 64, vals: x0, pct: false, names: false, visible: false });
-          const start = s.tex(`\\mathbf x_0 = (${x0.map(dec).join(',\\ ')})`, { x: cx, y: 510, size: 30, visible: false });
+          const ch = bars(s, { cx, base: B, height: H, gap: 90, w: 64, vals: x0, pct: false, names: false, visible: false });
+          const start = s.tex(`\\mathbf x_0 = (${x0.map(dec).join(',\\ ')})`, { x: cx, y: B + 36, size: 30, visible: false });
           const lines = ST.q.map((v, i) => {
-            const y = 470 - Number(v) * 210;
+            const y = B - Number(v) * H;
             return s.line(ch.xs[i] - 46, y, ch.xs[i] + 46, y, { color: C.green, width: 3, dash: '8 6', layer: 'front', visible: false });
           });
           return { ch, start, lines };
         });
-        const forgot = s.text('the starting split is forgotten', { x: 480, y: 548, size: 30, color: C.green, visible: false });
+        const forgot = s.text('the starting split is forgotten', { x: 480, y: 550, size: 30, color: C.green, visible: false });
         return { card, reg, Pm, Plab, panels, forgot };
       },
       steps: [
@@ -651,7 +657,7 @@ export default {
         const sumBad = s.tex(`${BAD.map(dec).join(' + ')} = ${dec(sumOf(BAD))}`, { x: L, y: 432, size: 34, color: C.yellow, visible: false });
         const sumOk = s.tex(`${GOOD.map(dec).join(' + ')} = ${dec(sumOf(GOOD))}\\ \\checkmark`, { x: R, y: 432, size: 34, color: C.green, visible: false });
         const huh = s.stamp(`${Math.round(Number(sumOf(BAD)) * 100)}% of the people?`, { x: L, y: 518, color: 'red' });
-        const read = s.text('column $j$ = where state $j$ goes', { x: R, y: 515, size: 30, color: C.muted, visible: false });
+        const read = s.text('column $j$ = where state $j$ goes', { x: R, y: 515, width: 400, size: 30, color: C.muted, visible: false });
         return { headBad, headOk, mBad, mOk, prodBad, prodOk, sumBad, sumOk, huh, read };
       },
       steps: [
@@ -762,7 +768,7 @@ export default {
           },
         },
         {
-          say: 'Its steady state is a null vector of $P - I${P minus I}, scaled to add up to one. Next lecture we\'ll recognize $P\\mathbf q = \\mathbf q${P q equals q} as an eigenvector equation, with eigenvalue $1${one}.',
+          say: 'Its steady state is a null vector of $P - I${P minus I}, scaled to add up to one. Next lecture we\'ll study eigenvectors properly: $P\\mathbf q = \\mathbf q${P q equals q} says $\\mathbf q${q} is an eigenvector with eigenvalue $1${one}, the one the lab calculator found.',
           do: async (s, o) => {
             await s.all(o.items[2].write(), o.q.fadeIn());
             await o.next.write();

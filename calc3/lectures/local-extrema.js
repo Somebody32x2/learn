@@ -86,6 +86,10 @@ hessOf(F6, [H6TXT[0][0], H6TXT[0][1], H6TXT[1][1]]);
 /** Beat 7: f = x³ + y³ − 3x − 12y. */
 const F7 = fn('x^3 + y^3 - 3x - 12y');
 const H7 = hessOf(F7, ['6x', '0', '6y']);
+const F7X = fn('3x^2 - 3');
+const F7Y = fn('3y^2 - 12');
+const D7 = fn('36xy');
+assert(SAMPLES.every((p) => close(gradient(F7, p)[0], F7X(...p)) && close(gradient(F7, p)[1], F7Y(...p)) && close(H7[0](...p) * H7[2](...p), D7(...p))), 'F7 partials and D');
 const CR7 = [[1, 2], [1, -2], [-1, 2], [-1, -2]].map((p) => classify(F7, p));
 assert(CR7.map((c) => `${c.kind}${c.value}`).join() === 'min-18,saddle14,saddle-14,max18', 'four points');
 
@@ -140,7 +144,7 @@ function quadItem({ a, b, c, p, q }) {
     answer: { type: 'points', value: [ptKey([p, q])] },
     hints: [
       `Set both partials to zero: $f_x = ${lin(2 * a, b, d)} = 0$ and $f_y = ${lin(b, 2 * c, e)} = 0$. Two linear equations.`,
-      `$Hf = \\begin{bmatrix} ${2 * a} & ${b} \\\\ ${b} & ${2 * c} \\end{bmatrix}$ is constant here, so $D = ${2 * a}\\cdot${2 * c} - ${b < 0 ? `(${b})` : b}^2$.`,
+      `$Hf = \\begin{bmatrix} ${2 * a} & ${b} \\\\ ${b} & ${2 * c} \\end{bmatrix}$ is constant here, so $D = (${2 * a})(${2 * c}) - ${b < 0 ? `(${b})` : b}^2$.`,
     ],
     solution: [
       `$f_x = ${lin(2 * a, b, d)}$ and $f_y = ${lin(b, 2 * c, e)}$. Setting both to zero gives a linear system with the single solution $${pt([p, q])}$ (eliminate one variable; check: both partials vanish there).`,
@@ -213,7 +217,7 @@ export default {
       id: 'flat-ground',
       title: 'Where the ground goes flat',
       scene(s) {
-        const sp = s.space3d({ x: 655, y: 300, size: 380, range: [[-2.2, 2.2], [-1.2, 3.2], [-4.5, 6.5]], aspect: [1, 1, 0.45], floor: { z: -4.5 }, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 675, y: 300, size: 380, range: [[-2.2, 2.2], [-1.2, 3.2], [-4.5, 6.5]], aspect: [1, 1, 0.45], floor: { z: -4.5 }, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
         const S = sp.surface(F1, { domain: [-2.1, 2.1, -1.1, 3.1], colorBy: 'height', opacity: 0.8, mesh: 8, res: 30, visible: false });
         const Tmin = sp.tangentPlane(S, CR1[0].p, { extent: 0.7, color: C.green, lines: false, visible: false });
         const Tsad = sp.tangentPlane(S, CR1[1].p, { extent: 0.7, color: C.green, lines: false, visible: false });
@@ -299,7 +303,7 @@ export default {
       scene(s) {
         const card = s.defCard({
           kind: 'theorem', y: 100, width: 880, title: false, size: 30,
-          body: 'At a critical point, $D = f_{xx}f_{yy} - f_{xy}^2$.  $D > 0$: min if $f_{xx} > 0$, max if $f_{xx} < 0$.  $D < 0$: saddle.  $D = 0$: no conclusion.',
+          body: 'At a critical point, $D = f_{xx}f_{yy} - f_{xy}^2$. $D > 0$: min if $f_{xx} > 0$, max if $f_{xx} < 0$; $D < 0$: saddle; $D = 0$: no conclusion.',
           visible: false,
         });
         const lab = s.tex('Hf =', { x: 60, y: 275, size: 38, anchor: [0, 0.5], visible: false });
@@ -402,7 +406,7 @@ export default {
       title: 'A tangled system',
       scene(s) {
         const pad = s.scratch({ x: 40, y: 40, w: 480, h: 520, title: `$f = ${F5.tex}$`, visible: false });
-        const sp = s.space3d({ x: 740, y: 300, size: 280, range: [[-1.3, 1.9], [-1.3, 1.9], [-4, 4]], aspect: [1, 1, 0.3], floor: { z: -4 }, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 730, y: 300, size: 300, range: [[-1.3, 1.9], [-1.3, 1.9], [-4, 4]], aspect: [1, 1, 0.3], floor: { z: -4 }, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
         const S = sp.surface(F5, { domain: [-1.2, 1.8, -1.2, 1.8], colorBy: 'height', opacity: 0.8, mesh: 8, res: 30, visible: false });
         const marks = CR5.map((c) => {
           const g = sp.group3d({ visible: false });
@@ -469,18 +473,20 @@ export default {
       scene(s) {
         const L = { x: 45, anchor: [0, 0.5] };
         const hero = s.tex(`f = ${F7.tex}`, { ...L, y: 70, size: 34, visible: false });
-        const r1 = s.tex('f_x = 3x^2 - 3,\\ \\ f_y = 3y^2 - 12', { ...L, y: 130, size: 30, visible: false });
+        const r1 = s.tex(`f_x = ${F7X.tex},\\ \\ f_y = ${F7Y.tex}`, { ...L, y: 130, size: 30, visible: false });
         const r2 = s.tex('x = \\pm 1,\\ \\ y = \\pm 2', { ...L, y: 180, size: 30, color: C.blue, visible: false });
-        const r3 = s.tex(`Hf = \\begin{bmatrix} ${H7[0].tex} & 0 \\\\ 0 & ${H7[2].tex} \\end{bmatrix},\\ \\ D = 36xy`, { ...L, y: 250, size: 30, visible: false });
+        const r3 = s.tex(`Hf = \\begin{bmatrix} ${H7[0].tex} & ${H7[1].tex} \\\\ ${H7[1].tex} & ${H7[2].tex} \\end{bmatrix},\\ \\ D = ${D7.tex}`, { ...L, y: 250, size: 30, visible: false });
         const rows = CR7.map((c, i) => s.tex(`${pt(c.p)}:\\ D = ${c.D}\\ \\Rightarrow\\ \\col{${KIND_COLOR[c.kind]}}{\\text{${c.kind}}}\\ (${c.value})`, { ...L, y: 335 + 55 * i, size: 30, visible: false }));
-        const sp = s.space3d({ x: 715, y: 290, size: 360, range: [[-2.3, 2.3], [-3.2, 3.2], [-22, 22]], aspect: [1, 1, 0.1], ticks: 0, yaw: CAM[0], pitch: 30, visible: false });
+        const sp = s.space3d({ x: 728, y: 290, size: 320, range: [[-2.3, 2.3], [-3.2, 3.2], [-22, 22]], aspect: [1, 1, 0.1], ticks: 0, yaw: CAM[0], pitch: 30, visible: false });
         const S = sp.surface(F7, { domain: [-2.2, 2.2, -3.1, 3.1], colorBy: 'height', opacity: 0.8, mesh: 8, res: 30, visible: false });
-        const marks = CR7.map((c) => {
+        const dots = (kind) => CR7.map((c) => {
           const g = sp.group3d({ visible: false });
-          sp.point([...c.p, c.value], { color: C[KIND_COLOR[c.kind]], r: 8, parent: g });
+          sp.point([...c.p, c.value], { color: kind ? C[KIND_COLOR[c.kind]] : C.ink, r: 8, parent: g });
           return g;
         });
-        return { hero, r1, r2, r3, rows, sp, S, marks };
+        const marks = dots(false);
+        const kmarks = dots(true);
+        return { hero, r1, r2, r3, rows, sp, S, marks, kmarks };
       },
       steps: [
         {
@@ -500,7 +506,7 @@ export default {
         {
           say: 'One minimum, at $(1, 2)${one, two}. One maximum, at $(-1, -2)${minus one, minus two}. And two saddles.',
           do: async (s, o) => {
-            await s.stagger(o.rows.map((r) => () => r.write({ duration: 700 })), 600);
+            await s.stagger(o.rows.map((r, i) => () => s.all(r.write({ duration: 700 }), o.kmarks[i].draw())), 600);
             await o.sp.orbit(50, 4500);
           },
         },
@@ -582,7 +588,7 @@ export default {
         const lost = s.text('lost: x = 0, the saddle at the origin', { ...L, y: 255, size: 30, color: C.red, visible: false });
         const good = s.tex('x^4 - x = x(x^3 - 1) = 0', { ...L, y: 360, size: 36, visible: false });
         const good2 = s.tex('\\Rightarrow x = 0 \\text{ or } x = 1\\ \\col{green}{\\checkmark}', { ...L, y: 430, size: 34, visible: false });
-        const p = s.plane({ x: 720, y: 300, width: 380, range: [-1.4, 1.9, -1.4, 1.9], labels: false, names: ['x', 'y'], visible: false });
+        const p = s.plane({ x: 740, y: 300, width: 340, range: [-1.4, 1.9, -1.4, 1.9], labels: false, names: ['x', 'y'], visible: false });
         const map = p.contours(F5, [-0.8, -0.5, 0, 0.5, 1.5, 3], { ramp: true, width: 2.5, visible: false });
         const gMin = p.critical(CR5[1].p, 'min', { label: '\\text{min}', visible: false });
         const gSad = p.critical(CR5[0].p, 'saddle', { label: '\\text{saddle}', visible: false });
@@ -666,14 +672,15 @@ export default {
       title: 'What you have now',
       scene(s) {
         const L = { x: 50, anchor: [0, 0.5] };
-        const r1 = s.tex('\\nabla f = \\vec 0 \\text{ or undefined}', { ...L, y: 130, size: 34, visible: false });
-        const r2 = s.tex('D = f_{xx}f_{yy} - f_{xy}^2', { ...L, y: 220, size: 34, visible: false });
-        const r2b = s.tex('D>0:\\ \\text{min/max};\\ D<0:\\ \\text{saddle}', { ...L, y: 290, size: 28, color: C.muted, visible: false });
-        const r3 = s.text('Factor, never divide.', { ...L, y: 400, size: 32, color: C.yellow, visible: false });
-        const next = s.text('Next: a review, then global extrema', { ...L, y: 480, size: 30, color: C.muted, visible: false });
-        const { p, map } = mapF1(s, { x: 760, y: 300, width: 320, visible: false });
+        const r1 = s.tex('\\nabla f = \\vec 0 \\text{ or undefined}', { ...L, y: 120, size: 34, visible: false });
+        const r2 = s.tex('D = f_{xx}f_{yy} - f_{xy}^2', { ...L, y: 205, size: 34, visible: false });
+        const r2b = s.tex('D > 0:\\ \\text{min or max}', { ...L, y: 272, size: 30, color: C.muted, visible: false });
+        const r2c = s.tex('D < 0:\\ \\text{saddle};\\ \\ D = 0:\\ \\text{no verdict}', { ...L, y: 322, size: 30, color: C.muted, visible: false });
+        const r3 = s.text('Factor, never divide.', { ...L, y: 415, size: 32, color: C.yellow, visible: false });
+        const next = s.text('Next: a review, then global extrema', { ...L, y: 490, size: 30, color: C.muted, visible: false });
+        const { p, map } = mapF1(s, { x: 785, y: 300, width: 270, visible: false });
         const glyphs = CR1.map((c) => p.critical(c.p, c.kind, { visible: false }));
-        return { r1, r2, r2b, r3, next, p, map, glyphs };
+        return { r1, r2, r2b, r2c, r3, next, p, map, glyphs };
       },
       steps: [
         {
@@ -686,7 +693,7 @@ export default {
         {
           say: 'The Hessian\'s determinant classifies them: minimum, maximum, or saddle, and no verdict when it is zero.',
           do: async (s, o) => {
-            await s.all(o.r2.write(), o.r2b.fadeIn({ delay: 500 }));
+            await s.all(o.r2.write(), o.r2b.fadeIn({ delay: 500 }), o.r2c.fadeIn({ delay: 800 }));
             await s.stagger(o.glyphs.map((g) => () => g.draw()), 400);
           },
         },

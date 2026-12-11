@@ -253,11 +253,11 @@ export default {
         const v3 = sp.vector(V3, { color: C.teal, label: '\\mathbf{v}_3', visible: false });
         const d1 = sp.vector(scaleVec(W3[0], vec(V1)).map(Number), { color: C.blue, width: 3, visible: false });
         const d2 = sp.vector(scaleVec(W3[1], vec(V2)).map(Number), { tail: scaleVec(W3[0], vec(V1)).map(Number), color: C.red, width: 3, visible: false });
-        const span = s.tex('H = \\operatorname{Span}\\{\\mathbf{v}_1, \\mathbf{v}_2, \\mathbf{v}_3\\}', { x: 220, y: 110, size: 34, visible: false });
-        const rel = s.tex(`\\mathbf{v}_3 = ${comb([[W3[0], '\\mathbf{v}_1'], [W3[1], '\\mathbf{v}_2']])}`, { x: 220, y: 180, size: 36, color: C.teal, visible: false });
-        const thm5 = s.defCard({ x: 225, y: 385, width: 400, kind: 'theorem', title: 'Theorem 5 (Spanning Set)', body: 'If one vector of a spanning set is a combination of the others, removing it leaves the same span.', visible: false });
-        const def = s.defCard({ x: 220, y: 350, width: 380, body: 'A **basis** of $H$ is a linearly independent set that spans $H$.', visible: false });
-        const basis = s.tex('\\mathcal{B} = \\{\\mathbf{v}_1, \\mathbf{v}_2\\}', { x: 220, y: 515, size: 40, color: C.green, visible: false });
+        const span = s.tex('H = \\operatorname{Span}\\{\\mathbf{v}_1, \\mathbf{v}_2, \\mathbf{v}_3\\}', { x: 245, y: 110, size: 34, visible: false });
+        const rel = s.tex(`\\mathbf{v}_3 = ${comb([[W3[0], '\\mathbf{v}_1'], [W3[1], '\\mathbf{v}_2']])}`, { x: 245, y: 180, size: 36, color: C.teal, visible: false });
+        const thm5 = s.defCard({ x: 245, y: 385, width: 390, kind: 'theorem', title: 'Theorem 5 (Spanning Set)', body: 'If one vector of a spanning set is a combination of the others, removing it leaves the same span.', visible: false });
+        const def = s.defCard({ x: 245, y: 350, width: 380, body: 'A **basis** of $H$ is a linearly independent set that spans $H$.', visible: false });
+        const basis = s.tex('\\mathcal{B} = \\{\\mathbf{v}_1, \\mathbf{v}_2\\}', { x: 245, y: 515, size: 40, color: C.green, visible: false });
         return { sp, plane, v1, v2, v3, d1, d2, span, rel, thm5, def, basis };
       },
       steps: [
@@ -315,10 +315,10 @@ export default {
           s.tex('t', { x: p.toStage([2, 2])[0] + 22, y: p.toStage([2, 2])[1], size: 32, color: C.red, visible: false }),
           s.tex('t^2', { x: p.toStage([2, 4])[0] + 30, y: p.toStage([2, 4])[1] + 10, size: 32, color: C.teal, visible: false }),
         ];
-        const pc = curve(s, p, polyFn(P_STD), -1, 2.2, { color: C.green, width: 5, visible: false });
+        const pc = curve(s, p, polyFn(P_STD), -1, 2, { color: C.green, width: 5, visible: false });
         const pTex = s.tex(
           `${polyTex(P_STD)} = ${comb([[P_STD[0], '\\col{blue}{1}'], [P_STD[1], '\\col{red}{t}'], [P_STD[2], '\\col{teal}{t^2}']]).replace('3\\col', '3\\cdot\\col')}`,
-          { x: 680, y: 552, size: 32, visible: false },
+          { x: 680, y: 540, size: 32, visible: false },
         );
         return { head1, I, elabs, head2, p, curves, clabs, pc, pTex };
       },
@@ -373,17 +373,17 @@ export default {
       id: 'nul-col-bases',
       title: 'Bases for Nul A and Col A, again',
       scene(s) {
-        const lA = s.tex('A', { x: 200, y: 55, size: 38, visible: false });
-        const lR = s.tex('\\text{reduced}', { x: 640, y: 55, size: 34, color: C.muted, visible: false });
-        const A = s.matrix(NC, { x: 200, y: 190, size: 36, visible: false });
-        const R = s.matrix(NC, { x: 640, y: 190, size: 36, visible: false });
-        const arrow = s.arrow(360, 190, 480, 190, { color: C.muted, visible: false });
+        const lA = s.tex('A', { x: 190, y: 55, size: 38, visible: false });
+        const lR = s.tex('\\text{reduced}', { x: 680, y: 55, size: 34, color: C.muted, visible: false });
+        const A = s.matrix(NC, { x: 190, y: 190, size: 36, visible: false });
+        const R = s.matrix(NC, { x: 680, y: 190, size: 36, visible: false });
+        const arrow = s.arrow(385, 190, 495, 190, { color: C.muted, visible: false });
         const rels = NC_FREE.map((f, k) => [
-          s.tex(relTex(NC_NUL[k], f, 'a'), { x: 200, y: 350 + 60 * k, size: 34, color: k ? C.teal : C.blue, visible: false }),
-          s.tex(relTex(NC_NUL[k], f, 'r'), { x: 640, y: 350 + 60 * k, size: 34, color: k ? C.teal : C.blue, visible: false }),
+          s.tex(relTex(NC_NUL[k], f, 'a'), { x: 190, y: 350 + 60 * k, size: 34, color: k ? C.teal : C.blue, visible: false }),
+          s.tex(relTex(NC_NUL[k], f, 'r'), { x: 680, y: 350 + 60 * k, size: 34, color: k ? C.teal : C.blue, visible: false }),
         ]);
-        const thm6 = s.defCard({ x: 480, y: 368, width: 860, kind: 'theorem', title: 'Theorem 6', body: 'The pivot columns of a matrix $A$ form a basis for $\\operatorname{Col}A$.', visible: false });
-        const colB = s.tex(`\\operatorname{Col}A:\\ ${NC_COL.map(texVec).join('\\ ')}`, { x: 240, y: 506, size: 32, color: C.blue, visible: false });
+        const thm6 = s.defCard({ x: 655, y: 392, width: 520, kind: 'theorem', title: 'Theorem 6', body: 'The pivot columns of a matrix $A$ form a basis for $\\operatorname{Col}A$.', visible: false });
+        const colB = s.tex(`\\operatorname{Col}A:\\ ${NC_COL.map(texVec).join('\\ ')}`, { x: 220, y: 465, size: 32, color: C.blue, visible: false });
         const nulB = s.tex(`\\operatorname{Nul}A:\\ ${NC_NUL.map(texVec).join('\\ ')}`, { x: 690, y: 465, size: 34, color: C.orange, visible: false });
         return { lA, lR, A, R, arrow, rels, thm6, colB, nulB };
       },
@@ -402,7 +402,7 @@ export default {
             await s.all(o.R.highlightCol(0, C.blue), o.R.highlightCol(1, C.blue), o.A.highlightCol(0, C.blue), o.A.highlightCol(1, C.blue));
             await s.all(o.rels[0][1].write(), o.rels[0][0].write({ delay: 300 }));
             await s.all(o.R.clearHighlights(), o.A.clearHighlights());
-            await s.all(o.R.highlightCol(3, C.teal), o.A.highlightCol(3, C.teal));
+            await s.all(...[0, 2, 3].flatMap((j) => [o.R.highlightCol(j, C.teal), o.A.highlightCol(j, C.teal)]));
             await s.all(o.rels[1][1].write(), o.rels[1][0].write({ delay: 300 }));
           },
         },
@@ -419,7 +419,7 @@ export default {
         {
           say: 'And the null space comes from the reduced form: one vector for each free variable, read off the parametric vector form.',
           do: async (s, o) => {
-            await s.all(o.thm6.fadeOut(), o.colB.moveTo(o.colB.x, 465), ...NC_FREE.map((j) => o.R.highlightCol(j, C.orange)));
+            await s.all(o.thm6.fadeOut(), ...NC_FREE.map((j) => o.R.highlightCol(j, C.orange)));
             await o.nulB.fadeIn();
           },
         },
@@ -439,7 +439,7 @@ export default {
         const lb2 = s.tex(`\\mathbf{b}_2 = ${tup(B2)}`, { x: 180, y: 190, size: 36, color: C.red, visible: false });
         const xeq = s.tex(`\\mathbf{x} = ${comb([[XB[0], '\\mathbf{b}_1'], [XB[1], '\\mathbf{b}_2']])}`, { x: 180, y: 290, size: 36, visible: false });
         const coords = s.tex(`[\\mathbf{x}]_{\\mathcal{B}} = ${texVec(XB)}`, { x: 180, y: 390, size: 40, color: C.green, visible: false });
-        const uniq = s.text('unique: $\\mathcal{B}$ is independent', { x: 200, y: 500, size: 30, color: C.muted, visible: false });
+        const uniq = s.text('unique: $\\mathcal{B}$ is independent', { x: 210, y: 500, size: 30, width: 300, color: C.muted, visible: false });
         return { ...cp, steps, lb1, lb2, xeq, coords, uniq };
       },
       steps: [
@@ -454,6 +454,7 @@ export default {
         {
           say: 'The coordinates of $\\mathbf{x}${x} are how many steps you take along each basis vector to reach it: three along $\\mathbf{b}_1${b one}, then two along $\\mathbf{b}_2${b two}.',
           do: async (s, o) => {
+            await s.all(o.b1.fadeOut(), o.b2.fadeOut());
             await s.stagger(o.steps.map((v) => () => v.grow({ duration: 450 })), 500);
             await o.xv.grow();
             await o.xeq.write();
@@ -481,7 +482,7 @@ export default {
           `\\begin{bmatrix}\\col{blue}{${t(PB[0][0])}} & \\col{red}{${t(PB[0][1])}} \\\\ \\col{blue}{${t(PB[1][0])}} & \\col{red}{${t(PB[1][1])}}\\end{bmatrix}${texVec(XB)} = \\col{green}{${texVec(X)}}`,
           { x: 480, y: 200, size: 40, visible: false },
         );
-        const m = s.matrix(AUG6, { x: 300, y: 430, size: 44, augment: 2, visible: false });
+        const m = s.matrix(AUG6, { x: 340, y: 430, size: 44, augment: 2, visible: false });
         const inv = s.tex(`P_{\\mathcal{B}}^{-1}\\mathbf{x} = ${texVec(mulVec(PB_INV, X))}`, { x: 760, y: 430, size: 38, color: C.green, visible: false });
         return { hero, pdef, num, m, inv };
       },
@@ -518,7 +519,7 @@ export default {
       kind: 'blanks',
       title: 'Fill in the blanks',
       say: 'Fill in the blanks. Set up the two equations for the weights first.',
-      prompt: `$\\mathcal{B} = \\{${FC_B.map(tup).join(',\\ ')}\\}$ and $\\mathbf{x} = ${tup(FC_X)}$.`,
+      prompt: `$\\mathcal{B} = \\{${FC_B.map(tup).join(',\\ ')}\\}$ and $\\mathbf{x} = ${tup(FC_X)}$. Find $[\\mathbf{x}]_{\\mathcal{B}}$.`,
       lines: [
         ['[\\mathbf{x}]_{\\mathcal{B}} = ', { matrix: [[{ id: 'c1', answer: { type: 'number', value: String(FC_SOL[0]) } }], [{ id: 'c2', answer: { type: 'number', value: String(FC_SOL[1]) } }]] }],
       ],
@@ -533,25 +534,25 @@ export default {
       id: 'isomorphism',
       title: 'Polynomials become vectors',
       scene(s) {
-        const hp = s.tex('\\mathbb{P}_2', { x: 225, y: 62, size: 40, visible: false });
-        const hr = s.tex('\\mathbb{R}^3', { x: 730, y: 62, size: 40, visible: false });
-        const basis = s.tex('\\mathcal{B} = \\{1, t, t^2\\}', { x: 480, y: 62, size: 32, color: C.muted, visible: false });
-        const rows = [[PP, 'p', C.blue, 160], [PQ, 'q', C.red, 310], [PS, 'p + q', C.green, 460]];
+        const hp = s.tex('\\mathbb{P}_2', { x: 235, y: 56, size: 40, visible: false });
+        const hr = s.tex('\\mathbb{R}^3', { x: 730, y: 56, size: 40, visible: false });
+        const basis = s.tex('\\mathcal{B} = \\{1, t, t^2\\}', { x: 480, y: 56, size: 32, color: C.muted, visible: false });
+        const rows = [[PP, 'p', C.blue, 150], [PQ, 'q', C.red, 300], [PS, 'p + q', C.green, 450]];
         const polys = rows.map(([cs, name, color, y]) => {
           const terms = [];
           cs.forEach((c, k) => terms.push(`\\part{c${k}}{${polyTex(cs.map((v, j) => (j === k ? v : 0))).replace(/^(?!-)/, terms.length ? '+ ' : '')}}`));
-          return s.tex(`${name === 'p + q' ? '(p + q)' : name}(t) = ${terms.join(' ')}`, { x: 225, y, size: 34, color, visible: false });
+          return s.tex(`${name === 'p + q' ? '(p + q)' : name}(t) = ${terms.join(' ')}`, { x: 235, y, size: 32, color, visible: false });
         });
         const vecs = rows.map(([cs, , color, y]) =>
-          s.tex(`\\begin{bmatrix}${cs.map((c, k) => `\\part{e${k}}{${t(c)}}`).join('\\\\')}\\end{bmatrix}`, { x: 730, y, size: 32, color, visible: false }),
+          s.tex(`\\begin{bmatrix}${cs.map((c, k) => `\\part{e${k}}{${t(c)}}`).join('\\\\')}\\end{bmatrix}`, { x: 730, y, size: 28, color, visible: false }),
         );
         const arrows = rows.map(([, , , y]) => s.arrow(440, y, 640, y, { color: C.muted, visible: false }));
-        const mapLab = s.tex('[\\,\\cdot\\,]_{\\mathcal{B}}', { x: 540, y: 128, size: 32, color: C.muted, visible: false });
-        const plusL = s.tex('+', { x: 60, y: 235, size: 34, visible: false });
-        const plusR = s.tex('+', { x: 660, y: 235, size: 34, visible: false });
-        const bar = s.line(60, 385, 400, 385, { color: C.muted, width: 2, visible: false });
-        const barR = s.line(680, 385, 780, 385, { color: C.muted, width: 2, visible: false });
-        const iso = s.text('one-to-one, onto, linear: an **isomorphism**', { x: 480, y: 552, size: 30, color: C.green, visible: false });
+        const mapLab = s.tex('[\\,\\cdot\\,]_{\\mathcal{B}}', { x: 540, y: 116, size: 32, color: C.muted, visible: false });
+        const plusL = s.tex('+', { x: 60, y: 225, size: 34, visible: false });
+        const plusR = s.tex('+', { x: 660, y: 225, size: 34, visible: false });
+        const bar = s.line(60, 375, 410, 375, { color: C.muted, width: 2, visible: false });
+        const barR = s.line(680, 375, 780, 375, { color: C.muted, width: 2, visible: false });
+        const iso = s.text('one-to-one, onto, linear: an **isomorphism**', { x: 480, y: 548, size: 30, color: C.green, visible: false });
         const flyers = [];
         PP.forEach((c, k) => flyers.push({ k, mob: s.tex(t(c), { size: 32, color: C.blue, visible: false }) }));
         // the matrix scene for step 3
@@ -625,9 +626,9 @@ export default {
       scene(s) {
         const right = s.tex('\\mathbf{x} = P_{\\mathcal{B}}[\\mathbf{x}]_{\\mathcal{B}}', { x: 480, y: 80, size: 44, color: C.green, visible: false });
         const rightNum = checkMark(s, `${texMat(PB)}${texVec(XB)} = ${texVec(X)}`, { x: 480, y: 190, size: 36, visible: false });
-        const wrong = s.tex('[\\mathbf{x}]_{\\mathcal{B}} \\overset{?}{=} P_{\\mathcal{B}}\\mathbf{x}', { x: 250, y: 320, size: 40, color: C.yellow, visible: false });
-        const wrongNum = s.tex(`P_{\\mathcal{B}}${texVec(X)} = ${texVec(WRONG)}`, { x: 250, y: 420, size: 34, visible: false });
-        const wrongChk = s.tex(`${comb([[WRONG[0], '\\mathbf{b}_1'], [WRONG[1], '\\mathbf{b}_2']])} = ${tup(WRONG_VEC)} \\neq \\mathbf{x}`, { x: 250, y: 520, size: 32, color: C.yellow, visible: false });
+        const wrong = s.tex('[\\mathbf{x}]_{\\mathcal{B}} \\overset{?}{=} P_{\\mathcal{B}}\\mathbf{x}', { x: 260, y: 320, size: 40, color: C.yellow, visible: false });
+        const wrongNum = s.tex(`P_{\\mathcal{B}}${texVec(X)} = ${texVec(WRONG)}`, { x: 260, y: 420, size: 34, visible: false });
+        const wrongChk = s.tex(`${comb([[WRONG[0], '\\mathbf{b}_1'], [WRONG[1], '\\mathbf{b}_2']])} = ${tup(WRONG_VEC)} \\neq \\mathbf{x}`, { x: 260, y: 515, size: 30, color: C.yellow, visible: false });
         const fix = s.tex('[\\mathbf{x}]_{\\mathcal{B}} = P_{\\mathcal{B}}^{-1}\\mathbf{x}', { x: 710, y: 320, size: 40, color: C.green, visible: false });
         const fixNum = checkMark(s, `\\dfrac{1}{${t(PB_DET)}}${texMat(PB_ADJ)}${texVec(X)} = ${texVec(XB)}`, { x: 710, y: 440, size: 34, visible: false });
         return { right, rightNum, wrong, wrongNum, wrongChk, fix, fixNum };
@@ -724,7 +725,7 @@ export default {
           'A basis spans, with no redundancy.',
           'Coordinates are the weights, and they are unique.',
           'Coordinates turn an $n$-dimensional space into $\\mathbb{R}^n$.',
-        ].map((str, i) => s.text(str, { x: 480, y: 470 + 42 * i, size: 30, visible: false }));
+        ].map((str, i) => s.text(str, { x: 480, y: 462 + 40 * i, size: 30, visible: false }));
         return { ...cp, xl, iso, isoL, items };
       },
       steps: [

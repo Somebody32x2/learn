@@ -140,15 +140,15 @@ function worlds(s, { y = 400, visible = false } = {}) {
     c3: s.circle(R[0], R[1], r, { color: C.muted, width: 3, visible }),
     l4: s.tex('\\mathbb{R}^4', { x: L[0], y: y - r - 30, size: 36, visible }),
     l3: s.tex('\\mathbb{R}^3', { x: R[0], y: y - r - 30, size: 36, visible }),
-    nul: s.polygon([[L[0] - 85, L[1] + 18], [L[0] + 30, L[1] + 58], [L[0] + 85, L[1] - 18], [L[0] - 30, L[1] - 58]], { color: C.red, fill: FILL.red, width: 3, visible }),
-    col: s.polygon([[R[0] - 88, R[1] + 30], [R[0] + 20, R[1] + 60], [R[0] + 88, R[1] - 30], [R[0] - 20, R[1] - 60]], { color: C.blue, fill: FILL.blue, width: 3, visible }),
+    nul: s.polygon([[L[0] - 88, L[1] + 22], [L[0] + 25, L[1] + 40], [L[0] + 88, L[1] - 22], [L[0] - 25, L[1] - 40]], { color: C.red, fill: FILL.red, width: 3, visible }),
+    col: s.polygon([[R[0] - 88, R[1] + 24], [R[0] + 22, R[1] + 40], [R[0] + 88, R[1] - 24], [R[0] - 22, R[1] - 40]], { color: C.blue, fill: FILL.blue, width: 3, visible }),
     o4: s.dot(L[0], L[1], { r: 7, visible }),
     o3: s.dot(R[0], R[1], { r: 7, visible }),
     map: s.arrow(L[0] + r + 20, y, R[0] - r - 20, y, { color: C.ink, visible }),
     mapL: s.tex('\\mathbf{x} \\mapsto A\\mathbf{x}', { x: 480, y: y - 32, size: 32, visible }),
     send: s.path(`M ${L[0] + 30} ${L[1] + 30} Q 480 ${y + 150} ${R[0] - 8} ${R[1] + 12}`, { color: C.red, width: 3, dash: true, visible }),
-    nulL: s.tex('\\operatorname{Nul} A', { x: L[0] - 55, y: y - 70, size: 30, color: C.red, visible }),
-    colL: s.tex('\\operatorname{Col} A', { x: R[0] + 50, y: y - 75, size: 30, color: C.blue, visible }),
+    nulL: s.tex('\\operatorname{Nul} A', { x: L[0] - 10, y: y - 68, size: 28, color: C.red, visible }),
+    colL: s.tex('\\operatorname{Col} A', { x: R[0] + 10, y: y - 68, size: 28, color: C.blue, visible }),
   };
 }
 
@@ -198,7 +198,7 @@ export default {
         const u = p.vector(U2, { color: C.blue, label: '\\mathbf{u}', visible: false });
         const v = p.vector(V2, { color: C.red, label: '\\mathbf{v}', visible: false });
         const sum = p.vector(S2, { color: C.yellow, label: '\\mathbf{u}+\\mathbf{v}', visible: false });
-        const st = s.stamp('sum escapes', { x: 260, y: 380, color: 'yellow' });
+        const st = s.stamp('sum escapes', { x: 400, y: 420, color: 'yellow' });
         return { def, sp, P, Ln, O, pu, pv, pw, Q, ok, bad, p, quads, ht, u, v, sum, st };
       },
       steps: [
@@ -214,7 +214,7 @@ export default {
             await o.Ln.draw();
             await s.all(o.pu.grow(), o.pv.grow({ delay: 150 }));
             await o.pw.grow();
-            await o.pu.moveTo([2.24, 0, 0.78]);
+            await o.pu.moveTo([1.4, 0, 0.49].map((x) => 1.6 * x));
             await o.ok.fadeIn();
           },
         },
@@ -223,7 +223,7 @@ export default {
           do: async (s, o) => {
             await o.Q.fadeIn({ shift: [0, 0] });
             await o.bad.fadeIn();
-            await o.sp.orbit(30, 2500);
+            await o.sp.orbit(15, 2500);
           },
         },
         {
@@ -232,7 +232,6 @@ export default {
             await s.all(o.sp.fadeOut(), o.ok.fadeOut(), o.bad.fadeOut(), o.p.draw(), o.ht.write());
             await s.all(o.quads.map((q) => q.fadeIn({ shift: [0, 0] })));
             await s.all(o.u.grow(), o.v.grow({ delay: 200 }));
-            await o.p.addTip(o.u, o.v);
             await o.sum.grow();
             await o.st.slam();
           },
@@ -246,10 +245,10 @@ export default {
       title: 'Two subspaces from every matrix',
       scene(s) {
         const m = s.matrix(A, { x: 480, y: 128, size: 32, visible: false });
-        const w = worlds(s);
+        const w = worlds(s, { y: 380 });
         const dN = s.tex('\\operatorname{Nul} A = \\{\\mathbf{x} : A\\mathbf{x} = \\mathbf{0}\\}', { x: 220, y: 548, size: 30, color: C.red, visible: false });
-        const dC = s.tex('\\operatorname{Col} A = \\operatorname{Span}\\{\\mathbf{a}_1, \\dots, \\mathbf{a}_4\\}', { x: 718, y: 548, size: 30, color: C.blue, visible: false });
-        const thm = s.defCard({ kind: 'theorem', title: false, x: 480, y: 530, body: '**Theorem 12.** $\\operatorname{Nul} A$ ($A$ is $m \\times n$) is a subspace of $\\mathbb{R}^n$.', visible: false });
+        const dC = s.tex('\\operatorname{Col} A = \\operatorname{Span}\\{\\mathbf{a}_1, \\dots, \\mathbf{a}_4\\}', { x: 690, y: 548, size: 30, color: C.blue, visible: false });
+        const thm = s.defCard({ kind: 'theorem', title: false, x: 480, y: 528, body: '**Theorem 12.** $\\operatorname{Nul} A$ ($A$ is $m \\times n$) is a subspace of $\\mathbb{R}^n$.', visible: false });
         return { m, w, dN, dC, thm };
       },
       steps: [
@@ -299,7 +298,7 @@ export default {
       figure(s) {
         const p = s.plane({ x: 480, y: 310, width: 480, range: [-3, 3, -3, 3], labels: false });
         quadrants(p, true);
-        s.tex('H', { x: 640, y: 160, size: 56, color: C.blue });
+        s.tex('H', { x: 600, y: 190, size: 56, color: C.blue });
       },
       answer: { type: 'choice', value: 'no' },
       choices: [
@@ -318,11 +317,11 @@ export default {
       id: 'basis-col',
       title: 'A basis for Col A',
       scene(s) {
-        const def = s.defCard({ y: 92, width: 860, title: 'Basis', body: 'A **basis** for $H$ is a linearly independent set that spans $H$.', visible: false });
-        const m = s.matrix(A, { x: 330, y: 300, size: 40 });
+        const def = s.defCard({ y: 108, width: 860, title: 'Basis', body: 'A **basis** for $H$ is a linearly independent set that spans $H$.', visible: false });
+        const m = s.matrix(A, { x: 330, y: 310, size: 40 });
         const lab = s.defCard({ kind: 'theorem', title: false, x: 480, y: 94, width: 860, body: '**Theorem 13.** The pivot columns of a matrix $A$ form a basis for $\\operatorname{Col} A$.', visible: false });
-        const basis = s.tex(`\\left\\{ \\col{blue}{${texVec(COL[0])}},\\ \\col{red}{${texVec(COL[1])}} \\right\\}`, { x: 760, y: 300, size: 38, visible: false });
-        const bl = s.text('basis for Col A', { x: 760, y: 410, size: 30, color: C.green, visible: false });
+        const basis = s.tex(`\\left\\{ \\col{blue}{${texVec(COL[0])}},\\ \\col{red}{${texVec(COL[1])}} \\right\\}`, { x: 760, y: 310, size: 38, visible: false });
+        const bl = s.text('basis for Col A', { x: 760, y: 420, size: 30, color: C.green, visible: false });
         const rel = s.tex(FREE.map((f) => `\\mathbf{a}_${f + 1} = ${combo(RED.R, f, PIV)}`).join(',\\qquad '), { x: 480, y: 530, size: 36, visible: false });
         return { def, m, lab, basis, bl, rel };
       },
@@ -336,6 +335,7 @@ export default {
           do: async (s, o) => {
             for (const st of RED.steps) await o.m.rowOp(st);
             await s.all(o.m.note(), RED.pivots.map(([i, j]) => o.m.pivot(i, j)));
+            await o.m.clearPivots();
             await o.m.setRows(A);
             await s.all(o.m.highlightCol(PIV[0], C.blue), o.m.highlightCol(PIV[1], C.red));
             await s.all(o.basis.write(), o.bl.fadeIn({ delay: 400 }));
@@ -412,7 +412,7 @@ export default {
         const ms = s.tex(`\\{${COL.map(tuple).join(',\\ ')}\\}`, { x: 710, y: 360, size: 32, color: C.green, visible: false });
         const mn = s.text('✓ a basis for Col A', { x: 710, y: 412, size: 30, color: C.green, visible: false });
         const a1 = s.tex(`\\mathbf{a}_1 = (${A.map((row, i) => (i === 2 ? `\\part{z}{${t(row[0])}}` : t(row[0]))).join(', ')}) \\in \\operatorname{Col} A`, { x: 480, y: 510, size: 36, visible: false });
-        const st = s.stamp('wrong basis', { x: 145, y: 472, color: 'yellow', size: 30 });
+        const st = s.stamp('wrong basis', { x: 165, y: 472, color: 'yellow', size: 30 });
         return { R, M, rl, ml, rs, rn, ms, mn, a1, st };
       },
       steps: [
@@ -478,12 +478,13 @@ export default {
         const patch = sp.plane(sc(u), sc(v), { color: C.teal, extent: 2, center: sc(at(1.5, 0.5)), visible: false });
         const P = s.dot(...sp.toStage([0, 0, 0]), { r: 7, visible: false });
         const pl = s.tex(`\\col{blue}{\\mathbf{b}_1 = ${tuple(B1)}},\\ \\ \\col{red}{\\mathbf{b}_2 = ${tuple(B2)}}`, { x: 265, y: 548, size: 30, visible: false });
-        const b1 = sp.vector(sc(B1), { color: C.blue, label: '\\mathbf{b}_1', visible: false });
-        const b2 = sp.vector(sc(B2), { color: C.red, label: '\\mathbf{b}_2', visible: false });
+        const b1 = sp.vector(sc(B1), { color: C.blue, visible: false });
+        const b2 = sp.vector(sc(B2), { color: C.red, visible: false });
         const steps = [1, 2].map((k) => sp.vector(sc(B1), { tail: sc(B1.map((x) => F(x).mul(k))), color: C.blue, visible: false }));
         const lastB2 = sp.vector(sc(B2), { tail: sc(B1.map((x) => F(x).mul(XW[0]))), color: C.red, visible: false });
         const xv = sp.vector(sc(XV), { color: C.green, label: `\\mathbf{x}`, width: 6, visible: false });
-        const xt = s.tex(`\\mathbf{x} = ${tuple(XV)} = ${t(XW[0])}\\col{blue}{\\mathbf{b}_1} + ${t(XW[1])}\\col{red}{\\mathbf{b}_2}`, { x: 690, y: 90, size: 34, visible: false });
+        const wt = (w) => (t(w) === '1' ? '' : t(w));
+        const xt = s.tex(`\\mathbf{x} = ${tuple(XV)} = ${wt(XW[0])}\\col{blue}{\\mathbf{b}_1} + ${wt(XW[1])}\\col{red}{\\mathbf{b}_2}`, { x: 690, y: 90, size: 34, visible: false });
         const xb = s.tex(`[\\mathbf{x}]_{\\mathcal{B}} = ${texVec(XW)}`, { x: 720, y: 195, size: 38, color: C.green, visible: false });
         const p = s.plane({ x: 720, y: 425, width: 300, range: [-1, 4, -1, 2], names: ['c_1', 'c_2'], visible: false });
         const e1 = p.vector([1, 0], { color: C.blue, visible: false });
@@ -546,12 +547,12 @@ export default {
           say: 'The dimension of a subspace counts the vectors in a basis; every basis has the same number. The rank of $A${A} is the dimension of its column space.',
           do: async (s, o) => {
             await o.dim.fadeIn();
-            await o.m.fadeIn();
           },
         },
         {
-          say: 'Pivot columns give a basis for the column space, so the rank is the number of pivot columns. Free columns each give one null space basis vector.',
+          say: 'Here is the reduced echelon form of $A${A} again. Its pivot columns mark a basis for the column space, so the rank is the number of pivot columns. Each free column gives one null space basis vector.',
           do: async (s, o) => {
+            await o.m.fadeIn();
             await s.all(RED.pivots.map(([i, j]) => o.m.pivot(i, j)), PIV.map((j) => o.m.highlightCol(j, C.blue)));
             o.tags = o.counts.map(({ j, isP, k }) => {
               const b = o.m.colBox(j);
@@ -579,11 +580,11 @@ export default {
       scene(s) {
         const thm = s.defCard({
           kind: 'theorem', title: 'Theorem 15 (The Basis Theorem)', x: 480, y: 118, width: 880,
-          body: 'For a $p$-dimensional subspace $H$ of $\\mathbb{R}^n$: any $p$ independent vectors in $H$, or any $p$ vectors spanning $H$, form a basis.',
+          body: 'If $\\dim H = p$, any $p$ independent vectors in $H$, or any $p$ vectors that span $H$, form a basis for $H$.',
           visible: false,
         });
         const p = s.plane({ x: 770, y: 405, width: 250, range: [-3, 3, -3, 3], labels: false, visible: false });
-        const b = p.basis({ visible: false });
+        const b = p.basis({ label: null, visible: false });
         const imtT = s.text('IMT, continued ($A$ is $n \\times n$):', { x: 60, y: 240, size: 30, weight: 600, align: 'left', anchor: [0, 0.5], visible: false });
         const items = [
           '(m) the columns of $A$ form a basis of $\\mathbb{R}^n$',
@@ -608,7 +609,7 @@ export default {
         {
           say: 'For a square matrix, this adds new statements to the Invertible Matrix Theorem: the columns form a basis, full rank $n${n}, and a null space that is just zero.',
           do: async (s, o) => {
-            await o.imtT.fadeIn();
+            await s.all(o.p.fadeOut(), o.imtT.fadeIn());
             await s.stagger(o.items.map((it) => () => it.fadeIn({ shift: [12, 0] })), 350);
           },
         },
@@ -664,9 +665,9 @@ export default {
       id: 'summary-subspaces',
       title: 'Summary',
       scene(s) {
-        const w = worlds(s, { y: 330, visible: false });
-        const cb = s.text(`Col A: pivot columns of A, dimension ${RANK}`, { x: 750, y: 515, size: 30, width: 300, color: C.blue, visible: false });
-        const nb = s.text(`Nul A: parametric form, dimension ${NUL.length}`, { x: 210, y: 515, size: 30, width: 300, color: C.red, visible: false });
+        const w = worlds(s, { y: 310, visible: false });
+        const cb = s.text(`Col A: pivot columns of A, dimension ${RANK}`, { x: 750, y: 500, size: 30, width: 300, color: C.blue, visible: false });
+        const nb = s.text(`Nul A: parametric form, dimension ${NUL.length}`, { x: 210, y: 500, size: 30, width: 300, color: C.red, visible: false });
         const sum = s.tex(`${RANK} + ${NUL.length} = ${N} = \\text{number of columns}`, { x: 480, y: 80, size: 38, color: C.green, visible: false });
         return { w, cb, nb, sum };
       },

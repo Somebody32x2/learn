@@ -189,7 +189,7 @@ export default {
       title: 'Bending a flat sheet',
       scene(s) {
         const hero = s.tex('\\Phi(u, v) = \\langle 3\\cos u,\\ 3\\sin u,\\ v \\rangle', { x: 480, y: 55, size: 38, visible: false });
-        const p = s.plane({ x: 225, y: 320, width: 380, range: [-0.7, 7.2, -0.7, 4.8], labels: false, names: ['u', 'v'], visible: false });
+        const p = s.plane({ x: 240, y: 320, width: 380, range: [-0.7, 7.2, -0.7, 4.8], labels: false, names: ['u', 'v'], visible: false });
         const D = p.region({ x: [0, TAU], y: [0, CYL_V] }, { color: C.blue, visible: false });
         const uLines = [PI / 2, PI, (3 * PI) / 2].map((u) => p.parametric((t) => [u, t], { t: [0, CYL_V], color: C.teal, width: 2.5, visible: false }));
         const vLines = [1, 3].map((v) => p.parametric((t) => [t, v], { t: [0, TAU], color: C.orange, width: 2.5, visible: false }));
@@ -244,8 +244,8 @@ export default {
       scene(s) {
         const sp = s.space3d({ x: 690, y: 300, size: 430, range: [[-2.6, 2.6], [-2.6, 3.2], [-2.2, 6]], ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
         const pt = sp.point(PL0, { color: C.ink, r: 7, visible: false });
-        const va = sp.vector(PLA, { tail: PL0, color: C.orange, label: '\\vec a', visible: false });
-        const vb = sp.vector(PLB, { tail: PL0, color: C.teal, label: '\\vec b', visible: false });
+        const va = sp.vector(PLA.map((c) => 1.4 * c), { tail: PL0, color: C.orange, label: '\\vec a', visible: false });
+        const vb = sp.vector(PLB.map((c) => 1.4 * c), { tail: PL0, color: C.teal, label: '\\vec b', visible: false });
         const plane = sp.parametric(PLANE, { u: [-1.1, 1.1], v: [-1.1, 1.1], color: C.blue, opacity: 0.55, mesh: 6, res: 8, visible: false });
         const graph = sp.parametric(PARAB, { u: [-1.5, 1.5], v: [-1.5, 1.5], color: C.blue, opacity: 0.6, mesh: 8, res: 26, visible: false });
         const ball = sp.parametric(SPHERE2, { u: [0, TAU], v: [0, PI], color: C.blue, opacity: 0.6, mesh: [12, 6], res: [32, 18], along: 'v', visible: false });
@@ -255,11 +255,11 @@ export default {
         const items = [
           ['\\Phi(s, t) = (1, 2, 3)', '\\quad + s\\,\\col{orange}{\\langle 1, 0, 1 \\rangle} + t\\,\\col{teal}{\\langle 0, 1, 2 \\rangle}', 'a plane: a point plus two directions'],
           ['\\Phi(u, v) = \\langle u,\\ v,\\ u^2 + v^2 \\rangle', '', 'a graph: x and y are the parameters'],
-          ['\\Phi(\\theta, \\varphi) = \\langle 2\\sin\\varphi\\cos\\theta,', '\\quad 2\\sin\\varphi\\sin\\theta,\\ 2\\cos\\varphi \\rangle', 'a sphere: spherical with ρ = 2'],
+          ['\\Phi(\\theta, \\varphi) = \\langle 2\\sin\\varphi\\cos\\theta,', '\\quad 2\\sin\\varphi\\sin\\theta,\\ 2\\cos\\varphi \\rangle', 'a sphere: spherical with ρ\u00a0=\u00a02'],
           ['\\Phi(u, v) = \\langle v\\cos u,\\ v\\sin u,\\ v \\rangle', '', 'a cone: circles of radius v at height v'],
-          ['\\Phi = \\langle u,\\ f(u)\\cos v,\\ f(u)\\sin v \\rangle', `\\quad f(u) = ${REV_TEX}`, 'a surface of revolution: y = f(x) spun about the x-axis', 29],
+          ['\\Phi = \\langle u,\\ f(u)\\cos v,\\ f(u)\\sin v \\rangle', `\\quad f(u) = ${REV_TEX}`, 'a surface of revolution: y\u00a0=\u00a0f(x) spun about the x-axis'],
         ].map(([a, b, cap, size = 32]) => ({
-          rows: [a, b].filter(Boolean).map((t, i) => s.tex(t, { ...L, x: 40, y: 150 + 62 * i, size, visible: false })),
+          rows: [a, b].filter(Boolean).map((t, i) => s.tex(t, { ...L, x: 40, y: 150 + 70 * i, size, visible: false })),
           cap: s.text(cap, { ...L, x: 40, y: 330, size: 30, color: C.green, width: 400, visible: false }),
         }));
         return { sp, pt, va, vb, plane, graph, ball, cone, profile, rev, items };
@@ -331,7 +331,7 @@ export default {
       solution: [
         '**(b)** $x = u$, $y = v^3 - 1$, $z = v$: then $y = z^3 - 1$ always, and every point of that surface comes from $u = x$, $v = z$. ✓',
         '**(d)** $x^2 + y^2 = 9(\\cos^2 u + \\sin^2 u) = 9$ for every $u$, and $v$ runs over all heights. ✓',
-        '**(a)** gives $x^2 + y^2 = u^2 = z$ (a paraboloid). **(c)** uses two different angles, so $x^2 + y^2 = \\cos^2 u + \\sin^2 v$ is not 1 in general (and it is only the plane $z = 1$ anyway). **(e)** satisfies $x = z^2 - 1$, not $z = x^2 - 1$.',
+        '**(a)** gives $x^2 + y^2 = u^2 = z$ (a paraboloid). **(c)** uses two different angles, so $x^2 + y^2 = \\cos^2 u + \\sin^2 v$ is not 1 in general; its image is the flat square $-1 \\le x, y \\le 1$ in the plane $z = 1$, not a cylinder. **(e)** satisfies $x = z^2 - 1$, not $z = x^2 - 1$.',
       ],
     },
 
@@ -340,7 +340,7 @@ export default {
       id: 'ellipsoid-param',
       title: 'Ellipsoids: stretch a sphere',
       scene(s) {
-        const sp = s.space3d({ x: 690, y: 300, size: 420, range: [[-2.4, 2.4], [-3.4, 3.4], [-1.6, 1.6]], ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 670, y: 300, size: 420, range: [[-2.4, 2.4], [-3.4, 3.4], [-1.6, 1.6]], ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
         const S = sp.parametric(UNIT, { u: [0, TAU], v: [0, PI], color: C.blue, opacity: 0.65, mesh: [12, 6], res: [32, 18], along: 'v', visible: false });
         const tips = [[AX[0], 0, 0], [0, AX[1], 0], [0, 0, AX[2]]];
         const marks = sp.group3d({ visible: false });
@@ -354,7 +354,7 @@ export default {
           `\\frac{x^2}{${n(AX[0] ** 2)}} + \\frac{y^2}{${n(AX[1] ** 2)}} + z^2`,
           '= \\sin^2\\varphi + \\cos^2\\varphi = 1',
           '0 \\le \\theta < 2\\pi,\\ \\ 0 \\le \\varphi \\le \\pi',
-        ], { y0: 100, dy: 85, size: 28 });
+        ], { y0: 100, dy: 85, size: 30 });
         return { sp, S, marks, rows };
       },
       steps: [
@@ -368,7 +368,7 @@ export default {
           },
         },
         {
-          say: 'Substituting checks it: $\\frac{x^2}{4} + \\frac{y^2}{9} + z^2${x squared over four plus y squared over nine plus z squared} comes out to sine squared phi plus cos squared phi, which is one. And theta all the way around, phi from zero to pi, covers all of it.',
+          say: 'Substitute to check it: $\\frac{x^2}{4} + \\frac{y^2}{9} + z^2${x squared over four plus y squared over nine plus z squared} comes out to sine squared phi plus cosine squared phi, which is one. And with theta all the way around and phi from zero to pi, it covers the whole ellipsoid.',
           do: async (s, o) => {
             await o.rows[2].write();
             await o.rows[3].write();
@@ -385,7 +385,7 @@ export default {
       title: 'From Φ back to an equation',
       scene(s) {
         const pad = s.scratch({ x: 40, y: 40, w: 440, h: 520, title: '$\\Phi = \\langle u + v,\\ u - v,\\ uv \\rangle$', visible: false });
-        const sp = s.space3d({ x: 700, y: 300, size: 370, range: 3, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
+        const sp = s.space3d({ x: 690, y: 300, size: 370, range: 3, ticks: 0, yaw: CAM[0], pitch: CAM[1], visible: false });
         const sad = sp.parametric(SAD, { u: [-1.5, 1.5], v: [-1.5, 1.5], color: C.blue, opacity: 0.6, mesh: 8, res: 26, visible: false });
         const half = sp.parametric(HALF, { u: [-1.4, 1.4], v: [-1.4, 1.4], color: C.blue, opacity: 0.6, mesh: 8, res: 28, visible: false });
         const ray = half.isoCurve('v', 0, { color: C.yellow, width: 6, visible: false });
@@ -408,12 +408,17 @@ export default {
           },
         },
         {
-          say: 'Second example: $\\Phi = \\langle u^2, uv, v^2\\rangle${phi equals u squared, u v, v squared}. Here $y^2 = xz${y squared equals x z}. But squares are never negative, so $\\Phi${phi} only reaches the part where x and z are both at least zero; even the slice $v = 0${v equals zero} is only the nonnegative x-axis.',
+          say: 'Second example: $\\Phi = \\langle u^2, uv, v^2\\rangle${phi equals u squared, u v, v squared}. Multiply out: $y^2 = u^2v^2 = xz${y squared equals u squared v squared, which is x z}. So it lies on the surface $y^2 = xz${y squared equals x z}.',
           do: async (s, o) => {
             await s.all(o.sad.fadeOut(), o.pad.clear(), o.pad.retitle('$\\Phi = \\langle u^2,\\ uv,\\ v^2 \\rangle$'));
             await o.pad.add('y^2 = u^2v^2 = xz', { color: 'blue', tex: true });
-            await o.pad.add('x = u^2 \\ge 0,\\ \\ z = v^2 \\ge 0', { color: 'yellow', tex: true });
             await o.half.grow({ duration: 1500 });
+          },
+        },
+        {
+          say: 'But squares are never negative, so $x = u^2${x equals u squared} and $z = v^2${z equals v squared} are both at least zero: $\\Phi${phi} only reaches that part. The whole x-axis lies on the surface, yet the curve $v = 0${v equals zero} traces only its nonnegative half.',
+          do: async (s, o) => {
+            await o.pad.add('x = u^2 \\ge 0,\\ \\ z = v^2 \\ge 0', { color: 'yellow', tex: true });
             await o.ray.draw({ duration: 900 });
             await o.sp.orbit(45, 4000);
           },
@@ -520,7 +525,7 @@ export default {
             await o.rows[4].write();
             await o.TP.draw();
             await o.rows[5].write();
-            await o.sp.orbit(40, 5000);
+            await o.sp.orbit(-30, 5000);
           },
         },
       ],
@@ -531,7 +536,7 @@ export default {
       id: 'cone-normal',
       title: 'A normal on a cone',
       scene(s) {
-        const sp = s.space3d({ x: 715, y: 300, size: 360, range: [[-2.7, 2.7], [-2.7, 3.8], [0, 3.8]], ticks: 0, floor: true, yaw: 48, pitch: 22, visible: false });
+        const sp = s.space3d({ x: 690, y: 300, size: 340, range: [[-2.7, 2.7], [-2.7, 4.5], [0, 3.8]], ticks: 0, floor: true, yaw: 48, pitch: 22, visible: false });
         const S = sp.parametric(CONE, { u: [0, TAU], v: [0, 2.7], color: C.blue, opacity: 0.45, mesh: [12, 5], res: [32, 10], along: 'v', visible: false });
         const dot0 = sp.point(KP, { color: C.ink, r: 7, visible: false });
         const { du, dv } = S.tangentsAt(...K0, { scale: 0.9, colors: [C.orange, C.teal], visible: false });
@@ -559,11 +564,17 @@ export default {
           },
         },
         {
-          say: 'Differentiate and plug in: $\\Phi_u${phi sub u} is minus two, zero, zero, and $\\Phi_v${phi sub v} is zero, one, one. Cross them entry by entry: zero minus zero, then zero minus minus two, then minus two minus zero. The normal is zero, two, minus two.',
+          say: 'Differentiate and plug in: $\\Phi_u${phi sub u} is minus two, zero, zero, pointing around the circle, and $\\Phi_v${phi sub v} is zero, one, one, pointing up the cone.',
           do: async (s, o) => {
             await s.all(o.rows[1].write(), o.rows[2].write({ delay: 500 }), o.du.grow());
             await s.all(o.rows[3].write(), o.rows[4].write({ delay: 500 }), o.dv.grow());
-            await s.all(o.rows[5].write({ duration: 1500 }), o.rows[6].write({ delay: 1200 }), o.N.grow({ delay: 1200 }));
+          },
+        },
+        {
+          say: 'Cross them entry by entry: zero minus zero, then zero minus minus two, then minus two minus zero. The normal is zero, two, minus two.',
+          do: async (s, o) => {
+            await o.rows[5].write({ duration: 1500 });
+            await s.all(o.rows[6].write(), o.N.grow());
           },
         },
         {
@@ -612,7 +623,7 @@ export default {
       id: 'mistake-coverage',
       title: 'The trap: checking only the equation',
       scene(s) {
-        const sp = s.space3d({ x: 690, y: 300, size: 420, range: 2.2, ticks: 0, yaw: -60, pitch: 22, visible: false });
+        const sp = s.space3d({ x: 670, y: 300, size: 360, range: 2.2, ticks: 0, yaw: CAM[0], pitch: 22, visible: false });
         const ghost = sp.parametric(OTHER, { u: [-1.4, 1.4], v: [-1.4, 1.4], color: C.muted, opacity: 0.22, mesh: 6, res: 24, visible: false });
         const half = sp.parametric(HALF, { u: [-1.4, 1.4], v: [-1.4, 1.4], color: C.blue, opacity: 0.65, mesh: 8, res: 28, visible: false });
         const rows = rowsAt(s, [
@@ -648,10 +659,10 @@ export default {
       id: 'lab-coverage',
       kind: 'lab',
       title: 'Covering a surface in the lab',
-      say: 'Here is a surface calculator from the lab. It draws whatever $\\Phi${phi} you type and measures it, so you can see whether you covered the whole surface, once.',
+      say: 'Here is the surface calculator from the lab. Type any $\\Phi${phi} and it draws the surface, its normals and its area, so you can see whether you covered the whole surface exactly once.',
       prompt: 'The lab\u2019s **surface calculator** draws any $\\Phi(u, v)$, its normals $\\Phi_u \\times \\Phi_v$ and its area: the picture answers the second question, whether $\\Phi$ covers all of the surface.',
       tool: 'flux',
-      hide: ['presets', 'F', 'arrows', 'ambient', 'boundary'],
+      hide: ['presets', 'notes', 'F', 'arrows', 'ambient', 'boundary'],
       example: {
         values: { Phi: ['u', 'v', 'u^2 + v^2'], U: ['-1.5', '1.5'], V: ['-1.5', '1.5'], flip: false, F: ['x', 'y', '0'], normals: true },
         steps: [
@@ -693,7 +704,7 @@ export default {
         `The point $(${WP.map(n).join(', ')})$: $v = ${n(W0[1])}$ and $u = ${n(W0[0])}$ (straight out along $y$).`,
         `$\\Phi_u = \\langle -2v\\sin u,\\ 2v\\cos u,\\ 0 \\rangle = ${texVec(WU)}$ and $\\Phi_v = \\langle 2\\cos u,\\ 2\\sin u,\\ 1 \\rangle = ${texVec(WV)}$.`,
         `$\\vec N = \\Phi_u \\times \\Phi_v = ${texVec(WN)}$, parallel to $\\langle 0, 1, -2 \\rangle$. The plane: $(y - 4) - 2(z - 2) = 0$, that is $y - 2z = 0$.`,
-        'Check: $N \\cdot \\Phi_u = 0$ and $N \\cdot \\Phi_v = 0$, and the plane contains the whole ruling $\\langle 0, 2t, t \\rangle$ of the cone, as tangent planes to cones do.',
+        'Check: $\\vec N \\cdot \\Phi_u = 0$ and $\\vec N \\cdot \\Phi_v = 0$, and the plane contains the whole ruling $\\langle 0, 2t, t \\rangle$ of the cone, as tangent planes to cones do.',
       ],
     },
 
@@ -731,7 +742,7 @@ export default {
           s.text('eliminate, check', { x: 480, y: 470, size: 30, visible: false }),
           s.tex('\\vec N = \\Phi_u \\times \\Phi_v', { x: 785, y: 470, size: 32, visible: false }),
         ];
-        const next = s.text('Chapter 2 done. Next: derivatives of functions of several variables', { x: 480, y: 530, size: 30, color: C.muted, visible: false });
+        const next = s.text('Chapter 2 done. Next: limits and partial derivatives', { x: 480, y: 530, size: 30, color: C.muted, visible: false });
         return { a, cyl, b, sad, c, par, N, TP, caps, next };
       },
       steps: [
@@ -750,7 +761,7 @@ export default {
           },
         },
         {
-          say: 'And $\\vec N = \\Phi_u \\times \\Phi_v${N equals phi sub u cross phi sub v} gives normals and tangent planes. That finishes chapter two; next, derivatives of functions of several variables.',
+          say: 'And $\\vec N = \\Phi_u \\times \\Phi_v${N equals phi sub u cross phi sub v} gives normals and tangent planes. That finishes chapter two; next, limits and partial derivatives of functions of several variables.',
           do: async (s, o) => {
             await s.all(o.c.draw(), o.par.grow({ duration: 1100 }), o.caps[2].fadeIn());
             await s.all(o.N.grow(), o.TP.draw({ delay: 300 }));

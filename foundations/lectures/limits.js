@@ -60,6 +60,10 @@ const UL = 1.2;
 const UM = 2.8;
 const UEPS = Math.abs(UL - UM) / 2;
 
+/** intuition: the band ±0.1 around 0 holds 1/n exactly from n = firstN(0.1) on. */
+const INTRO_EPS = '0.1';
+const INTRO_N = firstN(INTRO_EPS);
+
 // ---------------------------------------------------------------- local helpers
 
 const recapItem = (s, str, y, color = C.ink) => s.text(str, { x: 80, y, size: 32, anchor: [0, 0.5], width: 820, align: 'left', color, visible: false });
@@ -112,9 +116,9 @@ export default {
         {
           say: 'And they stay close. Pick a small tolerance around zero: from some point on, every term is inside it.',
           do: async (s, o) => {
-            o.b1 = o.l1.band(0, 0.1, { label: '\\varepsilon', height: 70 });
+            o.b1 = o.l1.band(0, Number(INTRO_EPS), { label: '\\varepsilon', height: 70 });
             await o.b1.done;
-            await o.l1.sequence((n) => 1 / n, 30, { start: 11, color: 'green', gap: 40, r: 6, trail: false });
+            await o.l1.sequence((n) => 1 / n, 30, { start: INTRO_N, color: 'green', gap: 40, r: 6, trail: false });
           },
         },
         {
@@ -212,7 +216,7 @@ export default {
         const p = s.proof({ y: 126, width: 900, height: 356, size: 30, whyWidth: 230, visible: false });
         const traps = [
           s.text('✗ “Choose $N = 2n$”: $N$ may depend on $\\varepsilon$, never on $n$', { x: 460, y: 508, size: 30, color: C.red, visible: false }),
-          s.text('✗ handing in the scratch work: it runs backwards from the goal', { x: 460, y: 551, size: 30, color: C.red, visible: false }),
+          s.text('✗ handing in the scratch work: it runs backwards', { x: 460, y: 551, size: 30, color: C.red, visible: false }),
         ];
         return { thm, pad, strip, p, traps };
       },
@@ -288,7 +292,7 @@ export default {
         const thm = s.text('**Claim.** $a_n = (2n + 1)/(n + 3) \\to 2$.', { y: 50, size: 32, visible: false });
         const pad = s.scratch({ x: 40, y: 80, w: 880, h: 465, visible: false });
         const strip = s.tex(`\\text{scratch: } \\lvert a_n - 2 \\rvert = ${HK}/(n + 3) < ${HK}/n < \\varepsilon \\iff n > ${HK}/\\varepsilon`, { x: 480, y: 98, size: 30, color: C.muted, visible: false });
-        const p = s.proof({ y: 126, width: 900, height: 444, size: 30, whyWidth: 270, visible: false });
+        const p = s.proof({ y: 126, width: 900, height: 444, size: 30, whyWidth: 300, visible: false });
         return { thm, pad, strip, p };
       },
       steps: [
@@ -347,11 +351,11 @@ export default {
       lines: [
         [{ tex: '\\lvert a_n - 3 \\rvert = \\frac{\\blank{k}}{n + 2}', blanks: { k: { answer: { type: 'number', value: FK }, hint: 'Compute $3n - 1 - 3(n + 2)$ and take the absolute value.' } } }],
         [{ tex: `\\frac{${FK}}{n + 2} < \\frac{${FK}}{\\blank{d}}`, blanks: { d: { chips: ['n', 'n + 3', 'n^2'], answer: 'n', hint: 'Make the denominator smaller, but keep the bound simple and true for every $n$.' } } }],
-        ['\\text{so choose } ', { tex: 'N > \\frac{\\blank{c}}{\\varepsilon}', blanks: { c: { answer: { type: 'number', value: FK }, hint: 'Solve $k/n < \\varepsilon$ for $n$.' } } }],
+        ['\\text{so choose } ', { tex: 'N > \\frac{\\blank{c}}{\\varepsilon}', blanks: { c: { answer: { type: 'number', value: FK }, hint: 'Solve $\\frac{\\text{numerator}}{n} < \\varepsilon$ for $n$, with the numerator from the first line.' } } }],
       ],
       solution: [
         `$3n - 1 - 3(n + 2) = ${FILL_SEQ.num.toString()}$, so $\\lvert a_n - 3 \\rvert = ${FK}/(n + 2)$.`,
-        `Dropping the $+2$ makes the denominator smaller and the fraction larger: $${FK}/(n + 2) < ${FK}/n$. ($n + 3$ would make it smaller, so it is not an upper bound; $n^2$ is smaller than $n + 2$ only for small $n$.)`,
+        `Dropping the $+2$ makes the denominator smaller and the fraction larger: $${FK}/(n + 2) < ${FK}/n$. ($n + 3$ would make the fraction smaller, so it is not an upper bound; $n^2 < n + 2$ only at $n = 1$, so $${FK}/n^2$ is not an upper bound for $n \\ge 2$.)`,
         `$${FK}/n < \\varepsilon \\iff n > ${FK}/\\varepsilon$, so choose $N > ${FK}/\\varepsilon$.`,
       ],
     },
@@ -371,7 +375,7 @@ export default {
         const seq = s.tex('a_n = (-1)^n', { x: 150, y: 250, size: 32, color: C.blue, visible: false });
         const band = bandRect(s, nl, 0.3, 1);
         const tri = s.tex('2 = \\lvert 1 - (-1) \\rvert \\le \\lvert 1 - L \\rvert + \\lvert L - (-1) \\rvert', { x: 480, y: 450, size: 34, visible: false });
-        const triNote = s.text('so $\\lvert 1 - L \\rvert \\ge 1$ or $\\lvert -1 - L \\rvert \\ge 1$; that value recurs past every $N$, so $\\varepsilon = 1$ works', { x: 480, y: 525, size: 30, width: 860, color: C.red, visible: false });
+        const triNote = s.text('so $\\lvert 1 - L \\rvert \\ge 1$ or $\\lvert -1 - L \\rvert \\ge 1$; that term comes back past every $N$, so $\\varepsilon = 1$ works', { x: 480, y: 525, size: 30, width: 860, color: C.red, visible: false });
         return { def, neg, div, nl, seq, band, tri, triNote };
       },
       steps: [
@@ -421,20 +425,20 @@ export default {
       id: 'uniqueness',
       title: 'Limits are unique',
       scene(s) {
-        const nl = s.numberLine({ x: 480, y: 98, width: 760, range: [0, 4], ticks: 0.5, size: 30, labels: false, visible: false });
+        const nl = s.numberLine({ x: 480, y: 106, width: 760, range: [0, 4], ticks: 0.5, size: 30, labels: false, visible: false });
         const bL = bandRect(s, nl, UL, UEPS, { h: 44, color: 'teal' });
         const bM = bandRect(s, nl, UM, UEPS, { h: 44, color: 'orange' });
-        const p = s.proof({ y: 128, width: 900, height: 444, size: 30, whyWidth: 225 });
+        const p = s.proof({ y: 134, width: 900, height: 436, size: 28, whyWidth: 250 });
         return { nl, bL, bM, p };
       },
       steps: [
         {
-          say: 'Could a sequence converge to two different numbers $L${L} and $M${M}? Choose $\\varepsilon${epsilon} to separate them: half the distance between them. The two bands then don’t overlap.',
+          say: 'Could a sequence converge to two different numbers $L${L} and $M${M}? Suppose it does, and choose $\\varepsilon${epsilon} to separate them: half the distance between them. The two bands then don’t overlap.',
           do: async (s, o) => {
             await o.nl.fadeIn();
             await s.all(o.nl.point(UL, { color: 'teal', label: 'L' }), o.nl.point(UM, { color: 'orange', label: 'M' }));
             await s.all(o.bL.fadeIn({ shift: [0, 0] }), o.bM.fadeIn({ shift: [0, 0], delay: 200 }));
-            await o.p.add('**Proof.** If $L \\ne M$, let $\\varepsilon = \\lvert L - M \\rvert / 2$.', { kind: 'assume', why: 'for contradiction' });
+            await o.p.add('**Proof.** Suppose $a_n \\to L$, $a_n \\to M$ and $L \\ne M$. Let $\\varepsilon = \\lvert L - M \\rvert / 2$.', { kind: 'assume', why: 'for contradiction' });
           },
         },
         {
@@ -445,7 +449,7 @@ export default {
             o.max = o.p.add('Let $n = \\max(N_1, N_2)$.', { why: 'both apply' });
             await o.max;
             await o.p.highlight(o.max, 'yellow');
-            o.an = o.nl.marker(1.6, { label: 'a_n', color: 'red' });
+            o.an = o.nl.marker(UL + UEPS / 2, { label: 'a_n', color: 'red' });
             await o.an;
             await s.all(o.bL.indicate({ color: C.green }), o.bM.indicate({ color: C.red }));
           },
@@ -489,8 +493,8 @@ export default {
       title: 'The sum law',
       scene(s) {
         const thm = s.text('**Theorem.** If $a_n \\to A$ and $b_n \\to B$, then $a_n + b_n \\to A + B$.', { y: 50, size: 30, visible: false });
-        const p = s.proof({ y: 76, width: 900, height: 456, size: 30, whyWidth: 180 });
-        const bx = 300, bw = 440, by = 536, bh = 36;
+        const p = s.proof({ y: 76, width: 900, height: 424, size: 28, whyWidth: 230 });
+        const bx = 300, bw = 440, by = 510, bh = 50;
         const budget = s.text('budget $\\varepsilon$:', { x: 200, y: by + bh / 2, size: 30, color: C.muted, visible: false });
         const half1 = s.rect(bx, by, bw / 2, bh, { color: C.blue, fill: FILL.blue, width: 2, visible: false });
         const half2 = s.rect(bx + bw / 2, by, bw / 2, bh, { color: C.teal, fill: FILL.teal, width: 2, visible: false });
@@ -537,12 +541,12 @@ export default {
       title: 'Monotone convergence',
       scene(s) {
         const card = s.defCard({
-          y: 86, width: 880, kind: 'theorem', title: false,
+          y: 92, width: 880, kind: 'theorem', title: false,
           body: '**Monotone convergence.** An increasing sequence that is bounded above converges to its supremum.',
           visible: false,
         });
-        const rec = s.tex('a_1 = 1, \\quad a_{n+1} = \\sqrt{2 + a_n}', { x: 250, y: 176, size: 32, color: C.blue, visible: false });
-        const ind = s.text('by induction: $a_n < a_{n+1} < 2$', { x: 700, y: 176, size: 30, color: C.muted, visible: false });
+        const rec = s.tex('a_1 = 1, \\quad a_{n+1} = \\sqrt{2 + a_n}', { x: 250, y: 182, size: 32, color: C.blue, visible: false });
+        const ind = s.text('by induction: $a_n < a_{n+1} < 2$', { x: 680, y: 182, size: 30, color: C.muted, visible: false });
         const nl = s.numberLine({ x: 480, y: 270, width: 760, range: [0.8, 2.2], ticks: 0.1, size: 30, labels: only([1, '1'], [1.5, '1.5'], [2, '2']), visible: false });
         const wx = sx(nl, 2);
         const wall = s.line(wx, 215, wx, 283, { color: C.orange, width: 5, visible: false });

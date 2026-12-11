@@ -622,7 +622,9 @@ a.lx-source-title { text-decoration: underline 1px var(--chalk-line); text-under
   line-height: 1.2;
   height: 1.2em;
   white-space: nowrap;
-  overflow: hidden;
+  /* clip, not hidden: the margin keeps the low parts of math (the bar of ≥, descenders) visible on one-line titles */
+  overflow: clip;
+  overflow-clip-margin: 0.25em;
   text-overflow: ellipsis;
 }
 /* focused by the player when the view holding focus goes away (a landmark for screen readers, not a control) */
@@ -1246,8 +1248,13 @@ a.lx-source-title { text-decoration: underline 1px var(--chalk-line); text-under
 @media (max-width: 560px) {
   .tt-reply:has(> .tt-attach) { justify-content: flex-end; }
   .tt-reply:has(> .tt-attach) > .ix-in.tt-input { flex: 1 1 100%; }
-  .tt-reply > .tt-attach { margin-right: auto; }
+  .tt-reply > .tt-attach:not(:has(+ .tt-attach)) { margin-right: auto; }
 }
+/* 'Draw' (attach.js): a sketch pad above the reply box, its drawing joins the attached images */
+.tt-sketch { display: grid; gap: 8px; min-width: 0; }
+.tt-sketch[hidden] { display: none !important; }
+.tt-sketch-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tt-draw[aria-expanded='true'] { background: var(--accent-bg); color: var(--accent); border-color: transparent; }
 
 /* links in tutor replies (tutor/links.js): a slide or lecture opens in place, a web page in a new tab */
 .tt-text .md-link { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }

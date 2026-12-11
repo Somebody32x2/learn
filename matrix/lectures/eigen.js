@@ -159,8 +159,11 @@ const SH = mat([[1, 1], [0, 1]]);
 
 // ---------------------------------------------------------------- workout
 
-/** `A - 3I`, or `A + 2I` when λ is negative. */
-const amLI = (l) => (F(l).sign() < 0 ? `A + ${t(F(l).abs())}I` : `A - ${t(l)}I`);
+/** `A - 3I`, or `A + 2I` when λ is negative (`A - I`, not `A - 1I`). */
+const amLI = (l) => {
+  const a = F(l).abs();
+  return `A ${F(l).sign() < 0 ? '+' : '-'} ${a.eq(1) ? '' : t(a)}I`;
+};
 
 function eigspaceItem(A0, lam0) {
   const Am = mat(A0);
@@ -181,7 +184,7 @@ function eigspaceItem(A0, lam0) {
     answer: { type: 'basis', value: basis.map((v) => v.map(String)) },
     hints: [
       `The eigenspace is $\\operatorname{Nul}(${AL})$. Form $${AL} = ${texMat(M)}$.`,
-      `Row reduce: $${AL} \\sim ${texMat(R)}$. The free variables are ${free.map((f) => `$x_${f + 1}$`).join(' and ')}.`,
+      `Row reduce: $${AL} \\sim ${texMat(R)}$. ${free.length > 1 ? 'The free variables are' : 'The free variable is'} ${free.map((f) => `$x_${f + 1}$`).join(' and ')}.`,
     ],
     solution: [
       `Eigenvectors for $\\lambda = ${t(lam)}$ solve $(${AL})\\mathbf x = \\mathbf 0$, where $${AL} = ${texMat(M)}$.`,
@@ -198,7 +201,7 @@ function generateEigspace(rand) {
   for (;;) {
     const lam = rand.int(-3, 4);
     const mu = rand.int(-3, 4);
-    if (mu === lam) continue;
+    if (mu === lam || lam === 0) continue;
     const diag = rand.shuffle([lam, lam, mu]);
     const A0 = [0, 1, 2].map((i) => [0, 1, 2].map((j) => (i === j ? diag[i] : j > i ? rand.int(-4, 4) : 0)));
     if (A0[0][1] === 0 && A0[0][2] === 0 && A0[1][2] === 0) continue;
@@ -239,30 +242,37 @@ export default {
         const At = s.tex(`A = ${texMat(A1)}`, { x: 190, y: 110, size: 40, visible: false });
         const p = stayPlane(s);
         const xSpan = p.span(num([XG])[0], { color: C.yellow, width: 3, dash: '10 8', transform: false, visible: false });
-        const x = p.vector(num([XG])[0], { color: C.blue, label: '\\mathbf x', visible: false });
-        const off = s.text('knocked off its line', { x: 190, y: 230, size: 30, color: C.yellow, visible: false });
+        const x = p.vector(num([XG])[0], { color: C.blue, visible: false });
+        // labels sit beside the tips, clear of the spans through them
+        const xl = p.label(num([XG])[0], '\\mathbf x', { color: C.blue, anchor: 'below right', visible: false });
+        // after the map the blue arrow is Ax: a fixed label at A·x replaces "x"
+        const axl = p.label(num([A1XG])[0], 'A\\mathbf x', { color: C.blue, anchor: 'below right', transform: false, visible: false });
+        const off = s.text('knocked off\nits line', { x: 190, y: 230, size: 30, color: C.yellow, visible: false });
         const spans = [V1, V2n].map((v) => p.span(v.map(Number), { color: C.purple, width: 3, visible: false }));
-        const vs = [V1, V2n].map((v, i) => p.vector(v.map(Number), { color: C.purple, label: `\\mathbf v_${i + 1}`, visible: false }));
+        const vs = [V1, V2n].map((v) => p.vector(v.map(Number), { color: C.purple, visible: false }));
+        const vls = [V1, V2n].map((v, i) => p.label(v.map(Number), `\\mathbf v_${i + 1}`, { color: C.purple, anchor: i ? 'above right' : 'below right', ...(i ? { offset: [26, -6] } : {}), visible: false }));
         const eqs = A1_EIG.map((e, i) => s.tex(`A\\mathbf v_${i + 1} = \\col{purple}{${t(e.value)}}\\,\\mathbf v_${i + 1}`, { x: 190, y: 330 + 70 * i, size: 38, visible: false }));
-        const name = s.text('eigenvectors, eigenvalues 3 and 2', { x: 190, y: 480, size: 30, width: 280, color: C.purple, visible: false });
-        return { At, p, xSpan, x, off, spans, vs, eqs, name };
+        const name = s.text('eigenvectors\nand eigenvalues', { x: 190, y: 480, size: 30, color: C.purple, visible: false });
+        return { At, p, xSpan, x, xl, axl, off, spans, vs, vls, eqs, name };
       },
       steps: [
         {
           say: 'Watch what this matrix does to a vector. Before, $\\mathbf x${x} points along the dashed line. After, $A\\mathbf x${A x} points somewhere else: most vectors get knocked off their own line.',
           do: async (s, o) => {
             await s.all(o.At.write(), o.p.draw({ duration: 900 }));
-            await s.all(o.xSpan.draw({ duration: 600 }), o.x.grow());
-            await o.p.applyMatrix(num(A1), { duration: 1500 });
-            await o.off.fadeIn();
+            await s.all(o.xSpan.draw({ duration: 600 }), o.x.grow(), o.xl.draw({ delay: 500 }));
+            await s.all(o.p.applyMatrix(num(A1), { duration: 1500 }), o.xl.fadeOut({ duration: 400 }));
+            await s.all(o.axl.fadeIn(), o.off.fadeIn());
           },
         },
         {
           say: 'But a few special directions survive. Along these two purple lines, $A${A} doesn\'t turn anything. It only stretches.',
           do: async (s, o) => {
-            await s.all(o.p.applyMatrix(num(A1_INV), { duration: 900 }), o.off.fadeOut(), o.xSpan.fadeOut());
-            await s.all(o.spans.map((l) => l.draw({ duration: 600 })), o.vs.map((v) => v.grow({ delay: 300 })));
-            await o.p.applyMatrix(num(A1), { duration: 1600 });
+            await s.all(o.p.applyMatrix(num(A1_INV), { duration: 900 }), o.off.fadeOut(), o.xSpan.fadeOut(), o.axl.fadeOut({ duration: 300 }));
+            await o.xl.fadeIn({ duration: 300 });
+            await s.all(o.spans.map((l) => l.draw({ duration: 600 })), o.vs.map((v) => v.grow({ delay: 300 })), o.vls.map((l) => l.draw({ delay: 800 })));
+            await s.all(o.p.applyMatrix(num(A1), { duration: 1600 }), o.xl.fadeOut({ duration: 400 }));
+            await o.axl.fadeIn({ duration: 300 });
           },
         },
         {
@@ -281,14 +291,14 @@ export default {
       title: 'The definition',
       scene(s) {
         const card = s.defCard({
-          y: 128,
+          y: 135,
           width: 860,
           body: 'An **eigenvector** of an $n \\times n$ matrix $A$ is a $\\part{nz}{\\text{nonzero}}$ vector $\\mathbf x$ with $\\part{eq}{A\\mathbf x = \\lambda\\mathbf x}$ for some scalar $\\lambda$, called an **eigenvalue** of $A$.',
           visible: false,
         });
         const base = [1, 0.5];
         const panels = [2, -1, 0].map((l, k) => {
-          const cx = 170 + 310 * k;
+          const cx = 180 + 300 * k;
           const p = s.plane({ x: cx, y: 330, width: 240, range: [-3, 3, -2, 2], labels: false, visible: false });
           const ghost = p.vector(base, { color: C.muted, width: 4, visible: false });
           const v = p.vector(base, { color: C.purple, visible: false });
@@ -303,7 +313,7 @@ export default {
           say: 'Here is the definition. An eigenvector of $A${A} is a nonzero vector $\\mathbf x${x} with $A\\mathbf x = \\lambda\\mathbf x${A x equals lambda x}. The zero vector never counts, since $A\\mathbf 0 = \\lambda\\mathbf 0${A times zero equals lambda times zero} for every $\\lambda${lambda}.',
           do: async (s, o) => {
             await o.card.reveal();
-            await s.ring([o.card, 'nz'], { color: 'yellow' });
+            await o.card.color('nz', C.yellow);
           },
         },
         {
@@ -381,6 +391,7 @@ export default {
             await s.all(o.m.setEntry(0, 0, AmL[0][0]), o.m.setEntry(1, 1, AmL[1][1]));
             await o.m.clearHighlights();
             for (const st of AmL_RED.steps) await o.m.rowOp(st);
+            await o.lab.swap(`A - ${t(LAM)}I \\sim`);
             await o.m.note();
             await o.rel.write();
           },
@@ -423,14 +434,14 @@ export default {
         const poly = p.polygon([[0, 0], c1, [c1[0] + c2[0], c1[1] + c2[1]], c2], { color: C.purple, visible: false });
         const v1 = p.vector(c1, { color: C.blue, visible: false });
         const v2 = p.vector(c2, { color: C.red, visible: false });
-        const read = s.text('λ = 0.00    det = 6.00', { x: 720, y: 530, size: 32, visible: false });
+        const read = s.text('λ = 0.00,  det = 6.00', { x: 720, y: 530, size: 32, visible: false });
         const set = (l) => {
           const [a, b] = cols(l);
           poly.pts = [[0, 0], a, [a[0] + b[0], a[1] + b[1]], b];
           poly.redraw();
           v1.setCoords(a);
           v2.setCoords(b);
-          read.setText(`λ = ${l.toFixed(2)}    det = ${(detFn(l) + 0).toFixed(2).replace('-0.00', '0.00')}`);
+          read.setText(`λ = ${l.toFixed(2)},  det = ${(detFn(l) + 0).toFixed(2).replace('-0.00', '0.00')}`);
         };
         const slide = (from, to, duration) => s.clock.tween({ duration, update: (k) => set(from + (to - from) * k) });
         return { hero, At, lines, roots, p, poly, v1, v2, read, slide };
@@ -526,16 +537,16 @@ export default {
       id: 'worked-3x3',
       title: 'A 3×3 example',
       scene(s) {
-        const lab = s.tex('A - \\lambda I =', { x: 190, y: 150, size: 36, visible: false });
-        const m = s.matrix(lamCell(W3), { x: 480, y: 150, size: 34, visible: false });
+        const lab = s.tex('A - \\lambda I =', { x: 165, y: 150, size: 36, visible: false });
+        const m = s.matrix(lamCell(W3), { x: 490, y: 150, size: 34, visible: false });
         const d1 = s.tex(`\\det(A - \\lambda I) = (${t(W3[0][0])}-\\lambda)\\big[(${t(W3[1][1])}-\\lambda)^2 - ${t(W3[1][2].mul(W3[2][1]))}\\big]`, { x: 480, y: 320, size: 32, visible: false });
         const d2 = s.tex(`= -${factorTex([{ value: W3_LO, mult: 2 }, { value: W3_HI, mult: 1 }])}`, { x: 480, y: 390, size: 32, visible: false });
         const ev = s.tex(`\\lambda = \\col{purple}{${t(W3_LO)}}\\ (\\text{twice}),\\ \\ \\col{purple}{${t(W3_HI)}}`, { x: 480, y: 470, size: 34, visible: false });
         const R = 480;
         const r2 = s.tex(`A - ${t(W3_LO)}I = ${texMat(W3_M2)} \\sim ${texMat(rref(W3_M2).R)}`, { x: R, y: 175, size: 30, visible: false });
-        const b2 = s.tex(`E_${t(W3_LO)}:\\ ${W3_E2.map(rowTex).join(',\\ ')}`, { x: R, y: 275, size: 32, color: C.purple, visible: false });
+        const b2 = s.tex(`E_${t(W3_LO)}:\\ ${W3_E2.map(rowTex).join(',\\ ')}`, { x: R, y: 275, size: 30, color: C.purple, visible: false });
         const r4 = s.tex(`A - ${t(W3_HI)}I = ${texMat(W3_M4)} \\sim ${texMat(rref(W3_M4).R)}`, { x: R, y: 385, size: 30, visible: false });
-        const b4 = s.tex(`E_${t(W3_HI)}:\\ ${W3_E4.map(rowTex).join(',\\ ')}`, { x: R, y: 485, size: 32, color: C.purple, visible: false });
+        const b4 = s.tex(`E_${t(W3_HI)}:\\ ${W3_E4.map(rowTex).join(',\\ ')}`, { x: R, y: 485, size: 30, color: C.purple, visible: false });
         const sp = s.space({ x: 700, y: 330, size: 300, range: 2, yaw: -30, pitch: 18, visible: false });
         const plane = sp.plane(W3_E2[0].map(Number), W3_E2[1].map(Number), { color: C.purple, extent: 1.3, visible: false });
         const line = sp.line([0, 0, 0], W3_E4[0].map(Number), { color: C.purple, width: 4, visible: false });
@@ -577,7 +588,7 @@ export default {
         {
           say: 'Here they are in space: a purple plane for $\\lambda = 2${lambda equals two}, and a purple line for $\\lambda = 4${lambda equals four}.',
           do: async (s, o) => {
-            await s.all([o.r2, o.r4].map((x) => x.fadeOut()), o.ev.moveTo(250, 130), o.b2.moveTo(250, 240), o.b4.moveTo(250, 330));
+            await s.all([o.r2, o.r4].map((x) => x.fadeOut()), o.ev.moveTo(255, 130), o.b2.moveTo(255, 240), o.b4.moveTo(255, 330));
             await o.sp.draw();
             await s.all(o.plane.fadeIn({ shift: [0, 0] }), o.vs.slice(0, 2).map((v) => v.grow()));
             await s.all(o.line.draw(), o.vs[2].grow());
@@ -594,10 +605,10 @@ export default {
       scene(s) {
         const m = s.matrix(TRI, { x: 220, y: 170, size: 40, visible: false });
         const d1 = s.tex('\\det(A - \\lambda I)', { x: 220, y: 340, size: 32, visible: false });
-        const d2 = s.tex(`= ${TRI_DIAG.map((d) => `(${t(d)}-\\lambda)`).join('')}`, { x: 220, y: 400, size: 30, visible: false });
+        const d2 = s.tex(`= ${TRI_DIAG.map((d) => (d.zero ? '(-\\lambda)' : `(${t(d)}-\\lambda)`)).join('')}`, { x: 220, y: 400, size: 30, visible: false });
         const ev = s.tex(`\\lambda = ${TRI_DIAG.map((d) => `\\col{purple}{${t(d)}}`).join(',\\ ')}`, { x: 220, y: 480, size: 38, visible: false });
         const thm1 = s.defCard({
-          x: 680,
+          x: 665,
           y: 290,
           width: 420,
           kind: 'theorem',
@@ -606,10 +617,11 @@ export default {
           visible: false,
         });
         const card = s.defCard({
-          x: 680,
+          x: 665,
+          width: 500,
           y: 290,
           kind: 'theorem',
-          title: 'Invertible Matrix Theorem (more)',
+          title: 'Invertible Matrix Theorem',
           tex: '\\begin{aligned} &A \\text{ is invertible} \\\\ \\iff\\ &\\det A \\neq 0 \\\\ \\iff\\ &A\\mathbf x = \\mathbf 0 \\text{ only for } \\mathbf x = \\mathbf 0 \\\\ \\iff\\ &\\part{new}{0 \\text{ is not an eigenvalue}} \\end{aligned}',
           visible: false,
         });
@@ -707,7 +719,7 @@ export default {
       title: 'Distinct eigenvalues, independent eigenvectors',
       scene(s) {
         const card = s.defCard({
-          x: 235,
+          x: 245,
           y: 170,
           width: 400,
           kind: 'theorem',
@@ -717,15 +729,17 @@ export default {
         });
         const p = s.plane({ x: 700, y: 290, width: 400, range: [-3, 3, -3, 3], labels: false, visible: false });
         const lines = [EV2, EV3].map((v) => p.span(v.map(Number), { color: C.purple, width: 3, dash: '10 8', visible: false }));
-        const vs = [EV2, EV3].map((v, i) => p.vector(v.map(Number), { color: C.purple, label: `\\mathbf v_${i + 1}`, visible: false }));
-        const eqs = s.tex(ROOTS.map((r, i) => `A\\mathbf v_${i + 1} = \\col{purple}{${t(r)}}\\,\\mathbf v_${i + 1}`).join(',\\quad '), { x: 240, y: 360, size: 30, visible: false });
+        const vs = [EV2, EV3].map((v) => p.vector(v.map(Number), { color: C.purple, visible: false }));
+        // labels beside the tips, off the dashed spans
+        const vls = [EV2, EV3].map((v, i) => p.label(v.map(Number), `\\mathbf v_${i + 1}`, { color: C.purple, anchor: i ? 'below right' : 'above left', visible: false }));
+        const eqs = s.tex(`\\begin{aligned} ${ROOTS.map((r, i) => `A\\mathbf v_${i + 1} &= \\col{purple}{${t(r)}}\\,\\mathbf v_${i + 1}`).join(' \\\\ ')} \\end{aligned}`, { x: 245, y: 375, size: 32, visible: false });
         const grid = [];
         for (const k of [-2, -1, 1, 2]) {
           grid.push(p.line({ through: EV2.map((x) => Number(x) * k), dir: EV3.map(Number) }, { color: C.purple, width: 1.5, visible: false }));
           grid.push(p.line({ through: EV3.map((x) => Number(x) * k), dir: EV2.map(Number) }, { color: C.purple, width: 1.5, visible: false }));
         }
         const basis = s.tex('n \\text{ distinct eigenvalues} \\Rightarrow \\text{eigenvector basis}', { x: 480, y: 540, size: 32, color: C.purple, visible: false });
-        return { card, p, lines, vs, eqs, grid, basis };
+        return { card, p, lines, vs, vls, eqs, grid, basis };
       },
       steps: [
         {
@@ -733,7 +747,7 @@ export default {
           do: async (s, o) => {
             await s.all(o.card.reveal(), o.p.draw({ duration: 800 }));
             await o.eqs.fadeIn();
-            await s.all(o.lines.map((l) => l.draw({ duration: 600 })), o.vs.map((v) => v.grow({ delay: 300 })));
+            await s.all(o.lines.map((l) => l.draw({ duration: 600 })), o.vs.map((v) => v.grow({ delay: 300 })), o.vls.map((l) => l.draw({ delay: 800 })));
           },
         },
         {
@@ -752,20 +766,24 @@ export default {
       title: 'Similar matrices',
       scene(s) {
         const hero = s.tex('B = P^{-1}AP', { x: 480, y: 70, size: 44, visible: false });
+        const cap = s.text('same map, different basis', { x: 480, y: 120, size: 28, color: C.muted, visible: false });
         const l1 = s.tex('\\det(B - \\lambda I) = \\det\\big(P^{-1}(A - \\lambda I)P\\big)', { x: 480, y: 165, size: 34, visible: false });
-        const l2 = s.tex('= \\part{pi}{\\det P^{-1}}\\cdot\\det(A - \\lambda I)\\cdot\\part{p}{\\det P} = \\det(A - \\lambda I)', { x: 480, y: 235, size: 34, visible: false });
+        const l2 = s.tex('= \\part{pi}{\\det P^{-1}}\\cdot\\det(A - \\lambda I)\\cdot\\part{p}{\\det P}\\, = \\det(A - \\lambda I)', { x: 480, y: 235, size: 34, visible: false });
         const thm = s.text('**Theorem 4.** Similar matrices have the same characteristic polynomial, so the same eigenvalues.', { x: 480, y: 315, width: 820, size: 30, color: C.purple, visible: false });
         const I2 = identity(2);
         const left = s.tex(`I = ${texMat(I2)}`, { x: 230, y: 430, size: 38, visible: false });
         const right = s.tex(`S = ${texMat(SH)}`, { x: 730, y: 430, size: 38, visible: false });
         const cps = [I2, SH].map((M, i) => s.tex(`\\det(${i ? 'S' : 'I'} - \\lambda I) = ${factorTex(rationalEigen(M))}`, { x: i ? 730 : 230, y: 525, size: 30, visible: false }));
         const stamp = s.stamp('not similar', { x: 480, y: 430, color: 'red' });
-        return { hero, l1, l2, thm, left, right, cps, stamp };
+        return { hero, cap, l1, l2, thm, left, right, cps, stamp };
       },
       steps: [
         {
           say: '$A${A} and $B${B} are similar when $B = P^{-1}AP${B equals P inverse A P} for some invertible $P${P}. Think of them as the same map, described in two different coordinate systems.',
-          do: (s, o) => o.hero.write(),
+          do: async (s, o) => {
+            await o.hero.write();
+            await o.cap.fadeIn();
+          },
         },
         {
           say: 'Similar matrices have the same characteristic polynomial. Write $B - \\lambda I${B minus lambda I} as $P^{-1}(A - \\lambda I)P${P inverse, A minus lambda I, P}: the determinants of $P^{-1}${P inverse} and $P${P} cancel. So they share eigenvalues too.',
@@ -823,14 +841,16 @@ export default {
       scene(s) {
         const p = s.plane({ x: 680, y: 310, width: 440, range: [-3, 5, -1, 4], names: ['x_1', 'x_2'] });
         const spans = [V1, V2n].map((v) => p.span(v.map(Number), { color: C.purple, width: 3 }));
-        const vs = [V1, V2n].map((v, i) => p.vector(v.map(Number), { color: C.purple, label: `\\mathbf v_${i + 1}` }));
-        const x = p.vector(XG.map(Number), { color: C.blue, label: '\\mathbf x' });
+        const vs = [V1, V2n].map((v) => p.vector(v.map(Number), { color: C.purple }));
+        // labels beside the tips, off the spans and the tick labels
+        const vls = [V1, V2n].map((v, i) => p.label(v.map(Number), `\\mathbf v_${i + 1}`, { color: C.purple, anchor: i ? 'above right' : 'below right', offset: i ? [26, -6] : [14, 6] }));
+        const x = p.vector(XG.map(Number), { color: C.blue });
         const items = [
           'A\\mathbf v = \\lambda\\mathbf v,\\ \\mathbf v \\neq \\mathbf 0',
           '\\det(A - \\lambda I) = 0',
           'E_\\lambda = \\operatorname{Nul}(A - \\lambda I)',
         ].map((tx, i) => s.tex(tx, { x: 215, y: 160 + 120 * i, size: 32, color: C.purple, visible: false }));
-        return { p, spans, vs, x, items };
+        return { p, spans, vs, vls, x, items };
       },
       steps: [
         {

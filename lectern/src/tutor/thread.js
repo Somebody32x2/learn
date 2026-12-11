@@ -2,7 +2,7 @@
  * An inline conversation with the tutor, inside the lecture (private mode only: it needs the tutor bridge).
  * Used by the explain-back checkpoint, the workout's grading and help, and the player's "Ask about this slide".
  *
- *   const t = tutorThread({ bridge, kind, context, saved, lead, badge, placeholder, onView, onSave });
+ *   const t = tutorThread({ bridge, kind, context, saved, lead, badge, placeholder, paper, onView, onSave });
  *   t.node                      the thread: messages, a status line (Stop), errors (Try again), a reply box
  *   t.start({ spoken, images })  sends the first message (bridge.conversation(…).start()); spoken: it was dictated;
  *                               images: prepared images to go with it (attach.js)
@@ -20,10 +20,13 @@
  *   replies); the workout shows each reply's verdict.
  * onView(view): every update. onSave({ thread, since, turns, log }): where the conversation is, and its finished
  *   messages (log: [{ role, text, error, verdict? }], capped), to restore it after a reload.
+ * paper: the card's own paper (the workout's), { pending() → it changed since last sent, take(max) → Promise<images> }:
+ *   a reply goes out with the paper's pages first whenever it changed (the reply says so, and may then be empty).
  *
  * Images (when the bridge has `images`, src/tutor/attach.js): an attach button in the reply box, and pasting or
  * dropping an image on it; the thumbnails wait above the box and go out with the next reply (which may then be
- * empty). A learner message shows the thumbnails of its images.
+ * empty). 'Draw' (when the card has no paper of its own) opens a sketch pad above the box whose drawing joins
+ * them. A learner message shows the thumbnails of its images.
  *
  * Links: tutor replies may link a slide or lecture (`lecture:<course>/<lecture>/<beat>[/<step>]`, src/tutor/links.js);
  * they open it (in place when it is this course's), web links open in a new tab.
@@ -78,7 +81,7 @@ export function streamSafe(text) {
 
 const plain = (text) => String(text ?? '').replace(/\$\$?([^$]*)\$\$?/g, '$1').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
 
-export function tutorThread({ bridge, kind, context, saved = null, lead = null, badge = null, placeholder = 'Reply to the tutor…', onView, onSave }) {
+export function tutorThread({ bridge, kind, context, saved = null, lead = null, badge = null, placeholder = 'Reply to the tutor…', paper = null, onView, onSave }) {
   const log = el('ol', { class: 'tt-log', 'aria-label': 'Conversation with the tutor' });
   const announcer = el('div', { class: 'ix-sr', 'aria-live': 'polite' });
   const statusText = el('span', { class: 'tt-status-text' });
@@ -103,8 +106,8 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
   const sendBtn = btn('', 'primary', 'send', () => submit(), { class: 'tt-send', 'aria-label': 'Send to the tutor', title: 'Send (Enter)' });
   const mic = voice ? micButton(voice, { onText: (text) => dictated(text) }) : null;
   const speakInForm = voice ? speakToggle(voice) : null;
-  const attach = imageAttach(bridge);
-  const form = el('form', { class: 'tt-reply', hidden: true }, attach?.tray, el('label', { class: 'ix-sr', for: inputId, text: placeholder.replace(/…$/, '') }), input, attach?.button, mic?.node, speakInForm?.node, sendBtn);
+  const attach = imageAttach(bridge, { draw: !paper });
+  const form = el('form', { class: 'tt-reply', hidden: true }, attach?.tray, el('label', { class: 'ix-sr', for: inputId, text: placeholder.replace(/…$/, '') }), input, attach?.button, attach?.drawButton, mic?.node, speakInForm?.node, sendBtn);
   attach?.listen(form);
   const node = el('div', { class: 'tt', hidden: true }, log, status, errorRow, form, mic?.strip, announcer);
 
@@ -324,7 +327,8 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
 
   async function submit() {
     const text = input.value.trim();
-    if ((!text && !attach?.count) || input.disabled || submitting) return;
+    const fresh = !!paper?.pending();
+    if ((!text && !attach?.count && !fresh) || input.disabled || submitting) return;
     const wasSpoken = spoken && !!text;
     spoken = false;
     input.value = '';
@@ -334,9 +338,12 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
     voice?.unlock();
     submitting = true;
     try {
-      const images = attach ? await attach.take() : [];
+      const max = bridge.images?.max ?? 6;
+      const drawn = fresh ? await paper.take(max) : [];
+      const images = [...drawn, ...(attach ? await attach.take() : [])].slice(0, max);
       if (!text && !images.length) return;
-      conv?.reply(text, { spoken: wasSpoken, images });
+      const note = drawn.length ? `(My work on paper as it is now: ${drawn.length === 1 ? 'the first image' : `the first ${drawn.length} images`}.)` : '';
+      conv?.reply([text, note].filter(Boolean).join('\n\n'), { spoken: wasSpoken, images });
     } finally {
       submitting = false;
     }

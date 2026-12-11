@@ -136,7 +136,9 @@ function counterItem(tpl, ctx0, swap) {
 // ---------------------------------------------------------------- scene helpers
 
 const strip = (s, tex) => s.tex(tex, { x: 480, y: 48, size: 30, color: C.muted, visible: false });
-const proofBox = (s) => s.proof({ x: 480, y: 88, width: 900, size: 30, whyWidth: 330, visible: false });
+const proofBox = (s, opts = {}) => s.proof({ x: 480, y: 88, width: 900, size: 30, whyWidth: 378, visible: false, ...opts });
+/** A muted reminder of a rule from an earlier lecture, e.g. modus tollens. */
+const reminder = (s, tex, x = 480, y = 535) => s.tex(tex, { x, y, size: 28, color: C.muted, visible: false });
 
 // ---------------------------------------------------------------- lecture
 
@@ -166,8 +168,11 @@ export default {
           arrow: s.arrow(420, 395, 540, 395, { color: C.yellow, width: 3, visible: false }),
           plug: s.text('plug in $r$', { x: 480, y: 355, size: 30, color: C.yellow, visible: false }),
           out: s.tex('E(\\part{b}{r}) \\to D(\\part{c}{r})', { x: 700, y: 395, size: 36, visible: false }),
-          mp: s.tex('D(r)', { x: 700, y: 490, size: 40, color: C.green, visible: false }),
-          mpWhy: s.text('modus ponens with $E(r)$', { x: 480, y: 545, size: 30, color: C.muted, visible: false }),
+          eR: s.tex('E(r)', { x: 700, y: 445, size: 36, color: C.blue, visible: false }),
+          bar2: s.line(590, 478, 810, 478, { color: C.ink, width: 2, visible: false }),
+          mp: s.tex('\\therefore\\ D(r)', { x: 700, y: 520, size: 40, color: C.green, visible: false }),
+          mpWhy: s.text('modus ponens', { x: 280, y: 470, size: 30, color: C.muted, visible: false }),
+          mpRule: reminder(s, 'p \\to q,\\ \\ p\\ \\ \\therefore\\ q', 280, 518),
         };
       },
       steps: [
@@ -179,6 +184,7 @@ export default {
             await o.bar.draw({ duration: 400 });
             await o.c.fadeIn({ shift: [-12, 0] });
           },
+          hold: 2500,
         },
         {
           say: 'In symbols, the first hypothesis says: for all $x${x}, $E(x) \\to D(x)${E of x implies D of x}. Modus ponens almost applies, but that line is a “for all”, not an implication.',
@@ -193,13 +199,17 @@ export default {
             await o.out.write();
             await s.all(o.out.color('b', C.yellow), o.out.color('c', C.yellow));
           },
+          hold: 2500,
         },
         {
           say: 'Now modus ponens with $E(r)${E of r} finishes the job. Taking quantifiers off and putting them back on is what this lecture’s four new rules do.',
           do: async (s, o) => {
+            await o.eR.fadeIn({ shift: [0, -10] });
+            await o.bar2.draw({ duration: 400 });
             await o.mp.fadeIn({ shift: [0, -14] });
-            await o.mpWhy.fadeIn();
+            await s.all(o.mpWhy.fadeIn(), o.mpRule.fadeIn());
           },
+          hold: 3000,
         },
       ],
     },
@@ -249,6 +259,7 @@ export default {
         {
           say: 'In a proof, every element is defined on its own line. An element named in the argument is a hypothesis, and particular. One the proof brings in is an element definition, which must say whether it is arbitrary or particular.',
           do: (s, o) => o.card.reveal(),
+          hold: 3500,
         },
       ],
     },
@@ -264,13 +275,13 @@ export default {
       choices: [
         { id: 'a', label: '$5$ is an integer. (Hypothesis)', why: '$5$ is one specific integer, with properties (odd, prime) that most integers lack: particular.' },
         { id: 'b', label: 'Let $c$ be an arbitrary integer. (Element definition)', why: 'Nothing is assumed about $c$ beyond being an integer, so anything proved about it holds for all integers.' },
-        { id: 'c', label: '($c$ is a particular integer) $\\land\\ c^2 = 9$. (Existential instantiation)', why: 'A witness from existential instantiation is always particular: it has the special property $c^2 = 9$.' },
+        { id: 'c', label: 'Let $c$ be an integer with $c^2 = 9$. (Element definition)', why: '$c$ must be $3$ or $-3$, and has the special property $c^2 = 9$ that most integers lack: particular.' },
         { id: 'd', label: 'Let $c$ be the largest prime factor of $91$. (Element definition)', why: 'That pins down one specific integer, $13$: particular.' },
       ],
       hint: 'An arbitrary element carries no information except membership in the domain.',
       solution: [
         'Only “let $c$ be an arbitrary integer” assumes nothing beyond membership in the domain.',
-        'The others name a specific integer ($5$, $13$) or a witness with a special property ($c^2 = 9$), so they are particular.',
+        'The others name a specific integer ($5$, $13$) or an integer with a special property ($c^2 = 9$), so they are particular.',
       ],
     },
 
@@ -289,6 +300,7 @@ export default {
           ug: cell(250, 315, 'Universal generalization', '\\begin{array}{l} \\part{arb}{c \\text{ is arbitrary}} \\\\ P(c) \\\\ \\hline \\therefore \\forall x\\, P(x) \\end{array}'),
           ei: cell(710, 315, 'Existential instantiation', '\\begin{array}{l} \\exists x\\, P(x) \\\\ \\hline \\therefore (\\part{new}{c \\text{ particular}}) \\land P(c) \\end{array}'),
           newNote: s.text('$c$: a new name', { x: 710, y: 520, size: 30, color: C.yellow, visible: false }),
+          thereforeNote: reminder(s, '\\therefore\\ \\text{: therefore}', 250, 530),
         };
       },
       steps: [
@@ -296,8 +308,9 @@ export default {
           say: 'Universal instantiation: from “for all x, P of x”, conclude $P(c)${P of c} for any element $c${c} already in the proof, arbitrary or particular.',
           do: async (s, o) => {
             await o.ui.name.fadeIn();
-            await o.ui.rule.write();
+            await s.all(o.ui.rule.write(), o.thereforeNote.fadeIn());
           },
+          hold: 2500,
         },
         {
           say: 'Existential generalization goes the other way: if $P(c)${P of c} holds for some element $c${c}, then there exists an $x${x} with $P(x)${P of x}.',
@@ -305,6 +318,7 @@ export default {
             await o.eg.name.fadeIn();
             await o.eg.rule.write();
           },
+          hold: 2500,
         },
         {
           say: 'Universal generalization is the powerful one: from $P(c)${P of c}, conclude “for all x”. It is allowed only when $c${c} is arbitrary.',
@@ -313,6 +327,7 @@ export default {
             await o.ug.rule.write();
             await s.ring([o.ug.rule, 'arb'], { color: 'yellow' });
           },
+          hold: 2500,
         },
         {
           say: 'Existential instantiation names a witness: from “there exists x, P of x”, introduce a particular element $c${c} with $P(c)${P of c}. The name must be new, used nowhere earlier in the proof.',
@@ -321,6 +336,7 @@ export default {
             await o.ei.rule.write();
             await s.all(s.ring([o.ei.rule, 'new'], { color: 'yellow' }), o.newNote.fadeIn());
           },
+          hold: 3000,
         },
       ],
     },
@@ -332,18 +348,21 @@ export default {
       scene(s) {
         return {
           strip: strip(s, argTex(['\\forall x\\,(A(x) \\to L(x))', 'd \\text{ is an action}', '\\neg L(d)'], '\\neg A(d)')),
-          pr: proofBox(s),
+          pr: proofBox(s, { height: 370 }),
+          legend: s.text('domain: server actions · $A(x)$: admin action · $L(x)$: logged', { x: 480, y: 485, size: 28, color: C.muted, visible: false }),
+          mtRule: reminder(s, '\\text{modus tollens: }\\ p \\to q,\\ \\ \\neg q\\ \\ \\therefore\\ \\neg p'),
         };
       },
       steps: [
         {
           say: 'Domain: actions on a server. Every admin action is logged; action $d${d} was not logged; so $d${d} was not an admin action. The element $d${d} comes from a hypothesis, so it is particular.',
           do: async (s, o) => {
-            await o.strip.fadeIn();
+            await s.all(o.strip.fadeIn(), o.legend.fadeIn());
             o.pr.show();
             await o.pr.add('\\forall x\\,(A(x) \\to L(x))', { tex: true, why: 'Hypothesis', kind: 'assume' });
             await o.pr.add('$d$ is a particular element', { tex: false, why: 'Hypothesis', kind: 'assume' });
           },
+          hold: 2500,
         },
         {
           say: 'Universal instantiation, applied to lines one and two, puts $d${d} into the universal statement: $A(d) \\to L(d)${A of d implies L of d}.',
@@ -358,9 +377,11 @@ export default {
           do: async (s, o) => {
             await o.pr.unhighlight(o.l3);
             await o.pr.add('\\neg L(d)', { tex: true, why: 'Hypothesis', kind: 'assume' });
+            await o.mtRule.fadeIn();
             await o.pr.add('\\neg A(d)', { tex: true, why: 'Modus tollens, 3, 4', kind: 'conclude' });
             await o.pr.qed();
           },
+          hold: 3000,
         },
       ],
     },
@@ -372,7 +393,8 @@ export default {
       scene(s) {
         return {
           strip: strip(s, '\\text{Goal: }\\forall x\\,(M(x) \\to L(x))'),
-          pr: proofBox(s),
+          pr: proofBox(s, { y: 80, height: 437 }),
+          hsRule: reminder(s, '\\text{hypothetical syllogism: }\\ p \\to q,\\ \\ q \\to r\\ \\ \\therefore\\ p \\to r', 440, 546),
         };
       },
       steps: [
@@ -384,6 +406,7 @@ export default {
             await o.pr.add('\\forall x\\,(M(x) \\to D(x))', { tex: true, why: 'Hypothesis', kind: 'assume' });
             await o.pr.add('\\forall x\\,(D(x) \\to L(x))', { tex: true, why: 'Hypothesis', kind: 'assume' });
           },
+          hold: 2500,
         },
         {
           say: 'Introduce $c${c}, an arbitrary packet, on its own line. Its reason is “element definition”, and the line says arbitrary.',
@@ -394,12 +417,20 @@ export default {
           },
         },
         {
-          say: 'Instantiate both hypotheses at $c${c}, then chain the two implications with hypothetical syllogism.',
+          say: 'Instantiate both hypotheses at $c${c}: $M(c) \\to D(c)${M of c implies D of c} and $D(c) \\to L(c)${D of c implies L of c}.',
           do: async (s, o) => {
             await o.pr.add('M(c) \\to D(c)', { tex: true, why: 'Universal instantiation, 1, 3' });
             await o.pr.add('D(c) \\to L(c)', { tex: true, why: 'Universal instantiation, 2, 3' });
+          },
+          hold: 2000,
+        },
+        {
+          say: 'Hypothetical syllogism chains the two implications into one: $M(c) \\to L(c)${M of c implies L of c}.',
+          do: async (s, o) => {
+            await o.hsRule.fadeIn();
             await o.pr.add('M(c) \\to L(c)', { tex: true, why: 'Hypothetical syllogism, 4, 5' });
           },
+          hold: 2000,
         },
         {
           say: 'Nothing about $c${c} was special, so universal generalization turns $M(c) \\to L(c)${M of c implies L of c} into the conclusion for every packet.',
@@ -407,6 +438,7 @@ export default {
             await o.pr.add('\\forall x\\,(M(x) \\to L(x))', { tex: true, why: 'Universal generalization, 3, 6', kind: 'conclude' });
             await o.pr.qed();
           },
+          hold: 3000,
         },
       ],
     },
@@ -463,15 +495,21 @@ export default {
           },
         },
         {
-          say: 'Existential instantiation names the failed job $c${c}, a new name, and records that it is particular. Simplification, with one commutative step, splits the two facts apart.',
+          say: 'Existential instantiation names the failed job $c${c}, a new name, and records that it is particular.',
           do: async (s, o) => {
             o.l2 = o.pr.add('($c$ is a particular element) $\\land\\ F(c)$', { tex: false, why: 'Existential instantiation, 1' });
             await o.l2;
             await o.pr.highlight(o.l2, 'yellow');
+          },
+        },
+        {
+          say: 'Simplification, with one commutative step, splits the two facts apart: $c${c} is a particular element, and $F(c)${F of c}.',
+          do: async (s, o) => {
             await o.pr.add('$c$ is a particular element', { tex: false, why: 'Simplification, 2' });
             await o.pr.add('$F(c) \\land{}$ ($c$ is a particular element)', { tex: false, why: 'Commutative law, 2' });
             await o.pr.add('F(c)', { tex: true, why: 'Simplification, 4' });
           },
+          hold: 2500,
         },
         {
           say: 'Now instantiate the universal hypothesis at that same $c${c}, and modus ponens gives $A(c)${A of c}.',
@@ -481,6 +519,7 @@ export default {
             await o.pr.add('F(c) \\to A(c)', { tex: true, why: 'Universal instantiation, 3, 6' });
             await o.pr.add('A(c)', { tex: true, why: 'Modus ponens, 5, 7' });
           },
+          hold: 2500,
         },
         {
           say: 'Last, existential generalization: $c${c} triggered an alert, so some job did. Generalizing to “there exists” works for any element, particular ones included.',
@@ -488,6 +527,7 @@ export default {
             await o.pr.add('\\exists x\\, A(x)', { tex: true, why: 'Existential generalization, 3, 8', kind: 'conclude' });
             await o.pr.qed();
           },
+          hold: 3000,
         },
       ],
     },
@@ -532,8 +572,18 @@ export default {
         ],
       ],
       solution: [
-        'Line 2 is existential instantiation of line 1, with the fresh name $c$. Line 3 is simplification of line 2.',
-        'Line 6 is simplification of line 5. Line 7 is existential generalization from lines 3 and 6. Universal generalization would be wrong: $c$ is particular.',
+        '**The completed proof.**',
+        [
+          '1. $\\exists x\\,(B(x) \\land T(x))$ (Hypothesis)',
+          '2. ($c$ is a particular element) $\\land\\ (B(c) \\land T(c))$ (Existential instantiation, 1)',
+          '3. $c$ is a particular element (Simplification, 2)',
+          '4. $(B(c) \\land T(c)) \\land{}$ ($c$ is a particular element) (Commutative law, 2)',
+          '5. $B(c) \\land T(c)$ (Simplification, 4)',
+          '6. $B(c)$ (Simplification, 5)',
+          '7. $\\exists x\\, B(x)$ (Existential generalization, 3, 6)',
+        ].join('\n'),
+        'Line 2 removes the $\\exists$ and names the witness $c$, a fresh name. Simplification keeps the left side of an “and”, so lines 3, 5 and 6 are simplifications (line 4 first swaps the sides with the commutative law).',
+        'Line 7 puts an $\\exists$ back with existential generalization, which works for the particular element $c$. Universal generalization would be wrong: $c$ is particular.',
       ],
     },
 
@@ -542,15 +592,25 @@ export default {
       id: 'wrong-uses',
       title: 'Three invalid moves',
       scene(s) {
-        const row = (y, label, tex, why) => ({
-          label: s.text(label, { x: 70, y, size: 30, weight: 600, anchor: [0, 0.5], visible: false }),
-          tex: s.tex(tex, { x: 70, y: y + 52, size: 34, anchor: [0, 0.5], visible: false }),
-          why: s.text(why, { x: 70, y: y + 102, size: 30, width: 820, align: 'left', anchor: [0, 0.5], color: C.red, visible: false }),
-        });
+        const row = (y, label, tex, why, tex2) => {
+          const dy = tex2 ? 54 : 0;
+          return {
+            label: s.text(label, { x: 70, y, size: 30, weight: 600, anchor: [0, 0.5], visible: false }),
+            tex: s.tex(tex, { x: 70, y: y + 52, size: 34, anchor: [0, 0.5], visible: false }),
+            tex2: tex2 && s.tex(tex2, { x: 110, y: y + 52 + dy, size: 34, anchor: [0, 0.5], visible: false }),
+            why: s.text(why, { x: 70, y: y + 102 + dy, size: 30, width: 820, align: 'left', anchor: [0, 0.5], color: C.red, visible: false }),
+          };
+        };
         return {
-          r1: row(75, 'Generalizing a particular element', 'P(s_7)\\ \\ \\therefore\\ \\forall x\\, P(x)', 'needs an arbitrary element'),
-          r2: row(240, 'Reusing a witness name', 'A(\\part{c1}{c}),\\ \\ G(\\part{c2}{c})\\ \\ \\therefore\\ \\exists x\\,(A(x) \\land G(x))', 'second witness needs a new name'),
-          r3: row(405, 'Generalizing a witness', '(c \\text{ particular}) \\land F(c)\\ \\ \\therefore\\ \\forall x\\, F(x)', '$c$ came from $\\exists$: particular'),
+          r1: row(65, 'Generalizing a particular element', 'P(s_7)\\ \\ \\therefore\\ \\forall x\\, P(x)', 'needs an arbitrary element'),
+          r2: row(
+            215,
+            'Reusing a witness name',
+            '\\exists x\\, A(x),\\ \\ \\exists x\\, G(x)\\ \\ \\therefore\\ A(\\part{c1}{c}),\\ \\ G(\\part{c2}{c})',
+            'second witness needs a new name',
+            '\\therefore\\ \\exists x\\,(A(x) \\land G(x))',
+          ),
+          r3: row(420, 'Generalizing a witness', '\\exists x\\, F(x)\\ \\ \\therefore\\ (c \\text{ particular}) \\land F(c)\\ \\ \\therefore\\ \\forall x\\, F(x)', '$c$ came from $\\exists$: particular'),
         };
       },
       steps: [
@@ -562,16 +622,19 @@ export default {
             await s.strike(o.r1.tex, { color: 'red' });
             await o.r1.why.fadeIn();
           },
+          hold: 2500,
         },
         {
           say: 'Second, reusing a name. Some user is an admin and some user is a guest, but naming both witnesses $c${c} claims that one user is both. Each existential instantiation needs a fresh name.',
           do: async (s, o) => {
             await o.r2.label.fadeIn({ shift: [-10, 0] });
             await o.r2.tex.write();
+            await o.r2.tex2.write();
             await s.all(s.ring([o.r2.tex, 'c1'], { color: 'yellow' }), s.ring([o.r2.tex, 'c2'], { color: 'yellow' }));
-            await s.strike(o.r2.tex, { color: 'red' });
+            await s.all(s.strike(o.r2.tex, { color: 'red' }), s.strike(o.r2.tex2, { color: 'red' }));
             await o.r2.why.fadeIn();
           },
+          hold: 2500,
         },
         {
           say: 'Third, a witness from existential instantiation is particular, so it can never be generalized to “for all”. One failed job does not mean every job failed.',
@@ -581,6 +644,7 @@ export default {
             await s.strike(o.r3.tex, { color: 'red' });
             await o.r3.why.fadeIn();
           },
+          hold: 3000,
         },
       ],
     },
@@ -625,14 +689,14 @@ export default {
         const ctx = s.text('domain: users · $A(x)$: $x$ is an admin · $G(x)$: $x$ is a guest', { x: 480, y: 120, size: 30, color: C.muted, visible: false });
         const cols = [A_, G_, and(A_, G_)];
         const g = grid(s, {
-          x: 310,
+          x: 300,
           y: 300,
           rows: CX_USERS.map((u) => `\\text{${u}}`),
           cols: cols.map((f) => f.tex),
           cell: (i, j) => tv(cols[j].ev(envOf(CX, i))),
           size: 32,
-          colW: [110, 110, 180],
-          headW: 120,
+          colW: [100, 100, 220],
+          headW: 100,
           rowH: 60,
           visible: false,
         });
@@ -657,16 +721,24 @@ export default {
             await o.g.fillCol(0);
             await o.g.fillCol(1);
           },
+          hold: 2500,
         },
         {
-          say: 'Both hypotheses hold, since each of the first two columns has a true cell. But no user is both, so the conclusion is false, and the argument is invalid.',
+          say: 'Both hypotheses hold, since each of the first two columns has a true cell.',
+          do: async (s, o) => {
+            await s.all(CX.dom.filter((e) => CX.val.A[e]).map((e) => o.g.hl(e, 0, 'blue')), CX.dom.filter((e) => CX.val.G[e]).map((e) => o.g.hl(e, 1, 'blue')));
+            await s.stagger(o.checks.slice(0, 2).map((c) => () => c.fadeIn({ shift: [-10, 0] })), 450);
+          },
+        },
+        {
+          say: 'But no user is both: the last column is all false. So the conclusion is false, and the argument is invalid.',
           do: async (s, o) => {
             await o.g.fillCol(2);
-            await s.all(CX.dom.filter((e) => CX.val.A[e]).map((e) => o.g.hl(e, 0, 'blue')), CX.dom.filter((e) => CX.val.G[e]).map((e) => o.g.hl(e, 1, 'blue')));
             await o.g.hlCol(2, 'red');
-            await s.stagger(o.checks.map((c) => () => c.fadeIn({ shift: [-10, 0] })), 450);
+            await o.checks[2].fadeIn({ shift: [-10, 0] });
             await o.stamp.slam();
           },
+          hold: 3000,
         },
       ],
     },
