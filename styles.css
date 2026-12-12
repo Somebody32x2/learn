@@ -129,7 +129,8 @@ button {
   margin-left: auto;
   min-width: 0;
 }
-.top-nav a {
+.top-nav a,
+.top-nav button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -138,7 +139,14 @@ button {
   border-radius: 6px;
   transition: background-color 160ms ease;
 }
-.top-nav .home {
+.top-nav button {
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.top-nav .home,
+.top-nav .downloads {
   gap: 6px;
 }
 .top-nav svg {
@@ -151,7 +159,8 @@ button {
   stroke-linejoin: round;
 }
 @media (hover: hover) and (pointer: fine) {
-  .top-nav a:hover {
+  .top-nav a:hover,
+  .top-nav button:hover {
     background: var(--chalk-wash);
   }
 }
@@ -714,6 +723,42 @@ button {
   border-radius: 999px;
   transition: inline-size 0.3s;
 }
+/* the Downloads sheet (hub/list.js): every class, each with its own offline controls */
+.dl-list {
+  margin-top: 20px;
+  border-top: 1px solid var(--chalk-line);
+}
+.dl-row {
+  padding: 14px 0 6px;
+  border-bottom: 1px solid var(--chalk-line);
+}
+.dl-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin-bottom: 6px;
+}
+.dl-name a {
+  font: 400 19px/1.25 var(--serif);
+}
+/* a row's state and its buttons share a line; a save's progress runs under both */
+.dl-row .sheet-offline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 16px;
+  margin-top: 0;
+}
+.dl-row .sheet-links {
+  margin-top: 0;
+}
+.dl-row .sheet-progress {
+  order: 1;
+  flex-basis: 100%;
+  margin: 0 0 8px;
+}
 .sheet-h {
   margin-top: 28px;
   padding-bottom: 8px;
@@ -789,6 +834,9 @@ button {
   .sheet-links a:hover,
   .sheet-links button:hover {
     text-decoration-color: currentColor;
+  }
+  .dl-name a:hover {
+    color: var(--c);
   }
   .sheet-close:hover {
     background: var(--chalk-wash);
@@ -1103,8 +1151,18 @@ html:not(.js) .stage {
     grid-row: 1 / span 2;
     grid-column: 2;
   }
-  .top-nav a {
+  .top-nav a,
+  .top-nav button {
     padding-inline: 9px;
+  }
+  /* the icon says it on a phone; the word stays for screen readers */
+  .downloads-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .row-more {
     font-size: 13px;

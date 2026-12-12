@@ -2,6 +2,7 @@ import { subjects, tools } from './subjects.js';
 import { createBoard } from './hub/board.js';
 import { colorOf, rgbOf, code, classUrl, esc, loadScenes, scenesNow, loadCourse, sourceOf } from './hub/classes.js';
 import { renderRows, setMark, createSheet } from './hub/list.js';
+import { supported as canSave } from './hub/offline.js';
 
 const params = new URLSearchParams(location.search);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -56,7 +57,12 @@ resume.addEventListener('click', (e) => {
 const rows = $('#rows');
 renderRows(rows, subjects);
 $('#list-count').textContent = `${subjects.length} class${subjects.length === 1 ? '' : 'es'}`;
-const openSheet = createSheet($('#sheet'));
+const sheet = createSheet($('#sheet'));
+
+// Downloads (top bar): every class's offline copy in one sheet; hidden where pages can't be saved (no https)
+const downloadsLink = $('#downloads-link');
+downloadsLink.hidden = !canSave;
+downloadsLink.addEventListener('click', () => sheet.downloads(subjects, downloadsLink));
 
 // a site with no tools hides the list and its link in the top bar
 $('#tool-list').innerHTML = tools
@@ -169,7 +175,7 @@ for (const li of rows.children) {
   li.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hold(i); });
   li.addEventListener('focusin', () => hold(i));
   $('.row-mark', li).addEventListener('click', () => hold(i));
-  $('.row-more', li).addEventListener('click', (e) => openSheet(subjects[i], e.currentTarget));
+  $('.row-more', li).addEventListener('click', (e) => sheet.open(subjects[i], e.currentTarget));
 }
 rows.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') release(); });
 rows.addEventListener('focusout', (e) => { if (!rows.contains(e.relatedTarget) && !$('#sheet').open) release(); });

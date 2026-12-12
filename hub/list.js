@@ -1,11 +1,14 @@
 /**
- * The class list and the details sheet. Each row: the mark of the class's current scene (a button that puts the
- * class on the board), its course code, its name (the link that opens the class; it covers the whole row) and its
- * size, which opens a sheet listing its lectures (lectern courses, from <slug>/course.js) or its topics, with the
- * checkpoints solved and the spaced-review items due in each, and the controls that save it for offline use.
+ * The class list and the sheet. Each row: the mark of the class's current scene (a button that puts the class on
+ * the board), its course code, its name (the link that opens the class; it covers the whole row) and its size, which
+ * opens the sheet with its lectures (lectern courses, from <slug>/course.js) or its topics, the checkpoints solved
+ * and the spaced-review items due in each, and the controls that save it for offline use. The same sheet shows
+ * Downloads: every class with its offline controls, and Download all / Update all / Remove all.
+ *
+ *   createSheet(dialog) → { open(s, from), downloads(subjects, from) }
  */
 import { colorOf, classUrl, lectureUrl, code, esc, sizeOf, solved, due, isLectern, loadCourse } from './classes.js';
-import { mountOffline, savedOf, subscribe } from './offline.js';
+import { mountAll, mountOffline, savedOf, subscribe } from './offline.js';
 
 const chevron = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>';
 const sum = (s, count) => (s.topics ?? []).reduce((a, t) => a + count(t.storage), 0);
@@ -89,19 +92,30 @@ function lectureList(s, course) {
     .join('');
 }
 
+const closeButton = '<button class="sheet-close" type="button" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>';
+
 export function createSheet(dialog) {
-  let opener = null, token = 0, offline = null;
+  let opener = null, token = 0, mounted = [];
+  const unmount = () => {
+    for (const m of mounted) m.destroy();
+    mounted = [];
+  };
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog || e.target.closest('.sheet-close')) dialog.close();
   });
   dialog.addEventListener('close', () => {
     document.documentElement.classList.remove('has-sheet');
-    offline?.destroy();
-    offline = null;
+    unmount();
     opener?.focus();
   });
+  const show = () => {
+    dialog.setAttribute('aria-labelledby', 'sheet-title');
+    document.documentElement.classList.add('has-sheet');
+    if (!dialog.open) dialog.showModal();
+    dialog.querySelector('.sheet-close').focus();
+  };
 
-  return async function open(s, from) {
+  async function open(s, from) {
     const mine = ++token;
     opener = from;
     const course = isLectern(s) ? await loadCourse(s) : null;
@@ -122,7 +136,7 @@ export function createSheet(dialog) {
       <header class="sheet-head">
         <p class="sheet-code">${esc(code(s))}</p>
         <h2 id="sheet-title">${esc(s.title)}</h2>
-        <button class="sheet-close" type="button" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+        ${closeButton}
       </header>
       ${s.blurb ? `<p class="sheet-blurb">${esc(s.blurb)}</p>` : ''}
       <p class="sheet-facts">${esc([sizeOf(s), course && n > 0 && `${n} solved`].filter(Boolean).join(' \u00b7 '))}</p>
@@ -131,11 +145,41 @@ export function createSheet(dialog) {
       <div class="sheet-offline"></div>
       ${body}
     </div>`;
-    offline?.destroy();
-    offline = mountOffline(dialog.querySelector('.sheet-offline'), s);
-    dialog.setAttribute('aria-labelledby', 'sheet-title');
-    document.documentElement.classList.add('has-sheet');
-    if (!dialog.open) dialog.showModal();
-    dialog.querySelector('.sheet-close').focus();
-  };
+    unmount();
+    mounted = [mountOffline(dialog.querySelector('.sheet-offline'), s)];
+    show();
+  }
+
+  function downloads(subjects, from) {
+    ++token;
+    opener = from;
+    dialog.style.removeProperty('--c');
+    dialog.innerHTML = `
+    <div class="sheet-in">
+      <header class="sheet-head">
+        <p class="sheet-code">This device</p>
+        <h2 id="sheet-title">Downloads</h2>
+        ${closeButton}
+      </header>
+      <p class="sheet-blurb">A saved class opens with no connection, narration included, and brings itself up to date when the device is back online.</p>
+      <div class="sheet-offline" data-all></div>
+      <ul class="dl-list">${subjects
+        .map(
+          (s) => `
+        <li class="dl-row" style="--c:${colorOf(s)}">
+          <p class="dl-name"><span class="sheet-code">${esc(code(s))}</span> <a href="${esc(classUrl(s))}">${esc(s.title)}</a></p>
+          <div class="sheet-offline"></div>
+        </li>`,
+        )
+        .join('')}</ul>
+    </div>`;
+    unmount();
+    mounted = [
+      mountAll(dialog.querySelector('[data-all]'), subjects),
+      ...[...dialog.querySelectorAll('.dl-row .sheet-offline')].map((el, i) => mountOffline(el, subjects[i], { compact: true })),
+    ];
+    show();
+  }
+
+  return { open, downloads };
 }
