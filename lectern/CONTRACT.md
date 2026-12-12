@@ -356,7 +356,9 @@ plain paper (Back, Escape or Done leave it). A pen held still at the end of a st
 More pages; a page grows as you near its bottom. Pages are kept per card on the device (IndexedDB `lectern-paper`, key
 `<course>:wo:<key>` / `<course>:q:<key>`) and, in private mode, on the tutor as ink document
 `paper/<course>/wo|q/<key>`, synced live between devices (the device copy is the sync cache, so paper drawn offline
-goes up later); cleared by **New numbers**. In private mode a workout's
+goes up later); cleared by **New numbers**. In private mode, opening a card's paper on a device without a stylus
+(the laptop) also puts it on the tutor's desk (`_tutor/desk`): the tablet's pages switch to `desk/` (the tutor's
+state shim), which shows that paper in full screen with the problem above it, live both ways. In private mode a workout's
 pages with ink go to the tutor first among the images of grading and help (cropped to the ink, tall pages cut
 between lines, PNG on white; the context's `paper` says how many, prompts.js tells the tutor they are handwritten),
 and again with any follow-up after they changed. Ink on the paper is enough to ask for grading.

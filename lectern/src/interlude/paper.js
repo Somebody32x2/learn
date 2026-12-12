@@ -4,10 +4,12 @@
  * with grading and help), scratch paper on a quick question, and the sketch pad behind "Draw" wherever the tutor
  * takes images (src/tutor/attach.js). This module adds where the pages are kept.
  *
- *   const pad = paperPad({ key, label, prompt })
+ *   const pad = paperPad({ key, label, prompt, onFull, history })
  *       key: the card's paper (kept, see below); null: a sketch, not kept
  *       label: the paper's accessible name; prompt: HTML shown above the pages in full screen (the problem)
- *   pad.node, pad.hasInk, pad.version, pad.images({ max }), pad.onChange(fn), pad.clear(), pad.destroy()
+ *       onFull, history: as the library's pad (desk/ leaves full screen its own way)
+ *   pad.node, pad.hasInk, pad.version, pad.images({ max }), pad.onChange(fn), pad.setFull(on), pad.clear(),
+ *   pad.destroy()
  *       as the library's pad; pad.ready resolves once the kept pages are shown
  *
  *   hasPaper(key) → Promise<boolean>   the card's paper has ink (here, or on the tutor in private mode)
@@ -15,7 +17,8 @@
  *   penDevice()                        a stylus has drawn on this device (paper opens by itself there)
  *
  *   const slot = paperSlot({ key, label, prompt, openLabel, auto })   a card's paper behind a toggle
- *   slot.toggle           'Work on paper' / 'Hide the paper' (quiet button)
+ *   slot.toggle           'Work on paper' / 'Hide the paper' (quiet button); opening it on the laptop in private mode
+ *                         also puts the paper on the desk, so the tablet shows it (desk/, the tutor's _tutor/desk)
  *   slot.box              holds the pad once opened; opened at once when `auto`, or when the paper has ink
  *   slot.pad              the pad, null until first opened
  *   slot.clear()          blank pages
@@ -99,12 +102,30 @@ function tutorRoot() {
   return tutor?.live ? (typeof tutor.root === 'string' ? tutor.root : '') : null;
 }
 
-/** The ink document on the tutor for a card's paper key (`matrix:wo:eigen/q1` → `paper/matrix/wo/eigen/q1`). */
+/** The ink document id for a card's paper key (`matrix:wo:eigen/q1` → `paper/matrix/wo/eigen/q1`). */
+const docId = (key) => `paper/${key.replace(/:/g, '/').replace(/[^A-Za-z0-9._/-]/g, '-')}`;
+
+/** The ink document on the tutor for a card's paper key; null outside private mode. */
 function docUrl(key) {
   const root = tutorRoot();
   if (root === null) return null;
-  const id = `paper/${key.replace(/:/g, '/').replace(/[^A-Za-z0-9._/-]/g, '-')}`;
-  return new URL(`${root}_tutor/ink/${id}`, location.href).href;
+  return new URL(`${root}_tutor/ink/${docId(key)}`, location.href).href;
+}
+
+/**
+ * Puts this paper on the desk (the tutor's `_tutor/desk`): the tablet, wherever it is in Learn, switches to `desk/`
+ * and shows it live, so a problem opened on the laptop is written on the tablet. Only from a device without a stylus
+ * (the laptop), only in private mode.
+ */
+function toDesk({ key, label, prompt }) {
+  const root = tutorRoot();
+  if (root === null || penDevice()) return;
+  const desk = { paper: docId(key), key, label, prompt, href: location.href, title: document.title, at: Date.now() };
+  fetch(new URL(`${root}_tutor/desk`, location.href).href, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ desk }),
+  }).catch(() => {});
 }
 
 export async function hasPaper(key) {
@@ -127,9 +148,9 @@ export async function clearPaper(key) {
 
 // ---------------------------------------------------------------- the pad
 
-export function paperPad({ key = null, label = 'Paper', prompt = null } = {}) {
+export function paperPad({ key = null, label = 'Paper', prompt = null, onFull = null, history = true } = {}) {
   injectStyles();
-  const pad = createPad({ label, header: prompt, prefsKey: PREFS_KEY });
+  const pad = createPad({ label, header: prompt, prefsKey: PREFS_KEY, onFull, history });
   let link = null;
   let saveTimer = 0;
   let record = null;
@@ -183,6 +204,7 @@ export function paperPad({ key = null, label = 'Paper', prompt = null } = {}) {
     },
     images: (opts) => pad.images(opts),
     onChange: (fn) => pad.onChange(fn),
+    setFull: (on) => pad.setFull(on),
     clear: () => pad.clear(),
     destroy() {
       link?.close();
@@ -197,8 +219,26 @@ export function paperPad({ key = null, label = 'Paper', prompt = null } = {}) {
 export function paperSlot({ key, label = 'Your paper', prompt = null, openLabel = 'Work on paper', auto = false }) {
   let pad = null;
   let gone = false;
-  const box = el('div', { class: 'ix-paperbox', hidden: true });
-  const toggle = button(openLabel, { variant: 'quiet', icon: 'pen', class: 'ix-worktoggle', 'aria-expanded': 'false', onclick: () => set(box.hidden, true) });
+  // on the desk since it was last opened: opening it (or, when it opened by itself, first touching it) puts it there
+  let onDesk = false;
+  const desk = () => {
+    if (onDesk) return;
+    onDesk = true;
+    toDesk({ key, label, prompt });
+  };
+  const box = el('div', { class: 'ix-paperbox', hidden: true, onpointerdown: desk });
+  const toggle = button(openLabel, {
+    variant: 'quiet',
+    icon: 'pen',
+    class: 'ix-worktoggle',
+    'aria-expanded': 'false',
+    onclick: () => {
+      const opening = box.hidden;
+      set(opening, true);
+      if (opening) desk();
+      else onDesk = false;
+    },
+  });
   function set(open, live = false) {
     if (open && !pad) {
       pad = paperPad({ key, label, prompt });
