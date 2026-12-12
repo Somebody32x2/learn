@@ -22,7 +22,7 @@ function ago(at) {
   return days === 1 ? 'yesterday' : `${days} days ago`;
 }
 
-/** The last lesson page, saved by resume.js (localStorage `learn.resume.v1`, device-local). */
+/** The last lesson page, saved by resume.js (localStorage `learn.resume.v1`; the tutor syncs it between devices). */
 function resumeCard() {
   let r, url;
   const root = new URL('./', location.href).href;

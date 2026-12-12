@@ -3,7 +3,8 @@
  * includes early in <head>: the hub itself (resume.js) and every subject page (../resume.js, ../../resume.js).
  *
  * - Remembers the last lesson page you were on: localStorage `learn.resume.v1` =
- *   { path (relative to the hub, with search + hash), title, y (scrollY), at (ms) }. Device-local on purpose.
+ *   { path (relative to the hub, with search + hash), title, y (scrollY), at (ms) }. Device-local on the public
+ *   site; the private site's tutor syncs it (newest visit wins), so every device continues where any left off.
  *   Never the hub page itself, never `_tutor/` pages.
  * - Installed app (display-mode standalone): the first hub load of an app session jumps straight to that page
  *   (sessionStorage `learn.session` marks a session as started, so going back to the hub later stays there).
