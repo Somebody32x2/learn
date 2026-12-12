@@ -1,0 +1,47 @@
+/* Final review compartment. Loaded after ../styles.css; only layout for the drill and problem cards, in the site's
+   existing tokens and components (.quiz, .choice, .feedback, .chip, .seg, .table-wrap, .callout). */
+
+.rv-label { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 500; margin: 14px 0 8px; }
+.rv-label:first-child { margin-top: 0; }
+.rv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rv-note { font-size: 14px; color: var(--muted); margin: 12px 0 0; }
+
+.rv-bar { flex: 1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; min-width: 40px; }
+.rv-bar span { display: block; height: 100%; background: var(--ink-strong); transition: width 0.3s var(--ease); }
+
+.rv-unit, .rv-units { font: 500 11.5px var(--mono); color: var(--muted); margin-bottom: 8px; }
+.rv-units { margin: 0 0 0 auto; }
+.rv-edges { font: 13px var(--mono); color: var(--muted); margin-top: 8px; }
+.rv-fig { margin: 0 0 16px; }
+.prompt pre.code { margin: 10px 0 0; font-size: 13px; }
+
+.choice.picked { border-color: var(--ink-strong); background: var(--sunk); }
+.rv-foot { gap: 8px; flex-wrap: wrap; }
+
+.rv-why { list-style: none; margin: 4px 0 12px; padding: 0; display: grid; gap: 8px; font-size: 14.5px; }
+.rv-why li { padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; }
+.rv-why li.ok { border-color: var(--green); }
+.rv-why li.bad { border-color: var(--red); }
+.rv-why-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 2px; }
+.rv-why-head .letter { font: 500 12px var(--mono); color: var(--muted); }
+.rv-why-verdict { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.rv-why li.ok .rv-why-verdict { color: var(--green); }
+.rv-why li.bad .rv-why-verdict { color: var(--red); }
+.rv-revisit { font-size: 14px; margin: 0 0 8px; }
+
+.rv-verdict { font-weight: 600; margin: 8px 0 0; }
+.rv-verdict.ok { color: var(--green); }
+.rv-verdict.bad { color: var(--red); }
+.rv-review h3, .rv-solution h3 { margin: 24px 0 10px; }
+.rv-review-q { padding: 16px 0; border-top: 1px solid var(--line); }
+
+.rv-problem .rv-title { margin: 0 0 10px; }
+.rv-part { margin: 14px 0; }
+.rv-part-q { color: var(--ink-strong); }
+.rv-sol { margin: 10px 0 0; padding: 12px 16px; border-left: 2px solid var(--green); background: var(--sunk); border-radius: 0 8px 8px 0; font-size: 15px; }
+.rv-sol p:last-child { margin-bottom: 0; }
+.rv-sol pre.code { margin: 0; }
+.rv-rubric { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.rv-rubric label { display: flex; gap: 10px; align-items: baseline; cursor: pointer; }
+.rv-rubric input { flex: none; accent-color: var(--green); }
+.rv-paper { margin: 14px 0; }

@@ -17,6 +17,7 @@ Part of [the lessons hub](../README.md): this folder is served at `<hub>/dsa/`.
 | Dijkstra's algorithm | [`dijkstra/`](dijkstra/) | Single-source shortest paths with nonnegative weights: dist labels and relaxation, a step-through from any source, why a removed vertex is final, the negative-edge counterexample, O((n + m) log n) with a heap and with lazy deletion |
 | Huffman coding | [`huffman/`](huffman/) | Prefix-free codes as binary trees, the greedy merge of the two lightest trees (step-through, or type your own text), decoding bit by bit, why greedy is optimal, cost = sum of merged weights, O(n + d log d) |
 | Dominance | [`dominance/`](dominance/) | Control-flow graphs: dominators (click a block, the iterative algorithm in reverse postorder), immediate dominators and the dominator tree, back edges and natural loops; dominance frontiers (Cooper, Harvey & Kennedy's runner algorithm) and φ-placement for SSA with the iterated frontier; post-dominators via the reverse CFG, reconvergence, control dependence |
+| Final review | [`review/`](review/) | How the cumulative final works and is graded; 100 cumulative and 40 post-Exam-2 (hashing, graphs, Huffman) multiple-choice questions in drills filtered by unit, shuffled, in learn or exam mode, every option explained, trace answers computed from the other compartments' models; seven application problems (Java, traces, bounds) with model solutions and strict rubrics, and paper to work on |
 
 ### Extras (not on the syllabus)
 
