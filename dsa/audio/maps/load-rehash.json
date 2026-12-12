@@ -1,0 +1,266 @@
+{
+ "chapter": "load-rehash",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Under the usual assumption that the hash function"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Every result about hash tables depends on one number, the load factor, lambda. It is n, the number of entries, over capital N, the number of buckets. Assume the hash function behaves like a random function. Then we can say what an operation costs on average.",
+   "src": "audio/8136914ea1e385e8.mp3",
+   "start": 0,
+   "end": 16.01,
+   "dur": 16
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "expected probes per search, roughly"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "This table gives the expected probes per search. With separate chaining, it is roughly one plus lambda, and we keep lambda below about 0.9. With open addressing and ideal random probing, it is roughly one over one minus lambda, and we keep lambda below 0.5.",
+   "src": "audio/65f05373b498f809.mp3",
+   "start": 0,
+   "end": 18.12,
+   "dur": 18.1
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "linear probing does worse because of clustering"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Put in some numbers. At a load factor of 0.5, open addressing needs about 2 probes. At 0.9, it needs about 10. Linear probing does even worse, because of clustering. Both schemes stay big-Oh of one, but only as long as lambda is kept below a constant.",
+   "src": "audio/1e67898840f3416b.mp3",
+   "start": 0,
+   "end": 17.83,
+   "dur": 17.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "allocate a new array of about twice the size"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So when an insertion pushes lambda past the bound, the table rehashes. It allocates a new array about twice the size. The new size is a prime, so mod still spreads the keys well. Then every entry is put in again. You can't copy entries index for index, because each index was computed mod the old N. Defunct markers are dropped along the way.",
+   "src": "audio/9931296982b3b644.mp3",
+   "start": 0,
+   "end": 24,
+   "dur": 24
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Growing the table",
+   "step": 0,
+   "text": "Here is a linear probing table with seven slots, holding three keys. We put 23. Its home is 23 mod 7, which is 2, so we start probing there.",
+   "src": "audio/0c47c3d32fa9acba.mp3",
+   "start": 0,
+   "end": 11.09,
+   "dur": 11.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Growing the table",
+   "step": 1,
+   "text": "The first probe looks at slot 2. It is empty. So 23 is not already in the table, which means it is a new key.",
+   "src": "audio/a0587ae34972f991.mp3",
+   "start": 0,
+   "end": 8.09,
+   "dur": 8.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Growing the table",
+   "step": 2,
+   "text": "Place 23 in slot 2. That took one probe. Now n is 4, and the load factor is 4 over 7, about 0.57.",
+   "src": "audio/07c58cc5ee5fb1a2.mp3",
+   "start": 0,
+   "end": 10.03,
+   "dur": 10
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Growing the table",
+   "step": 3,
+   "text": "But 0.57 is above the bound of 0.5. So the table rehashes. It makes a new array with N equal to 17, a prime about twice 7.",
+   "src": "audio/b391d642786e4cc2.mp3",
+   "start": 0,
+   "end": 11.95,
+   "dur": 12
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Growing the table",
+   "step": 4,
+   "text": "Every key keeps its hash code. But its bucket was computed mod 7, so it has to be recomputed mod 17. That's why entries can't be copied index for index. Instead, they are reinserted one at a time.",
+   "src": "audio/a8b138abcaf43846.mp3",
+   "start": 0,
+   "end": 15.12,
+   "dur": 15.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Growing the table",
+   "step": 5,
+   "text": "First, 7. 7 mod 17 is 7, so it goes to index 7. In the old table, it was at index 0.",
+   "src": "audio/ef3c7e1feb6fefcd.mp3",
+   "start": 0,
+   "end": 8.4,
+   "dur": 8.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Growing the table",
+   "step": 6,
+   "text": "Next, 23. 23 mod 17 is 6, so it goes to index 6. In the old table, it was at index 2, where we had just placed it.",
+   "src": "audio/a8fa9ef6fc8b5a85.mp3",
+   "start": 0,
+   "end": 10.32,
+   "dur": 10.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Growing the table",
+   "step": 7,
+   "text": "Then 18. 18 mod 17 is 1, so 18 lands at index 1. Its new home has nothing to do with where it sat in the old table.",
+   "src": "audio/12a00c47172d04cb.mp3",
+   "start": 0,
+   "end": 10.46,
+   "dur": 10.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Growing the table",
+   "step": 8,
+   "text": "Last, 12. 12 mod 17 is 12, so 12 goes to index 12. Four keys, four different slots out of seventeen.",
+   "src": "audio/0a8ef62acbb2e0ee.mp3",
+   "start": 0,
+   "end": 9.36,
+   "dur": 9.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Growing the table",
+   "step": 9,
+   "text": "Done. Four entries in 17 buckets, and the load factor is down to 4 over 17, about 0.24. The old array is garbage now. The rehash took big-Oh of n time, paid for by the n insertions since the last one. Switch the figure to chaining with a bound of 1.2, and watch the keys change places there too.",
+   "src": "audio/9eac84153e532529.mp3",
+   "start": 0,
+   "end": 23.09,
+   "dur": 23.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Spread over those insertions, it adds"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Why is that affordable? A rehash costs big-Oh of n, but it happens only after about n over two insertions since the last one. Spread over those insertions, it adds big-Oh of one to each. So put stays big-Oh of one, expected and amortized.",
+   "src": "audio/9a7911afeaabff41.mp3",
+   "start": 0,
+   "end": 17.52,
+   "dur": 17.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "hash table, worst case"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "This table compares running times. For get, put and remove, an unsorted list takes big-Oh of n. A hash table takes big-Oh of one expected, but big-Oh of n in the worst case. Size and isEmpty are big-Oh of one everywhere. And entrySet, keySet and values take big-Oh of capital N in a hash table, because they visit every bucket.",
+   "src": "audio/511d46d19300bb7b.mp3",
+   "start": 0,
+   "end": 21.43,
+   "dur": 21.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "keys picked by an attacker who knows the hash function"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "That worst case is real. It happens when many keys collide. The cause can be a weak hash code, or keys picked by an attacker who knows the hash function. Randomized compression makes that much harder: use the multiply, add and divide method, called M A D, with a random multiplier and a random shift. Also, iteration visits all capital N buckets, so a mostly empty table iterates slowly.",
+   "src": "audio/5abdd30c325c2a96.mp3",
+   "start": 0,
+   "end": 24.24,
+   "dur": 24.2
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Try it",
+   "step": null,
+   "text": "Now try it yourself. The table starts with linear probing, 11 slots and 4 keys, a load factor of 0.36. It rehashes when lambda goes above 0.5. Predict each probe sequence before you press play. Try keys that share a home, like 3, 14, 25 and 36. Remove one from the middle of the run, then search for the last.",
+   "src": "audio/1d291bda6f03ea0f.mp3",
+   "start": 0,
+   "end": 24.24,
+   "dur": 24.2
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Then take the checkpoint. Next up: sorted maps.",
+   "src": "audio/e9d9be3963c2644f.mp3",
+   "start": 0,
+   "end": 3.17,
+   "dur": 3.2
+  }
+ ]
+}

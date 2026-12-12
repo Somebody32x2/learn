@@ -1,0 +1,211 @@
+{
+ "chapter": "chaining",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "The simplest answer to collisions: let every bucket"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Two keys can hash to the same bucket. The simplest answer to these collisions is to let every bucket hold a small map of its own: a list of all the entries whose hash value is that bucket's index. This is called separate chaining. A collision just makes one list a little longer.",
+   "src": "audio/d477d8474e8455f9.mp3",
+   "start": 0,
+   "end": 17.21,
+   "dur": 17.2
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "replace the value if k is there, otherwise add"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Each operation stays inside one list. For get, compute j, the hash of k, and scan bucket j's list for k. For put, scan the same list. If k is there, replace its value. Otherwise, add the new entry to the list. For remove, scan the list and unlink k's entry. Nothing anywhere else in the table changes.",
+   "src": "audio/bfa718c7b160edf9.mp3",
+   "start": 0,
+   "end": 20.42,
+   "dur": 20.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Separate chaining, N = 11, h(k) = k mod 11",
+   "step": 0,
+   "text": "Here N is 11, and h of k is k mod 11. We build the table one key at a time. 12 mod 11 is 1, so 12 goes to the end of bucket 1's list. Now n is 1, and the load factor, n over N, is 1 over 11, about 0.09.",
+   "src": "audio/018179583120f7a8.mp3",
+   "start": 0,
+   "end": 19.27,
+   "dur": 19.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Separate chaining, N = 11, h(k) = k mod 11",
+   "step": 1,
+   "text": "Next comes 44. It hashes to bucket 0, so it is added to the end of bucket 0's list. Now n is 2, and the load factor is 2 over 11, about 0.18.",
+   "src": "audio/ccbae487e28fa28c.mp3",
+   "start": 0,
+   "end": 12.67,
+   "dur": 12.7
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Separate chaining, N = 11, h(k) = k mod 11",
+   "step": 2,
+   "text": "13 hashes to bucket 2, so it goes to the end of bucket 2's list. Now n is 3, and the load factor is 3 over 11, about 0.27.",
+   "src": "audio/6774bd31a2edf964.mp3",
+   "start": 0,
+   "end": 11.57,
+   "dur": 11.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Separate chaining, N = 11, h(k) = k mod 11",
+   "step": 3,
+   "text": "Here is the first collision. 88 also hashes to 0, so it is added to the end of bucket 0's list, which now holds two keys. Now n is 4, and the load factor is 4 over 11, about 0.36.",
+   "src": "audio/6d51d481bc512d76.mp3",
+   "start": 0,
+   "end": 15.79,
+   "dur": 15.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Separate chaining, N = 11, h(k) = k mod 11",
+   "step": 4,
+   "text": "23 hashes to bucket 1, the bucket 12 is already in. That's no problem: 23 just joins the end of that list, which now holds two keys. Now n is 5, and the load factor is 5 over 11, about 0.45.",
+   "src": "audio/9235fdb8e94057d7.mp3",
+   "start": 0,
+   "end": 17.06,
+   "dur": 17.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Separate chaining, N = 11, h(k) = k mod 11",
+   "step": 5,
+   "text": "94 hashes to bucket 6 and goes to the end of its list. Now n is 6, and the load factor is 6 over 11, about 0.55. That is more than half.",
+   "src": "audio/2670e873189aa03b.mp3",
+   "start": 0,
+   "end": 12.41,
+   "dur": 12.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Separate chaining, N = 11, h(k) = k mod 11",
+   "step": 6,
+   "text": "11 hashes to 0 as well, so bucket 0's list grows to three keys, all of which hash to 0. Now n is 7, and the load factor is 7 over 11, about 0.64.",
+   "src": "audio/b7d156b64260743e.mp3",
+   "start": 0,
+   "end": 13.92,
+   "dur": 13.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Separate chaining, N = 11, h(k) = k mod 11",
+   "step": 7,
+   "text": "39 hashes to bucket 6, so it joins 94 there. That list now holds two keys. Now n is 8, and the load factor is 8 over 11, about 0.73.",
+   "src": "audio/9be564d4209a89da.mp3",
+   "start": 0,
+   "end": 12.94,
+   "dur": 12.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Separate chaining, N = 11, h(k) = k mod 11",
+   "step": 8,
+   "text": "Finally, 20 goes to bucket 9. The table holds 9 entries, and the load factor is 9 over 11, about 0.82. Each bucket points to its own list, and only one list is ever searched. Try the get of 45, or the remove of 88, and watch a single list being scanned.",
+   "src": "audio/46dcf16fee2d7214.mp3",
+   "start": 0,
+   "end": 20.62,
+   "dur": 20.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "How long is a chain?",
+    "is the average number of entries per bucket"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So how long is a chain? The load factor, lambda, equals n over N. It is the average number of entries per bucket. If the hash function spreads keys like a uniform random function, the chain a search scans has expected length about lambda. So get, put and remove take big-Oh of one plus lambda expected time. If lambda stays below a constant, that is big-Oh of one. The figure's table has lambda of 9 over 11, about 0.82, with 9 entries spread over 5 buckets.",
+   "src": "audio/1acbf895a9df388d.mp3",
+   "start": 0,
+   "end": 30.19,
+   "dur": 30.2
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "a poor hash function, or keys chosen to collide"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "But the worst case is still big-Oh of n. A poor hash function, or keys chosen on purpose to collide, can put every entry in one chain. A search then scans them all.",
+   "src": "audio/6bdbd4887c2d3022.mp3",
+   "start": 0,
+   "end": 10.42,
+   "dur": 10.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Chaining needs extra memory for list nodes"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Chaining needs extra memory for the list nodes. In return, it never runs out of room, and a removal is a plain unlink. Long chains slow down only the keys inside them. Java's HashMap uses chaining, and it turns a very long chain into a small balanced tree.",
+   "src": "audio/6a10593a6443da62.mp3",
+   "start": 0,
+   "end": 17.14,
+   "dur": 17.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint. Next, open addressing stores every entry directly in the array, with no lists at all.",
+   "src": "audio/db139a3d4a7cce00.mp3",
+   "start": 0,
+   "end": 6.94,
+   "dur": 6.9
+  }
+ ]
+}

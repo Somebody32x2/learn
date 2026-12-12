@@ -1,0 +1,391 @@
+{
+ "chapter": "trees",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "The sequence version made find free and paid in union."
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The sequence version made find free and paid for it in union. Now we turn that around: make union cheap, and let find do a little work. Each cluster becomes a tree of positions. Each position stores just two things, its element and a reference to its parent. The root's parent is the root itself, and the root is the cluster's leader. No node points to its children: nothing ever walks down.",
+   "src": "audio/e7f06d145e0f3b1c.mp3",
+   "start": 0,
+   "end": 23.16,
+   "dur": 23.2
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Number the elements 0 to n"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "If we number the elements from zero to n minus one, the whole forest is just one array, parent of x. We add a second array, size of x, for the union by size rule we'll meet below.",
+   "src": "audio/86eaa29e591cd662.mp3",
+   "start": 0,
+   "end": 11.64,
+   "dur": 11.6
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "a root is its own parent"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here is the pseudocode. makeCluster sets the parent of x to x itself, and its size to one: a root is its own parent. find starts at x and keeps moving to the parent until it reaches a node whose parent is itself. That node is the root, and find returns it.",
+   "src": "audio/4e36aef144b622bd.mp3",
+   "start": 0,
+   "end": 17.02,
+   "dur": 17
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "already one cluster"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "union of p and q first finds both roots. If they are the same root, p and q are already in one cluster, so there is nothing to do. Otherwise, if the first root's tree is larger, the second root goes under it. If not, the first root goes under the second. Either way, the new top root's size becomes the sum of both sizes.",
+   "src": "audio/e4af91c635196676.mp3",
+   "start": 0,
+   "end": 20.04,
+   "dur": 20
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Which root goes under"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So the real question in this chapter is simple: when two trees merge, which root goes under which?",
+   "src": "audio/770cd2c4bc77dcb4.mp3",
+   "start": 0,
+   "end": 6.31,
+   "dur": 6.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "one pointer and one size"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Linking is big-Oh of one: change one pointer and one size. All the cost is in the two finds, which climb as far as the tree is tall. The naive union always hangs the first root under the second, and it can build a long chain. Union by size, the rule in the code, puts the root of the cluster with fewer elements under the other root and adds the sizes. Let's run the same unions both ways.",
+   "src": "audio/c4793acc74d55c75.mp3",
+   "start": 0,
+   "end": 25.97,
+   "dur": 26
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The same unions, two ways",
+   "step": 0,
+   "text": "We start with makeCluster for x from 0 to 7. That gives eight clusters of one element each. Every element is the root of its own tree, its own cluster's leader, so its parent is itself.",
+   "src": "audio/0203aa19e58fae98.mp3",
+   "start": 0,
+   "end": 12.43,
+   "dur": 12.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The same unions, two ways",
+   "step": 1,
+   "text": "First, union of 0 and 1. Find both roots: 0 is a root, and 1 is a root. They are two different roots, so there are two clusters to merge.",
+   "src": "audio/749e46ff75f39446.mp3",
+   "start": 0,
+   "end": 8.9,
+   "dur": 8.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The same unions, two ways",
+   "step": 2,
+   "text": "With the naive rule, the first root always goes under the second. So the parent of 0 becomes 1. Only one pointer changes, which is big-Oh of one once the roots are known.",
+   "src": "audio/baa9bab31f882142.mp3",
+   "start": 0,
+   "end": 10.9,
+   "dur": 10.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The same unions, two ways",
+   "step": 3,
+   "text": "Next, union of 1 and 2. Find both roots: 1 is now the root of its tree, and 2 is a root on its own. Two different roots, so we merge.",
+   "src": "audio/a9836b5b729b6694.mp3",
+   "start": 0,
+   "end": 8.69,
+   "dur": 8.7
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The same unions, two ways",
+   "step": 4,
+   "text": "Naive union again: the root 1 goes under the root 2. Now the parent of 1 is 2, and the chain from 0 is two pointers long.",
+   "src": "audio/a4417e36d758ca1f.mp3",
+   "start": 0,
+   "end": 8.02,
+   "dur": 8
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The same unions, two ways",
+   "step": 5,
+   "text": "Then union of 2 and 3. Both 2 and 3 are roots, so once again there are two different clusters that need to be merged into one.",
+   "src": "audio/a240851e26b268c8.mp3",
+   "start": 0,
+   "end": 7.82,
+   "dur": 7.8
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The same unions, two ways",
+   "step": 6,
+   "text": "The naive rule puts 2 under 3, so the parent of 2 becomes 3. Notice the chain getting taller: 0, then 1, then 2, then 3.",
+   "src": "audio/028e339c2a26f821.mp3",
+   "start": 0,
+   "end": 8.64,
+   "dur": 8.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The same unions, two ways",
+   "step": 7,
+   "text": "Now a fresh pair: union of 4 and 5. Find both roots: 4 is a root, and 5 is a root. Two different clusters to merge.",
+   "src": "audio/0efb9dbe22875250.mp3",
+   "start": 0,
+   "end": 8.35,
+   "dur": 8.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The same unions, two ways",
+   "step": 8,
+   "text": "Naive union hangs 4 under 5, so the parent of 4 becomes 5. That gives us a small tree of two elements beside the chain.",
+   "src": "audio/b75cf8e939f8e148.mp3",
+   "start": 0,
+   "end": 8.26,
+   "dur": 8.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The same unions, two ways",
+   "step": 9,
+   "text": "Next, union of 3 and 5. Here, 3 is the root of the four-element chain, and 5 is the root of the two-element tree. Two different roots.",
+   "src": "audio/516b491241ad7bc1.mp3",
+   "start": 0,
+   "end": 9.29,
+   "dur": 9.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The same unions, two ways",
+   "step": 10,
+   "text": "The naive rule doesn't look at sizes. It simply puts the first root, 3, under the second, 5. So the big chain now hangs below a smaller tree's root.",
+   "src": "audio/0037f88191147b83.mp3",
+   "start": 0,
+   "end": 9.94,
+   "dur": 9.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The same unions, two ways",
+   "step": 11,
+   "text": "Then union of 6 and 7. Both are still roots of one-element trees, so these are two different clusters that we need to merge.",
+   "src": "audio/970064f566a6525b.mp3",
+   "start": 0,
+   "end": 7.66,
+   "dur": 7.7
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The same unions, two ways",
+   "step": 12,
+   "text": "Naive union hangs 6 under 7, so the parent of 6 becomes 7. Once more, a single pointer change, big-Oh of one.",
+   "src": "audio/3e7e44007355d8f6.mp3",
+   "start": 0,
+   "end": 8.06,
+   "dur": 8.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The same unions, two ways",
+   "step": 13,
+   "text": "The last union is union of 5 and 7. Find both roots: 5 leads the big tree of six elements, and 7 leads the tree of two. Two different roots.",
+   "src": "audio/b1954450171f0163.mp3",
+   "start": 0,
+   "end": 10.06,
+   "dur": 10.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The same unions, two ways",
+   "step": 14,
+   "text": "And the naive rule puts 5 under 7, so the parent of 5 becomes 7. All eight elements now form one cluster with 7 as its leader.",
+   "src": "audio/df810ab4701bcdd9.mp3",
+   "start": 0,
+   "end": 8.86,
+   "dur": 8.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The same unions, two ways",
+   "step": 15,
+   "text": "Finally, find of 0. It follows parent pointers up: 0, 1, 2, 3, 5, and then 7. That is five hops to reach the leader, 7. Now switch the figure to union by size and play it again. Watch the size pills above the roots, and compare the height badge at the end.",
+   "src": "audio/7d483d3315c9fdb4.mp3",
+   "start": 0,
+   "end": 18.07,
+   "dur": 18.1
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Same operations, same clusters, different shapes"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Same operations, and the same clusters at the end, but very different shapes. The naive union ends at height 5. Union by size ends at height 2, and the final find climbs only that far.",
+   "src": "audio/030c8347325286cd.mp3",
+   "start": 0,
+   "end": 13.63,
+   "dur": 13.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Follow one element x"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Why does union by size stay short? Follow one element x. Its depth grows by one only when its root goes under another root, and with union by size, that other tree is at least as large. So each time x sinks one level, its tree at least doubles. A tree holds at most n elements, so that happens at most log base two of n times. Every find and every union is big-Oh of log n.",
+   "src": "audio/e800b1183dc8f477.mp3",
+   "start": 0,
+   "end": 25.61,
+   "dur": 25.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "When both clusters have the same size"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "What about ties? When both clusters have the same size, either root may go under, and the doubling argument still holds. In this course, the code and every figure send the first root under the second, just like the naive rule. Some presentations keep the first root on top instead, so check which rule a question uses. The leader changes, but the cluster does not.",
+   "src": "audio/435aa13e047caf8b.mp3",
+   "start": 0,
+   "end": 23.54,
+   "dur": 23.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "works on positions anywhere in their trees"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A warning: union of p and q works on positions anywhere in their trees. It finds the two roots first, and links those. If you linked p directly under q, you would cut p off from its own root and split a cluster apart.",
+   "src": "audio/18cf5dcad279ebce.mp3",
+   "start": 0,
+   "end": 14.83,
+   "dur": 14.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "an upper bound on its height"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Another common rule is union by rank. Each root keeps a rank, an upper bound on its height. The root with lower rank goes under the other, and on a tie, the new root's rank goes up by one. The same doubling argument gives height at most log base two of n. Size has one advantage: it also tells you how big every cluster is.",
+   "src": "audio/bf978edc4cbb9bd8.mp3",
+   "start": 0,
+   "end": 22.15,
+   "dur": 22.2
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint. After that, we'll make find even faster with path compression, and meet log star of n.",
+   "src": "audio/7b40a495c2e15d26.mp3",
+   "start": 0,
+   "end": 7.75,
+   "dur": 7.8
+  }
+ ]
+}

@@ -1,0 +1,237 @@
+{
+ "chapter": "map-adt",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Keys are unique: a map holds at most one entry per key"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A map stores entries, each one a key k and a value v. Keys are unique: a map holds at most one entry per key, and you find a value by giving its key. Many keys may share the same value, though. You will also hear this idea called an associative array, or a dictionary.",
+   "src": "audio/a13161d2acb7e4de.mp3",
+   "start": 0,
+   "end": 17.54,
+   "dur": 17.5
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "The key is what you already know"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Maps are everywhere. A phone's contacts map a name to a number. A compiler's symbol table maps an identifier to its type and address. A cache maps a URL to a page, and a gradebook maps a student ID to a record. The key is what you already know. The value is what you want.",
+   "src": "audio/d5b88af6fc27a2ae.mp3",
+   "start": 0,
+   "end": 18.34,
+   "dur": 18.3
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "The methods of a map M"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here are the methods of a map M. Pay close attention to what each one returns, because exam questions love to ask about that.",
+   "src": "audio/d5860fc5f88ef48a.mp3",
+   "start": 0,
+   "end": 7.82,
+   "dur": 7.8
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "replace its value with v; else add"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "get looks up k and returns its value, or null if k is not a key. put checks first. If k is already a key, it replaces the value and returns the old value. If k is new, it adds the entry and returns null. remove deletes k's entry and returns its value, or null if k was missing. Then size gives n, isEmpty tells whether n is zero, and keySet, values and entrySet let you iterate. values can repeat, one per entry.",
+   "src": "audio/6f6f71d1e351b51a.mp3",
+   "start": 0,
+   "end": 26.74,
+   "dur": 26.7
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "null means two things"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "One warning. If a map allows null as a value, then get returning null is ambiguous. It could mean k is missing, or it could mean k maps to null. Java's Map adds containsKey to tell the two apart. The figures in this lesson never store null values.",
+   "src": "audio/c6adbf8721614431.mp3",
+   "start": 0,
+   "end": 16.51,
+   "dur": 16.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "The simplest map: an unsorted list"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So how do we actually build a map? Start with the simplest possible version, an unsorted list.",
+   "src": "audio/c2543fdb6e168737.mp3",
+   "start": 0,
+   "end": 6.58,
+   "dur": 6.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Keep the entries in an array list, in no particular order"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Keep the entries in an array list, in no particular order. Every method has to find the key first. Nothing tells you where that key is, so each method scans from the front.",
+   "src": "audio/c60309940ac5645c.mp3",
+   "start": 0,
+   "end": 11.33,
+   "dur": 11.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "scan until an entry has key k"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "get scans until it finds an entry with key k, and returns its value. Reaching the end means k is missing. put also scans. If it finds k, it overwrites the value. Otherwise it appends the new entry at the end. You cannot skip that scan, because appending without it could create a second entry for k.",
+   "src": "audio/faf7d4ec0d814028.mp3",
+   "start": 0,
+   "end": 21.02,
+   "dur": 21
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Order does not matter, so nothing needs to shift"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "remove scans too. If it finds the key, it moves the last entry into the empty slot and shrinks the list by one. The order doesn't matter, so nothing needs to shift over.",
+   "src": "audio/6b48f59094b2423a.mp3",
+   "start": 0,
+   "end": 11.45,
+   "dur": 11.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "A map as an unsorted list of entries",
+   "step": 0,
+   "text": "Here is a small map of fruit, with each box holding a key and its value. Let's call get on lime. The scan starts at index zero, where the key is fig. That's not lime, so move on.",
+   "src": "audio/6cb60792040ca807.mp3",
+   "start": 0,
+   "end": 11.33,
+   "dur": 11.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "A map as an unsorted list of entries",
+   "step": 1,
+   "text": "Entry 1 has key kiwi. Still not lime, so keep scanning.",
+   "src": "audio/89250793396ecee7.mp3",
+   "start": 0,
+   "end": 3.53,
+   "dur": 3.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "A map as an unsorted list of entries",
+   "step": 2,
+   "text": "Entry 2 has key lime. Found it, after 3 comparisons. Now pick the other operations in the figure. Try get on plum, which is missing, and watch the scan run all the way to the end. Then try put on kiwi and put on plum, and compare a replace with an add.",
+   "src": "audio/382ecdd29b711e5c.mp3",
+   "start": 0,
+   "end": 17.02,
+   "dur": 17
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Each operation costs one comparison per entry passed"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Each operation costs one comparison per entry it passes. So get, put and remove are all big-Oh of n in the worst case. And for any missing key, the scan always takes n comparisons. This list is fine for a handful of entries, and hopeless for a million.",
+   "src": "audio/389835d562265026.mp3",
+   "start": 0,
+   "end": 18.02,
+   "dur": 18
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "balanced search tree"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "This table previews the rest of the topic. The unsorted list is big-Oh of n for everything. A hash table gets all three down to big-Oh of one, expected. A sorted array gives get in big-Oh of log n, but put and remove stay big-Oh of n. A balanced search tree does all three in big-Oh of log n.",
+   "src": "audio/50fdbbaaaa7fc685.mp3",
+   "start": 0,
+   "end": 20.83,
+   "dur": 20.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "The idea of hashing"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Why is the scan slow? Because a key carries no address. A hash table computes one. A function turns the key into an array index, so get jumps straight to the right slot. The next chapters build that function, and deal with what happens when two keys land on the same index.",
+   "src": "audio/84e06c8eb926246e.mp3",
+   "start": 0,
+   "end": 18.29,
+   "dur": 18.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint. After that, we'll look at hash codes and compression.",
+   "src": "audio/2f00d8e6ca43dc02.mp3",
+   "start": 0,
+   "end": 4.92,
+   "dur": 4.9
+  }
+ ]
+}

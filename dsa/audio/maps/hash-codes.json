@@ -1,0 +1,194 @@
+{
+ "chapter": "hash-codes",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "keeps an array A of capacity N"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A hash table keeps an array of capacity N, called the buckets, and a hash function h. The hash function sends every key to an index from zero to N minus one. To find key k, look in bucket h of k. If h spreads the keys evenly, each bucket holds about n over N entries. Then a lookup costs big-Oh of one on average.",
+   "src": "audio/9285bdf6bb470a50.mp3",
+   "start": 0,
+   "end": 21.07,
+   "dur": 21.1
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Collisions cannot be avoided"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "When two different keys get the same bucket, they collide. Collisions can't be avoided, because there are far more possible keys than buckets. So a hash table needs a plan for them, and that is the next two chapters. First, the hash function itself. It works in two stages.",
+   "src": "audio/27941cd75be7d454.mp3",
+   "start": 0,
+   "end": 16.39,
+   "dur": 16.4
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "It depends only on the key, never on N"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Stage one is the hash code. It turns a key into any integer, positive or negative. It depends only on the key, never on N, so a key keeps its code when the table grows. Stage two is compression. It turns that integer into an index from zero to N minus one, and it does depend on N.",
+   "src": "audio/1c744ed8a5a18aca.mp3",
+   "start": 0,
+   "end": 19.18,
+   "dur": 19.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Otherwise get would search the wrong bucket"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Hash codes have one hard rule. Keys that are equal must get equal codes. Otherwise get would search the wrong bucket for a key that is really there. And there is one wish: keys that differ should get different codes as often as possible.",
+   "src": "audio/fd5bf7aee0354816.mp3",
+   "start": 0,
+   "end": 15.48,
+   "dur": 15.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Some ways to turn a key into an int"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So how do we turn a key into an int? The page lists four ways.",
+   "src": "audio/fc380a80525cf993.mp3",
+   "start": 0,
+   "end": 4.3,
+   "dur": 4.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "A byte, short, char or int already is an integer"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "First, use the bits themselves. A byte, short, char or int already is an integer. A 64-bit long or double can fold its two 32-bit halves together with exclusive or, so both halves count. Second, sum the parts. For a string, add up the character codes. It's simple but order-blind: every anagram collides, and short English words crowd into a narrow range of sums.",
+   "src": "audio/2f70829d14be6935.mp3",
+   "start": 0,
+   "end": 27.24,
+   "dur": 27.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Overflow simply wraps around"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Third, the polynomial code. Treat the characters as coefficients of a polynomial in some constant a, and compute it with Horner's rule: at each step, h becomes a times h, plus the next character. Overflow simply wraps around. Constants like 33, 37, 39 or 41 give very few collisions on English words. Java's String uses 31. Fourth, cyclic shift: rotate the running code by a few bits, then add the next character. Rotating by 5 bits works well for words.",
+   "src": "audio/42a93921d76e6375.mp3",
+   "start": 0,
+   "end": 34.1,
+   "dur": 34.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "From a word to a bucket",
+   "step": null,
+   "text": "Here the word stop goes through all three. With a equal to 33, Horner's rule gives 115, then 3911, then 129174, and finally 4262854. The sum of codes is 454, which lands in bucket 12 when N is 13. The polynomial and cyclic codes both land in bucket 11. Now type an anagram, like pots or spot: the sum stays the same, but the polynomial code does not.",
+   "src": "audio/9182e2108a1ab575.mp3",
+   "start": 0,
+   "end": 38.14,
+   "dur": 38.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "A prime N helps"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Now compression. The division method takes the code mod N. A prime N helps. If N shares a factor with a pattern in the codes, say all multiples of 8, or all ending in the same digits, those keys pile into a few buckets. Patterns that line up with N still collide, though.",
+   "src": "audio/a90d5bd5f7f00692.mp3",
+   "start": 0,
+   "end": 17.52,
+   "dur": 17.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "It scrambles the pattern before the final mod"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The mad method, multiply, add, divide, first computes a times i, plus b, mod a prime p bigger than N, and then takes that mod N. The values a and b are chosen at random. This scrambles the pattern before the final mod. Over the random choice of a and b, two distinct codes collide with probability about 1 over N, the best one could hope for.",
+   "src": "audio/a62445531a6d94f0.mp3",
+   "start": 0,
+   "end": 22.39,
+   "dur": 22.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Keys with a pattern, three compression functions",
+   "step": null,
+   "text": "These eight keys, 8, 24, 40, up to 120, are all 8 more than a multiple of 16. With k mod 16, every one of them lands in bucket 8: one of sixteen buckets used. Now switch to k mod 13, or to the mad function, which here is 7 k plus 3, mod 109, then mod 16. Watch the keys spread out.",
+   "src": "audio/7b2db47547aae87d.mp3",
+   "start": 0,
+   "end": 21.46,
+   "dur": 21.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "keeps the arithmetic visible"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "From here on, the chapters use integer keys that are their own hash code, compressed by division: h of k is k mod N. That keeps the arithmetic visible, so you can check every bucket by hand.",
+   "src": "audio/dd6855e9dce8daf3.mp3",
+   "start": 0,
+   "end": 12.07,
+   "dur": 12.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint. Next up is separate chaining, our first plan for handling collisions.",
+   "src": "audio/e878e4f4c0294ff7.mp3",
+   "start": 0,
+   "end": 5.62,
+   "dur": 5.6
+  }
+ ]
+}

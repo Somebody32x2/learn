@@ -1,0 +1,350 @@
+{
+ "chapter": "three-cases",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "The recursion tree showed three outcomes"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The recursion tree showed three possible outcomes. The leaves do most of the work, every level does the same work, or the root does most of the work. The master theorem turns that picture into a test you can run on f of n alone. Here is the standard statement, exactly as you should be able to write it on the exam.",
+   "src": "audio/3543f309b35dad8b.mp3",
+   "start": 0,
+   "end": 18.79,
+   "dur": 18.8
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Proposition 13.1.22 (the master",
+    "aT(n/b) + f(n), constants a"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "This is Proposition thirteen point one point twenty-two, the master theorem. It covers recurrences of the form T of n equals a T of n over b, plus f of n. Here a is a constant at least one, and b is a constant greater than one. Then come three cases.",
+   "src": "audio/08a1becc8a3874f2.mp3",
+   "start": 0,
+   "end": 17.47,
+   "dur": 17.5
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "if f(n) is O(n"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Case one. If f of n is big-Oh of n to the power, log base b of a, minus epsilon, for some constant epsilon greater than zero, then T of n is Theta of n to the log base b of a.",
+   "src": "audio/54d4a2bf4252e6a4.mp3",
+   "start": 0,
+   "end": 12.89,
+   "dur": 12.9
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "for a fixed nonnegative integer k"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Case two. If f of n is Theta of n to the log base b of a, times log to the k of n, for a fixed nonnegative integer k, then T of n is Theta of n to the log base b of a, times log to the k plus one of n.",
+   "src": "audio/dae032a06e1ffe42.mp3",
+   "start": 0,
+   "end": 15.17,
+   "dur": 15.2
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "c is a constant below 1"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Case three. If f of n is Big-Omega of n to the power, log base b of a, plus epsilon, for some constant epsilon greater than zero, and if a times f of n over b is at most c times f of n, then T of n is Theta of f of n. Here c is a constant below one, and that inequality only has to hold for large n.",
+   "src": "audio/a0c84646c5eea64f.mp3",
+   "start": 0,
+   "end": 21.67,
+   "dur": 21.7
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "In all three cases you compare the same two functions"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "In all three cases you compare the same two functions. f of n is the work at the root. n to the log base b of a is the number of leaves: a children per node, log base b of n levels, and a to the log base b of n equals n to the log base b of a. Call that the watershed. The cases differ only in how f of n compares with it.",
+   "src": "audio/73c0fea4948fa666.mp3",
+   "start": 0,
+   "end": 21.31,
+   "dur": 21.3
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "a tie: every level costs about the same"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The table sums it up. In case one, f of n is polynomially smaller than the watershed, so the leaves win, and T of n is Theta of the watershed. In case two, they are the same up to a log to the k factor: a tie, every level costs about the same, and you get one extra log. In case three, f of n is polynomially larger and regular, so the root wins, and T of n is Theta of f of n.",
+   "src": "audio/681d41944c77c868.mp3",
+   "start": 0,
+   "end": 24.12,
+   "dur": 24.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "says f(n) is smaller than the watershed by a factor of"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Case one first. The condition says f of n is smaller than the watershed by a factor of n to the epsilon, for some fixed epsilon greater than zero. Epsilon can be tiny, 0.01 is fine, but it has to be a power of n. That's what polynomially smaller means. A log factor is not enough: n over log n is smaller than n, but log n grows slower than every n to the epsilon. That recurrence falls between the cases, as the next chapter shows.",
+   "src": "audio/65220ac9df62d2ac.mp3",
+   "start": 0,
+   "end": 31.44,
+   "dur": 31.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "With a polynomial gap, the level costs grow geometrically"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "With a polynomial gap, the level costs grow geometrically from the root down to the leaves. So the bottom level, the leaves, decides the total: T of n is Theta of n to the log base b of a. For example, T of n equals 8 T of n over 2, plus n squared. The watershed is n cubed, and n squared is n cubed divided by n to the first power, so epsilon is one.",
+   "src": "audio/9e1df951a4621917.mp3",
+   "start": 0,
+   "end": 25.58,
+   "dur": 25.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "has the same polynomial part as the watershed"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Case two. Here f of n has the same polynomial part as the watershed, possibly with some extra logs: the watershed times log to the k of n. Then every level of the tree costs about the same, about f of n, and there are about log base b of n levels. Multiplying by the number of levels adds one log. Log to the k in, log to the k plus one out.",
+   "src": "audio/5bf084dd06f89221.mp3",
+   "start": 0,
+   "end": 25.42,
+   "dur": 25.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "is the plain tie, the one you see most"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "k equals zero is the plain tie, the one you'll see most. If f of n is Theta of the watershed, T of n is the watershed times log n. Merge sort, 2 T of n over 2, plus n, is this case: Theta of n log n. With k equals one, 2 T of n over 2, plus n log n, gives Theta of n log squared n. And k must be a nonnegative integer: dividing by logs is not covered.",
+   "src": "audio/aec62529d323d462.mp3",
+   "start": 0,
+   "end": 27.29,
+   "dur": 27.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "is the mirror of case 1"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Case three is the mirror of case one. f of n is polynomially larger than the watershed, by at least a factor of n to the epsilon. But case three asks for one more thing: the regularity condition. a times f of n over b must be at most c times f of n, for some constant c less than one, and all large n.",
+   "src": "audio/87fa4c6787c73ea6.mp3",
+   "start": 0,
+   "end": 20.06,
+   "dur": 20.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Read it level by level"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Read it level by level. f of n is the work at the root, and a times f of n over b is the total work of the level below: a children, each doing f of n over b. So the level below costs at most a constant fraction c of this level. The level costs shrink geometrically: f of n, c f of n, c squared f of n, and so on. Their sum is at most f of n over one minus c. The root wins.",
+   "src": "audio/118605bd04f1fffb.mp3",
+   "start": 0,
+   "end": 24.31,
+   "dur": 24.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "One comparison decides everything"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So one comparison decides everything. Compare f of n with n to the log base b of a. Smaller by n to the epsilon: the leaves win, and T of n is Theta of the watershed. Equal up to log to the k: add one log. Larger by n to the epsilon, and regular: the root wins, and T of n is Theta of f of n.",
+   "src": "audio/b7010adf76aebb57.mp3",
+   "start": 0,
+   "end": 20.93,
+   "dur": 20.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Each example below goes through the same steps"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Each worked example follows the same steps. Read off a, b and f of n. Compute log base b of a. Compare, pick the case, check regularity if it's case three, and conclude. Switch between the cases and watch where the level costs pile up.",
+   "src": "audio/3b5314841c3aa34b.mp3",
+   "start": 0,
+   "end": 17.4,
+   "dur": 17.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One worked example per case",
+   "step": 0,
+   "text": "We start with case one: T of n equals 8 T of n over 2, plus n squared, with n equal to 16. Each bar is the total work of one level. Level zero, the root, costs n squared, which is 256.",
+   "src": "audio/701c53e5a72bd633.mp3",
+   "start": 0,
+   "end": 15.84,
+   "dur": 15.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One worked example per case",
+   "step": 1,
+   "text": "Level one has 8 subproblems of size n over 2. Together they cost 2 n squared: 512.",
+   "src": "audio/9109f03c4be73e20.mp3",
+   "start": 0,
+   "end": 7.54,
+   "dur": 7.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One worked example per case",
+   "step": 2,
+   "text": "Level two has 64 subproblems of size n over 4. That's 4 n squared, or 1024.",
+   "src": "audio/7ce2177c9aeaeca5.mp3",
+   "start": 0,
+   "end": 8.21,
+   "dur": 8.2
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One worked example per case",
+   "step": 3,
+   "text": "Level three has 512 subproblems of size n over 8. That's 8 n squared, or 2048.",
+   "src": "audio/cc7ff0d52efbd3e4.mp3",
+   "start": 0,
+   "end": 8.3,
+   "dur": 8.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One worked example per case",
+   "step": 4,
+   "text": "And the leaves: n cubed of them, which is 4096 for n equal to 16.",
+   "src": "audio/f5633b15df0687b5.mp3",
+   "start": 0,
+   "end": 6.12,
+   "dur": 6.1
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One worked example per case",
+   "step": 5,
+   "text": "The bars grow toward the leaves, so the n cubed leaves outweigh everything above them. From one level to the next, the cost is multiplied by a over b to the p, 8 over 4, which is 2. Case one: T of n is Theta of n cubed. Now switch to Case 2 and Case 3, and see where the cost piles up there. The steps under the figure are the same ones the walkthrough drill asks for.",
+   "src": "audio/9d9e250ed1c31b9a.mp3",
+   "start": 0,
+   "end": 25.01,
+   "dur": 25
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "Classic mistakes"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Watch for three classic mistakes. One: comparing f of n with n to the log base a of b, the log upside down. Two: calling 2 T of n over 2, plus n log n, case three because n log n is bigger than n. It's bigger only by a log, so it's case two with k equals one. Three: in case two, forgetting the extra log in the answer.",
+   "src": "audio/6b7ebba6882adddc.mp3",
+   "start": 0,
+   "end": 21.89,
+   "dur": 21.9
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Lab: the case 2 log rule",
+   "step": null,
+   "text": "In this lab, the recurrence solver reads a, b and f of n, and names the case. Left: the cost of each level. Right: T of n divided by the answer, which levels off when the Theta is right. Step through the examples, then your turn: keep a at 8 and b at 2, and change f of n so T of n becomes Theta of n cubed log squared n. Hint: which k gives log squared?",
+   "src": "audio/a51cef32aa2a8b99.mp3",
+   "start": 0,
+   "end": 22.66,
+   "dur": 22.7
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now take the checkpoint. Next up, the fine print: what to do when a recurrence falls between the cases.",
+   "src": "audio/8b25127fff2d5fc0.mp3",
+   "start": 0,
+   "end": 6.17,
+   "dur": 6.2
+  }
+ ]
+}

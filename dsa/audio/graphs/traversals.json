@@ -1,0 +1,646 @@
+{
+ "chapter": "traversals",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "visits every vertex reachable from a start vertex s"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A traversal visits every vertex reachable from a start vertex s, and examines every edge it can reach, in a systematic way. One traversal answers many questions. Is the graph connected? Is there a path from u to v, and which one? Is there a cycle? Which vertices form each component? Both traversals in this chapter run in big-Oh of n plus m time, so they're the first tool to reach for.",
+   "src": "audio/ec2fb017b6a34149.mp3",
+   "start": 0,
+   "end": 24.22,
+   "dur": 24.2
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "record, for each newly found vertex, the edge it was found by"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Both traversals mark vertices as visited. For each newly found vertex, they record the edge it was found by. Those tree edges form a tree rooted at s, the DFS tree or the BFS tree, and following parent edges gives a path back to s. Every other edge examined is a nontree edge, and its kind tells you something about the graph. In every figure, a vertex tries its edges in alphabetical order of the other end.",
+   "src": "audio/38f3e23e16074d4c.mp3",
+   "start": 0,
+   "end": 26.28,
+   "dur": 26.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "exploring a maze with a ball of string"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Depth-first search behaves like exploring a maze with a ball of string. Always go through the next unexplored edge. When you reach a vertex you've already seen, turn back at once. And when the current vertex has no edges left to try, follow the string back one step.",
+   "src": "audio/5e2e13b653c15379.mp3",
+   "start": 0,
+   "end": 18.19,
+   "dur": 18.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "mark u visited"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here's the pseudocode. DFS of u marks u visited, then goes through u's edges, the outgoing ones if the graph is directed. For each neighbor v that is not yet visited, it records the edge as the one that found v, a tree edge, and calls itself on v. When the loop ends, u is finished.",
+   "src": "audio/a02d81fa292cc5b1.mp3",
+   "start": 0,
+   "end": 20.59,
+   "dur": 20.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "The recursion keeps a stack of"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The recursion keeps a stack of active vertices: those whose calls have started but not yet returned. The figure draws this stack under the graph. A vertex is finished once all its edges have been tried. Watch the discovery numbers above each vertex, too.",
+   "src": "audio/a678b5578875a1aa.mp3",
+   "start": 0,
+   "end": 16.63,
+   "dur": 16.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "DFS(A), one edge at a time",
+   "step": 0,
+   "text": "Let's run DFS from A on the undirected grid. A is marked visited with discovery number 1 and pushed on the stack. Then it tries its edges, one by one, in alphabetical order.",
+   "src": "audio/4b4331efc421c795.mp3",
+   "start": 0,
+   "end": 13.49,
+   "dur": 13.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "DFS(A), one edge at a time",
+   "step": 1,
+   "text": "First edge, A to B. B is new, so this is a tree edge, and DFS recurses into B. B gets number 2 and is pushed on the stack.",
+   "src": "audio/abcb3864fa270c51.mp3",
+   "start": 0,
+   "end": 9.48,
+   "dur": 9.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "DFS(A), one edge at a time",
+   "step": 3,
+   "text": "From B, the first edge tried goes to C. C is new: another tree edge. DFS dives into C, which gets number 3 and goes on the stack above B.",
+   "src": "audio/eb74503ee8e571b7.mp3",
+   "start": 0,
+   "end": 11.04,
+   "dur": 11
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "DFS(A), one edge at a time",
+   "step": 5,
+   "text": "From C, the edge to D. D is new, so again a tree edge, and D becomes number 4. Notice how DFS keeps going deeper instead of looking sideways.",
+   "src": "audio/e0c599c55b87c0fc.mp3",
+   "start": 0,
+   "end": 10.87,
+   "dur": 10.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "DFS(A), one edge at a time",
+   "step": 7,
+   "text": "D tries its edge to H. H is new: a tree edge. H gets number 5, and the stack now holds A, B, C, D and H.",
+   "src": "audio/0cde860f7a9aaddc.mp3",
+   "start": 0,
+   "end": 8.95,
+   "dur": 9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "DFS(A), one edge at a time",
+   "step": 9,
+   "text": "From H, the edge to G. G is new, so it's a tree edge too. G becomes number 6 and is pushed. The stack is now six vertices deep.",
+   "src": "audio/123ea21a14708260.mp3",
+   "start": 0,
+   "end": 9.98,
+   "dur": 10
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "DFS(A), one edge at a time",
+   "step": 11,
+   "text": "G's first edge goes to C. C is already visited and still on the stack, so it's an ancestor of G. That's a back edge. It closes a cycle: C, D, H, G.",
+   "src": "audio/6cc5efaeea1d1726.mp3",
+   "start": 0,
+   "end": 11.93,
+   "dur": 11.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "DFS(A), one edge at a time",
+   "step": 12,
+   "text": "Next, G to F. F is new: a tree edge. F becomes number 7 and is pushed on the stack, as DFS keeps diving deeper.",
+   "src": "audio/56d44b7ce692308d.mp3",
+   "start": 0,
+   "end": 9.17,
+   "dur": 9.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "DFS(A), one edge at a time",
+   "step": 14,
+   "text": "F tries its edge to A. A is visited and still active on the stack, an ancestor of F. Another back edge, closing a cycle.",
+   "src": "audio/86848afda561e5eb.mp3",
+   "start": 0,
+   "end": 9.12,
+   "dur": 9.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "DFS(A), one edge at a time",
+   "step": 15,
+   "text": "Then F to B. B is also still on the stack, an ancestor of F, so this is a back edge as well.",
+   "src": "audio/6654ce4c074019e0.mp3",
+   "start": 0,
+   "end": 7.1,
+   "dur": 7.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "DFS(A), one edge at a time",
+   "step": 16,
+   "text": "Last, F to E. E is new, so it's a tree edge. E gets number 8 and goes on the stack: the last vertex to be discovered.",
+   "src": "audio/15d3695928fe1cd1.mp3",
+   "start": 0,
+   "end": 8.64,
+   "dur": 8.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "DFS(A), one edge at a time",
+   "step": 18,
+   "text": "E tries its edge to A. A is still on the stack, an ancestor of E. One more back edge, closing yet another cycle.",
+   "src": "audio/38562af8886728a4.mp3",
+   "start": 0,
+   "end": 7.85,
+   "dur": 7.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "DFS(A), one edge at a time",
+   "step": 19,
+   "text": "Now every edge of E has been tried. E is finished: it turns green, is popped off the stack, and DFS backs up to F, which carries on with its next edge.",
+   "src": "audio/23fd5f7f008fe7bd.mp3",
+   "start": 0,
+   "end": 11.23,
+   "dur": 11.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "DFS(A), one edge at a time",
+   "step": 22,
+   "text": "The same thing happens all the way back. F, then G, then H run out of edges, finish, and are popped. Here H is done, and DFS is back at D.",
+   "src": "audio/06c32bea8f717459.mp3",
+   "start": 0,
+   "end": 10.54,
+   "dur": 10.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "DFS(A), one edge at a time",
+   "step": 25,
+   "text": "D, C and B finish in turn. Here B is popped, and control returns to A, which carries on with any edges it has left.",
+   "src": "audio/0637e3250be9917f.mp3",
+   "start": 0,
+   "end": 8.71,
+   "dur": 8.7
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "DFS(A), one edge at a time",
+   "step": 26,
+   "text": "Every edge of A has been tried, and the stack is empty. All eight vertices were reached, and the green edges form the DFS tree. Switch to the directed graph to replay it and see more edge kinds.",
+   "src": "audio/4166261913fb768c.mp3",
+   "start": 0,
+   "end": 13.87,
+   "dur": 13.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "is classified by where v stands relative to u"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "When DFS examines an edge from u to v and v was already visited, the edge gets a kind, based on where v stands relative to u in the DFS tree.",
+   "src": "audio/2cbebe5bdba92427.mp3",
+   "start": 0,
+   "end": 10.49,
+   "dur": 10.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "reached earlier by another route"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The table lists the four kinds. A tree edge goes to a vertex not visited yet: v is found through u. A back edge goes to an active vertex on the stack, an ancestor, so it closes a cycle. A forward edge goes to a finished vertex discovered after u: a descendant, reached earlier by another route. A cross edge goes to a finished vertex discovered before u: another branch, or an earlier tree.",
+   "src": "audio/c52982b9815052ae.mp3",
+   "start": 0,
+   "end": 24.72,
+   "dur": 24.7
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "only the first two kinds occur"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "In an undirected graph, only the first two kinds occur: tree and back. Any edge to an already visited vertex leads to an ancestor. To see all four kinds, switch the DFS figure to the directed graph and replay it.",
+   "src": "audio/d8f9903e9d73b409.mp3",
+   "start": 0,
+   "end": 14.06,
+   "dur": 14.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "What DFS proves"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "What does DFS prove? Undirected: DFS from s visits exactly the vertices of s's connected component, and its tree edges form a spanning tree of it. The graph is connected if and only if that tree has n minus one edges. Directed: it visits exactly the vertices reachable from s, with a directed tree path to each. And a graph has a cycle if and only if a restarting DFS finds a back edge, like C, D, H, G in the grid.",
+   "src": "audio/bbcc3c21dca0b7da.mp3",
+   "start": 0,
+   "end": 29.14,
+   "dur": 29.1
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "BFS works outward in rounds"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Breadth-first search works outward in rounds. The start s is level zero. Every vertex adjacent to level i and not yet found goes into level i plus one. A first-in, first-out queue does this in one loop: vertices leave in the order they were found, so all of level i is handled before any of the next level.",
+   "src": "audio/cf53e9d7afa9a7e3.mp3",
+   "start": 0,
+   "end": 21.55,
+   "dur": 21.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "mark s visited"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "In the pseudocode, BFS marks s visited, gives it level zero, and puts it in a queue. Then, while the queue is not empty, it dequeues a vertex u and looks at each of its edges. Every neighbor not yet visited is marked, gets a level one more than u's, has its edge recorded as a tree edge, and is enqueued.",
+   "src": "audio/7d18f48f73a4f66d.mp3",
+   "start": 0,
+   "end": 20.95,
+   "dur": 21
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "BFS(A), one edge at a time",
+   "step": 0,
+   "text": "Now BFS from A on the same grid. A is level zero, and it goes into the queue. The pill above each vertex will show its level.",
+   "src": "audio/a9bdf32d414b409d.mp3",
+   "start": 0,
+   "end": 9.48,
+   "dur": 9.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "BFS(A), one edge at a time",
+   "step": 1,
+   "text": "Take A from the front of the queue. BFS looks at all of its edges right away, in alphabetical order, before moving on to anyone else.",
+   "src": "audio/7fd0d1d786b1718c.mp3",
+   "start": 0,
+   "end": 9.34,
+   "dur": 9.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "BFS(A), one edge at a time",
+   "step": 2,
+   "text": "Edge A to B. B is new, so it goes to level one, one more than A, and to the back of the queue. That's a tree edge.",
+   "src": "audio/4842d8ca6a1e1156.mp3",
+   "start": 0,
+   "end": 7.78,
+   "dur": 7.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "BFS(A), one edge at a time",
+   "step": 4,
+   "text": "The same happens for E and then F. Both are new, both go to level one, and both join the back of the queue behind B.",
+   "src": "audio/db7e4eeffbb6d865.mp3",
+   "start": 0,
+   "end": 8.28,
+   "dur": 8.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "BFS(A), one edge at a time",
+   "step": 5,
+   "text": "A is done. Take B from the front of the queue. It's in level one, and now its edges get examined in order.",
+   "src": "audio/677218a07c3f04b3.mp3",
+   "start": 0,
+   "end": 7.06,
+   "dur": 7.1
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "BFS(A), one edge at a time",
+   "step": 6,
+   "text": "Edge B to C. C is new, so it lands in level two, one more than B, and goes to the back of the queue. A tree edge.",
+   "src": "audio/2ca73bed3133e09c.mp3",
+   "start": 0,
+   "end": 7.82,
+   "dur": 7.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "BFS(A), one edge at a time",
+   "step": 7,
+   "text": "Edge B to F. F was found already, in level one. That's a cross edge, and its two ends differ by at most one level.",
+   "src": "audio/c09f7e0b1bbc1d56.mp3",
+   "start": 0,
+   "end": 8.38,
+   "dur": 8.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "BFS(A), one edge at a time",
+   "step": 9,
+   "text": "Next, E comes off the queue. Its edge to F also leads to a vertex found already, so it's another cross edge, inside level one.",
+   "src": "audio/590c5ca67b829583.mp3",
+   "start": 0,
+   "end": 9.17,
+   "dur": 9.2
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "BFS(A), one edge at a time",
+   "step": 11,
+   "text": "Then F comes off the queue. Its edge to G finds a new vertex, so G goes to level two and to the back of the queue.",
+   "src": "audio/8d14967e589db15b.mp3",
+   "start": 0,
+   "end": 7.87,
+   "dur": 7.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "BFS(A), one edge at a time",
+   "step": 13,
+   "text": "Now level two begins: C comes off the queue. Its edge to D finds a new vertex, so D joins level three.",
+   "src": "audio/6ced95b10b91e322.mp3",
+   "start": 0,
+   "end": 7.9,
+   "dur": 7.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "BFS(A), one edge at a time",
+   "step": 14,
+   "text": "C's edge to G: G was found already, in level two, same as C. A cross edge, with both ends in the same level.",
+   "src": "audio/d0ad60e2ea4f6b2c.mp3",
+   "start": 0,
+   "end": 8.11,
+   "dur": 8.1
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "BFS(A), one edge at a time",
+   "step": 16,
+   "text": "G comes off the queue next. Its edge to H finds a new vertex, so H also goes to level three, at the back of the queue.",
+   "src": "audio/08805607ca78631e.mp3",
+   "start": 0,
+   "end": 8.57,
+   "dur": 8.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "BFS(A), one edge at a time",
+   "step": 18,
+   "text": "Then D leaves the queue. Its edge to H leads to a vertex already found, in level three: one last cross edge.",
+   "src": "audio/5adf2aa85c06f8e5.mp3",
+   "start": 0,
+   "end": 7.78,
+   "dur": 7.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "BFS(A), one edge at a time",
+   "step": 20,
+   "text": "After H, the queue is empty. Each level i holds the vertices exactly i edges from A, and the green tree edges give a path with the fewest edges to each one.",
+   "src": "audio/69e15fc334278ce0.mp3",
+   "start": 0,
+   "end": 11.52,
+   "dur": 11.5
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "What BFS proves"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "What does BFS prove? For a vertex in level i, the tree path from s has exactly i edges, and every path from s has at least i. So level i is exactly the vertices at distance i. In the grid: A; then B, E and F; then C and G; then D and H. Undirected, every nontree edge is a cross edge, within a level or between neighbors. Directed, a nontree edge is back or cross, never forward.",
+   "src": "audio/7b7e81b74b603fc7.mp3",
+   "start": 0,
+   "end": 25.46,
+   "dur": 25.5
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The tree gives a path to every vertex it reached",
+   "step": null,
+   "text": "This figure compares the two trees, both started at A. Click a vertex to draw its path back to A along tree edges. In the DFS tree, G's path is A, B, C, D, H, G: five edges. The BFS tree reaches G in just two. A DFS path is a path, not a shortest one. Switch to the BFS tree and click G to compare.",
+   "src": "audio/931568820c4bf765.mp3",
+   "start": 0,
+   "end": 22.3,
+   "dur": 22.3
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "Fewest edges is not the same as shortest"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "One caution: fewest edges is not the same as shortest, once edges have weights, like lengths, costs or times. For that, BFS's queue becomes a priority queue keyed by distance. That's Dijkstra's algorithm.",
+   "src": "audio/2d3bdbefc3f18e37.mp3",
+   "start": 0,
+   "end": 13.75,
+   "dur": 13.8
+  },
+  {
+   "section": 5,
+   "voice": "am_michael",
+   "at": [
+    "each traversal handles every vertex once"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Now the running time. With an adjacency list or map, each traversal handles every vertex once: DFS calls itself at most once per vertex, and BFS enqueues each vertex once. Each edge is examined once from each end if undirected, once from its origin if directed. The work at vertex v is big-Oh of one plus the degree of v, and the degrees add up to two m. So a traversal costs the size of the part it reaches, at most big-Oh of n plus m.",
+   "src": "audio/016159ee5289931a.mp3",
+   "start": 0,
+   "end": 31.9,
+   "dur": 31.9
+  },
+  {
+   "section": 5,
+   "voice": "am_michael",
+   "at": [
+    "Restarting from every vertex not yet visited covers"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Restarting from every vertex not yet visited covers the whole graph, still in big-Oh of n plus m, and the trees form a spanning forest, one tree per connected component. So in linear time you get connectivity, the components, a path between any two vertices, a cycle if there is one, and, with BFS, the fewest-edge distance from s to every vertex.",
+   "src": "audio/2ad851fb54703961.mp3",
+   "start": 0,
+   "end": 24.38,
+   "dur": 24.4
+  },
+  {
+   "section": 5,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint. After that, we'll turn to DAGs and topological sort.",
+   "src": "audio/67a3385d25219d02.mp3",
+   "start": 0,
+   "end": 5.57,
+   "dur": 5.6
+  }
+ ]
+}

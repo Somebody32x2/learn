@@ -1,0 +1,267 @@
+{
+ "chapter": "representations",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "A graph structure stores vertices and edges as objects"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A graph structure stores vertices and edges as objects. Each one can carry an element, like a name or a weight. The structure then answers questions about them. Here are the questions that matter most to algorithms.",
+   "src": "audio/f5a125ad7af26ee6.mp3",
+   "start": 0,
+   "end": 13.37,
+   "dur": 13.4
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "the edge from u to v, or null if there is none"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "First, counts and iterations: numVertices and numEdges, and loops over all vertices or all edges. Then getEdge, which returns the edge from u to v, or null if there isn't one. Then degrees, outDegree and inDegree, and the edges themselves, outgoingEdges and incomingEdges. In an undirected graph, both of those just mean the edges touching v. Finally, updates: insert a vertex or an edge, remove an edge, or remove a vertex along with all its edges.",
+   "src": "audio/d7e7afb540c8b5dc.mp3",
+   "start": 0,
+   "end": 29.3,
+   "dur": 29.3
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Four classic structures, from least to most organized",
+    "one unordered list of all vertices and one of all edges"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "There are four classic structures, from least to most organized. The edge list is the simplest: one unordered list of all the vertices, and one of all the edges. Each edge knows its two ends, but no vertex knows its edges. The adjacency list keeps that edge list and adds, for every vertex, a list of its incident edges. In a directed graph, that means two lists per vertex, one outgoing and one incoming.",
+   "src": "audio/96a4b0e5e514c55d.mp3",
+   "start": 0,
+   "end": 25.08,
+   "dur": 25.1
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "each vertex keeps a hash map from the neighbor"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The adjacency map is the same idea, but each vertex keeps a hash map. Its key is the neighbor at the other end, and its value is the edge. Finally, the adjacency matrix numbers the vertices from zero to n minus one and keeps an n by n table. The cell in row u, column v holds the edge from u to v, or nothing. An undirected graph fills both cells, u v and v u.",
+   "src": "audio/0ee931852dc926bb.mp3",
+   "start": 0,
+   "end": 25.18,
+   "dur": 25.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One graph, four structures",
+   "step": 0,
+   "text": "This figure stores one small graph in each of the four structures. We start by asking for the incident edges of B, using an adjacency list. Each vertex keeps a list of its incident edges, so we just walk B's list.",
+   "src": "audio/56aba4fc3a0a88f3.mp3",
+   "start": 0,
+   "end": 15.07,
+   "dur": 15.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One graph, four structures",
+   "step": 1,
+   "text": "The first entry in B's list is A. That is a real edge, so we report edge B A. It turns green, which marks an entry that was reported.",
+   "src": "audio/6428b4d9e4c84a76.mp3",
+   "start": 0,
+   "end": 9.74,
+   "dur": 9.7
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One graph, four structures",
+   "step": 2,
+   "text": "The next entry in B's list is C. Report edge B C. Notice that nothing is wasted here: every entry we read is part of the answer.",
+   "src": "audio/84265b25b77dca08.mp3",
+   "start": 0,
+   "end": 9.5,
+   "dur": 9.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One graph, four structures",
+   "step": 3,
+   "text": "The last entry is D, so we report edge B D. That makes exactly three entries, the degree of B. So the cost is big-Oh of the degree, which is the best possible. Now switch the structure to the adjacency matrix and ask the same question. The badge counts the entries looked at, and faint entries were read for nothing.",
+   "src": "audio/14bc1716eef8c537.mp3",
+   "start": 0,
+   "end": 22.22,
+   "dur": 22.2
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "is the degree of v. Hash maps give expected times"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Now the running times. In the table, d sub v is the degree of v. Times that rely on hash maps are expected times. A removal is handed the edge or vertex object itself. That object remembers its place in every list it belongs to, so the removal never has to search.",
+   "src": "audio/8dc003f786e5b962.mp3",
+   "start": 0,
+   "end": 18.17,
+   "dur": 18.2
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "numVertices, numEdges"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Start with space. The edge list, adjacency list and adjacency map all take big-Oh of n plus m. The matrix takes n squared. Counting vertices and edges is constant time in all four. Listing all vertices costs big-Oh of n, and listing all edges costs big-Oh of m. For getEdge, an edge list costs big-Oh of m, an adjacency list the smaller of the two degrees, and a map or matrix constant time.",
+   "src": "audio/a531610d6a05ba6e.mp3",
+   "start": 0,
+   "end": 25.27,
+   "dur": 25.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "outgoingEdges(v), incomingEdges(v)"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Degrees cost big-Oh of m with an edge list, constant time with a list or map, and big-Oh of n with a matrix. Listing the edges at v follows the same pattern. It costs big-Oh of m for the edge list, the degree of v for a list or map, and big-Oh of n for a matrix.",
+   "src": "audio/545251dce500b77f.mp3",
+   "start": 0,
+   "end": 17.57,
+   "dur": 17.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "insertEdge(u, v, x), removeEdge(e)"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Now the updates. Inserting a vertex is constant time, except in the matrix, where it costs n squared. Removing a vertex costs big-Oh of m for the edge list, the degree of v for a list or map, and n squared for the matrix. Inserting or removing an edge is constant time in all four.",
+   "src": "audio/982594de227eecf3.mp3",
+   "start": 0,
+   "end": 18.65,
+   "dur": 18.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Reading the table row by row",
+    "is the simplest and fine for algorithms"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Let's read the table row by row. The edge list is the simplest, and it is fine for algorithms that only ever sweep over all the edges, like Kruskal's, later on. But any question about a single vertex means scanning all m edges.",
+   "src": "audio/34b0fade0046b9b0.mp3",
+   "start": 0,
+   "end": 16.27,
+   "dur": 16.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "own list answers degree and incident-edge questions"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The adjacency list fixes that. A vertex's own list answers degree and incident-edge questions in time proportional to the answer. But getEdge still has to search through a list.",
+   "src": "audio/dff57f9586263f73.mp3",
+   "start": 0,
+   "end": 11.9,
+   "dur": 11.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "also makes getEdge one hash lookup"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The adjacency map also turns getEdge into a single hash lookup, at no extra asymptotic space. It is optimal in every row of the table, so it is the default choice.",
+   "src": "audio/a8f5f1a814100eab.mp3",
+   "start": 0,
+   "end": 12.19,
+   "dur": 12.2
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "gives O(1) getEdge without hashing"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The adjacency matrix gives constant-time getEdge without any hashing. But it pays n squared space, whatever m is. It needs big-Oh of n to list one vertex's edges. And adding or removing a vertex costs n squared, because the whole table has to be rebuilt at a new size.",
+   "src": "audio/a765376f40b3b38c.mp3",
+   "start": 0,
+   "end": 19.82,
+   "dur": 19.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Sparse or dense"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Most graphs met in practice are sparse: m is big-Oh of n, as in road maps or the web. A list or map then uses big-Oh of n space, and a traversal costs big-Oh of n plus m, which is just big-Oh of n. A matrix fits only dense graphs, where m is close to n squared anyway, or very small graphs. Every running time in the next chapters assumes an adjacency list or map.",
+   "src": "audio/3b491524337f66ab.mp3",
+   "start": 0,
+   "end": 26.62,
+   "dur": 26.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint. After that, we'll put these structures to work in depth-first and breadth-first search.",
+   "src": "audio/d4c7c8feb7dad0bc.mp3",
+   "start": 0,
+   "end": 6.91,
+   "dur": 6.9
+  }
+ ]
+}

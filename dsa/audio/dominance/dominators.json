@@ -1,0 +1,419 @@
+{
+ "chapter": "dominators",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "A compiler sees a function as a"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A compiler sees a function as a control-flow graph, or CFG. Each node is a basic block: straight-line code that always runs from top to bottom. An edge from B to C means control can jump from the end of B to the start of C. One block is the entry, where every run starts.",
+   "src": "audio/1e1cfa241c61b5fa.mp3",
+   "start": 0,
+   "end": 18.86,
+   "dur": 18.9
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Many questions a compiler asks are of the form"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A compiler often needs to know whether one block is certain to have run before another. Can this computation be moved earlier? Is this value always defined here? Which blocks make up a loop? Dominance answers all of these questions.",
+   "src": "audio/8798a5b36d8e897e.mp3",
+   "start": 0,
+   "end": 13.99,
+   "dur": 14
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "every path from the entry to n goes through d"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here are the three definitions. A block d dominates n when every path from the entry to n goes through d, and every block dominates itself. d strictly dominates n when it dominates n and is a different block. The immediate dominator of n, idom of n, is the strict dominator closest to n. Every other strict dominator of n also dominates it. Every block except the entry has exactly one.",
+   "src": "audio/e1f7472c38a9b000.mp3",
+   "start": 0,
+   "end": 24.65,
+   "dur": 24.7
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Watch B3: two ways lead into it"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Now try the CFG below. Watch B3. Control can come into it through B2 or through B7, so neither of those dominates B3. Only the blocks that every way in must pass, B0 and B1, dominate it.",
+   "src": "audio/1d18f29ceb4f4b9a.mp3",
+   "start": 0,
+   "end": 15.12,
+   "dur": 15.1
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Who dominates whom",
+   "step": null,
+   "text": "Each box is a basic block, and each arrow is a possible jump. The curved arrow from B3 back to B1 closes a loop. Click a block, B3 for example. Its dominators light up green, its immediate dominator gets a tag, and the faded blocks are the ones some path can avoid.",
+   "src": "audio/7f15dc47d777f4c2.mp3",
+   "start": 0,
+   "end": 17.9,
+   "dur": 17.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "A block dominates n if it is n itself"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "How do we compute dominators? A block dominates n if it is n itself, or if it dominates all of n's predecessors. Whichever way control comes into n, it has already passed that block. This gives us one equation for each block.",
+   "src": "audio/68c4490276466b35.mp3",
+   "start": 0,
+   "end": 16.56,
+   "dur": 16.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Solve by starting every other set at"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The entry's Dom set holds only the entry. For any other block n, the Dom set is n itself, together with the intersection of its predecessors' Dom sets. To solve this, start every other set at all blocks, then recompute until nothing changes. The sets only ever shrink, so the process stops.",
+   "src": "audio/070903f91c3be1e5.mp3",
+   "start": 0,
+   "end": 20.59,
+   "dur": 20.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "no set changed in a whole round"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "This is the pseudocode. Set the entry's Dom set to just the entry, and every other block's to all blocks. Then repeat rounds. In each round, visit every block except the entry in reverse postorder, and replace its set with the block itself plus the intersection over its predecessors. Stop after a whole round in which no set changed.",
+   "src": "audio/697f42a6f3884032.mp3",
+   "start": 0,
+   "end": 22.37,
+   "dur": 22.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "visits a block after all its predecessors except those"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Reverse postorder is the reverse of the order in which a depth-first search finishes blocks. It visits each block after all of its predecessors, except the ones that reach it through a back edge. So information flows forward in a single sweep. Let's step through it.",
+   "src": "audio/9158665d78e18389.mp3",
+   "start": 0,
+   "end": 16.9,
+   "dur": 16.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The iterative algorithm",
+   "step": 0,
+   "text": "To start, the Dom set of B0 is just B0, because only the entry dominates the entry. Every other block starts at all blocks, the most it could be. The visiting order is B0, B1, B5, B8, B6, B7, B2, B3, B4, so a block usually comes after its predecessors.",
+   "src": "audio/ee9bc782016dc166.mp3",
+   "start": 0,
+   "end": 19.82,
+   "dur": 19.8
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The iterative algorithm",
+   "step": 1,
+   "text": "First, B1. It has two predecessors, B0 and B3, so we intersect their sets. B3 is still at all blocks, so the result comes from B0. Adding B1 itself, Dom of B1 is B0 and B1.",
+   "src": "audio/44c6c43e4a528aad.mp3",
+   "start": 0,
+   "end": 14.33,
+   "dur": 14.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The iterative algorithm",
+   "step": 2,
+   "text": "B5 has one predecessor, B1. Whatever dominates B1 also dominates B5. So Dom of B5 is B0, B1 and B5.",
+   "src": "audio/9595a7d5eca0e5c1.mp3",
+   "start": 0,
+   "end": 10.56,
+   "dur": 10.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The iterative algorithm",
+   "step": 3,
+   "text": "B8 has one predecessor, B5. So Dom of B8 is the set for B5 plus B8 itself: B0, B1, B5 and B8.",
+   "src": "audio/de20cbed9ffaa02f.mp3",
+   "start": 0,
+   "end": 9.82,
+   "dur": 9.8
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The iterative algorithm",
+   "step": 4,
+   "text": "B6 also has the single predecessor B5. So Dom of B6 is B0, B1, B5 and B6.",
+   "src": "audio/52586b52d65a1f92.mp3",
+   "start": 0,
+   "end": 7.94,
+   "dur": 7.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The iterative algorithm",
+   "step": 5,
+   "text": "B7 has two predecessors, B6 and B8. Intersecting their sets keeps only what they share: B0, B1 and B5. Adding B7 gives B0, B1, B5 and B7. Neither B6 nor B8 dominates B7.",
+   "src": "audio/18dad7594313f8e9.mp3",
+   "start": 0,
+   "end": 16.73,
+   "dur": 16.7
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The iterative algorithm",
+   "step": 6,
+   "text": "B2 has one predecessor, B1. So Dom of B2 is B0, B1 and B2.",
+   "src": "audio/0702fb7e4c225e22.mp3",
+   "start": 0,
+   "end": 5.95,
+   "dur": 6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The iterative algorithm",
+   "step": 7,
+   "text": "B3 has two predecessors, B2 and B7. Their sets share only B0 and B1. So Dom of B3 is B0, B1 and B3. This is the join we saw earlier.",
+   "src": "audio/4b8cf74cca97d194.mp3",
+   "start": 0,
+   "end": 12.46,
+   "dur": 12.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The iterative algorithm",
+   "step": 8,
+   "text": "B4 has one predecessor, B3. So Dom of B4 is B0, B1, B3 and B4.",
+   "src": "audio/655bc1473acad887.mp3",
+   "start": 0,
+   "end": 6.77,
+   "dur": 6.8
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The iterative algorithm",
+   "step": 9,
+   "text": "That ends round one. B1, B5, B8, B6, B7, B2, B3 and B4 all changed, so we go around again.",
+   "src": "audio/6e159525dd41dd6c.mp3",
+   "start": 0,
+   "end": 8.59,
+   "dur": 8.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "The iterative algorithm",
+   "step": 10,
+   "text": "Round two recomputes every block, and nothing changes, so the sets are final. Reverse postorder made one round enough here. The loop's back edge only fed in all blocks, which the intersection ignores. The second round just confirms the result.",
+   "src": "audio/26844a54b357c399.mp3",
+   "start": 0,
+   "end": 15.24,
+   "dur": 15.2
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "intersects by walking up the tree"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Each round costs big-Oh of n set operations, each one big-Oh of n. Most compilers use the version by Cooper, Harvey and Kennedy. It stores only idom of n and intersects by walking up the tree, and on real CFGs it needs very few rounds. On huge graphs, Lengauer and Tarjan's algorithm wins: big-Oh of m times alpha of m and n, which is nearly linear.",
+   "src": "audio/ef493ebfaed2ad25.mp3",
+   "start": 0,
+   "end": 23.93,
+   "dur": 23.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "So the strict dominators of n form a chain"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Suppose two blocks both strictly dominate n. Then one of them dominates the other: on any path to n, the one passed later is dominated by the one passed earlier. So the strict dominators of n form a chain, and the last link of that chain is idom of n. Draw an edge from idom of n to n for every block, and you get a tree.",
+   "src": "audio/b615713f5baa72d6.mp3",
+   "start": 0,
+   "end": 22.51,
+   "dur": 22.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "From dominators to the dominator tree",
+   "step": 0,
+   "text": "Here are the finished Dom sets. For each block, the immediate dominator is the strict dominator closest to it. That is the one whose own Dom set is the largest.",
+   "src": "audio/7f0c46fa5207d958.mp3",
+   "start": 0,
+   "end": 10.8,
+   "dur": 10.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "From dominators to the dominator tree",
+   "step": 1,
+   "text": "Now draw the green edges. B0 is the idom of B1. B1 is the idom of B5, B2 and B3. B5 is the idom of B8, B6 and B7. B3 is the idom of B4. Every block except the entry gets exactly one edge, so the edges form a tree.",
+   "src": "audio/9ddbc46aa92d263f.mp3",
+   "start": 0,
+   "end": 20.71,
+   "dur": 20.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "From dominators to the dominator tree",
+   "step": 2,
+   "text": "This is the dominator tree. Dom of n is exactly the path from B0 down to n, so an ancestor is a dominator. Look at B3. It is reached from B2 and from B7, so its parent in the tree is B1, which is not even one of its predecessors.",
+   "src": "audio/ae1c9f727ff3f722.mp3",
+   "start": 0,
+   "end": 18.26,
+   "dur": 18.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "the tree stores every Dom set in"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "This is the key fact. In the dominator tree, d dominates n exactly when d is an ancestor of n, or n itself. So the tree stores every Dom set in big-Oh of n space, and asking whether d dominates n becomes a simple ancestor test.",
+   "src": "audio/1a7443f395bce737.mp3",
+   "start": 0,
+   "end": 18.02,
+   "dur": 18
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "control returns to a block it must already have passed"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Finally, loops. An edge from t to h is a back edge when its head h dominates its tail t: control returns to a block it must already have passed. Each back edge defines a natural loop with header h. The loop is h plus every block that can reach t without going through h. This is how compilers find loops without ever seeing a while in the source.",
+   "src": "audio/8b640a055c2da936.mp3",
+   "start": 0,
+   "end": 21.7,
+   "dur": 21.7
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "A back edge and its natural loop",
+   "step": 0,
+   "text": "The edge from B3 to B1 is a back edge, because its head, B1, dominates its tail, B3. Every other edge here goes to a block that its tail does not dominate.",
+   "src": "audio/24f8cf2363273c81.mp3",
+   "start": 0,
+   "end": 10.99,
+   "dur": 11
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "A back edge and its natural loop",
+   "step": 1,
+   "text": "Its natural loop is the header B1, plus every block that can reach B3 without passing B1. That gives B1, B2, B3, B5, B6, B7 and B8. B4 and B0 are outside the loop.",
+   "src": "audio/fe15c9ee4d60db3a.mp3",
+   "start": 0,
+   "end": 14.74,
+   "dur": 14.7
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint on a new CFG. Next, we'll look at dominance frontiers.",
+   "src": "audio/4a52132209df9b22.mp3",
+   "start": 0,
+   "end": 5.23,
+   "dur": 5.2
+  }
+ ]
+}

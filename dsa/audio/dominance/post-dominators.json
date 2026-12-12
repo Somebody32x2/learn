@@ -1,0 +1,227 @@
+{
+ "chapter": "post-dominators",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Dominance looks backwards: what must have run before a block"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Dominance looks backwards. It asks what must have run before a block. Now turn it around, and ask what must still run after it. A block p post-dominates n if every path from n to the exit passes through p. As before, every block post-dominates itself. The immediate post-dominator of n is the closest strict one, written i-p-dom of n.",
+   "src": "audio/527e4c8fa4eb55c7.mp3",
+   "start": 0,
+   "end": 21.89,
+   "dur": 21.9
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Flip every edge and make the exit the entry"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Computing post-dominators needs no new algorithm. Flip every edge, and make the exit the entry. A path from n to the exit becomes a path from the exit to n. So post-dominance in the CFG is just plain dominance in this reverse CFG.",
+   "src": "audio/ddc6187741009ca4.mp3",
+   "start": 0,
+   "end": 16.9,
+   "dur": 16.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Post-dominators are dominators of the reverse CFG",
+   "step": 0,
+   "text": "Here is the CFG from before, with exit B4. Remember the definition: p post-dominates n if every path from n to the exit passes through p.",
+   "src": "audio/404a63ceb61969d3.mp3",
+   "start": 0,
+   "end": 11.04,
+   "dur": 11
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Post-dominators are dominators of the reverse CFG",
+   "step": 1,
+   "text": "Now flip every edge. Paths from n to the exit become paths from the exit to n. So the post-dominators of the CFG are exactly the dominators of this reverse CFG, with B4 as its entry.",
+   "src": "audio/e442b5c4b2f56976.mp3",
+   "start": 0,
+   "end": 15.07,
+   "dur": 15.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Post-dominators are dominators of the reverse CFG",
+   "step": 2,
+   "text": "Run the same dominator algorithm on the reverse CFG. The result is the post-dominator set of each block. The sets are written as plain B-numbers, so three, four means B3 and B4.",
+   "src": "audio/b1f99383bc182ced.mp3",
+   "start": 0,
+   "end": 14.4,
+   "dur": 14.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Post-dominators are dominators of the reverse CFG",
+   "step": 3,
+   "text": "Next, the immediate post-dominators. B3's is B4. B7's is B3. B8, B6 and B5 all have B7. B2 and B1 both have B3. And B0's immediate post-dominator is B1.",
+   "src": "audio/3e9085c45910431e.mp3",
+   "start": 0,
+   "end": 16.44,
+   "dur": 16.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Post-dominators are dominators of the reverse CFG",
+   "step": 4,
+   "text": "Linking each block to its immediate post-dominator gives the post-dominator tree, rooted at the exit. Look at B1: it branches to B2 or to B5, and the two ways meet again at B3. That is exactly B1's immediate post-dominator.",
+   "src": "audio/0709cacbd0e8fa5d.mp3",
+   "start": 0,
+   "end": 17.45,
+   "dur": 17.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "so the CFG needs a single exit"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "One caution. The reverse CFG needs a single entry, so the CFG needs a single exit. If a function has several return blocks, add a virtual exit block that all of them jump to. And a loop with no way out never reaches any exit, so compilers add a fake edge from it to the exit. That way every block gets a place in the post-dominator tree.",
+   "src": "audio/fbb52fef399739c2.mp3",
+   "start": 0,
+   "end": 24.17,
+   "dur": 24.2
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "the first block that runs whichever way x went"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "For a branch block x, its immediate post-dominator is where the two ways reconverge: the first block that runs whichever way x went. In the example, that is B3 for B1, and B7 for B5. GPUs use exactly this. When the threads of a warp disagree at a branch, each side runs with the other threads masked off, and they join up again at the immediate post-dominator.",
+   "src": "audio/41c6f0a1d20c3828.mp3",
+   "start": 0,
+   "end": 24.29,
+   "dur": 24.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "on branch x when x decides whether y runs"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Block y is control dependent on branch x when x decides whether y runs. One of x's successors leads to y for sure, meaning y post-dominates that successor. But x as a whole does not: y does not strictly post-dominate x. This should remind you of the dominance frontier, with the edges reversed.",
+   "src": "audio/f782e6afb9bcdb00.mp3",
+   "start": 0,
+   "end": 20.09,
+   "dur": 20.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "the branches where y stops being certain to run"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "And indeed: y is control dependent on x exactly when x is in the dominance frontier of y in the reverse CFG. That set is called the post-dominance frontier of y: the branches where y stops being certain to run.",
+   "src": "audio/9b5aded9468d202f.mp3",
+   "start": 0,
+   "end": 15.02,
+   "dur": 15
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Control dependence, branch by branch",
+   "step": 0,
+   "text": "Let's go branch by branch. B1 branches to B2 or B5. The blocks control dependent on B1, in blue, are B2, B5 and B7: whether they run depends on which way B1 goes. The two ways meet again at B3, in green, which runs either way.",
+   "src": "audio/f13e3bcad7b53be4.mp3",
+   "start": 0,
+   "end": 19.3,
+   "dur": 19.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Control dependence, branch by branch",
+   "step": 1,
+   "text": "B3 branches to B4 or back to B1. The blocks control dependent on B3 are B1 and B3 itself. They meet again at B4, which runs either way. Why is B3 in its own set? Because going back around the loop decides whether B3 runs again.",
+   "src": "audio/0d1effa64bfc292f.mp3",
+   "start": 0,
+   "end": 18.77,
+   "dur": 18.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Control dependence, branch by branch",
+   "step": 2,
+   "text": "Finally, B5 branches to B6 or B8. Those two, B6 and B8, are control dependent on B5. The two ways meet again at B7, which runs either way.",
+   "src": "audio/2301cc152d8e6e72.mp3",
+   "start": 0,
+   "end": 12.65,
+   "dur": 12.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Control dependences plus data dependences make the"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "What is this used for? Control dependences plus data dependences make the program dependence graph. Aggressive dead-code elimination keeps a branch only if some useful block is control dependent on it. Program slicing follows both kinds of edges back from a statement. And if-conversion turns control dependences into predicates.",
+   "src": "audio/21a4ea29d5bc5e15.mp3",
+   "start": 0,
+   "end": 22.18,
+   "dur": 22.2
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now take the checkpoint. It wraps up this topic on dominance.",
+   "src": "audio/65407f0c432fad5a.mp3",
+   "start": 0,
+   "end": 4.08,
+   "dur": 4.1
+  }
+ ]
+}

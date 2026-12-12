@@ -1,0 +1,803 @@
+{
+ "chapter": "red-black",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "An AVL tree stays balanced by storing a height"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "An AVL tree stays balanced by storing a height in every node, and restructuring whenever two sibling subtrees differ by more than one. A red-black tree gets the same big-Oh of log n guarantees with less information: one bit per node, its color, and a looser rule. The payoff is that updates change the shape of the tree less. An insertion does at most one trinode restructure, and a removal at most two.",
+   "src": "audio/cc70fc96c1ae44bc.mp3",
+   "start": 0,
+   "end": 25.25,
+   "dur": 25.3
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "many parts of the Linux kernel"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "This is not just a textbook structure. Red-black trees sit behind Java's TreeMap, most C plus plus standard map implementations, and many parts of the Linux kernel, including its process scheduler. This chapter uses the same names x, y and z, and the same restructure of x, as the AVL trees chapter.",
+   "src": "audio/e5817c4c4d06034d.mp3",
+   "start": 0,
+   "end": 19.7,
+   "dur": 19.7
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Treat every null child as an"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "First, treat every null child as an external node: a null leaf that holds no key. A red-black tree is then a binary search tree whose nodes are colored red or black, so that four properties hold.",
+   "src": "audio/d837475b4fabe458.mp3",
+   "start": 0,
+   "end": 12.22,
+   "dur": 12.2
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "The children of a red node are black"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The root property: the root is black. The external property: every null leaf is black. The red property: the children of a red node are black, so there are never two reds in a row. And the depth property: all null leaves have the same black depth, meaning the number of black nodes on the path from the root down to them.",
+   "src": "audio/1781adfcec64ffd2.mp3",
+   "start": 0,
+   "end": 18.5,
+   "dur": 18.5
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Red nodes are free in the count"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "That common black depth is called the black height of the tree. Red nodes are free in the count, but the red property keeps them sparse. The cleanest way to see why these rules keep the tree balanced is to look at the groups they form.",
+   "src": "audio/f8d5e437202e6749.mp3",
+   "start": 0,
+   "end": 13.32,
+   "dur": 13.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "A red-black tree is a (2,4) tree in disguise",
+   "step": 0,
+   "text": "Here is a red-black tree built by inserting 50, 95, 75, 25, 60, 35, 15, 80, 85 and 40. Dark nodes are black, light ones red, and the small black squares are null leaves. The number under each null leaf is its black depth, and every one of them is 2.",
+   "src": "audio/5ce116acd4577a34.mp3",
+   "start": 0,
+   "end": 20.78,
+   "dur": 20.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "A red-black tree is a (2,4) tree in disguise",
+   "step": 1,
+   "text": "Now circle every black node together with its red children. There are at most two of them, and a red node never has a red child, so the groups never overlap. Each group holds one, two or three keys.",
+   "src": "audio/735ba5160d5496c2.mp3",
+   "start": 0,
+   "end": 13.42,
+   "dur": 13.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "A red-black tree is a (2,4) tree in disguise",
+   "step": 2,
+   "text": "Pull each group's red keys up into one node, and the result is a two-four tree. A node with k keys has k plus one children. Every path from the root to a null leaf crosses the same number of nodes, 2, which is exactly the black depth, because each two-four node holds exactly one black key.",
+   "src": "audio/3ba765e24410c5c9.mp3",
+   "start": 0,
+   "end": 20.78,
+   "dur": 20.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "no red child is a 2-node"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So a black node with its red children is a two-four node: no red child makes a 2-node, one red child a 3-node, two red children a 4-node. The depth property says every two-four leaf sits at the same depth, which is exactly how two-four trees stay balanced. The other way works too: make the middle key of each node black and the others its red children. A 3-node can lean either way, so the red-black tree is not unique.",
+   "src": "audio/7cc840adb20a733e.mp3",
+   "start": 0,
+   "end": 28.58,
+   "dur": 28.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Drop the red nodes and you are left with a"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Now the height bound. Let d be the black height. Drop the red nodes, and you have a two-four tree of height d where every node has at least 2 children, so n is at least two to the d, minus one. That means d is at most log base two of the quantity n plus one. Reds never come two in a row and the root is black, so any path has at most d reds. Every path is at most 2 d long, so search takes big-Oh of log n.",
+   "src": "audio/1a44a88afdd57d81.mp3",
+   "start": 0,
+   "end": 27.5,
+   "dur": 27.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "in a new node x that replaces the null leaf"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "To insert, place the key as in a binary search tree, in a new node x at the null leaf where the search ended, and color x red. A red node adds no black to any path, so the depth property survives. Only the red property can break: if x's parent y is also red, that's a double red. Then y is not the root, its parent z is black, and everything depends on y's sibling u, the uncle.",
+   "src": "audio/64c94655a1bff923.mp3",
+   "start": 0,
+   "end": 23.9,
+   "dur": 23.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "at the null leaf where the search for k ends"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The pseudocode: create the new red node where the search ended. If it's the root, color it black and stop. Otherwise, while x and its parent y are both red, find the grandparent z and the uncle u. If the uncle is black, and a null leaf counts as black, that's Case 1: restructure, color the middle node black and its children red, and stop. If the uncle is red, that's Case 2: color y and u black. If z is the root, stop; otherwise color z red and continue from z.",
+   "src": "audio/ab1e32ebee542a45.mp3",
+   "start": 0,
+   "end": 27.82,
+   "dur": 27.8
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Repairing a double red",
+   "step": 0,
+   "text": "Here's the first example, with a black uncle. Insert 2. First search for it as in any binary search tree: the highlighted edges show the path down to the null leaf where it belongs.",
+   "src": "audio/1c19a2622d36f92d.mp3",
+   "start": 0,
+   "end": 11.09,
+   "dur": 11.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Repairing a double red",
+   "step": 1,
+   "text": "Put 2 where the search ended, as a red node with two null leaves. Red keeps every path's count of black nodes unchanged, so the depth property still holds. But its parent, 5, is red too: a double red.",
+   "src": "audio/67d291d5517f9072.mp3",
+   "start": 0,
+   "end": 13.49,
+   "dur": 13.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Repairing a double red",
+   "step": 2,
+   "text": "So x is 2, y is 5, and the grandparent z is 10, which is black, since the tree was valid before. The uncle is a null leaf, and null leaves count as black. That's Case 1: a trinode restructure fixes it.",
+   "src": "audio/ee08c2cda9714b94.mp3",
+   "start": 0,
+   "end": 13.78,
+   "dur": 13.8
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Repairing a double red",
+   "step": 3,
+   "text": "Restructure of x: of 2, 5 and 10, the middle key is 5. It takes z's place, with 2 and 10 as its children. Color 5 black, and 2 and 10 red. Every path keeps its black count, and no red node has a red child. Done. Try the other examples too; in the last one, inserting 40 recolors once, then restructures.",
+   "src": "audio/9e01df32a47a1bc7.mp3",
+   "start": 0,
+   "end": 20.52,
+   "dur": 20.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "z, y and u already form a 4-node"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Why do the two cases work? Think in two-four terms. In Case 1, with a black uncle, z, y and x all belong to one two-four node that has room; it's just drawn the wrong way, and restructuring redraws it properly. In Case 2, with a red uncle, z, y and u already form a 4-node, and x makes it overflow. Recoloring is the split: y and u become separate nodes, and z moves up into its parent's node, where it may overflow again, two levels higher.",
+   "src": "audio/2d8d457f672034f7.mp3",
+   "start": 0,
+   "end": 28.3,
+   "dur": 28.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Each Case 2 moves the problem up two levels"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Each Case 2 moves the problem up two levels, so there are at most big-Oh of log n recolorings, and the first Case 1 ends the insertion. So an insertion does at most one restructure, a constant number of pointer changes. Now let's build some trees.",
+   "src": "audio/4b249c3dcd87eef6.mp3",
+   "start": 0,
+   "end": 15.98,
+   "dur": 16
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 0,
+   "text": "This figure builds the same ten-key tree from scratch. Insert 50. First search for it as in any binary search tree: the highlighted edges show the path down to the null leaf where it belongs.",
+   "src": "audio/fc3480c3e1e56b85.mp3",
+   "start": 0,
+   "end": 13.3,
+   "dur": 13.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 1,
+   "text": "The tree was empty, so 50 becomes the root. A new node is red, but the root must be black, so we color it black. Done.",
+   "src": "audio/d8f2b93640070d54.mp3",
+   "start": 0,
+   "end": 8.16,
+   "dur": 8.2
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 2,
+   "text": "Insert 95. It goes in where the search ended, as a red node with two null leaves. Its parent 50 is black, so no red node has a red child. Done, with no repair needed.",
+   "src": "audio/3dc81f022d679b00.mp3",
+   "start": 0,
+   "end": 13.01,
+   "dur": 13
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 3,
+   "text": "Next, 75. It lands as a red child of 95, but 95 is red too. That's a double red: the red property is broken between x and its parent y.",
+   "src": "audio/69da92c706b22bd4.mp3",
+   "start": 0,
+   "end": 12.02,
+   "dur": 12
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 4,
+   "text": "Name the nodes: x is 75, y is 95, and the grandparent z is 50, which is black. The uncle, y's sibling, is a null leaf, so it counts as black. That's Case 1: a trinode restructure.",
+   "src": "audio/32b00c556764ec93.mp3",
+   "start": 0,
+   "end": 14.35,
+   "dur": 14.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 5,
+   "text": "Of 75, 95 and 50, the middle key in order is 75. It takes z's place, with 50 and 95 as its children. Color 75 black and the other two red. One restructure always ends the insertion.",
+   "src": "audio/b2215a3666337685.mp3",
+   "start": 0,
+   "end": 16.13,
+   "dur": 16.1
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 6,
+   "text": "Insert 25. It goes in as a red node under 50, and 50 is red now, after that restructure. So we have another double red, between x and its parent y.",
+   "src": "audio/70f11956d747ba40.mp3",
+   "start": 0,
+   "end": 11.69,
+   "dur": 11.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 7,
+   "text": "This time x is 25, y is 50, and z is 75. The uncle, 95, is red. That makes it Case 2: we recolor instead of restructuring.",
+   "src": "audio/9ecf87b9d96ea2ae.mp3",
+   "start": 0,
+   "end": 10.92,
+   "dur": 10.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 8,
+   "text": "50 and 95 become black. 75 would turn red, but it's the root, so it stays black. Every path from the root gained one black node, all equally. Done.",
+   "src": "audio/907747dc9c767a6f.mp3",
+   "start": 0,
+   "end": 11.69,
+   "dur": 11.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 9,
+   "text": "Insert 60. It goes in as a red node under 50, which is black now. No red node has a red child, so no repair is needed.",
+   "src": "audio/b1ff3000fcbe38c1.mp3",
+   "start": 0,
+   "end": 9.41,
+   "dur": 9.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 10,
+   "text": "Insert 35. It lands as a red child of 25, and 25 is red. So we have a double red again, between x and its parent y, and the repair begins.",
+   "src": "audio/c1d1990582026701.mp3",
+   "start": 0,
+   "end": 11.76,
+   "dur": 11.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 11,
+   "text": "Now x is 35, y is 25, and z is 50. The uncle, 60, is red. So this is Case 2 again: recolor.",
+   "src": "audio/81dd7c0770f134df.mp3",
+   "start": 0,
+   "end": 8.76,
+   "dur": 8.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 12,
+   "text": "25 and 60 become black, and 50 becomes red. Every path through 50 still passes the same number of black nodes. But 50 is red now, so the double red may have moved up two levels. Check 50 against its parent.",
+   "src": "audio/9531bfe56cef7186.mp3",
+   "start": 0,
+   "end": 15.26,
+   "dur": 15.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 13,
+   "text": "The parent of 50 is 75, which is black. So no double red is left, and this insertion is done after a single recoloring.",
+   "src": "audio/6f2baf834cac2b0f.mp3",
+   "start": 0,
+   "end": 9.14,
+   "dur": 9.1
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 16,
+   "text": "The next two keys, 15 and 80, go in under black parents, 25 and 95, with no repair. Then 85 lands as a red child of 80, which is red. A double red.",
+   "src": "audio/994cf3814534385c.mp3",
+   "start": 0,
+   "end": 12.7,
+   "dur": 12.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 17,
+   "text": "Here x is 85, y is 80, and z is 95. The uncle is a null leaf, which counts as black. So it's Case 1: a trinode restructure.",
+   "src": "audio/00f543bb782e4842.mp3",
+   "start": 0,
+   "end": 10.56,
+   "dur": 10.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 18,
+   "text": "Of 85, 80 and 95, the middle key in order is 85. It takes z's place, with 80 and 95 as its children. Color 85 black, and 80 and 95 red. Done.",
+   "src": "audio/be5c45497900ca2f.mp3",
+   "start": 0,
+   "end": 13.92,
+   "dur": 13.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 19,
+   "text": "Last key: 40. It goes in as a red node under 35, and 35 is red. One more double red to repair.",
+   "src": "audio/53169d5bf860deab.mp3",
+   "start": 0,
+   "end": 8.47,
+   "dur": 8.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 20,
+   "text": "Now x is 40, y is 35, and z is 25. The uncle, 15, is red. So this is Case 2: recolor.",
+   "src": "audio/08ee1f279ad90ce8.mp3",
+   "start": 0,
+   "end": 8.74,
+   "dur": 8.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 21,
+   "text": "35 and 15 become black, and 25 becomes red. Every path through 25 keeps its black count. But 25 is red now, so the double red may have moved up two levels. Check 25 against its parent.",
+   "src": "audio/b7efdf338974c18c.mp3",
+   "start": 0,
+   "end": 15.58,
+   "dur": 15.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 22,
+   "text": "It has. Now x is 25, its parent y is 50, which is red, and the grandparent z is 75. The uncle is 85, which is black. So it's Case 1: a trinode restructure.",
+   "src": "audio/0f9411a78b9cdb6e.mp3",
+   "start": 0,
+   "end": 13.46,
+   "dur": 13.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 23,
+   "text": "Of 25, 50 and 75, the middle key is 50. It takes 75's place, with 25 and 75 as its children. Color 50 black, and 25 and 75 red. One recolor, then one restructure, and the insertion is over.",
+   "src": "audio/47ee7c442596b073.mp3",
+   "start": 0,
+   "end": 17.64,
+   "dur": 17.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Build a red-black tree",
+   "step": 24,
+   "text": "All 10 keys are in. The tree has height 4, well under the bound of about 6.9, and black height 2. Now try the Ascending sequence, 1 to 12: a plain binary search tree would become a path of height 12, but here the height stays small.",
+   "src": "audio/06bb3f90e01866c2.mp3",
+   "start": 0,
+   "end": 17.02,
+   "dur": 17
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "A missing uncle is a null leaf, which is black"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A few pitfalls. Look at the uncle, not at x's sibling. A missing uncle is a null leaf, which is black, so that's Case 1, not \"no uncle, nothing to do.\" And in Case 2, the grandparent turns red only if it is not the root. The root stays black, and that is the one moment the black height grows.",
+   "src": "audio/60f122d621baf604.mp3",
+   "start": 0,
+   "end": 20.18,
+   "dur": 20.2
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "Removal starts as in a binary search tree."
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Removal starts as in a binary search tree. If the key's node has two children, copy its inorder successor into it, and remove the successor's node instead. That way the node v actually removed has at least one null child. v's other child, r, which may be a node or a null leaf, takes its place.",
+   "src": "audio/2475fed6dbf4e873.mp3",
+   "start": 0,
+   "end": 18.86,
+   "dur": 18.9
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "no path lost a black node"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Then, if v was red, no path lost a black node, and we're done. If v was black and r is red, color r black, and the paths through r get their black back. Otherwise every path through r is one black short. We call r double black, carrying one extra black still to place, and look at r's sibling y and their parent z.",
+   "src": "audio/f7ec26a8a2fdbede.mp3",
+   "start": 0,
+   "end": 20.06,
+   "dur": 20.1
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "y is black and has a red child x"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Case 1: y is black and has a red child x. Restructure of x. The middle node b takes z's place and z's old color, while a and c become black, and so does r. The red x turned black on r's side, which supplies the missing black. Done.",
+   "src": "audio/1ec159f38097d8ab.mp3",
+   "start": 0,
+   "end": 16.3,
+   "dur": 16.3
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "y is black and both its children are black"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Case 2: y is black, and both its children are black. Recolor: y becomes red, which takes a black off y's side too, so the shortage moves up to z. If z was red, color it black, and we're done. If z was black, z is now double black, and we repeat one level up. At the root, the extra black is simply dropped.",
+   "src": "audio/0915ce93497adb18.mp3",
+   "start": 0,
+   "end": 19.46,
+   "dur": 19.5
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "restructure with x the child of y on"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Case 3: y is red. Do an adjustment: restructure with x being the child of y on y's own side, so y rises above z. Color y black and z red. Nothing is fixed yet, but r's new sibling is black, so Case 1 or Case 2 applies next. And Case 2 stops right away, because z is red.",
+   "src": "audio/99e7a62765e7dab9.mp3",
+   "start": 0,
+   "end": 19.46,
+   "dur": 19.5
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "which can make the parent underflow in turn"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "In two-four terms, the double black is an underflow. Case 1 is a transfer of a key from a sibling node with keys to spare. Case 2 is a fusion with a sibling that has none, which can make the parent underflow in turn. And Case 3 only redraws a 3-node the other way round, so one of the other two cases applies.",
+   "src": "audio/1f5562b85638e204.mp3",
+   "start": 0,
+   "end": 19.9,
+   "dur": 19.9
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Removal and the double black",
+   "step": 0,
+   "text": "Here's the Case 1 example. Remove 50. First, search for it as in any binary search tree.",
+   "src": "audio/7f2c52398d0500f6.mp3",
+   "start": 0,
+   "end": 6.19,
+   "dur": 6.2
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Removal and the double black",
+   "step": 1,
+   "text": "The node to remove, v, is 50. It has no children, only null leaves. So we remove v, and a null leaf r takes its place.",
+   "src": "audio/813f343f1c8130f5.mp3",
+   "start": 0,
+   "end": 8.11,
+   "dur": 8.1
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Removal and the double black",
+   "step": 2,
+   "text": "v was black, and r is a null leaf, which is black too. Every path through r now has one black node too few. So r counts as double black, with one extra black to place, and we repair from there.",
+   "src": "audio/8b96c7462198b7d2.mp3",
+   "start": 0,
+   "end": 12.17,
+   "dur": 12.2
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Removal and the double black",
+   "step": 3,
+   "text": "r's sibling y is 60. It's black, and it has a red child x, which is 70. That's Case 1: restructure of x.",
+   "src": "audio/6e9b204235aeb83e.mp3",
+   "start": 0,
+   "end": 7.92,
+   "dur": 7.9
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Removal and the double black",
+   "step": 4,
+   "text": "The middle key, 60, takes z's place and z's old color, red. 55 and 70 become black. A red node became a black one on r's side, so r gets back its missing black. Done. Try the other examples too, like Case 3, or removing a node with two children.",
+   "src": "audio/14602fbdabd65a6c.mp3",
+   "start": 0,
+   "end": 17.69,
+   "dur": 17.7
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "Case 2 can repeat up the tree, but it only recolors"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "How many restructures does a removal need? Case 2 can repeat up the tree, but it only recolors. Case 3 happens at most once, and is followed by Case 1 or a final Case 2. Case 1 ends the removal. So a removal does big-Oh of log n recolorings and at most two restructures: one adjustment, and one restructure.",
+   "src": "audio/391145c74ce5c313.mp3",
+   "start": 0,
+   "end": 20.57,
+   "dur": 20.6
+  },
+  {
+   "section": 5,
+   "voice": "am_michael",
+   "at": [
+    "every step of the repairs is"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "To sum up the running time: with n keys, the height is at most two times log base two of the quantity n plus one, and every step of the repairs is constant work at one level of the tree.",
+   "src": "audio/d4626851cb3d0741.mp3",
+   "start": 0,
+   "end": 12.34,
+   "dur": 12.3
+  },
+  {
+   "section": 5,
+   "voice": "am_michael",
+   "at": [
+    "one color bit per node"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So search is big-Oh of log n, with no restructures or recolorings. Insert is big-Oh of log n, with at most one restructure and big-Oh of log n recolorings. Remove is also big-Oh of log n, with at most two restructures and big-Oh of log n recolorings. Space is big-Oh of n: just one color bit per node.",
+   "src": "audio/553775a8361aaf8c.mp3",
+   "start": 0,
+   "end": 22.92,
+   "dur": 22.9
+  },
+  {
+   "section": 5,
+   "voice": "am_michael",
+   "at": [
+    "That is a big part of why libraries pick red-black trees"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "An AVL insertion also needs at most one restructure, but an AVL removal can need one at every level. That's a big reason libraries pick red-black trees: their shape changes a constant number of times per update, which matters when nodes are large or shared. The price is a looser height bound, about 2 log n against roughly 1.44 log n, so searches can be a little longer. And over any sequence of updates, recolorings are constant per update on average.",
+   "src": "audio/64aa7e814bd1c8f0.mp3",
+   "start": 0,
+   "end": 31.85,
+   "dur": 31.9
+  },
+  {
+   "section": 5,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now take the checkpoint. After that, the next chapter covers splay trees.",
+   "src": "audio/10d83bcb12aa42bb.mp3",
+   "start": 0,
+   "end": 4.68,
+   "dur": 4.7
+  }
+ ]
+}

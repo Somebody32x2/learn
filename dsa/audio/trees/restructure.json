@@ -1,0 +1,339 @@
+{
+ "chapter": "restructure",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "It works on three nodes and the four subtrees hanging off them"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Sometimes an update leaves a node with a balance of plus or minus two. An AVL tree repairs it with a single operation, restructure of x, also called a trinode restructuring. It works on three nodes and the four subtrees hanging off them. First you name the three nodes by their family relationship. Then you rename them by their key order.",
+   "src": "audio/ca48379724ddcac2.mp3",
+   "start": 0,
+   "end": 21.26,
+   "dur": 21.3
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "the first unbalanced node you meet walking up"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "By family, the three nodes are z, y and x. z is the first unbalanced node you meet when you walk up from the change. y is z's child with the greater height. x is y's child with the greater height, so x is a grandchild of z.",
+   "src": "audio/f29d30e90e910fe5.mp3",
+   "start": 0,
+   "end": 14.98,
+   "dur": 15
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "sorted by key: a is the smallest"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "By inorder, the same three nodes get new names. Sort x, y and z by key: a is the smallest, b is the middle, and c is the largest. The four subtrees of x, y and z that are not rooted at one of those three nodes are called T one to T four, listed from left to right.",
+   "src": "audio/bd4cf478c5f6af48.mp3",
+   "start": 0,
+   "end": 17.47,
+   "dur": 17.5
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Then the rule is always the same"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Then the rule is always the same. b goes on top, with a as its left child and c as its right child. T one and T two hang under a, and T three and T four hang under c. It is the most balanced way to arrange three nodes and four subtrees while keeping their left-to-right order.",
+   "src": "audio/fd673132fa02f95f.mp3",
+   "start": 0,
+   "end": 17.9,
+   "dur": 17.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "restructure(x), one case at a time",
+   "step": 0,
+   "text": "Here is one case at a time, starting with left-right. z is unbalanced: its left side is two levels taller, so its balance is plus two. y is z's taller child, and x is y's taller child. y is a left child and x is a right child. That makes this the left-right case.",
+   "src": "audio/4d0437dad32d858b.mp3",
+   "start": 0,
+   "end": 19.06,
+   "dur": 19.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "restructure(x), one case at a time",
+   "step": 1,
+   "text": "Now rename x, y and z by their inorder position. a is leftmost, b is in the middle, and c is rightmost. Here, b is x. The four subtrees from left to right are T one to T four. The strip at the bottom reads T one, a, T two, b, T three, c, T four. That order will never change.",
+   "src": "audio/03afe0f26992a993.mp3",
+   "start": 0,
+   "end": 20.76,
+   "dur": 20.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "restructure(x), one case at a time",
+   "step": 2,
+   "text": "This shape is a zig-zag, so b, which is x, sits at the bottom and must rise two levels. Rotation one is a left rotation at y. It lifts x above y, and T two moves from x over to y. Now z, x and y form a straight line: the left-left shape.",
+   "src": "audio/b2547c9e4c77b499.mp3",
+   "start": 0,
+   "end": 18.5,
+   "dur": 18.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "restructure(x), one case at a time",
+   "step": 3,
+   "text": "Rotation two is a right rotation at z. It lifts x above z, and T three moves from x over to z. So two single rotations make up one double rotation.",
+   "src": "audio/d72516589c8427a5.mp3",
+   "start": 0,
+   "end": 12.26,
+   "dur": 12.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "restructure(x), one case at a time",
+   "step": 4,
+   "text": "Balanced. b is on top, with a and c below it, and T one to T four hang in order. Every balance factor is zero or plus or minus one. The subtree's height is h plus two, the same as z's height before the insertion. The triangles are whole subtrees, labeled with their heights. Try every case in both modes, and watch the inorder strip stay put.",
+   "src": "audio/57dd1128c94c0bb8.mp3",
+   "start": 0,
+   "end": 24.94,
+   "dur": 24.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "can be arranged in four ways, named by the path"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "x, y and z can be arranged in four ways. Each one is named by the path from z down to x: left-left, left-right, right-right and right-left. They look different, but they all end in the same place.",
+   "src": "audio/c52156b0dc91eb3f.mp3",
+   "start": 0,
+   "end": 13.32,
+   "dur": 13.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Four shapes, one answer",
+   "step": null,
+   "text": "Here are all four shapes side by side. Left-left and right-right are single rotations, where b is y. Left-right and right-left are double rotations, where b is x. Press Restructure all four. Every case ends in the same tree: b on top, a and c as its children, and T one to T four in order. The only difference is which node gets to be b.",
+   "src": "audio/e329029d17751e48.mp3",
+   "start": 0,
+   "end": 22.13,
+   "dur": 22.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "the shape tells you how many"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "If you do the restructure with rotations, the shape tells you how many you need. The goal is to get b to the top. In a straight line, b is y, which is already one level below z, so one rotation does it. In a zig-zag, b is x, two levels below z. That takes two rotations: first at y, which straightens the zig-zag, and then at z.",
+   "src": "audio/cd4b6530b9aed4ad.mp3",
+   "start": 0,
+   "end": 20.64,
+   "dur": 20.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "single: right rotation at z"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The table sums it up. In left-left, the inorder is x, y, z, and the fix is one right rotation at z. Right-right is the mirror: z, y, x, with one left rotation at z. In left-right, the inorder is y, x, z, and the fix is a left rotation at y, then a right rotation at z. Right-left is z, x, y: a right rotation at y, then a left rotation at z.",
+   "src": "audio/d65de583c9f85618.mp3",
+   "start": 0,
+   "end": 24.24,
+   "dur": 24.2
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "A double rotation is not a new operation"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A double rotation is not a new operation. It is two single rotations, and both of them lift x: first above y, then above z. Written as rotations, that is rotate x, twice. A single rotation is rotate y, once. Either way, you get exactly the tree that restructure builds in one step.",
+   "src": "audio/b127c4a64d280ece.mp3",
+   "start": 0,
+   "end": 19.78,
+   "dur": 19.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Replace the subtree rooted at z with a new subtree rooted at b"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here is the algorithm. It takes a node x, with parent y and grandparent z. Step one: list x, y and z in inorder as a, b, c, and list their four outside subtrees from left to right as T one to T four. Step two: replace z's subtree with a new one rooted at b. Next, make a the left child of b, holding T one and T two. Then make c the right child of b, holding T three and T four. Finally, recompute the heights of a, then c, then b.",
+   "src": "audio/fe02e7a24ebac22c.mp3",
+   "start": 0,
+   "end": 29.83,
+   "dur": 29.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Why does this balance everything"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Why does this balance everything? Suppose an insertion made z plus or minus two. Then the four subtrees have heights h or h minus one, as in the figure. a gets T one and T two, whose heights are within one of each other. c gets T three and T four. So a and c are both balanced, at height h plus one, and b sits on two subtrees of height h plus one. The result has height h plus two, exactly z's height before the insertion.",
+   "src": "audio/1f3b52e5f799767f.mp3",
+   "start": 0,
+   "end": 28.94,
+   "dur": 28.9
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "Inserting 49 makes 70 unbalanced"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Now the same thing in a real AVL tree. Inserting 49 makes 70 unbalanced. 45 is 70's taller child, and 58 is 45's taller child. 45 is a left child and 58 is a right child. That is left-right, so b is 58.",
+   "src": "audio/9128f12b07f94448.mp3",
+   "start": 0,
+   "end": 17.93,
+   "dur": 17.9
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "On real keys: inserting 49",
+   "step": 0,
+   "text": "Walk up toward the root from the new key, 49. 45 has balance minus one. That is still balanced, so keep walking.",
+   "src": "audio/fb97f45320ee8835.mp3",
+   "start": 0,
+   "end": 7.87,
+   "dur": 7.9
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "On real keys: inserting 49",
+   "step": 1,
+   "text": "70 has balance plus two, so it is unbalanced. It is z, the first unbalanced node on the way up. y is 45, z's taller child, and x is 58, y's taller child. Both lie on the path down to the new node. y is a left child and x is a right child: the left-right case.",
+   "src": "audio/757e21f28aae20fb.mp3",
+   "start": 0,
+   "end": 19.25,
+   "dur": 19.3
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "On real keys: inserting 49",
+   "step": 2,
+   "text": "Name them by inorder: a is 45, b is 58, and c is 70. The four subtrees below them, left to right, are T one, holding 41, and T two, holding 49. T three is empty, and T four holds 84. The dashed boxes are empty subtrees.",
+   "src": "audio/e2707ded4bd671d4.mp3",
+   "start": 0,
+   "end": 17.62,
+   "dur": 17.6
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "On real keys: inserting 49",
+   "step": 3,
+   "text": "x, y and z zig-zag, so b, which is x, sits at the bottom and has to rise two levels. Rotation one is a left rotation at y. It lifts x above y, and T two moves from x to y. Now z, x and y form a straight line.",
+   "src": "audio/aa351f187ff3b898.mp3",
+   "start": 0,
+   "end": 16.18,
+   "dur": 16.2
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "On real keys: inserting 49",
+   "step": 4,
+   "text": "Rotation two is a right rotation at z. It lifts x above z, and T three, the empty one, moves from x to z. Now x is b, the top of the subtree.",
+   "src": "audio/352970f180689280.mp3",
+   "start": 0,
+   "end": 10.66,
+   "dur": 10.7
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "On real keys: inserting 49",
+   "step": 5,
+   "text": "Done. One restructure always fixes an insertion. b's subtree is exactly as tall as z's subtree was before the insert, so no ancestor's height changes. Switch to One step mode to see the same result built at once.",
+   "src": "audio/07e6c8280ec20cd7.mp3",
+   "start": 0,
+   "end": 14.4,
+   "dur": 14.4
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint. Next up is AVL insertion, where this one restructure does all the repair work.",
+   "src": "audio/20009da2fc07f94c.mp3",
+   "start": 0,
+   "end": 6.72,
+   "dur": 6.7
+  }
+ ]
+}

@@ -1,0 +1,304 @@
+{
+ "chapter": "path-compression",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "A find walks from x to the root anyway"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A find has to walk from x up to the root anyway. Path compression puts that walk to use. Once the root is known, every node passed on the way gets its parent pointer set straight to the root. That find costs about twice as much. But every later find from any of those nodes, or from anything below them, is shorter.",
+   "src": "audio/3c3a8c3ab84a3177.mp3",
+   "start": 0,
+   "end": 19.2,
+   "dur": 19.2
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "the root, found recursively"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here is find with compression, written recursively. If x is not its own parent, x is not the root. So we call find on x's parent, which returns the root, and we store that root as x's new parent. Then we return x's parent, which is now the root.",
+   "src": "audio/f4d8cb85fb1ecbce.mp3",
+   "start": 0,
+   "end": 15.84,
+   "dur": 15.8
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "The recursion returns the root up the path"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The recursion hands the root back down the path, and each node on the way stores it. Union calls find on both of its positions, so union compresses too. Union by size still reads only the sizes of roots. Compression never changes which nodes are roots, or how many elements a tree has. So the two heuristics work together unchanged.",
+   "src": "audio/aff64fde661f806a.mp3",
+   "start": 0,
+   "end": 21.12,
+   "dur": 21.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "find with path compression",
+   "step": 0,
+   "text": "Sixteen elements, joined by union by size, always merging two trees of equal size: pairs, then fours, then eights, and finally one tree of 16. Each equal union pushes half the nodes one level down, so this is the worst case. The height is 4, which is log base two of 16. Element 0 sits 4 pointers below the root.",
+   "src": "audio/53f3da02d2550e4e.mp3",
+   "start": 0,
+   "end": 23.47,
+   "dur": 23.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "find with path compression",
+   "step": 1,
+   "text": "Now find from 0. Follow the parent pointers up: 0, then 1, then 3, then 7, then 15. That's 4 hops. The root, 15, is the leader.",
+   "src": "audio/eeffe83b25317501.mp3",
+   "start": 0,
+   "end": 10.63,
+   "dur": 10.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "find with path compression",
+   "step": 2,
+   "text": "Path compression: the parents of 0, 1 and 3 are all set to the root, 15. Every node this find passed now points straight at the root, so the next find from any of them takes one hop.",
+   "src": "audio/aa4bc30d2101dd02.mp3",
+   "start": 0,
+   "end": 12.77,
+   "dur": 12.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "find with path compression",
+   "step": 3,
+   "text": "Next, find from 2. It goes 2, then 3, then 15. Only 2 hops, because 3 was already moved up by the first find.",
+   "src": "audio/764dcf5927ce9975.mp3",
+   "start": 0,
+   "end": 8.76,
+   "dur": 8.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "find with path compression",
+   "step": 4,
+   "text": "Compression sets the parent of 2 to the root, 15. Now 2 also reaches the root in one hop.",
+   "src": "audio/a4b638ac8cec0be7.mp3",
+   "start": 0,
+   "end": 6.67,
+   "dur": 6.7
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "find with path compression",
+   "step": 5,
+   "text": "Last, find from 8. It climbs 8, then 9, then 11, then 15. That's 3 hops, in a part of the tree the earlier finds never touched.",
+   "src": "audio/6c919fde24117af7.mp3",
+   "start": 0,
+   "end": 9.77,
+   "dur": 9.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "find with path compression",
+   "step": 6,
+   "text": "Compression sets the parents of 8 and 9 to the root, 15. Look how flat the tree is getting. Each find pays once for its long walk, and later finds get cheaper.",
+   "src": "audio/63fae876a63608aa.mp3",
+   "start": 0,
+   "end": 11.18,
+   "dur": 11.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Sizes below the root go stale"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "One side effect. A node's size field was correct when that node was last a root. Compression moves nodes out from under it, so afterwards its field can overcount. That's harmless. Only the sizes of roots are ever read, and a node that is not a root never becomes one again.",
+   "src": "audio/fb8480dd90c3df29.mp3",
+   "start": 0,
+   "end": 19.03,
+   "dur": 19
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "The bound for both heuristics together"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The bound for both heuristics together uses the iterated logarithm, log star of n. It counts how many times you can apply log base two before the value drops below 2, or equivalently, to 1 or less. It is the inverse of a tower of twos, so it grows absurdly slowly. Log star of 16 is 3, and log star of 65,536 is only 4.",
+   "src": "audio/68026d29b925ff01.mp3",
+   "start": 0,
+   "end": 23.52,
+   "dur": 23.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "smallest n"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The table shows the smallest n for each value. Log star reaches 1 at n equal to 2, and 2 at 4. It reaches 3 at 16 and 4 at 65,536. To reach 5, n must be 2 to the 65,536.",
+   "src": "audio/d85875e8de697021.mp3",
+   "start": 0,
+   "end": 17.93,
+   "dur": 17.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "For any n that fits in a computer"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here's the key result. With union by size and path compression, any sequence of k makeCluster, union and find operations, starting from an empty partition with at most n elements, takes big-Oh of k log star n time. For any n that fits in a computer, log star of n is at most 5. So each operation is constant time in practice, but only amortized. A single find can still climb log base two of n pointers.",
+   "src": "audio/5b645decb27748de.mp3",
+   "start": 0,
+   "end": 26.45,
+   "dur": 26.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "the height its subtree would have if nothing"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Where does log star come from? Here's a sketch. A node's rank is the height its subtree would have if nothing were ever compressed. Union by size gives a node of rank r at least 2 to the r descendants. So at most n over 2 to the r nodes have rank r, and ranks strictly increase up every path. The ranks are put into groups, from k up to 2 to the k: 0 and 1, then 2, then 3 and 4, then 5 to 16, then 17 to 65536. There are about log star of n groups.",
+   "src": "audio/92e58baa59f42f69.mp3",
+   "start": 0,
+   "end": 32.23,
+   "dur": 32.2
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Tarjan sharpened this"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Now charge each hop of a find. If it crosses into a higher group or reaches the root, charge the find: at most log star n plus one per find. Otherwise, charge the node. Each charge gives that node a parent of higher rank, so it is charged fewer than 2 to the k times before its parent leaves its group. That's n charges per group, and n log star n in all. Tarjan sharpened this to k times alpha of n, the inverse Ackermann function, and showed this structure can't do better.",
+   "src": "audio/b65b978ca7aaad59.mp3",
+   "start": 0,
+   "end": 29.23,
+   "dur": 29.2
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "For n elements and a sequence of k operations"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Let's put all the running times together, for n elements and a sequence of k operations, makeCluster, union and find, with k at least n.",
+   "src": "audio/b43c3ea00588bdb0.mp3",
+   "start": 0,
+   "end": 10.01,
+   "dur": 10
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "sequences, smaller into larger"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Sequences, merging smaller into larger, give constant time finds and linear time unions: k plus n log n in total. Trees with naive union are linear for both, so k times n. Union by size makes find and union big-Oh of log n, so k log n. Adding path compression keeps log n as the worst case for one operation, but the whole sequence drops to big-Oh of k log star n.",
+   "src": "audio/e056f4cd3be8a954.mp3",
+   "start": 0,
+   "end": 26.83,
+   "dur": 26.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "a list reference or a parent, and a size"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Space is big-Oh of n in every row: for each element, a list reference or a parent, plus a size. And the union column counts the two finds inside union. The linking step alone is constant time.",
+   "src": "audio/56d9f217f9041472.mp3",
+   "start": 0,
+   "end": 14.38,
+   "dur": 14.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "makes every other node on the path point to its grandparent"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A cheaper variant is path halving. It makes every other node on the path point to its grandparent, all in one upward loop, with no recursion and no second pass. It gives the same asymptotic bounds, and it's what many libraries use.",
+   "src": "audio/1e253bccc0abd756.mp3",
+   "start": 0,
+   "end": 16.03,
+   "dur": 16
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint. After that, the last chapter is a sandbox where you can build partitions of your own.",
+   "src": "audio/5e5974c81c7f4db7.mp3",
+   "start": 0,
+   "end": 7.06,
+   "dur": 7.1
+  }
+ ]
+}

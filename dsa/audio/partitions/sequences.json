@@ -1,0 +1,390 @@
+{
+ "chapter": "sequences",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "The simplest implementation keeps one"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The simplest way to store a partition keeps one sequence, a linked list, for each cluster. Each position stores its element and a reference to the sequence that holds it. The first position of each sequence serves as the leader of that cluster.",
+   "src": "audio/0b8d2affc2c6c1db.mp3",
+   "start": 0,
+   "end": 14.98,
+   "dur": 15
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "a new sequence holding"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here is the pseudocode. makeCluster creates a new sequence holding x's position, points that position at the new list, and returns it. Find is even shorter. It follows the position's list reference and returns the first position of that list. That is big-Oh of one.",
+   "src": "audio/59de294285c2ee33.mp3",
+   "start": 0,
+   "end": 17.35,
+   "dur": 17.4
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "remove r from A"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Union starts by looking up both lists. If they are the same list, the two positions are already in one cluster, so it returns. Otherwise it makes A the smaller list, and on a tie, p's list is the one that moves. Then it takes each position out of A, appends it to the end of B, and points it at B.",
+   "src": "audio/ff91ba89cb32edfd.mp3",
+   "start": 0,
+   "end": 17.9,
+   "dur": 17.9
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "union has to visit every position of one list"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So makeCluster and find are big-Oh of one. Union has to visit every position of one list to repoint it, so it moves the smaller list into the larger. That costs big-Oh of the minimum of n p and n q, the sizes of the two clusters. The larger list keeps its leader.",
+   "src": "audio/8f3c7f7547a20623.mp3",
+   "start": 0,
+   "end": 17.18,
+   "dur": 17.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 0,
+   "text": "We start with makeCluster for each x from 0 to 7. That gives eight lists of one position each, and every position leads its own list. The array on top holds each position's reference to its list, shown as that list's leader.",
+   "src": "audio/6d2b9e681a51e77d.mp3",
+   "start": 0,
+   "end": 15.43,
+   "dur": 15.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 1,
+   "text": "First, union of 1 and 0. Find of 1 is 1, and find of 0 is 0. So these are two different lists, and each one holds a single position.",
+   "src": "audio/4acb3435519e21ad.mp3",
+   "start": 0,
+   "end": 10.7,
+   "dur": 10.7
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 2,
+   "text": "Both lists have one position, which is a tie, so 1's list moves into 0's. Position 1 goes to the end of 0's list, and its reference is set to 0. Only one position is touched, and the leader stays 0.",
+   "src": "audio/64cde3a87373078f.mp3",
+   "start": 0,
+   "end": 14.52,
+   "dur": 14.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 3,
+   "text": "Next, union of 2 and 3. Find of 2 is 2, and find of 3 is 3. Again we have two separate lists of one position each.",
+   "src": "audio/f9d2bbad5767715a.mp3",
+   "start": 0,
+   "end": 8.98,
+   "dur": 9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 4,
+   "text": "Another tie, so 2's list moves into 3's. Position 2 goes to the end of 3's list, and its reference is set to 3. One position is touched, and the leader stays 3.",
+   "src": "audio/5629157e1a1dc6bc.mp3",
+   "start": 0,
+   "end": 11.38,
+   "dur": 11.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 5,
+   "text": "Now union of 3 and 0. Find of 3 is 3, and find of 0 is 0. The two lists are 3, 2 and 0, 1, with two positions each.",
+   "src": "audio/4ef19f0c27f53cb4.mp3",
+   "start": 0,
+   "end": 10.94,
+   "dur": 10.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 6,
+   "text": "It's a tie again at two positions each, so 3's list moves into 0's. Both 3 and 2 go to the end of 0's list, and their references are set to 0. That touches two positions, the minimum of the two sizes. The leader stays 0.",
+   "src": "audio/33bf433f6ec71faf.mp3",
+   "start": 0,
+   "end": 16.75,
+   "dur": 16.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 7,
+   "text": "Then union of 5 and 4. Find of 5 is 5, and find of 4 is 4. These are two lists with one position each.",
+   "src": "audio/f65259821d6ec5f2.mp3",
+   "start": 0,
+   "end": 8.74,
+   "dur": 8.7
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 8,
+   "text": "A tie, so 5's list moves into 4's. Position 5 goes to the end of 4's list, and its reference is set to 4. One position is touched, and the leader stays 4.",
+   "src": "audio/e6e382d5f48bc804.mp3",
+   "start": 0,
+   "end": 11.59,
+   "dur": 11.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 9,
+   "text": "Union of 6 and 4. Find of 6 is 6, and find of 4 is 4. This time the sizes differ: 6 is alone, and the list 4, 5 has two positions.",
+   "src": "audio/98efa637e3d790c4.mp3",
+   "start": 0,
+   "end": 10.58,
+   "dur": 10.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 10,
+   "text": "The smaller list moves into the larger, one position against two. Position 6 goes to the end of 4's list, and its reference is set to 4. One position is touched, and the leader stays 4.",
+   "src": "audio/60ffaff104fa1bb6.mp3",
+   "start": 0,
+   "end": 12.05,
+   "dur": 12.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 11,
+   "text": "Union of 7 and 6. Find of 7 is 7, but find of 6 is now 4. So the lists are 7 on its own, and 4, 5, 6 with three positions.",
+   "src": "audio/cd5bc65ed87693d5.mp3",
+   "start": 0,
+   "end": 10.51,
+   "dur": 10.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 12,
+   "text": "It's one against three, so the smaller list moves. Position 7 goes to the end of 4's list, and its reference is set to 4. Again only one position is touched, and the leader stays 4.",
+   "src": "audio/3a6c940e48e96227.mp3",
+   "start": 0,
+   "end": 11.74,
+   "dur": 11.7
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 13,
+   "text": "Now find of 7. Follow 7's reference to its list, then return that list's first position, the leader, 4. That is big-Oh of one, because nothing else is read, however long the list is.",
+   "src": "audio/5d1197ab87d1a60f.mp3",
+   "start": 0,
+   "end": 11.86,
+   "dur": 11.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 14,
+   "text": "Union of 2 and 5. Find of 2 is 0, and find of 5 is 4. The two lists are 0, 1, 3, 2 and 4, 5, 6, 7, with four positions each.",
+   "src": "audio/b6befdfab00b1593.mp3",
+   "start": 0,
+   "end": 11.09,
+   "dur": 11.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 15,
+   "text": "A tie at four, so 2's list moves into 5's. All four positions, 0, 1, 3 and 2, go to the end of 4's list, and their references are set to 4. Four positions are touched, and the leader stays 4.",
+   "src": "audio/b309c28492dd0674.mp3",
+   "start": 0,
+   "end": 13.3,
+   "dur": 13.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Clusters as sequences",
+   "step": 16,
+   "text": "Last, union of 1 and 3. Find of 1 is 4, and find of 3 is 4. They have the same leader, so 1 and 3 are already in one cluster, and nothing moves. Step back through the figure and watch the badge count the moves.",
+   "src": "audio/c27c544ae3f8f567.mp3",
+   "start": 0,
+   "end": 13.92,
+   "dur": 13.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "That is no accident"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Across all nine operations there were eleven moves. Position 2 moved the most, three times. And no position can move more than log base two of 8 times, which is 3. That is no accident, as the next part shows.",
+   "src": "audio/eefb68b68eb87f63.mp3",
+   "start": 0,
+   "end": 13.87,
+   "dur": 13.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Cheap on average",
+    "One union can still cost"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Cheap on average. A single union can still cost big-Oh of n: merge two clusters of n over two each, and n over two positions move. But big moves cannot happen often. An amortized analysis with the accounting method shows why. One unit of work pays for a makeCluster, a find, the constant work of a union, which means looking up two lists and comparing their sizes, or the move of one position.",
+   "src": "audio/65cc6aaaff480d56.mp3",
+   "start": 0,
+   "end": 26.47,
+   "dur": 26.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Charge each makeCluster, each find and the constant part"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "First, charge each makeCluster, each find, and the constant part of each union to the operation itself. That is one unit each, so k units for k operations.",
+   "src": "audio/5f850f0a7fa180b2.mp3",
+   "start": 0,
+   "end": 11.4,
+   "dur": 11.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Charge each move to"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Second, charge each move to the position that moves. A position moves only out of the smaller list, into one at least as large, so its cluster at least doubles each time. A cluster never holds more than n positions. So one position moves at most log base two of n times, and all positions together use at most n log base two of n units.",
+   "src": "audio/97a365d114a141cb.mp3",
+   "start": 0,
+   "end": 22.9,
+   "dur": 22.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "With the sequence implementation, any series of k"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Put together: with sequences, any series of k makeCluster, union and find operations, on an initially empty partition with at most n elements, takes big-Oh of k plus n log n time. Find is big-Oh of one every time. The moves are what union pays for, and they total big-Oh of n log n, however the unions are arranged.",
+   "src": "audio/7603e71bcb7e4391.mp3",
+   "start": 0,
+   "end": 23.69,
+   "dur": 23.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Moving the larger list instead"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Why does the size rule matter? Without it, take union of 0 and 1, then union of 0 and 2, and so on, with the growing list moving every time. That costs 1 plus 2 plus and so on up to n minus one moves, which is big-Oh of n squared. Picking the smaller list is the whole trick, and trees will use the same idea for heights.",
+   "src": "audio/f5d3c783425656db.mp3",
+   "start": 0,
+   "end": 22.87,
+   "dur": 22.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint. After it, the next chapter stores clusters as trees.",
+   "src": "audio/74c793970633724e.mp3",
+   "start": 0,
+   "end": 5.04,
+   "dur": 5
+  }
+ ]
+}

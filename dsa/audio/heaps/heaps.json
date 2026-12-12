@@ -1,0 +1,474 @@
+{
+ "chapter": "heaps",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "trade one operation against another"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The list implementations of the last chapter trade one operation against another. An unsorted list makes insert fast and removeMin slow; a sorted list does the opposite. A heap makes both of them big-Oh of log n, by keeping the keys only partly sorted: just enough to know where the smallest one is. Each node holds an entry, a key and a value, but the figures show only keys, because the values never decide where an entry goes.",
+   "src": "audio/e960400d02d10993.mp3",
+   "start": 0,
+   "end": 27.24,
+   "dur": 27.2
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "is a binary tree T with two properties",
+    "Heap-order property"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A heap is a binary tree with two properties. First, heap order: every key is greater than or equal to its parent's key. So keys grow along every path down from the root, and the root holds a smallest key. Siblings and cousins are in no particular order. Second, the tree is complete: every level is full except possibly the last, and the last level fills from the left. Its rightmost node is called the last position.",
+   "src": "audio/42908c73b141007b.mp3",
+   "start": 0,
+   "end": 26.16,
+   "dur": 26.2
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "A complete tree has no gaps, so it fits in an array"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A complete tree has no gaps, so it fits in an array. Number the positions level by level, left to right: the root is zero, the left child of q is two times q's number plus one, and the right child is two times q's number plus two. Store each entry at its number. The n entries then fill indexes zero through n minus one, and the last position is always index n minus one.",
+   "src": "audio/aeb97b826522ad30.mp3",
+   "start": 0,
+   "end": 23.28,
+   "dur": 23.3
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "right child2j + 2"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So no pointers are needed. From index j, the left child is at two j plus one, the right child at two j plus two, and the parent at the floor of j minus one, over two.",
+   "src": "audio/46b28b61666cd23c.mp3",
+   "start": 0,
+   "end": 11.52,
+   "dur": 11.5
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "With the root at index 1 instead"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Some books put the root at index one instead. Then the children are two j and two j plus one, and the parent is the floor of j over two. It's the same tree with every index shifted by one. This course numbers from zero.",
+   "src": "audio/9928f2e353747c42.mp3",
+   "start": 0,
+   "end": 14.3,
+   "dur": 14.3
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "One heap, two views",
+   "step": null,
+   "text": "Here is one heap, drawn as a tree and as an array. The small number by each node is its array index. Click any key, in either view: its parent lights up blue, and its children are outlined. Check the index formulas against a few of them.",
+   "src": "audio/67f787211b09d894.mp3",
+   "start": 0,
+   "end": 14.83,
+   "dur": 14.8
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Shape is fixed, keys move"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Notice that the shape of a heap depends only on n, the number of entries. Insert always adds the slot at index n; removeMin always deletes the slot at index n minus one. Everything else is entries swapping between fixed slots along one path from the root to a leaf. In the figures below, the edges and the indexes never move.",
+   "src": "audio/4110142025c21b37.mp3",
+   "start": 0,
+   "end": 21.36,
+   "dur": 21.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Add the new entry at index n"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Insert works in two steps. Add the new entry at index n, the new last position, so the tree stays complete. Then up-heap bubbling: while the new key is smaller than its parent's, swap the two. Stop when the parent is smaller or equal, or at the root.",
+   "src": "audio/3b15e0c2f6694799.mp3",
+   "start": 0,
+   "end": 16.8,
+   "dur": 16.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "can be out of order, and every swap fixes one link of it"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Only the new key's path to the root can be out of order, and every swap fixes one link of it.",
+   "src": "audio/08d9302a33e1ad97.mp3",
+   "start": 0,
+   "end": 6.1,
+   "dur": 6.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "insert(k): add at the last position, then up-heap bubbling",
+   "step": 0,
+   "text": "Let's insert 2 into this heap of thirteen entries.",
+   "src": "audio/10919cbf5f864d57.mp3",
+   "start": 0,
+   "end": 3.38,
+   "dur": 3.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "insert(k): add at the last position, then up-heap bubbling",
+   "step": 1,
+   "text": "2 goes in at index 13, the next free spot on the bottom level. It's the only place that keeps the tree complete. But heap order may now be broken between 2 and its parent.",
+   "src": "audio/a50b3c98c3830a47.mp3",
+   "start": 0,
+   "end": 12.31,
+   "dur": 12.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "insert(k): add at the last position, then up-heap bubbling",
+   "step": 2,
+   "text": "Compare 2 with its parent, 25. 2 is smaller, so heap order is broken here. Swap them.",
+   "src": "audio/50319cf3dce4d69e.mp3",
+   "start": 0,
+   "end": 6.62,
+   "dur": 6.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "insert(k): add at the last position, then up-heap bubbling",
+   "step": 3,
+   "text": "2 moves up to index 6, and 25 drops to index 13, a leaf, so there's nothing below 25 to check.",
+   "src": "audio/ea9dfc462e697d6c.mp3",
+   "start": 0,
+   "end": 8.57,
+   "dur": 8.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "insert(k): add at the last position, then up-heap bubbling",
+   "step": 4,
+   "text": "Now compare 2 with its new parent, 5. Still smaller: swap again.",
+   "src": "audio/ca935e88a76008b0.mp3",
+   "start": 0,
+   "end": 4.75,
+   "dur": 4.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "insert(k): add at the last position, then up-heap bubbling",
+   "step": 5,
+   "text": "2 moves up to index 2, and 5 moves down to index 6. 5 is fine there: everything below index 6 was already below 5, so it's at least 5.",
+   "src": "audio/5332143dae3b792f.mp3",
+   "start": 0,
+   "end": 11.38,
+   "dur": 11.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "insert(k): add at the last position, then up-heap bubbling",
+   "step": 6,
+   "text": "One more comparison: 2 against the root, 3. Smaller again. Swap.",
+   "src": "audio/935715ca3c162685.mp3",
+   "start": 0,
+   "end": 4.49,
+   "dur": 4.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "insert(k): add at the last position, then up-heap bubbling",
+   "step": 7,
+   "text": "2 moves up to the root, and 3 moves down to index 2, where it is fine for the same reason.",
+   "src": "audio/c0d908e569013056.mp3",
+   "start": 0,
+   "end": 6.24,
+   "dur": 6.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "insert(k): add at the last position, then up-heap bubbling",
+   "step": 8,
+   "text": "2 reached the root: it's the new minimum. Stop. That took three swaps, one per level it climbed. Try the other two keys in the figure: one stops halfway, and one never moves at all.",
+   "src": "audio/2311bba21e71715c.mp3",
+   "start": 0,
+   "end": 12.05,
+   "dur": 12.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Return the root’s entry: its key is minimal"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "removeMin also has two steps. Return the root's entry: its key is the smallest. Then move the entry at the last position up to the root, and delete that position, so the tree stays complete. Now down-heap bubbling: while the moved key is larger than its smaller child, swap it with that child. Stop when both children are larger or equal, or at a leaf.",
+   "src": "audio/9eb210026fc6f2c5.mp3",
+   "start": 0,
+   "end": 21.5,
+   "dur": 21.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "removeMin(): take the root, move the last entry up, then down-heap bubbling",
+   "step": 0,
+   "text": "removeMin. The smallest key is always at the root, so it returns 3.",
+   "src": "audio/415b6900b7c05c75.mp3",
+   "start": 0,
+   "end": 4.42,
+   "dur": 4.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "removeMin(): take the root, move the last entry up, then down-heap bubbling",
+   "step": 1,
+   "text": "The entry at the last position, 21 at index 12, moves to the root, and that position is deleted. The tree is still complete, but 21 is probably too big for the root.",
+   "src": "audio/20244d6cfe1a2d48.mp3",
+   "start": 0,
+   "end": 11.38,
+   "dur": 11.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "removeMin(): take the root, move the last entry up, then down-heap bubbling",
+   "step": 2,
+   "text": "Its children are 7 and 5. The smaller is 5, and 5 is less than 21, so swap with 5. It has to be the smaller child: 5 becomes the parent of 7 as well, so it must be no bigger than 7.",
+   "src": "audio/a50a8a5e2acba2ae.mp3",
+   "start": 0,
+   "end": 13.63,
+   "dur": 13.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "removeMin(): take the root, move the last entry up, then down-heap bubbling",
+   "step": 3,
+   "text": "5 moves up to the root, and 21 moves down to index 2.",
+   "src": "audio/3ec6fbca05206b65.mp3",
+   "start": 0,
+   "end": 3.94,
+   "dur": 3.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "removeMin(): take the root, move the last entry up, then down-heap bubbling",
+   "step": 4,
+   "text": "Now its children are 8 and 25. The smaller is 8, which is less than 21. Swap with 8.",
+   "src": "audio/935b22760c65ab6d.mp3",
+   "start": 0,
+   "end": 6.67,
+   "dur": 6.7
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "removeMin(): take the root, move the last entry up, then down-heap bubbling",
+   "step": 5,
+   "text": "8 moves up to index 2, and 21 moves down to index 5.",
+   "src": "audio/edd36b257a88fb99.mp3",
+   "start": 0,
+   "end": 4.27,
+   "dur": 4.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "removeMin(): take the root, move the last entry up, then down-heap bubbling",
+   "step": 6,
+   "text": "Its only child is 10. 10 is less than 21: swap.",
+   "src": "audio/011dfd5a25089791.mp3",
+   "start": 0,
+   "end": 3.82,
+   "dur": 3.8
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "removeMin(): take the root, move the last entry up, then down-heap bubbling",
+   "step": 7,
+   "text": "10 moves up to index 5, and 21 moves down to index 11.",
+   "src": "audio/308d45aaa4e3e3c6.mp3",
+   "start": 0,
+   "end": 4.54,
+   "dur": 4.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "removeMin(): take the root, move the last entry up, then down-heap bubbling",
+   "step": 8,
+   "text": "21 is at a leaf, with nothing below it. Stop. Three swaps again.",
+   "src": "audio/b7ec2aa1b066e814.mp3",
+   "start": 0,
+   "end": 4.54,
+   "dur": 4.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Swap with the smaller child"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Remember: always swap with the smaller child. After the swap, the child you picked becomes the parent of its sibling. Pick the larger one, and the smaller sibling ends up below it, breaking heap order. In the figure, 21 had to swap with 5, not 7.",
+   "src": "audio/490e5e894810ff22.mp3",
+   "start": 0,
+   "end": 16.13,
+   "dur": 16.1
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "has height h = "
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "How long does all this take? A complete binary tree with n nodes has height h equal to the floor of log base two of n. Up-heap and down-heap bubbling do at most one swap per level, and each swap is constant work. With the thirteen keys above, h is 3. With a million keys, h is only 19.",
+   "src": "audio/657e63325480138a.mp3",
+   "start": 0,
+   "end": 20.35,
+   "dur": 20.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "up-heap bubbling climbs at most h levels"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So min is big-Oh of one: it's at index zero. Insert and removeMin are big-Oh of log n, since bubbling crosses at most h levels. And size and isEmpty are big-Oh of one, because n is stored.",
+   "src": "audio/e4ce003d8e9b8616.mp3",
+   "start": 0,
+   "end": 14.33,
+   "dur": 14.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "With an array that grows by doubling"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "If the array grows by doubling, insert and removeMin are big-Oh of log n amortized; with a fixed capacity, that's the worst case. And inserting n entries, then calling removeMin n times, returns them in sorted order in n log n total. That's heap-sort, coming up in a later chapter.",
+   "src": "audio/3bb957f95ba04bd7.mp3",
+   "start": 0,
+   "end": 20.21,
+   "dur": 20.2
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Try it",
+   "step": null,
+   "text": "Now try it yourself. Before you press play, predict where each key will end up. For example, insert a key smaller than the root, then call removeMin twice.",
+   "src": "audio/8917505c58a9fce3.mp3",
+   "start": 0,
+   "end": 10.51,
+   "dur": 10.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Then take the checkpoint. Next, we'll build a whole heap at once, faster than one insert at a time.",
+   "src": "audio/972a462d246b8356.mp3",
+   "start": 0,
+   "end": 6.53,
+   "dur": 6.5
+  }
+ ]
+}

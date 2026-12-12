@@ -1,0 +1,444 @@
+{
+ "chapter": "huffman",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Storing text as bits needs a"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "To store text as bits, we need a code: a bit string for every character. ASCII spends 8 bits on each one. A text with only d different characters could get by with the ceiling of log base two of d bits each. A fixed length is easy to decode, since you just cut every k bits. But it's wasteful: an e costs as much as a z.",
+   "src": "audio/aea149a69676fdc7.mp3",
+   "start": 0,
+   "end": 20.52,
+   "dur": 20.5
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "spends fewer bits on frequent characters"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A variable-length code spends fewer bits on frequent characters. The catch is decoding: the reader has to know where one code ends and the next begins. That's safe when the code is prefix-free, also called a prefix code. No character's code is the beginning of another's.",
+   "src": "audio/3973a2b23044e206.mp3",
+   "start": 0,
+   "end": 16.87,
+   "dur": 16.9
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Draw a prefix-free code as a binary tree"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A prefix-free code is really a binary tree. Every character is a leaf, and its code is the path from the root: 0 for a left edge, 1 for a right edge. A character never sits above another one, so no code begins another. To decode, walk down from the root one bit at a time, and restart at the root after every leaf.",
+   "src": "audio/54b3153078167428.mp3",
+   "start": 0,
+   "end": 20.16,
+   "dur": 20.2
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "and the whole text takes"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "If character c has frequency f of c, and sits at depth d of c, then its code is d of c bits long. So how many bits does the whole text take?",
+   "src": "audio/4d12d1ed3bc6d05d.mp3",
+   "start": 0,
+   "end": 9.26,
+   "dur": 9.3
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "the number of bits in the encoded text"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The cost of a tree T is the sum, over all characters c, of f of c times d of c. That is exactly the number of bits in the encoded text. Huffman's algorithm finds a tree with the smallest possible cost.",
+   "src": "audio/3e367a941df679ec.mp3",
+   "start": 0,
+   "end": 13.73,
+   "dur": 13.7
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Start with every character as a one-node tree"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here's the greedy idea. Start with every character as a one-node tree, weighted by its frequency. Then keep joining the two lightest trees under a new root, until only one tree is left.",
+   "src": "audio/0de5ad8362adb237.mp3",
+   "start": 0,
+   "end": 12.86,
+   "dur": 12.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "compute f(c) for every character c of X"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "In pseudocode: count the frequency of every character, and insert each character as a one-node tree into a priority queue, keyed by its frequency. While the queue holds more than one tree, call removeMin twice, giving T one and T two. Build a new tree with T one as the left subtree and T two as the right, and insert it back with the sum of the two weights. The last tree left is the answer.",
+   "src": "audio/344c67bfae3d28f8.mp3",
+   "start": 0,
+   "end": 25.39,
+   "dur": 25.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "The rarest characters are merged first"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The rarest characters get merged first, so they end up deepest, with the longest codes. The most frequent are merged last, and stay near the root. Let's step through a run.",
+   "src": "audio/0b1a34d462e18e66.mp3",
+   "start": 0,
+   "end": 10.99,
+   "dur": 11
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Building the Huffman tree",
+   "step": 0,
+   "text": "This is the a to f table from CLRS, with frequencies in thousands. Six characters make six one-node trees, each keyed by its frequency: f 5, e 9, c 12, b 13, d 16, and a 45. They all go into the priority queue, drawn smallest first.",
+   "src": "audio/ae6eeeef4afe0aad.mp3",
+   "start": 0,
+   "end": 20.35,
+   "dur": 20.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Building the Huffman tree",
+   "step": 1,
+   "text": "removeMin twice. First comes the leaf f, at 5, then the leaf e, at 9. They are the two least frequent trees left.",
+   "src": "audio/fa46626b13f9313c.mp3",
+   "start": 0,
+   "end": 8.21,
+   "dur": 8.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Building the Huffman tree",
+   "step": 2,
+   "text": "Join them under a new root of weight 5 plus 9, which is 14. f goes on the left, edge 0, and e on the right, edge 1. The new tree goes back into the queue. 5 trees left.",
+   "src": "audio/07f943546e6c5907.mp3",
+   "start": 0,
+   "end": 13.3,
+   "dur": 13.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Building the Huffman tree",
+   "step": 3,
+   "text": "Next, removeMin twice gives the leaf c, at 12, then the leaf b, at 13. Again, the two least frequent trees left.",
+   "src": "audio/1fa3110aaffc9063.mp3",
+   "start": 0,
+   "end": 8.52,
+   "dur": 8.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Building the Huffman tree",
+   "step": 4,
+   "text": "Join them under a new root of weight 12 plus 13, that's 25. c goes on the left, b on the right. Insert it back. 4 trees left.",
+   "src": "audio/e7889ddb20cf171d.mp3",
+   "start": 0,
+   "end": 10.03,
+   "dur": 10
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Building the Huffman tree",
+   "step": 5,
+   "text": "Now the two lightest are the merged tree of weight 14, and the leaf d, at 16. A merged tree competes in the queue just like a leaf.",
+   "src": "audio/d1641ea8866d9bd3.mp3",
+   "start": 0,
+   "end": 9.46,
+   "dur": 9.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Building the Huffman tree",
+   "step": 6,
+   "text": "Join them under a new root: 14 plus 16 is 30. The tree of weight 14 goes on the left, and d on the right. Insert it back. 3 trees left.",
+   "src": "audio/22143cbfd2cee5be.mp3",
+   "start": 0,
+   "end": 10.87,
+   "dur": 10.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Building the Huffman tree",
+   "step": 7,
+   "text": "removeMin twice: the tree of weight 25, then the tree of weight 30. Notice that a, at 45, is still waiting in the queue.",
+   "src": "audio/37319b466ced772e.mp3",
+   "start": 0,
+   "end": 8.93,
+   "dur": 8.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Building the Huffman tree",
+   "step": 8,
+   "text": "Join them under a new root of weight 25 plus 30, which is 55. Insert it back. Only 2 trees are left.",
+   "src": "audio/a60ea53a7f1ad889.mp3",
+   "start": 0,
+   "end": 8.38,
+   "dur": 8.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Building the Huffman tree",
+   "step": 9,
+   "text": "Finally, removeMin twice: the leaf a, at 45, then the tree of weight 55. These are the last two trees.",
+   "src": "audio/3edf06af1ebd3335.mp3",
+   "start": 0,
+   "end": 8.04,
+   "dur": 8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Building the Huffman tree",
+   "step": 10,
+   "text": "Join them under a root of weight 45 plus 55, that's 100. One tree is left: the Huffman tree. The most frequent character, a, sits right below the root, while f and e, the rarest, are deepest.",
+   "src": "audio/a5061e085f5eee23.mp3",
+   "start": 0,
+   "end": 14.06,
+   "dur": 14.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Building the Huffman tree",
+   "step": 11,
+   "text": "Now read each code from the root down: 0 for every left edge, 1 for every right edge. The total is 224 bits for all 100 characters, against 300 with a fixed 3-bit code. And 224 is also the sum of the merged weights. Try another example, or type a text of your own.",
+   "src": "audio/6d1a2225b7cfb0d2.mp3",
+   "start": 0,
+   "end": 22.13,
+   "dur": 22.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "When two trees have the same weight"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "What about ties? When two trees have the same weight, either may come out first. Different choices give different trees and different codes, but always the same total cost. The figures break ties in favor of the tree made first, so the run is the same every time.",
+   "src": "audio/66e076d8b56f0e00.mp3",
+   "start": 0,
+   "end": 17.71,
+   "dur": 17.7
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "The decoder needs the tree"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "To decode, the decoder needs the tree, or the code table. It follows one edge per bit, and reaching a leaf ends a character. Because the code is prefix-free, there is never a choice to make.",
+   "src": "audio/594ec03683a672cf.mp3",
+   "start": 0,
+   "end": 11.64,
+   "dur": 11.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "The decoder needs the tree"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The figure decodes the bits one, one, zero, zero, zero, one, zero, zero, one, one, zero, one, using the tree we just built. The first three bits go right, right, then left, through the nodes of weight 55, 30 and 14. The next zero reaches a leaf: output f, and start again at the root. The very next zero is a leaf at once: a.",
+   "src": "audio/b32fdfd9fcc5ce38.mp3",
+   "start": 0,
+   "end": 21.58,
+   "dur": 21.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "The decoder needs the tree"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Then one, zero, zero: right to 55, left to 25, left to the leaf c. Last, one, one, zero, one: right to 55, right to 30, left to 14, and right to the leaf e. The bits spell face. Step through the figure to watch each edge.",
+   "src": "audio/fa437991a032a2e9.mp3",
+   "start": 0,
+   "end": 16.32,
+   "dur": 16.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Merging the two rarest characters first is safe"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Why is the greedy choice safe? First, an optimal tree is full: an inner node with only one child could be removed, shortening every code below it. So its deepest level has two sibling leaves. Swap the two least frequent characters, x and y, into those two spots. Each swap moves a rarer character down and a more frequent one up, which cannot raise the cost.",
+   "src": "audio/c504735f322c43c3.mp3",
+   "start": 0,
+   "end": 23.62,
+   "dur": 23.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "So some optimal tree has x and y as siblings"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So some optimal tree has x and y as siblings. Now replace them by one character, with frequency f of x plus f of y. Every tree for this smaller problem becomes a tree for the old one, with exactly f of x plus f of y more bits. So solving the smaller problem optimally, which is what the rest of the run does, solves the whole one.",
+   "src": "audio/34a9d5d948e97caf.mp3",
+   "start": 0,
+   "end": 23.64,
+   "dur": 23.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "A useful consequence: each merge of weights"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A useful consequence: each merge of weights f one and f two adds f one plus f two to the cost, one bit for every character below the new root. So the cost is the sum of all the merged weights. That's the quickest way to check an answer, like the 224 bits we found earlier.",
+   "src": "audio/53ea5accbd482fff.mp3",
+   "start": 0,
+   "end": 19.92,
+   "dur": 19.9
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "For a text of n characters with d distinct ones"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Now the running time. Take a text of n characters, with d distinct ones. The table counts each kind of work, and what one unit of it costs.",
+   "src": "audio/d33c9c7cea7a9778.mp3",
+   "start": 0,
+   "end": 8.88,
+   "dur": 8.9
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "2 removeMins and 1 insert"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Counting frequencies is n steps of constant work. Inserting the d leaves costs big-Oh of log d each. Then come d minus one merges, each two removeMins and one insert, again big-Oh of log d each. Reading off the codes is one walk over two d minus one nodes. The total is big-Oh of n plus d log d.",
+   "src": "audio/2d0f27685a194274.mp3",
+   "start": 0,
+   "end": 20.38,
+   "dur": 20.4
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "two plain FIFO queues"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "One more trick. The merged weights come out in nondecreasing order. So if the leaves are already sorted by frequency, two plain FIFO queues, one for leaves and one for merged trees, can replace the heap. The two smallest trees are always among the two fronts. Building the tree is then big-Oh of d: linear time.",
+   "src": "audio/83ddca97971bd3c3.mp3",
+   "start": 0,
+   "end": 19.25,
+   "dur": 19.3
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now take the checkpoint: build a Huffman tree of your own, count its bits, and decode a word.",
+   "src": "audio/7e128cf3982888c1.mp3",
+   "start": 0,
+   "end": 5.23,
+   "dur": 5.2
+  }
+ ]
+}

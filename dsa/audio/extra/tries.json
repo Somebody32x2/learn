@@ -1,0 +1,498 @@
+{
+ "chapter": "tries",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Autocomplete, spell checkers, routers matching addresses against prefixes"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Autocomplete, spell checkers, and routers matching addresses against prefixes all keep a set of strings and ask two questions. Is this word in the set? And which words start with these letters? A balanced search tree of whole strings answers the first in big-Oh of log s comparisons for s words. But each comparison may read the whole word, and similar words cost the most. A hash table answers the first quickly, but it can't answer the second at all. Words with the same start hash to unrelated places.",
+   "src": "audio/43b31645de380ea8.mp3",
+   "start": 0,
+   "end": 30.46,
+   "dur": 30.5
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "files strings by their characters, one level per character"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A trie gets its name from the word retrieval, and it's usually pronounced try. It files strings by their characters, one level per character. All words that start the same way share the same path from the root. So a lookup reads the query once, character by character, and a prefix query is just the subtree under the prefix.",
+   "src": "audio/bdcca91595fb4399.mp3",
+   "start": 0,
+   "end": 19.9,
+   "dur": 19.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "over an alphabet of size d is an ordered tree"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The standard trie for a set S of strings, over an alphabet of size d, is an ordered tree. Every node except the root is labeled with one character. The children of a node carry different labels, kept in alphabetical order. The labels on the path from the root to any node spell a prefix of a string in S. And a node where a whole string of S ends carries a word-end mark.",
+   "src": "audio/e699eec8c8848d7e.mp3",
+   "start": 0,
+   "end": 24.5,
+   "dur": 24.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Every distinct prefix of a word in S has exactly one node"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The key fact is one node per prefix. Every distinct prefix of a word in S has exactly one node, and every node is such a prefix. So the shape of the trie doesn't depend on the order of insertion, and shared prefixes are stored once. With n the total length of the strings, the trie has at most n plus one nodes. Its height is the length of the longest string, and each node has at most d children.",
+   "src": "audio/4e6abf0e8ede66b1.mp3",
+   "start": 0,
+   "end": 26.04,
+   "dur": 26
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "A common alternative assumes that no string of S"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A common alternative assumes that no string is a prefix of another, so every string ends at a leaf. When that assumption fails, it appends a special end character, such as a dollar sign, to every string. The word-end mark does the same job without the extra nodes. La and lamp can both be in the set, with la ending at an inner node.",
+   "src": "audio/8dcc7a0e43a8aca7.mp3",
+   "start": 0,
+   "end": 22.01,
+   "dur": 22
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "All three operations start by walking down from the root"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Insert, search, and the prefix query all start the same way. They walk down from the root, each time following the child whose label is the next character of the query.",
+   "src": "audio/14c62d99f8ee77fb.mp3",
+   "start": 0,
+   "end": 10.01,
+   "dur": 10
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "mark v as a word end"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Insert walks down the word one character at a time. If the current node has no child labeled with the next character, it adds one in its alphabetical place among the siblings. Then it steps down to that child. After the last character, it marks the node it reached as a word end.",
+   "src": "audio/5ef842479029ee68.mp3",
+   "start": 0,
+   "end": 16.61,
+   "dur": 16.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "there is no such child"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Search does the same walk but never adds anything. At each node it scans the children for the next character, which costs big-Oh of d. If no child matches, it returns false right away. If it gets through the whole query, the answer depends on one thing: whether the final node carries a word-end mark.",
+   "src": "audio/4e6c349c7a3309d8.mp3",
+   "start": 0,
+   "end": 18.19,
+   "dur": 18.2
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "walk down along P as in search"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The prefix query walks down along the prefix just like search, and returns nothing if a child is missing. Otherwise it returns every marked node in the subtree of the node it reached. Those are exactly the words that start with the prefix.",
+   "src": "audio/96bd161822040c00.mp3",
+   "start": 0,
+   "end": 14.4,
+   "dur": 14.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Pick an operation"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The figure below lets you pick an operation. Inserting lad shares the path l, a with lamp, lane and last, and adds just one node. Inserting la adds no node at all, only a mark. And the two searches, lime and li, fail in the two different ways a trie search can fail.",
+   "src": "audio/e1bf02d09882b1c5.mp3",
+   "start": 0,
+   "end": 17.11,
+   "dur": 17.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Insert, search and prefix queries",
+   "step": 0,
+   "text": "We start with insert lad. The walk begins at the root and follows the characters of lad one by one. The blue boxes mark nodes where a word ends.",
+   "src": "audio/c23e3752af51798c.mp3",
+   "start": 0,
+   "end": 9.38,
+   "dur": 9.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Insert, search and prefix queries",
+   "step": 1,
+   "text": "The first character is l. A child labeled l already exists, so we follow it. L is a prefix of words already in the set, so this node is shared.",
+   "src": "audio/d160857aa61bd263.mp3",
+   "start": 0,
+   "end": 9.31,
+   "dur": 9.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Insert, search and prefix queries",
+   "step": 2,
+   "text": "The next character is a. Again, a child labeled a already exists, so we follow it. La is a prefix of words already in the set, so its node is shared too.",
+   "src": "audio/dc5bb631328415de.mp3",
+   "start": 0,
+   "end": 9.79,
+   "dur": 9.8
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Insert, search and prefix queries",
+   "step": 3,
+   "text": "Then comes d. This time there is no child labeled d. So we create one, in its alphabetical position among its siblings, and step down to it. The new node is shown in green.",
+   "src": "audio/71119cd3c12c43b5.mp3",
+   "start": 0,
+   "end": 11.18,
+   "dur": 11.2
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Insert, search and prefix queries",
+   "step": 4,
+   "text": "We've reached the end of lad, so we mark the last node as a word end. That's one new node in total, one per character not shared with an existing word. Now try Search li, and watch where it stops.",
+   "src": "audio/c5f0e5670f4089b1.mp3",
+   "start": 0,
+   "end": 12.07,
+   "dur": 12.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Reaching the end of the query is not enough"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Be careful here: a path is not a word. Reaching the end of the query is not enough. Li spells a path in the trie, but only as the start of lily and limb. A search succeeds only if the last node is marked. If you forget that check, every prefix of a stored word looks like a member of the set.",
+   "src": "audio/262953f1c758fbea.mp3",
+   "start": 0,
+   "end": 18.12,
+   "dur": 18.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "and then visits its whole subtree"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A prefix query walks down to the prefix's node, then visits its whole subtree. If it visits the children in alphabetical order, which is a preorder walk, the words come out already sorted. So a trie also sorts a set of strings: insert them all, then walk from the root.",
+   "src": "audio/c058fa85946b0c03.mp3",
+   "start": 0,
+   "end": 16.61,
+   "dur": 16.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "A standard trie wastes nodes on long chains"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A standard trie wastes nodes on long chains. In plum, once the path reaches p l u, nothing branches any more, yet each character still gets its own node. A compressed trie, also called a radix trie or Patricia trie, fixes this. It collapses every chain of single-child nodes that end no word into one node, labeled with the whole substring. Search works the same way, but it matches a whole label at each node instead of one character.",
+   "src": "audio/89ab686c8517a4b2.mp3",
+   "start": 0,
+   "end": 29.78,
+   "dur": 29.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "From a standard trie to a compressed trie",
+   "step": 0,
+   "text": "Here is the standard trie of our nine words, from lamp through plum. It has 24 nodes, counting the root, one for each distinct prefix. Many of them have a single child and end no word.",
+   "src": "audio/82159147d3a85266.mp3",
+   "start": 0,
+   "end": 13.18,
+   "dur": 13.2
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "From a standard trie to a compressed trie",
+   "step": 1,
+   "text": "Below l a, the chain m, p collapses. The m node has one child and ends no word, so the chain becomes a single node labeled m p. That leaves 23 nodes.",
+   "src": "audio/9c49a0ae0732cfc4.mp3",
+   "start": 0,
+   "end": 12.38,
+   "dur": 12.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "From a standard trie to a compressed trie",
+   "step": 2,
+   "text": "Also below l a, the chain n, e becomes one node labeled n e, for the same reason. That brings us down to 22 nodes.",
+   "src": "audio/ac7e4249dbb9624f.mp3",
+   "start": 0,
+   "end": 9.38,
+   "dur": 9.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "From a standard trie to a compressed trie",
+   "step": 3,
+   "text": "The third branch under l a is the chain s, t. It collapses into one node labeled s t, which leaves 21 nodes.",
+   "src": "audio/47d8a5d161689c7e.mp3",
+   "start": 0,
+   "end": 8.88,
+   "dur": 8.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "From a standard trie to a compressed trie",
+   "step": 4,
+   "text": "Now we move to l i. The chain l, y becomes one node labeled l y, since its first node has one child and ends no word. That leaves 20 nodes.",
+   "src": "audio/f27e7bec69e06e7b.mp3",
+   "start": 0,
+   "end": 11.3,
+   "dur": 11.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "From a standard trie to a compressed trie",
+   "step": 5,
+   "text": "Next to it, also below l i, the chain m, b collapses into one node labeled m b. That leaves 19 nodes in the tree.",
+   "src": "audio/58a03baf029b3f70.mp3",
+   "start": 0,
+   "end": 9.6,
+   "dur": 9.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "From a standard trie to a compressed trie",
+   "step": 6,
+   "text": "Now for the p side. Below p i, the chain n, t of pint becomes a single node labeled n t. We're at 18 nodes.",
+   "src": "audio/d9a225440cd010b3.mp3",
+   "start": 0,
+   "end": 8.88,
+   "dur": 8.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "From a standard trie to a compressed trie",
+   "step": 7,
+   "text": "Below p l, the chain o, t from plot collapses into one node labeled o t. That leaves 17 nodes in the tree.",
+   "src": "audio/280da57b59aced95.mp3",
+   "start": 0,
+   "end": 8.69,
+   "dur": 8.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "From a standard trie to a compressed trie",
+   "step": 8,
+   "text": "And here's the last one. Below p l, the chain u, m from plum becomes one node labeled u m. That leaves 16 nodes.",
+   "src": "audio/4999f0048f82f88d.mp3",
+   "start": 0,
+   "end": 8.98,
+   "dur": 9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "From a standard trie to a compressed trie",
+   "step": 9,
+   "text": "The compressed trie has 16 nodes instead of 24. Every node except the root now has at least two children or ends a word. So there are fewer than two s of them, with s equal to 9 words, however long the words are. Switch to the second word set: an, ant and to keep their own nodes, because a word ends at each of them.",
+   "src": "audio/f69f73828bf1529a.mp3",
+   "start": 0,
+   "end": 21.62,
+   "dur": 21.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "A tree with s leaves has fewer than s branching nodes"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Why fewer than two s? Every node besides the root has at least two children or ends a word. A tree with s leaves has fewer than s branching nodes. So a compressed trie of s strings has fewer than two s nodes besides the root, compared with up to n plus one for the standard trie. For the first set, 24 nodes became 16.",
+   "src": "audio/a8dc889240f7a43f.mp3",
+   "start": 0,
+   "end": 22.34,
+   "dur": 22.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Put all n suffixes of a text X"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here's a famous application. Put all n suffixes of a text X into a compressed trie, and you get a suffix trie, also called a suffix tree. A pattern P of length m occurs in X exactly when P is a prefix of some suffix. So one walk down the suffix trie tells you whether P occurs in X, in big-Oh of d m time, however long X is. Storing each label as a pair of indexes into X keeps the space at big-Oh of n. It can be built in big-Oh of n time, for a fixed alphabet.",
+   "src": "audio/f250af24308715bf.mp3",
+   "start": 0,
+   "end": 34.1,
+   "dur": 34.1
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "of total length n over an alphabet of size d"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Now for the costs. Say the set holds s strings of total length n, over an alphabet of size d, and the query has length m.",
+   "src": "audio/35a74f620bb4eb2c.mp3",
+   "start": 0,
+   "end": 8.09,
+   "dur": 8.1
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "Children in an array of size d"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The table compares two ways to store children. If children sit in a list you scan, search and insert take big-Oh of d m. With an array of size d, they take just big-Oh of m. A prefix query returning t nodes costs d m plus t with lists, or m plus d t with arrays. Space is big-Oh of n with lists, or d n with arrays. A compressed trie with labels as index triples needs only big-Oh of s, or d s.",
+   "src": "audio/6ef50c2c4df911ce.mp3",
+   "start": 0,
+   "end": 25.78,
+   "dur": 25.8
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "Children in an array of size d"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The last row of the table is building the trie from scratch, with s inserts. That costs big-Oh of d n when the children are kept in lists, and big-Oh of n when they are kept in arrays.",
+   "src": "audio/b9b405280caecefa.mp3",
+   "start": 0,
+   "end": 11.18,
+   "dur": 11.2
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "never enters the time for a search"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Notice that the number of strings stored never enters the time for a search. A trie of a million words answers in as many steps as a trie of ten. A hash table at each node gives big-Oh of m expected time with big-Oh of n space. That's the usual compromise for large alphabets such as Unicode.",
+   "src": "audio/7c80b9da43b52aae.mp3",
+   "start": 0,
+   "end": 19.25,
+   "dur": 19.3
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now take the checkpoint. Next up are segment trees and Fenwick trees.",
+   "src": "audio/d1de2ee0542a123a.mp3",
+   "start": 0,
+   "end": 4.22,
+   "dur": 4.2
+  }
+ ]
+}

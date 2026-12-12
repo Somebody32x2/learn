@@ -1,0 +1,383 @@
+{
+ "chapter": "open-addressing",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "stores entries directly in the array"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Open addressing stores entries directly in the array, at most one per slot, with no lists at all. When a key's home slot is taken, it tries other slots in a fixed order, called its probe sequence. Probe number i looks at the home index plus an offset f of i, all mod N. Every operation follows this same sequence, so a later get retraces exactly the steps that put took.",
+   "src": "audio/e47e50d601a5d5f2.mp3",
+   "start": 0,
+   "end": 22.92,
+   "dur": 22.9
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "try the next slot, then the one after"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "There are three common choices for the offset. Linear probing uses f of i equals i: try the next slot, then the one after, wrapping around. Quadratic probing uses i squared, so the offsets are 0, 1, 4, 9, 16, and so on. Each jump is longer than the last.",
+   "src": "audio/cc0472f580a35b9f.mp3",
+   "start": 0,
+   "end": 18.07,
+   "dur": 18.1
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "a second hash function sets the step"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Double hashing uses i times a second hash function, which sets the step size. A common choice is q minus the quantity k mod q, for a prime q that is less than N. That step is never zero. And with N prime, every step size eventually reaches all N slots.",
+   "src": "audio/c5f15cfd74cbd296.mp3",
+   "start": 0,
+   "end": 17.3,
+   "dur": 17.3
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Where probe i goes",
+   "step": null,
+   "text": "This table shows the probe sequence for key 31 in a table of size 13. Its home is 31 mod 13, which is 5. Linear probing marches through neighbours: 5, 6, 7, 8. Quadratic jumps further each time: 5, 6, 9, 1, 8, 4, 2, and then 2 again. Double hashing, with q equal to 11, gets a step of 11 minus 9, which is 2, so it visits 5, 7, 9, 11, then wraps to 0.",
+   "src": "audio/dd058daec01a389c.mp3",
+   "start": 0,
+   "end": 26.42,
+   "dur": 26.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Probe sequences, N = 13",
+   "step": 0,
+   "text": "Now let's watch a real insertion. This table uses linear probing with N equal to 13. The keys 18, 41, 22, 44, 59, 32, 31 and 73 were put in that order. Next, we put 5.",
+   "src": "audio/44b31046530f885a.mp3",
+   "start": 0,
+   "end": 17.28,
+   "dur": 17.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Probe sequences, N = 13",
+   "step": 1,
+   "text": "First, the home slot. h of 5 is 5 mod 13, which is just 5. The probing starts from there and moves one slot at a time.",
+   "src": "audio/1257be3554cdd8fb.mp3",
+   "start": 0,
+   "end": 9.5,
+   "dur": 9.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Probe sequences, N = 13",
+   "step": 2,
+   "text": "Probe zero looks at slot 5. It holds 18, which is not 5, so that's a collision. Try the next index in the probe sequence.",
+   "src": "audio/183e21fa896a32ed.mp3",
+   "start": 0,
+   "end": 8.93,
+   "dur": 8.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Probe sequences, N = 13",
+   "step": 3,
+   "text": "Probe one looks at slot 6. It holds 44, another collision. Linear probing simply moves on to the very next slot.",
+   "src": "audio/ba8993564aaf681d.mp3",
+   "start": 0,
+   "end": 8.54,
+   "dur": 8.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Probe sequences, N = 13",
+   "step": 4,
+   "text": "Probe two looks at slot 7, which holds 59. Still a collision, so the search keeps walking to the right.",
+   "src": "audio/ee01d87d80ddb680.mp3",
+   "start": 0,
+   "end": 7.03,
+   "dur": 7
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Probe sequences, N = 13",
+   "step": 5,
+   "text": "Probe three looks at slot 8. It holds 32, so that's one more collision. Keep going to the next index.",
+   "src": "audio/3a218681aa51f900.mp3",
+   "start": 0,
+   "end": 7.22,
+   "dur": 7.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Probe sequences, N = 13",
+   "step": 6,
+   "text": "Probe four looks at slot 9, which holds 22. Notice how long this run of full slots has become.",
+   "src": "audio/44f52a62e6433037.mp3",
+   "start": 0,
+   "end": 7.06,
+   "dur": 7.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Probe sequences, N = 13",
+   "step": 7,
+   "text": "Probe five looks at slot 10. It holds 31, yet another collision. Try the next index in the sequence.",
+   "src": "audio/34725aa8e66fa5e0.mp3",
+   "start": 0,
+   "end": 7.51,
+   "dur": 7.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Probe sequences, N = 13",
+   "step": 8,
+   "text": "Probe six looks at slot 11, which holds 73. Still not 5, so we move on one more time.",
+   "src": "audio/1b4d08859db23f19.mp3",
+   "start": 0,
+   "end": 7.08,
+   "dur": 7.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Probe sequences, N = 13",
+   "step": 9,
+   "text": "Probe seven reaches slot 12, and it's empty. Had 5 been in the table, the search would have found it before this point. So 5 is a new key.",
+   "src": "audio/b070b3349e284035.mp3",
+   "start": 0,
+   "end": 9.19,
+   "dur": 9.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Probe sequences, N = 13",
+   "step": 10,
+   "text": "Place 5 in slot 12. That took 8 probes. Now n is 9, and the load factor is 9 over 13, about 0.69. Switch the figure to Quadratic and to Double hashing: compare where 5 ends up, and how many slots it tries.",
+   "src": "audio/6b765c42b8f2bbd8.mp3",
+   "start": 0,
+   "end": 17.62,
+   "dur": 17.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "A key hashing anywhere into a run lands at its end"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Linear probing builds primary clusters, long runs of full slots, like the one you just saw. A key that hashes anywhere into a run lands at its end and makes it longer. So long runs grow faster than short ones. Quadratic probing breaks runs up, but keys with the same home still follow one path. That's secondary clustering, and quadratic probing can also miss free slots. Double hashing gives keys with the same home different steps, which avoids both problems.",
+   "src": "audio/bc284e23c4f2de81.mp3",
+   "start": 0,
+   "end": 27.77,
+   "dur": 27.8
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "That rule makes removal delicate"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Now removal. A search ends at the first empty slot, because had the key been inserted, it would have stopped there. That rule makes removal delicate. If you empty a slot in the middle of a run, you cut every probe sequence that passes through it. Keys beyond the cut become unreachable.",
+   "src": "audio/b8a0e1d0e70a95c2.mp3",
+   "start": 0,
+   "end": 17.02,
+   "dur": 17
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "So remove leaves a special"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So remove leaves a special defunct marker instead. A search treats the marker as occupied and keeps going. But put may reuse the first defunct slot it passed, once it knows the key is new.",
+   "src": "audio/9934cfc8f39e3a3c.mp3",
+   "start": 0,
+   "end": 11.88,
+   "dur": 11.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Removing from an open-addressed table",
+   "step": 0,
+   "text": "This table uses linear probing with N equal to 11. The keys 3, 14 and 25 all hash to 3, and sit in a run of three slots. Let's remove 14. Its home is 14 mod 11, which is 3.",
+   "src": "audio/a774ede6083b7457.mp3",
+   "start": 0,
+   "end": 15.48,
+   "dur": 15.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Removing from an open-addressed table",
+   "step": 1,
+   "text": "Probe zero looks at slot 3. It holds 3, not 14, so that's a collision. Try the next index in the probe sequence.",
+   "src": "audio/0987dda47561a148.mp3",
+   "start": 0,
+   "end": 8.42,
+   "dur": 8.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Removing from an open-addressed table",
+   "step": 2,
+   "text": "Probe one looks at slot 4, and it holds 14. Found it. Now the question is what to leave behind in that slot.",
+   "src": "audio/5983abbf938e2bd8.mp3",
+   "start": 0,
+   "end": 7.78,
+   "dur": 7.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Removing from an open-addressed table",
+   "step": 3,
+   "text": "Replace 14 with a defunct marker, not with an empty slot. A later search whose probe sequence ran through slot 4 must keep going past it. The table now holds 3 entries.",
+   "src": "audio/53df0d62080e8937.mp3",
+   "start": 0,
+   "end": 12.62,
+   "dur": 12.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Removing from an open-addressed table",
+   "step": 4,
+   "text": "Here's why that matters. Now we get 25. Its home is 25 mod 11, which is 3, the same home as before.",
+   "src": "audio/0fb1491ce37b8a45.mp3",
+   "start": 0,
+   "end": 8.62,
+   "dur": 8.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Removing from an open-addressed table",
+   "step": 5,
+   "text": "Probe zero looks at slot 3. It holds 3, not 25, so that's a collision. Move on to the next index.",
+   "src": "audio/73b886cb78020f6a.mp3",
+   "start": 0,
+   "end": 7.8,
+   "dur": 7.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Removing from an open-addressed table",
+   "step": 6,
+   "text": "Probe one hits slot 4, the defunct marker. Something was removed here, so 25 could still be further along. Keep probing. An empty slot here would have wrongly ended the search.",
+   "src": "audio/6d17a6be540bb6c1.mp3",
+   "start": 0,
+   "end": 12.24,
+   "dur": 12.2
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Removing from an open-addressed table",
+   "step": 7,
+   "text": "Probe two looks at slot 5, and it holds 25. Found, in 3 probes. Now try the other option in the figure: remove 14, then put 36, and watch put reuse the defunct slot.",
+   "src": "audio/ef709f159d4b5993.mp3",
+   "start": 0,
+   "end": 13.68,
+   "dur": 13.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Defunct markers never stop a search"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "One warning: markers pile up. Defunct markers never stop a search, so a table that saw many removals has long probe sequences, even if n is small. Rehashing, in the next chapter, drops them all.",
+   "src": "audio/fb5d5b9c8ae37d65.mp3",
+   "start": 0,
+   "end": 14.35,
+   "dur": 14.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint. Next, we'll look at the load factor, and how rehashing keeps probe sequences short.",
+   "src": "audio/2ef6ddcf9eb740dd.mp3",
+   "start": 0,
+   "end": 6.84,
+   "dur": 6.8
+  }
+ ]
+}

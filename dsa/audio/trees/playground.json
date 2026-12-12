@@ -1,0 +1,63 @@
+{
+ "chapter": "playground",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Compare a plain BST with an AVL tree"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "This is the last chapter of the trees topic: a playground. Any keys, in any order. The idea is simple. Feed the same input to a plain BST and to an AVL tree, and compare the shapes you get.",
+   "src": "audio/77af73a1e524006f.mp3",
+   "start": 0,
+   "end": 13.01,
+   "dur": 13
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Type one key to watch it step by step"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "You can type a single key to watch its insertion step by step. Or type several keys separated by spaces, for example 10, 20, 30, 40, 50, 60, 70, and the whole tree is built at once.",
+   "src": "audio/2e139f0b66917a90.mp3",
+   "start": 0,
+   "end": 15,
+   "dur": 15
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Switch the tree type to see the same keys"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Then switch the tree type to see the same keys as a plain BST. With sorted input like that, the plain BST turns into a list: every new key goes to the right of the last one. The AVL tree stays short, because its rotations keep it balanced.",
+   "src": "audio/a0974347c76240e4.mp3",
+   "start": 0,
+   "end": 17.5,
+   "dur": 17.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Tree playground",
+   "step": 0,
+   "text": "Here is the playground. It starts with an AVL tree holding 50, 25, 75, 12, 37, 62 and 87. Type a key and press Insert, or remove one. The buttons let you watch each rebalancing either as rotations or as one restructure. Try the sorted keys 10 through 70 in both tree types, and compare the heights. That wraps up the trees topic.",
+   "src": "audio/b31193b4f098e066.mp3",
+   "start": 0,
+   "end": 24.86,
+   "dur": 24.9
+  }
+ ]
+}

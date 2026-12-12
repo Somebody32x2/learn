@@ -1,0 +1,222 @@
+{
+ "chapter": "bst",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "stores keys so that for every node"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A binary search tree, or BST, keeps its keys in order. For every node v, all keys in its left subtree are smaller than v, and all keys in its right subtree are larger. To find a key, start at the root and go left or right at each node, depending on the comparison. You only ever walk one path down the tree.",
+   "src": "audio/374951262a81edf0.mp3",
+   "start": 0,
+   "end": 19.66,
+   "dur": 19.7
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Insertion is the same walk"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Insertion is the same walk. Search for the key as if it were already there. When you fall off the bottom of the tree, the empty spot you landed in is exactly where the new node belongs, as a leaf.",
+   "src": "audio/3c308771fe627f05.mp3",
+   "start": 0,
+   "end": 11.86,
+   "dur": 11.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting 45",
+   "step": 0,
+   "text": "Here is a binary search tree with 50 at the root. We will insert 45. The strip at the bottom is the inorder listing, and in a BST it is always sorted.",
+   "src": "audio/ac8214601c94e47b.mp3",
+   "start": 0,
+   "end": 11.04,
+   "dur": 11
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting 45",
+   "step": 1,
+   "text": "Start at the root. Compare 45 with 50. 45 is smaller, so everything that belongs with it lies to the left. Go left.",
+   "src": "audio/ed20b07eb134157a.mp3",
+   "start": 0,
+   "end": 9.17,
+   "dur": 9.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting 45",
+   "step": 2,
+   "text": "Now compare 45 with 30. This time 45 is larger, so it belongs in the right subtree of 30. Go right.",
+   "src": "audio/59db5f3700ecd5b7.mp3",
+   "start": 0,
+   "end": 8.62,
+   "dur": 8.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting 45",
+   "step": 3,
+   "text": "Next, compare 45 with 40. Larger again, so go right once more. We are getting close to the bottom of the tree.",
+   "src": "audio/4bb51a2fc3ed386c.mp3",
+   "start": 0,
+   "end": 7.99,
+   "dur": 8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting 45",
+   "step": 4,
+   "text": "The right spot under 40 is empty. We fell off the tree, so 45 goes there as a new leaf. Check the strip at the bottom: 45 slots in between 40 and 50, and the inorder listing is still sorted.",
+   "src": "audio/8786ec9c19ca69e4.mp3",
+   "start": 0,
+   "end": 14.47,
+   "dur": 14.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Why we need balance",
+    "Every operation costs one walk from the root"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So why do we need balance? Every operation costs one walk from the root, so its time is proportional to the height of the tree. With a bad insertion order, that height can grow all the way to n.",
+   "src": "audio/c8e0c84d0108e947.mp3",
+   "start": 0,
+   "end": 11.64,
+   "dur": 11.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting keys in sorted order",
+   "step": 0,
+   "text": "Let's see the bad case. We insert keys in sorted order, starting with 10. It becomes the root of an empty tree.",
+   "src": "audio/d8c5f1a6e7407dbc.mp3",
+   "start": 0,
+   "end": 7.01,
+   "dur": 7
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting keys in sorted order",
+   "step": 1,
+   "text": "Insert 20. It is larger than everything so far, so the walk goes right from 10, and 20 becomes its right child.",
+   "src": "audio/f7ddb93d2f55b4c2.mp3",
+   "start": 0,
+   "end": 7.54,
+   "dur": 7.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting keys in sorted order",
+   "step": 2,
+   "text": "Insert 30. Again larger than every key already in the tree, so it goes right, and right again. The tree only grows on one side.",
+   "src": "audio/ea76d0735bcd44fd.mp3",
+   "start": 0,
+   "end": 8.23,
+   "dur": 8.2
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting keys in sorted order",
+   "step": 3,
+   "text": "Insert 40. Same story: it always goes right, and it hangs below 30. Notice there are no left children anywhere.",
+   "src": "audio/6d99328cdc09d468.mp3",
+   "start": 0,
+   "end": 7.54,
+   "dur": 7.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting keys in sorted order",
+   "step": 4,
+   "text": "Insert 50. It walks past every node to reach the bottom, and becomes the right child of 40.",
+   "src": "audio/5cb312a5ebdc9d15.mp3",
+   "start": 0,
+   "end": 6.19,
+   "dur": 6.2
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting keys in sorted order",
+   "step": 5,
+   "text": "Five keys, height 5. This so-called tree is really a linked list: searching for 50 visits every node. In general, inserting n sorted keys gives height n, so search, insert and delete all become big-Oh of n.",
+   "src": "audio/6a6cab499eabb164.mp3",
+   "start": 0,
+   "end": 13.9,
+   "dur": 13.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "adds a rule that keeps the height"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The fix is a balanced search tree. It adds a rule that keeps the height big-Oh of log n, and repairs the tree after each insert or delete. AVL trees do the repair with rotations, which reshape the tree without breaking the BST order. Red-black trees use the same rotations with a different rule.",
+   "src": "audio/f326d912c5b19a41.mp3",
+   "start": 0,
+   "end": 21.02,
+   "dur": 21
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint. Next chapter, we look closely at height and balance.",
+   "src": "audio/67f868391938c3d3.mp3",
+   "start": 0,
+   "end": 4.78,
+   "dur": 4.8
+  }
+ ]
+}

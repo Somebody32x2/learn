@@ -1,0 +1,448 @@
+{
+ "chapter": "splay",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "stores nothing extra and never checks a balance condition"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "AVL and red-black trees keep every operation big-Oh of log n by storing balance information and restructuring when it tells them to. A splay tree, from Sleator and Tarjan in 1985, stores nothing extra and never checks a balance condition. Instead, after every access it splays the node it reached: a series of rotations moves that node all the way up to the root.",
+   "src": "audio/a7fba891fc8c84a9.mp3",
+   "start": 0,
+   "end": 23.95,
+   "dur": 24
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "That sounds like it could make things worse"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "That sounds risky, and for one operation it is. A splay tree can become a path, and a search at the bottom costs Theta of n. But splaying also folds the path roughly in half, so the tree can't stay bad for long. Averaged over any sequence of operations, each one costs big-Oh of log n. And keys used often stay near the root, which balanced trees can't do.",
+   "src": "audio/aac58b412db40bbf.mp3",
+   "start": 0,
+   "end": 22.92,
+   "dur": 22.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "repeats one of three steps until x is the root"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Splay of x repeats one of three steps until x is the root. Which step you take depends on x's parent, called y, and its grandparent, called z.",
+   "src": "audio/3e3a51c24e1160aa.mp3",
+   "start": 0,
+   "end": 10.22,
+   "dur": 10.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "x and y are both left children, or both right children"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Zig-zig is for when x and y are both left children, or both right children: rotate y over z, then x over y. Zig-zag is for one left and one right: rotate x over y, then over z, so x ends up with y and z as its two children. And zig is for when y is the root: one rotation, and it only happens as the very last step.",
+   "src": "audio/8e45014f1003f744.mp3",
+   "start": 0,
+   "end": 23.78,
+   "dur": 23.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "both left or both right children"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The pseudocode is a simple loop. While x is not the root, look at its parent. If the parent is the root, rotate x once: that's the zig. If x and its parent lean the same way, rotate the parent first, then x: that's the zig-zig. Otherwise, rotate x twice: that's the zig-zag.",
+   "src": "audio/ff39b5d45ccdf591.mp3",
+   "start": 0,
+   "end": 19.25,
+   "dur": 19.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "The three splay steps",
+   "step": 0,
+   "text": "Here's a zig-zig. x and its parent y are both left children, with z above them. The triangles, T one through T four, are whole subtrees. Rotate y over z first, then x over y.",
+   "src": "audio/568d188b10601ac0.mp3",
+   "start": 0,
+   "end": 13.32,
+   "dur": 13.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "The three splay steps",
+   "step": 1,
+   "text": "First rotation: y goes above z. Notice the order: the parent rotates first. Rotating x twice instead would be the plain move-to-root heuristic, and that does not give the amortized bound.",
+   "src": "audio/03b015a0f4c32a9c.mp3",
+   "start": 0,
+   "end": 13.87,
+   "dur": 13.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "The three splay steps",
+   "step": 2,
+   "text": "Second rotation: x over y. Now x has taken z's place. y hangs below x, and z hangs below y, both on the right. x moved up two levels and is the root.",
+   "src": "audio/3f869d5a7c5beafc.mp3",
+   "start": 0,
+   "end": 12.24,
+   "dur": 12.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "The three splay steps",
+   "step": 3,
+   "text": "After the zig-zig, the subtrees T one to T four still read left to right, so it's still a binary search tree, and x is two levels higher. Use the buttons to watch the zig-zag and the zig too. The mirror images work the same way.",
+   "src": "audio/5c1a167e5ef2727a.mp3",
+   "start": 0,
+   "end": 15.98,
+   "dur": 16
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "In a zig-zig, the parent rotates first"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "This is the key warning. Rotating x up one level at a time also brings x to the root, but it is not splaying. On a path it leaves the path almost as long as before, and n operations can then cost Theta of n squared. Rotating y first is what folds the path in half. The zig-zig step is the whole trick.",
+   "src": "audio/8632b17bc75d8889.mp3",
+   "start": 0,
+   "end": 21.36,
+   "dur": 21.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Each step moves x up two levels"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Each step moves x up two levels, and a zig moves it one. So splaying a node at depth d takes the ceiling of d over two steps, and exactly d rotations. That's the same order of work as walking down to the node in the first place.",
+   "src": "audio/9482285e3dc54570.mp3",
+   "start": 0,
+   "end": 16.25,
+   "dur": 16.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "The rule is to splay the deepest node the operation touched"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Search, insert and remove are the ordinary binary search tree operations, each followed by one splay. The rule is to splay the deepest node the operation touched, so the splay pays for the walk down.",
+   "src": "audio/6455e25606442e99.mp3",
+   "start": 0,
+   "end": 12.53,
+   "dur": 12.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "the last node the search reached"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A successful search splays the node it found. An unsuccessful search splays the last node it reached, which holds the next smaller or next larger key. Insert splays the new node. Remove splays the parent of the node taken out; if the key's node has two children, its inorder successor's key moves in, and the successor's node is the one taken out.",
+   "src": "audio/80e3cbda1d842857.mp3",
+   "start": 0,
+   "end": 21.19,
+   "dur": 21.2
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Search, insert and remove, each followed by a splay",
+   "step": 0,
+   "text": "Let's search for 42, just as in any binary search tree. It's found at depth 4. Now we splay it, moving it to the root with zig-zig, zig-zag and zig steps.",
+   "src": "audio/e0906412aeb3b6b0.mp3",
+   "start": 0,
+   "end": 9.94,
+   "dur": 9.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Search, insert and remove, each followed by a splay",
+   "step": 1,
+   "text": "First step: a zig-zag. 42 is a right child, but its parent, 40, is a left child, with 45 above. So rotate 42 over 40, then over 45.",
+   "src": "audio/cc2a85fb9233940a.mp3",
+   "start": 0,
+   "end": 10.99,
+   "dur": 11
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Search, insert and remove, each followed by a splay",
+   "step": 2,
+   "text": "42 took 45's place, with 40 and 45 as its two children, split around it in order. 42 moved up two levels and is now at depth 2.",
+   "src": "audio/5d0646a8d0733547.mp3",
+   "start": 0,
+   "end": 9.94,
+   "dur": 9.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Search, insert and remove, each followed by a splay",
+   "step": 3,
+   "text": "Another zig-zag. 42 is a right child, but its parent, 30, is a left child, with 60 above. Rotate 42 over 30, then over 60.",
+   "src": "audio/e547f830524f22d1.mp3",
+   "start": 0,
+   "end": 9.65,
+   "dur": 9.7
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Search, insert and remove, each followed by a splay",
+   "step": 4,
+   "text": "Again 42 takes the grandparent's place, with 30 and 60 as its two children, in order. It moved up two more levels and is now the root.",
+   "src": "audio/5a8385f5a72f5b84.mp3",
+   "start": 0,
+   "end": 8.74,
+   "dur": 8.7
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Search, insert and remove, each followed by a splay",
+   "step": 5,
+   "text": "42 is the root. It started at depth 4: two splay steps, four rotations, one per level it climbed. Compare with the first frame: the nodes on its old path are now roughly half as deep. Try the button for a missing key, or type your own key and press Search.",
+   "src": "audio/bbe249cf144a244b.mp3",
+   "start": 0,
+   "end": 16.37,
+   "dur": 16.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Many implementations remove k differently"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Many implementations remove a key differently. Splay it to the root and take the root away. Then splay the largest key of the left subtree to its root; it has no right child, so attach the right subtree there. The amortized bounds are the same.",
+   "src": "audio/212136cfd23f34cc.mp3",
+   "start": 0,
+   "end": 15.14,
+   "dur": 15.1
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "A path has a high potential"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Why is it fast? Give every node v a rank: log base two of the number of nodes in v's subtree. The tree's potential, called Phi, is the sum of all the ranks. A path has a high potential, with big subtrees all the way down; a balanced tree has a low one. Each operation is charged its rotations, plus the change in potential.",
+   "src": "audio/68866ba12278cc31.mp3",
+   "start": 0,
+   "end": 22.44,
+   "dur": 22.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "A deep splay is expensive"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The access lemma: splaying x costs at most three times the difference between the rank of the root and the rank of x, plus one, which is at most three log base two of n, plus one, amortized. Each step's bound telescopes into that sum. A deep splay is expensive, but it lowers the potential by about as much. Insertions raise it by big-Oh of log n, removals don't raise it, so m operations take big-Oh of m plus n, times log n.",
+   "src": "audio/be8b5804b3093762.mp3",
+   "start": 0,
+   "end": 30.22,
+   "dur": 30.2
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Here is the worst case paying off"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here is the worst case paying off. The first search is as bad as it gets, and the ones after it are cheap. In the figure, inserting 1 through 8 in order leaves a path of height 8. Every insertion was cheap, one zig each. Now the bill comes.",
+   "src": "audio/17f7d87603e4ea2f.mp3",
+   "start": 0,
+   "end": 16.13,
+   "dur": 16.1
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Here is the worst case paying off"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Searching for 1 at depth 7 takes three zig-zigs and a final zig: seven rotations. But watch the shape: the old path folds roughly in half. Searching for 2 then takes four rotations, 3 takes three, and 4 takes only one.",
+   "src": "audio/dfdb0aa84a2ce4cc.mp3",
+   "start": 0,
+   "end": 16.68,
+   "dur": 16.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Here is the worst case paying off"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The rest stay cheap: three rotations for 5, one for 6, two for 7, and one for 8. All eight searches took 22 rotations together, under three per search, even though the first alone took seven. Searching every key in order costs big-Oh of n in total on any splay tree: the sequential access theorem.",
+   "src": "audio/0d761017d63f39c0.mp3",
+   "start": 0,
+   "end": 21.65,
+   "dur": 21.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "with other weights in place of subtree sizes"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The same analysis, with other weights in place of subtree sizes, gives even stronger results, all for the same unchanged algorithm.",
+   "src": "audio/8d54cea119b0870f.mp3",
+   "start": 0,
+   "end": 9.31,
+   "dur": 9.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "as good as the best fixed tree for those frequencies"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Static optimality: if key i is accessed q i times out of m, the total cost is big-Oh of m plus the sum of q i times log of m over q i. That's as good as the best fixed tree for those frequencies, without knowing them. Working set: a key last accessed t distinct keys ago costs big-Oh of the log of the quantity t plus one, like a cache. And sequential access costs big-Oh of n in total.",
+   "src": "audio/8469aa242331f476.mp3",
+   "start": 0,
+   "end": 27.1,
+   "dur": 27.1
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "within a constant factor of the best possible"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "One question is still open. Are splay trees within a constant factor of the best possible binary search tree on every access sequence? That's the dynamic optimality conjecture, unsolved since 1985.",
+   "src": "audio/df6c2e013c5bd9ad.mp3",
+   "start": 0,
+   "end": 15.26,
+   "dur": 15.3
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "no balance field at all"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "To sum up the running times: search, insert and remove can each take big-Oh of n in the worst case for a single operation, but only big-Oh of log n amortized. Any m operations on at most n keys take big-Oh of m plus n, times log n in total. Space is big-Oh of n, with no balance field at all.",
+   "src": "audio/f6856263fd61998c.mp3",
+   "start": 0,
+   "end": 19.8,
+   "dur": 19.8
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "When not to use one"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "When not to use one? Amortized means no single operation is promised to be fast, so a real-time system should use a red-black or AVL tree. Even searches change the tree, which makes sharing between threads awkward. In exchange, a splay tree is simple and adapts to skewed and local access patterns. That's why caches, memory allocators and compilers have used them.",
+   "src": "audio/ea71a74cd0f8934d.mp3",
+   "start": 0,
+   "end": 23.14,
+   "dur": 23.1
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint. Next up: B-trees.",
+   "src": "audio/47c985974d8f5a66.mp3",
+   "start": 0,
+   "end": 2.93,
+   "dur": 2.9
+  }
+ ]
+}

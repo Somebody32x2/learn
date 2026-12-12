@@ -1,0 +1,407 @@
+{
+ "chapter": "dijkstra",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "The length of a path is the sum of its weights"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "In a weighted graph, every edge carries a number, its weight. It could be a travel time, a cost, or a delay. The length of a path is the sum of its weights. The distance from s to v is the length of the shortest path between them, or infinity if there is none. The single-source problem asks for the distance from one source, s, to every vertex.",
+   "src": "audio/5156684fe1bc4e65.mp3",
+   "start": 0,
+   "end": 20.83,
+   "dur": 20.8
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Breadth-first search solves this when every edge counts as 1"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Breadth-first search already solves this when every edge counts as one. It finds vertices in order of how many edges away they are. With weights, though, the path with the fewest edges is often not the shortest. Dijkstra's algorithm keeps the idea of finding vertices in order of distance, but it uses a priority queue to pick the next vertex. It needs every weight to be zero or more.",
+   "src": "audio/f09d90abb2f924cb.mp3",
+   "start": 0,
+   "end": 23.09,
+   "dur": 23.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "the length of the shortest path to v found so far"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Every vertex v carries a label, dist of v. It is the length of the shortest path to v found so far. It starts at zero for the source and infinity for everything else, and it only ever goes down. Labels improve by relaxing an edge from u to z, with weight w.",
+   "src": "audio/fadf315864e092d2.mp3",
+   "start": 0,
+   "end": 19.06,
+   "dur": 19.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Going to u and then along the edge is shorter"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Relaxing an edge is one test. If dist of u, plus w, is less than dist of z, then set dist of z to dist of u plus w. In words: going to u and then along this edge beats the best route to z known so far, so use it.",
+   "src": "audio/05b3c97357261713.mp3",
+   "start": 0,
+   "end": 16.73,
+   "dur": 16.7
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "adds it to the cloud, and relaxes its outgoing edges"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The algorithm keeps a cloud of vertices whose dist is final. Each round, it takes the vertex outside the cloud with the smallest dist. It adds that vertex to the cloud and relaxes its outgoing edges.",
+   "src": "audio/11d7df3b6f12ae19.mp3",
+   "start": 0,
+   "end": 14.14,
+   "dur": 14.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "a priority queue of all vertices, keyed by dist"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here it is as pseudocode. The source gets the label zero and every other vertex gets infinity, and all vertices go into a priority queue keyed by dist. While the queue is not empty, removeMin gives the next vertex u. Its dist is now final, so u joins the cloud. Then the algorithm relaxes each edge from u to a vertex z still in the queue. If going through u is shorter, it lowers dist of z and calls replaceKey. At the end, it returns the labels.",
+   "src": "audio/f3863e528d1d8519.mp3",
+   "start": 0,
+   "end": 32.14,
+   "dur": 32.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "follow parents back from any vertex to read off its shortest path"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "For each vertex, also remember which vertex last lowered its label. That vertex is its parent. The parent edges form a shortest-path tree. To read off the shortest path to any vertex, follow the parents back to the source.",
+   "src": "audio/213b71a4d41c0789.mp3",
+   "start": 0,
+   "end": 15.6,
+   "dur": 15.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Step through the run below"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Now step through a run from source A on six vertices. At the start, A has dist zero and the rest have infinity. All six are in the queue, and the cloud is empty. removeMin returns A, with zero, and A joins the cloud. Relaxing its two edges sets B to 4 and C to 2, both coming from A.",
+   "src": "audio/b2ba855ba576b4d9.mp3",
+   "start": 0,
+   "end": 19.99,
+   "dur": 20
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "it first gets 4 straight from A, then 3 through C"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Next, removeMin returns C, with 2. Watch B here. The edge from C to B has weight 1, and 2 plus 1 is 3, which is less than 4. So B drops from 4 to 3, and its best route now comes from C. The edge from C to E, weight 10, sets E to 12.",
+   "src": "audio/2e87f093f1a110e7.mp3",
+   "start": 0,
+   "end": 17.14,
+   "dur": 17.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Watch B"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Then B comes out with 3, and its edge to D gives D a dist of 8. D comes out next, with 8. Through D, E drops from 12 to 10, because 8 plus 2 is 10. F gets 14.",
+   "src": "audio/9efbb10112d93874.mp3",
+   "start": 0,
+   "end": 11.76,
+   "dur": 11.8
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "and the parent edges form a"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "E comes out with 10. Its edge back to B is skipped, because B is already in the cloud. The edge to F gives 10 plus 3, which is 13 and beats 14. Finally F leaves with 13, and it has no outgoing edges. Done: the green edges form the shortest-path tree from A. Try picking F as the source. From F, nothing else is reachable.",
+   "src": "audio/a7939162b745a61c.mp3",
+   "start": 0,
+   "end": 21.65,
+   "dur": 21.7
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Why a vertex is finished when it leaves the queue"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Why is a vertex finished the moment it leaves the queue? Suppose removeMin returns u, but some path P to u is shorter than dist of u. P starts at the source, inside the cloud, and ends at u, outside it. Let y be the first vertex on P outside the cloud, and let x be the one just before it.",
+   "src": "audio/3fe176905b407bf0.mp3",
+   "start": 0,
+   "end": 18.58,
+   "dur": 18.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Then y had a smaller key than u"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "x is in the cloud, so its edge to y was relaxed when x was removed. That means dist of y is at most the length of P up to y. Weights are zero or more, so the rest of P adds nothing negative. So dist of y is less than dist of u, and removeMin would have returned y instead. That is a contradiction, so dist of u is the true distance.",
+   "src": "audio/35bd1f78b7529987.mp3",
+   "start": 0,
+   "end": 21.96,
+   "dur": 22
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "the rest of a path never makes it shorter"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "That argument used one fact about weights: continuing along a path never makes it shorter. Drop that fact, and the algorithm finishes a vertex too early. Here is a graph with three vertices and one negative edge.",
+   "src": "audio/ccf60a1f3df12e8c.mp3",
+   "start": 0,
+   "end": 14.54,
+   "dur": 14.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One negative edge is enough to break it",
+   "step": 0,
+   "text": "Start from S. dist of S is zero, and A and B are both infinity. All three vertices go into the queue, and the cloud is empty.",
+   "src": "audio/d1e735c15e566b0f.mp3",
+   "start": 0,
+   "end": 9.43,
+   "dur": 9.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One negative edge is enough to break it",
+   "step": 1,
+   "text": "removeMin returns S, with zero, the smallest key in the queue. S joins the cloud, and we relax its two outgoing edges.",
+   "src": "audio/910978c134786f8d.mp3",
+   "start": 0,
+   "end": 8.98,
+   "dur": 9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One negative edge is enough to break it",
+   "step": 2,
+   "text": "First, S to A, with weight 2. Zero plus 2 is 2, which is less than infinity. So dist of A becomes 2, and the best route to A comes from S.",
+   "src": "audio/91340db4669745d1.mp3",
+   "start": 0,
+   "end": 10.63,
+   "dur": 10.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One negative edge is enough to break it",
+   "step": 3,
+   "text": "Then S to B, with weight 3. Zero plus 3 is 3, which is less than infinity, so dist of B becomes 3. It also comes from S.",
+   "src": "audio/bbdcb4df353a7188.mp3",
+   "start": 0,
+   "end": 9.72,
+   "dur": 9.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One negative edge is enough to break it",
+   "step": 4,
+   "text": "Now removeMin returns A, with 2, the smallest key. A joins the cloud, and its dist of 2 is declared final. A has no outgoing edges.",
+   "src": "audio/68e5b089128517c1.mp3",
+   "start": 0,
+   "end": 10.18,
+   "dur": 10.2
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One negative edge is enough to break it",
+   "step": 5,
+   "text": "Next, removeMin returns B, with 3, the smallest key left. B joins the cloud, and we relax its one outgoing edge.",
+   "src": "audio/1aeca4b80fcca9e3.mp3",
+   "start": 0,
+   "end": 9.07,
+   "dur": 9.1
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One negative edge is enough to break it",
+   "step": 6,
+   "text": "That edge goes from B to A, with weight minus 2. A is already in the cloud, so the edge is skipped. Yet 3 plus minus 2 is 1, which is shorter than 2. That is only possible because the weight is negative.",
+   "src": "audio/600ed15b013c6a33.mp3",
+   "start": 0,
+   "end": 14.52,
+   "dur": 14.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "One negative edge is enough to break it",
+   "step": 7,
+   "text": "The run is done, but dist of A is wrong. It says 2, while the path through B costs 1. A finished vertex is never updated, so Dijkstra missed it.",
+   "src": "audio/71240dd45c05b3ba.mp3",
+   "start": 0,
+   "end": 10.13,
+   "dur": 10.1
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "before B was even processed, and a finished vertex is never updated"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So Dijkstra is only correct when every weight is zero or more. The path S, B, A costs 3 plus minus 2, which is 1. But A left the queue with 2 before B was even processed, and a finished vertex is never updated. Graphs with negative edges need a different algorithm: Bellman-Ford, which relaxes every edge n minus 1 times.",
+   "src": "audio/b3976cd3a26766ff.mp3",
+   "start": 0,
+   "end": 23.42,
+   "dur": 23.4
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "each vertex is removed once and each edge is relaxed once"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Now the running time. Take n vertices, m edges, and adjacency lists. Each vertex is removed once, and each edge is relaxed once, from its tail. An undirected edge is looked at from both ends, which is still a constant number of times. We use an adaptable heap, where every entry knows its own index, so replaceKey can up-heap it in place.",
+   "src": "audio/f0ca985ea6cd2ec2.mp3",
+   "start": 0,
+   "end": 21.5,
+   "dur": 21.5
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "scan an adjacency list entry"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Add it up. Inserting every vertex takes n operations, each big-Oh of log n. removeMin also runs n times, at log n each. replaceKey runs whenever a label goes down, at most m times, again log n each. Scanning the adjacency lists is m steps of constant work. The total is big-Oh of n plus m, times log n.",
+   "src": "audio/1a943f66e589b529.mp3",
+   "start": 0,
+   "end": 21.74,
+   "dur": 21.7
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "for the labels and the queue"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Space is big-Oh of n plus m for the graph, plus big-Oh of n for the labels and the queue. That is all the memory the algorithm needs.",
+   "src": "audio/0ce82a4d6c8e863e.mp3",
+   "start": 0,
+   "end": 8.26,
+   "dur": 8.3
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "Without replaceKey"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "What if your priority queue cannot change a key? Many library queues can't, including Java's PriorityQueue. Instead, insert a fresh entry for z every time its label goes down. When removeMin returns an entry for a vertex already in the cloud, throw it away, because it is stale. The queue then holds up to m plus 1 entries, so its space grows to big-Oh of m. But log m is at most two log n, so the time stays big-Oh of n plus m, times log n.",
+   "src": "audio/56fbbda7b3474bed.mp3",
+   "start": 0,
+   "end": 28.2,
+   "dur": 28.2
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now take the checkpoint. You will run Dijkstra by hand on a new graph, then answer questions on negative edges and running time.",
+   "src": "audio/cb68d5e52e9881a3.mp3",
+   "start": 0,
+   "end": 7.56,
+   "dur": 7.6
+  }
+ ]
+}

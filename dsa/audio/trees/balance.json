@@ -1,0 +1,238 @@
+{
+ "chapter": "balance",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "is a binary search tree with one extra rule"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "An AVL tree is a binary search tree with one extra rule, called the height-balance property. For every node, the heights of its two children differ by at most one. That single rule is all an AVL tree keeps, and this chapter shows what it buys us and how an insertion can break it.",
+   "src": "audio/1e6b375a4ed82df4.mp3",
+   "start": 0,
+   "end": 17.52,
+   "dur": 17.5
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "It helps to put a number on each node"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "It helps to put a number on each node, its balance factor. That's the height of its left child minus the height of its right child. An AVL tree is a BST in which every balance factor is minus one, zero, or plus one. A positive balance means the node is left-heavy. A negative balance means it is right-heavy.",
+   "src": "audio/0c2af89964a0192c.mp3",
+   "start": 0,
+   "end": 20.23,
+   "dur": 20.2
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "An AVL tree with heights and balance factors",
+   "step": null,
+   "text": "Here is an AVL tree with both numbers shown. The upper right of each node is its balance factor, and the lower right is its height. Check a few by hand. 70 has a left child of height 2 and a right child of height 1, so its balance is plus one. The root, 36, has height 4 and balance minus one. Try switching the toggles off and working them out yourself.",
+   "src": "audio/fe109ae5562fdc2e.mp3",
+   "start": 0,
+   "end": 22.13,
+   "dur": 22.1
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Why this rule keeps trees short"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Why does this rule keep trees short? Let N of h be the fewest nodes an AVL tree of height h can have. Its root has one subtree of height h minus one and, at worst, one of height h minus two. So N of h equals one, plus N of h minus one, plus N of h minus two. That grows like the Fibonacci numbers, at least doubling every two levels.",
+   "src": "audio/b23df378c405a3c0.mp3",
+   "start": 0,
+   "end": 22.54,
+   "dur": 22.5
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "That grows like the Fibonacci numbers"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "From that doubling, N of h is greater than two raised to the power of h over two minus one, where the minus one is part of the exponent. Turn it around, and the height h is less than two log base two of n, plus two. So the height is big-Oh of log n, and searching an AVL tree is big-Oh of log n too.",
+   "src": "audio/ceafa369bc926679.mp3",
+   "start": 0,
+   "end": 19.18,
+   "dur": 19.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Insert a key the ordinary BST way"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So how does an insertion break the rule? Insert a key the ordinary BST way, and some heights grow by one. If a node was already leaning one way, with balance plus one or minus one, and the new node lands on its heavy side, its balance becomes plus two or minus two.",
+   "src": "audio/d48620d442502c80.mp3",
+   "start": 0,
+   "end": 18.89,
+   "dur": 18.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting 49 into an AVL tree",
+   "step": 0,
+   "text": "Here is an AVL tree with its balance factors showing. Every one of them is minus one, zero, or plus one, so the rule holds everywhere. Now let's insert 49 and watch what happens.",
+   "src": "audio/86e8f75c134f406e.mp3",
+   "start": 0,
+   "end": 13.44,
+   "dur": 13.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting 49 into an AVL tree",
+   "step": 1,
+   "text": "The insertion starts at the root, 36, exactly like an ordinary BST insertion. 49 is larger than 36, so the search goes right.",
+   "src": "audio/781a8591e9724e91.mp3",
+   "start": 0,
+   "end": 11.04,
+   "dur": 11
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting 49 into an AVL tree",
+   "step": 2,
+   "text": "Next we compare 49 with 70. This time 49 is smaller than 70, so the search continues down to the left.",
+   "src": "audio/8d93607d8818cf00.mp3",
+   "start": 0,
+   "end": 8.57,
+   "dur": 8.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting 49 into an AVL tree",
+   "step": 3,
+   "text": "Now compare 49 with 45. 49 is larger, so we go right again, heading deeper into the tree.",
+   "src": "audio/9f39cdbfa5cdd761.mp3",
+   "start": 0,
+   "end": 7.68,
+   "dur": 7.7
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting 49 into an AVL tree",
+   "step": 4,
+   "text": "Compare 49 with 58. 49 is smaller than 58, so the search goes left one more time.",
+   "src": "audio/f103287fb3cbc607.mp3",
+   "start": 0,
+   "end": 7.54,
+   "dur": 7.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting 49 into an AVL tree",
+   "step": 5,
+   "text": "The left spot under 58 is empty, so 49 goes there as a new leaf. The tree is still a valid binary search tree. Now we check the balance on the way back up.",
+   "src": "audio/7ad9d4b5b6e07d1c.mp3",
+   "start": 0,
+   "end": 11.45,
+   "dur": 11.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting 49 into an AVL tree",
+   "step": 6,
+   "text": "Walking up toward the root, the first node is 58. It now has balance plus one, leaning left toward 49, but that is still allowed.",
+   "src": "audio/7f801754a03c8253.mp3",
+   "start": 0,
+   "end": 9.26,
+   "dur": 9.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting 49 into an AVL tree",
+   "step": 7,
+   "text": "Next up is 45. Its balance is minus one, so it leans right, but it is still within the rule. Still balanced.",
+   "src": "audio/a21d8e4ec8da7a6b.mp3",
+   "start": 0,
+   "end": 7.63,
+   "dur": 7.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting 49 into an AVL tree",
+   "step": 8,
+   "text": "But 70 now has balance plus two: its left side is two levels taller than its right. The tree is no longer an AVL tree. Notice where the damage is. Only nodes on the path from 49 back up to the root changed height, so only they can become unbalanced. The first such node on the way up is called z.",
+   "src": "audio/f3c6ff0956dd9471.mp3",
+   "start": 0,
+   "end": 21.94,
+   "dur": 21.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Balance only breaks along the path from the changed spot"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here is what to remember. Balance only breaks along the path from the changed spot to the root, and it breaks by exactly two. The next two chapters are about the local surgery that fixes a node with balance plus or minus two: rotations, packaged as restructure of x.",
+   "src": "audio/cc04761aea0382ff.mp3",
+   "start": 0,
+   "end": 17.04,
+   "dur": 17
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now take the checkpoint. After that, the next chapter introduces rotations.",
+   "src": "audio/66fa21e192bc1dc9.mp3",
+   "start": 0,
+   "end": 4.8,
+   "dur": 4.8
+  }
+ ]
+}

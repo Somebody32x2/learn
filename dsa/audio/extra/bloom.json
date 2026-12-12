@@ -1,0 +1,496 @@
+{
+ "chapter": "bloom",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Sometimes the question is only"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Sometimes the only question is: is x in the set? And the set is too big for fast memory. Think of every key in a database file on disk, every URL a crawler has visited, or every leaked password. A hash table answers exactly, but it stores the items themselves. A Bloom filter, from Burton Bloom in 1970, stores none of them. It keeps about 10 bits per item, and answers either not in S, always right, or maybe in S, wrong a small, tunable fraction of the time.",
+   "src": "audio/a80881fb3b9f1ef3.mp3",
+   "start": 0,
+   "end": 30.91,
+   "dur": 30.9
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "That is useful whenever"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "That's useful whenever a no saves real work. A database checks the filter before reading a file from disk, so most lookups for missing keys never touch the disk at all. A maybe just means doing the expensive exact check. A false positive wastes that check, but it never gets the final answer wrong.",
+   "src": "audio/3b7250f2c123eb5f.mp3",
+   "start": 0,
+   "end": 18.74,
+   "dur": 18.7
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "each mapping an item to an index from 0 to m"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here's the structure. An array of m bits, all zero, and k hash functions, h zero through h k minus one. Each one maps an item to an index from zero to m minus one. To add x, set the k bits at those indexes to 1. In the figure below, m is 23, k is 3, and five words go in.",
+   "src": "audio/d41565a1de695e7d.mp3",
+   "start": 0,
+   "end": 21.84,
+   "dur": 21.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "add: set k = 3 bits per word",
+   "step": 0,
+   "text": "The filter starts empty: 23 bits, all zero, and three hash functions. Nothing is stored yet, so every query would say not in S.",
+   "src": "audio/037f0b476e429d56.mp3",
+   "start": 0,
+   "end": 9.77,
+   "dur": 9.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "add: set k = 3 bits per word",
+   "step": 1,
+   "text": "First, add cat. Hash it three times: 17, 15 and 13.",
+   "src": "audio/53655435ebc25742.mp3",
+   "start": 0,
+   "end": 4.8,
+   "dur": 4.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "add: set k = 3 bits per word",
+   "step": 2,
+   "text": "Set those three bits to 1. All three were zero. Now 3 of the 23 bits are 1.",
+   "src": "audio/d2f1c356ef8b1681.mp3",
+   "start": 0,
+   "end": 5.86,
+   "dur": 5.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "add: set k = 3 bits per word",
+   "step": 3,
+   "text": "Next, add dog. Its hashes are 17, 9 and 1.",
+   "src": "audio/8687db0562bc5c46.mp3",
+   "start": 0,
+   "end": 4.03,
+   "dur": 4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "add: set k = 3 bits per word",
+   "step": 4,
+   "text": "Bit 17 was already 1, from cat. It simply stays 1, and the filter cannot tell who set it. Now 5 of 23 bits are 1.",
+   "src": "audio/ea7e55cbc8670c7f.mp3",
+   "start": 0,
+   "end": 9.72,
+   "dur": 9.7
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "add: set k = 3 bits per word",
+   "step": 5,
+   "text": "Then owl hashes to 10, 19 and 5.",
+   "src": "audio/90d0e75f3b17c278.mp3",
+   "start": 0,
+   "end": 3.12,
+   "dur": 3.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "add: set k = 3 bits per word",
+   "step": 6,
+   "text": "All three were fresh zeros, which brings the count to 8.",
+   "src": "audio/5a30f163d2ff3a7b.mp3",
+   "start": 0,
+   "end": 3.62,
+   "dur": 3.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "add: set k = 3 bits per word",
+   "step": 7,
+   "text": "Fox hashes to 7, 4 and 1.",
+   "src": "audio/cb2ffcf1816ec1d5.mp3",
+   "start": 0,
+   "end": 2.64,
+   "dur": 2.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "add: set k = 3 bits per word",
+   "step": 8,
+   "text": "Bit 1 was already set by dog, so now 10 of 23 bits are 1.",
+   "src": "audio/13c6f687b86a8250.mp3",
+   "start": 0,
+   "end": 4.8,
+   "dur": 4.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "add: set k = 3 bits per word",
+   "step": 9,
+   "text": "Last, bee hashes to 2, 5 and 8.",
+   "src": "audio/533b368910380046.mp3",
+   "start": 0,
+   "end": 2.76,
+   "dur": 2.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "add: set k = 3 bits per word",
+   "step": 10,
+   "text": "Bit 5 was already set by owl. That leaves 12 of 23 bits set. Green marks the bits each add turned from zero to 1. And since 23 is prime, one word's three indexes are always different.",
+   "src": "audio/a0a7b26314b6a8dc.mp3",
+   "start": 0,
+   "end": 14.3,
+   "dur": 14.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "compute the same k indexes and look at those bits"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "To query x, compute the same k indexes and look at those bits. A zero anywhere means x was never added: its add would have set that bit, and bits are never cleared. If all k bits are 1, maybe x was added, or maybe other items set those bits between them.",
+   "src": "audio/74284bb72e902d31.mp3",
+   "start": 0,
+   "end": 16.46,
+   "dur": 16.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "possibly a false positive"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "In pseudocode, add loops over the k hash functions and sets each of those bits to 1. Query loops over the same k indexes. The moment it finds a zero, it returns not in S, and that answer is certain. If it gets through all k without a zero, it returns maybe in S, which could be a false positive.",
+   "src": "audio/e987672003346e77.mp3",
+   "start": 0,
+   "end": 19.34,
+   "dur": 19.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "query: all k bits 1, or not in S",
+   "step": 0,
+   "text": "Let's query bee. Compute the same three hashes that add would: 2, 5 and 8. Then check those bits one by one.",
+   "src": "audio/be0c452d419046e4.mp3",
+   "start": 0,
+   "end": 7.1,
+   "dur": 7.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "query: all k bits 1, or not in S",
+   "step": 1,
+   "text": "Bit 2 is 1. That proves nothing yet, so keep checking.",
+   "src": "audio/3a366e7889a9fe0d.mp3",
+   "start": 0,
+   "end": 3.38,
+   "dur": 3.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "query: all k bits 1, or not in S",
+   "step": 2,
+   "text": "Bit 5 is 1 too. Both owl and bee set it. Keep checking.",
+   "src": "audio/6cb8ba8f6ff8720b.mp3",
+   "start": 0,
+   "end": 3.53,
+   "dur": 3.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "query: all k bits 1, or not in S",
+   "step": 3,
+   "text": "Bit 8 is also 1. That was the last of the three.",
+   "src": "audio/c2de5703bc2fa119.mp3",
+   "start": 0,
+   "end": 3.31,
+   "dur": 3.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "query: all k bits 1, or not in S",
+   "step": 4,
+   "text": "All three bits are 1, so the answer is maybe in S, and bee really is in S. A stored item always gets this answer: its own add set every one of these bits. Now try the other buttons: ant, which is absent, and bat, a false positive, found by trying words until one came back maybe without being added.",
+   "src": "audio/98ed3031de03aaac.mp3",
+   "start": 0,
+   "end": 19.27,
+   "dur": 19.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "No false negatives, ever"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "This is the key guarantee: no false negatives, ever. Bits only go from zero to 1. Once x is added, its k bits are 1 and stay 1, so every later query for x answers maybe in S. The only possible mistake is the other kind: a false positive, an item never added whose k bits all happen to be set by others.",
+   "src": "audio/b400b7943c002900.mp3",
+   "start": 0,
+   "end": 21,
+   "dur": 21
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Assume the hash functions spread items evenly"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So how often does it lie? Assume the hash functions spread items evenly and independently. One hash misses a given bit with probability 1 minus 1 over m. After n items, that's k n hashes, so the bit is still zero with probability about e raised to the power minus k n over m, where the whole fraction k n over m is the exponent. An absent item passes only if all k of its bits are 1.",
+   "src": "audio/35c074e6739e2cda.mp3",
+   "start": 0,
+   "end": 27.58,
+   "dur": 27.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "It depends only on k and the ratio m/n"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "That gives the false positive rate. p is about: 1 minus e raised to the power minus k n over m, with that whole fraction in the exponent, and then all of that raised to the power k. It depends only on k and on the ratio m over n, the number of bits per item.",
+   "src": "audio/dcd5c10c05218fd7.mp3",
+   "start": 0,
+   "end": 19.06,
+   "dur": 19.1
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "More hash functions make the test stricter"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "More hash functions make the test stricter, since k bits must all be 1. But each item also sets more bits. Calculus finds the balance at k equals m over n, times the natural log of 2, about 0.69 times m over n. There, exactly half the bits are expected to be 1, and p is one half to the power k.",
+   "src": "audio/cc806f6f32178c31.mp3",
+   "start": 0,
+   "end": 22.97,
+   "dur": 23
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "bits per item:"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Turned around, a target rate p needs about 1.44 times log base two of 1 over p bits per item. That's 4.8 bits for 10 percent, 9.6 for 1 percent, and 14.4 for a tenth of a percent. Every 4.8 more bits per item divide the rate by ten.",
+   "src": "audio/808f514b95a6b4b9.mp3",
+   "start": 0,
+   "end": 20.35,
+   "dur": 20.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Every 4.8 more bits per item divide the rate by ten"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The table below shows the trade-off for k from 1 to 12. With 10 bits per item, one hash gives 9.5 percent, three give 1.7 percent. The best k is 6.93, so 7 among whole numbers: half the bits are 1, and the rate is 0.82 percent. Past that it climbs again, to 1.4 percent at 12. Fewer hashes make the test too easy; more fill the array with 1s. Try 16 bits per item, and see where the bold row lands.",
+   "src": "audio/ef84ad5e54bd1fc4.mp3",
+   "start": 0,
+   "end": 33.65,
+   "dur": 33.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Independent of the items"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Notice what the size does not depend on: the items. Only n and the rate you accept. Ten bits per item give about 1 percent whether the items are integers or 2 kilobyte URLs. A hash table storing those URLs would need over a thousand times the space. The price: you cannot get the items back out, or even list them.",
+   "src": "audio/d3c6f0b7810c6305.mp3",
+   "start": 0,
+   "end": 23.02,
+   "dur": 23
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "replaces each bit with a small counter"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A Bloom filter can't delete. Clearing x's bits would clear bits that other items share. In the figure, dog and fox both set bit 1, so clearing it for one would make the other answer not in S: a false negative. A counting Bloom filter replaces each bit with a small counter, typically 4 bits. Add increments its k counters, remove decrements them, and a query checks that all k are above zero. Removing an item never added still corrupts it.",
+   "src": "audio/a731aa2aa54a54b6.mp3",
+   "start": 0,
+   "end": 26.98,
+   "dur": 27
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "A filter also cannot grow"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A filter also cannot grow. m and k are fixed when it's made, and as n passes the planned size, the rate climbs toward 1. To grow, build a bigger filter from the original items, or chain a new filter when the old one is full. That's what scalable Bloom filters do.",
+   "src": "audio/c8412af6e9bac6da.mp3",
+   "start": 0,
+   "end": 17.4,
+   "dur": 17.4
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "Every operation computes k hashes and touches k bits"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Now the costs. Every operation computes k hashes and touches k bits, no matter how many items are already stored in the filter.",
+   "src": "audio/f6c07b25b78d0995.mp3",
+   "start": 0,
+   "end": 7.99,
+   "dur": 8
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "stops at the first 0; never a false negative"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So add is big-Oh of k: it sets k bits. Query is also big-Oh of k; it stops at the first zero, and never gives a false negative. Remove isn't supported, though a counting filter does it in big-Oh of k. And the space is m bits, about 1.44 times n, times log base two of 1 over p, for rate p.",
+   "src": "audio/f817da56961d4486.mp3",
+   "start": 0,
+   "end": 20.23,
+   "dur": 20.2
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "double hashing computes two hashes of x"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "With k fixed by the target rate, 7 for 1 percent, that's big-Oh of one per operation, plus hashing x once: double hashing computes two hashes and derives all k indexes from them. Bloom filters sit in front of the on-disk tables of LevelDB, RocksDB, Cassandra and HBase, so a lookup for a missing key skips the disk read. Content delivery networks use one to avoid caching pages requested only once.",
+   "src": "audio/2a06dbc5baec82a6.mp3",
+   "start": 0,
+   "end": 25.78,
+   "dur": 25.8
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "The hash functions in these figures"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The figures use that trick, from Kirsch and Mitzenmacher. Take a: the F N V one A hash of x, mod m. Take b: first reduce a second F N V one A hash, with a different starting value, mod the quantity m minus one, and then add 1. Then hash number i is a plus i times b, all mod m. Two real hashes give the false positive rate of k independent ones, for the price of two.",
+   "src": "audio/d3b20ff2f2564a6f.mp3",
+   "start": 0,
+   "end": 23.74,
+   "dur": 23.7
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now take the checkpoint. After that, the next chapter is about tries.",
+   "src": "audio/d48eaf8c98b895dd.mp3",
+   "start": 0,
+   "end": 4.2,
+   "dur": 4.2
+  }
+ ]
+}

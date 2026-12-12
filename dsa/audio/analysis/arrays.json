@@ -1,0 +1,331 @@
+{
+ "chapter": "arrays",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "is a row of numbered cells, all the same size"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "An array is a row of numbered cells, all the same size, sitting side by side in memory. Any index is reached in one step: its address is the start, plus i times the cell size. But that speed has a price. The cells can't be pulled apart to make room, so the order of the entries is simply the order of the cells.",
+   "src": "audio/1cd2a55f3a3c18b9.mp3",
+   "start": 0,
+   "end": 19.82,
+   "dur": 19.8
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Our running example is a board of the"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Our running example is a board of the 6 fastest lap times, in seconds, best first, in an array with room for 8. The first n cells hold entries, and the rest are empty. Two rules always hold: the entries are in increasing order, and there are no holes between them.",
+   "src": "audio/da983f05cdf31a97.mp3",
+   "start": 0,
+   "end": 17.14,
+   "dur": 17.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "To add a new time, start at the last entry and walk left"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "To insert a new time, start at the last entry and walk left. Every entry larger than the new key moves one cell right. The first entry that is not larger marks the spot, and the new key goes into the gap just after it. If the array is already full, the worst time falls off first, and a key no better than it is turned away.",
+   "src": "audio/b310f387dafe47c3.mp3",
+   "start": 0,
+   "end": 21.62,
+   "dur": 21.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting into a sorted array",
+   "step": 0,
+   "text": "Let's insert 50. The array holds 6 of its 8 entries, in increasing order. The blue key above the array is the one waiting to go in.",
+   "src": "audio/026cf6534a8a40df.mp3",
+   "start": 0,
+   "end": 9.6,
+   "dur": 9.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting into a sorted array",
+   "step": 1,
+   "text": "Start at the last entry, 63. It is larger than 50, so 63 must move one slot to the right, from index 5 to index 6.",
+   "src": "audio/8b52dedfe1e9539c.mp3",
+   "start": 0,
+   "end": 9.79,
+   "dur": 9.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting into a sorted array",
+   "step": 2,
+   "text": "63 is now at index 6. That's one shift so far, and slot 5 is free for the moment.",
+   "src": "audio/4a802b469a621253.mp3",
+   "start": 0,
+   "end": 6.94,
+   "dur": 6.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting into a sorted array",
+   "step": 3,
+   "text": "Next, compare with 58. It is also larger than 50, so 58 has to move one slot right, from index 4 to index 5.",
+   "src": "audio/32cb8fe8e1f298fd.mp3",
+   "start": 0,
+   "end": 9.67,
+   "dur": 9.7
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting into a sorted array",
+   "step": 4,
+   "text": "58 is shifted to index 5. That makes two shifts so far, and now slot 4 is the free one.",
+   "src": "audio/32509a94f35b9634.mp3",
+   "start": 0,
+   "end": 7.15,
+   "dur": 7.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting into a sorted array",
+   "step": 5,
+   "text": "Now 52. Still larger than 50, so 52 moves one slot right as well, from index 3 to index 4.",
+   "src": "audio/ef5ca0727bd28c04.mp3",
+   "start": 0,
+   "end": 8.23,
+   "dur": 8.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting into a sorted array",
+   "step": 6,
+   "text": "52 is shifted to index 4. Three shifts so far, and slot 3 is free.",
+   "src": "audio/5943f8c3bf7b768e.mp3",
+   "start": 0,
+   "end": 5.74,
+   "dur": 5.7
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting into a sorted array",
+   "step": 7,
+   "text": "Next comes 47. It is less than or equal to 50, so it stays put, and the new key goes right after it.",
+   "src": "audio/3c679e3805126dca.mp3",
+   "start": 0,
+   "end": 7.61,
+   "dur": 7.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Inserting into a sorted array",
+   "step": 8,
+   "text": "50 is written at index 3. Three entries shifted, one for each old entry at index 3 or later: six minus three is three. Try the other buttons too, for example the full array with 45, and watch the worst time fall off the end.",
+   "src": "audio/d6400d32d2128f53.mp3",
+   "start": 0,
+   "end": 17.02,
+   "dur": 17
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Removing index i leaves a hole"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Removing works the other way around. Taking out index i leaves a hole, which breaks the no-holes rule. So every later entry slides one cell left, going from front to back, until the hole reaches the end.",
+   "src": "audio/b1ffc95c9bafa4ad.mp3",
+   "start": 0,
+   "end": 12.96,
+   "dur": 13
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Removing index 1: everything after it slides left",
+   "step": 0,
+   "text": "Let's remove the entry at index 1, which is 44. Watch how many entries have to move afterward.",
+   "src": "audio/e1507fa369f25971.mp3",
+   "start": 0,
+   "end": 6.14,
+   "dur": 6.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Removing index 1: everything after it slides left",
+   "step": 1,
+   "text": "44 is out. Slot 1 is now a hole, but the entries must stay contiguous, starting from index 0.",
+   "src": "audio/38103848b5f1b0cf.mp3",
+   "start": 0,
+   "end": 6.79,
+   "dur": 6.8
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Removing index 1: everything after it slides left",
+   "step": 2,
+   "text": "So shift 47 left, from index 2 to index 1. That's one shift so far, and the hole moves to index 2.",
+   "src": "audio/68cd1591ea1728eb.mp3",
+   "start": 0,
+   "end": 7.54,
+   "dur": 7.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Removing index 1: everything after it slides left",
+   "step": 3,
+   "text": "Then shift 52 left, from index 3 to index 2. Two shifts so far, and the hole keeps moving right.",
+   "src": "audio/21c4bf1b9e7b9398.mp3",
+   "start": 0,
+   "end": 6.67,
+   "dur": 6.7
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Removing index 1: everything after it slides left",
+   "step": 4,
+   "text": "Next, shift 58 left, from index 4 to index 3. That makes three shifts so far.",
+   "src": "audio/2e14c780045408db.mp3",
+   "start": 0,
+   "end": 5.62,
+   "dur": 5.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Removing index 1: everything after it slides left",
+   "step": 5,
+   "text": "Finally, shift 63 left, from index 5 to index 4. Four shifts so far, and the hole has reached the end.",
+   "src": "audio/5ac92bf70a4e956b.mp3",
+   "start": 0,
+   "end": 7.42,
+   "dur": 7.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Removing index 1: everything after it slides left",
+   "step": 6,
+   "text": "Done. The 4 entries after index 1 all moved left: six, minus one, minus one, is four. The array now holds 5 entries.",
+   "src": "audio/c67143e97296dc32.mp3",
+   "start": 0,
+   "end": 8.69,
+   "dur": 8.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Writing one cell is constant work"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So what does it cost? Writing one cell is constant work, so the cost is just the number of shifts. With n entries, inserting at index i moves the n minus i entries at i and after. Removing index i moves the n minus one minus i entries after it.",
+   "src": "audio/eeb60ceb06cc4e52.mp3",
+   "start": 0,
+   "end": 18.36,
+   "dur": 18.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Shifts to insert at i"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The table puts numbers on this, with n equal to 6. At index 0, an insert shifts 6 entries and a remove shifts 5. At index 3, it's 3 and 2. And at index 5, the last one, it's just 1 and 0.",
+   "src": "audio/b306dcca78d7b63c.mp3",
+   "start": 0,
+   "end": 15.14,
+   "dur": 15.1
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Work at the end of an array is cheap"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The lesson: position decides the price. Work at the end of an array is cheap, but work at the front moves everything. In the worst case, both insert and remove take time proportional to n. The next chapters make that phrase, proportional to n, precise.",
+   "src": "audio/299b122ffe52a56c.mp3",
+   "start": 0,
+   "end": 17.3,
+   "dur": 17.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint. After that, we'll meet the seven functions used to measure running time.",
+   "src": "audio/79eaa74a841db537.mp3",
+   "start": 0,
+   "end": 6.22,
+   "dur": 6.2
+  }
+ ]
+}

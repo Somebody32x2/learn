@@ -1,0 +1,925 @@
+{
+ "chapter": "b-trees",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "too big for memory and lives on disk"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A balanced binary search tree, like an AVL tree, finds a key among n in about log base two of n steps. That's fast in memory. But a database index or a file system directory is too big for memory and lives on disk. There, data moves in blocks of a few kilobytes, and one block read costs as much as hundreds of thousands of comparisons. A balanced binary tree with a billion keys reads at least 30 blocks per search, each one just to look at a single key.",
+   "src": "audio/5e59299ae9df6f9c.mp3",
+   "start": 0,
+   "end": 29.09,
+   "dur": 29.1
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "The fix is to make each node as big as a block"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The fix: make each node as big as a block, and put many keys in it. A node with d minus one keys splits the search space d ways, so the tree has about log base d of n levels. With d in the hundreds, three or four block reads find any key in a billion. A B-tree is such a multiway tree, with rules that keep every node at least half full and every leaf at the same depth.",
+   "src": "audio/7363b5300c22c580.mp3",
+   "start": 0,
+   "end": 22.25,
+   "dur": 22.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "The keys split the line into c intervals"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "In a multiway search tree, an internal node with c minus one keys, in increasing order, has exactly c children. The keys split the line into c intervals, and each child holds the keys of one interval. The first child holds everything less than the first key, child i holds everything between key i minus one and key i, and the last child holds everything greater than the last key. A binary search tree is just the case c equals two.",
+   "src": "audio/bb008564d02ea76e.mp3",
+   "start": 0,
+   "end": 29.5,
+   "dur": 29.5
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "look for it among the keys of the root"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Searching works the way you'd expect. Look for k among the keys of the root. If it isn't there, it falls into one gap; go down to the child hanging from that gap, and repeat. Reaching a leaf without finding k means k is not in the tree.",
+   "src": "audio/b96a2a3078e868ad.mp3",
+   "start": 0,
+   "end": 15.79,
+   "dur": 15.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "The smallest interesting case is the"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The smallest interesting case is the two four tree, also called a two three four tree. Every node has 2, 3 or 4 children, so 1 to 3 keys, and all leaves sit at the same depth. B-trees are the same idea, just with a bigger node.",
+   "src": "audio/3e2e8862ded14856.mp3",
+   "start": 0,
+   "end": 16.8,
+   "dur": 16.8
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "The root has between 2 and d children"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here is the definition of a B-tree of order d. Size: every node other than the root has between the ceiling of d over two, and d children, so between the ceiling of d over two, minus one, and d minus one keys. The root has between 2 and d children, or is a single leaf. Depth: all leaves are at the same depth. As an a, b tree, a is the ceiling of d over two and b is d. The two four tree is the B-tree of order 4.",
+   "src": "audio/68348abc4e2b397e.mp3",
+   "start": 0,
+   "end": 26.4,
+   "dur": 26.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "The two rules together bound the height"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Together, the two rules bound the height. In a tree with L levels, the root has at least 2 children, and every node below it has at least a children, where a is the ceiling of d over two. So there are at least two times a to the power L minus two leaves, holding at least two times a to the power L minus one, then minus one, keys. Turn that around to bound L.",
+   "src": "audio/5dcbd0c3b22892af.mp3",
+   "start": 0,
+   "end": 21.86,
+   "dur": 21.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "levels of an order-d B-tree with n keys"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The number of levels L is at most one, plus the log, base the ceiling of d over two, of the quantity n plus one, over two. So the height is big-Oh of log n over log d, which is big-Oh of log base d of n. And even a full tree, with d minus one keys in every node, has at least log base d of the quantity n plus one levels.",
+   "src": "audio/f1eb45f4ee8f4f28.mp3",
+   "start": 0,
+   "end": 21.38,
+   "dur": 21.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "binary search tree, perfectly balanced"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "For a billion keys, the table shows how quickly the height drops. A perfectly balanced binary search tree needs 30 levels. A two four tree needs between 15 and 29. Order 16 needs 8 to 10, and order 128 exactly 5. Order 256, one 4 kilobyte block per node, needs 4 or 5 levels. And order 1024 needs only 3 or 4.",
+   "src": "audio/625fa878c9ccf4a1.mp3",
+   "start": 0,
+   "end": 24.14,
+   "dur": 24.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Check which convention a question uses"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A warning: books count differently. Here the order is the maximum number of children, as in Knuth. CLRS uses the minimum degree t instead: every node but the root has t to two t children, which is order two t. Some texts count keys instead of children. So check the convention before you compute any bounds.",
+   "src": "audio/a2caa5bd9ac98229.mp3",
+   "start": 0,
+   "end": 20.28,
+   "dur": 20.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "A new key always goes into a"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Insertion. A new key always goes into a leaf: search for it, and put it where the search ends, in sorted position. If the leaf now holds d keys, one too many, it overflows. Split it. The key in position m, the ceiling of d plus one, over two, moves up into the parent. Keys left of it stay, and keys right of it form a new node, the parent's child just right of the key that moved up.",
+   "src": "audio/3fffe6e2fcd15769.mp3",
+   "start": 0,
+   "end": 25.13,
+   "dur": 25.1
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "the leaf where the search for k ends"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The pseudocode spells this out. Find the leaf and add k in sorted order. Then, while the node holds d keys, split it: the keys after position m go to a new right node, the keys before it stay. If the node was the root, make a new root holding just the middle key, and the tree is one level taller. Otherwise, push the middle key into the parent, with the new node to its right, and check the parent next.",
+   "src": "audio/c389ff6957713839.mp3",
+   "start": 0,
+   "end": 26.83,
+   "dur": 26.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Step through three runs"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The figure has three runs: a two four tree, an order 3 tree fed sorted keys, and an order 5 tree. The two four example ends with a split that climbs all the way to the root.",
+   "src": "audio/50b092a1604c0393.mp3",
+   "start": 0,
+   "end": 12.48,
+   "dur": 12.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 0,
+   "text": "We start with an empty B-tree of order 4. Every node holds at most 3 keys, and every node but the root at least 1. We'll insert twelve keys, starting with 4, 6, 12 and 15.",
+   "src": "audio/728952569aabab81.mp3",
+   "start": 0,
+   "end": 13.46,
+   "dur": 13.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 1,
+   "text": "Insert 4. The tree is empty, so 4 becomes the root, a leaf with just one key. There's nothing else to check yet.",
+   "src": "audio/001c915498a61baa.mp3",
+   "start": 0,
+   "end": 8.02,
+   "dur": 8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 2,
+   "text": "Insert 6. The root is still a leaf, so 6 goes straight into it, in sorted position. It holds 2 keys, within the limit of 3.",
+   "src": "audio/3f040226c37ebe41.mp3",
+   "start": 0,
+   "end": 8.88,
+   "dur": 8.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 3,
+   "text": "Insert 12. Same thing: it goes into the root in sorted position. The root now holds 3 keys, exactly the limit, so we're still fine.",
+   "src": "audio/bca18dbd68305c6c.mp3",
+   "start": 0,
+   "end": 9.82,
+   "dur": 9.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 4,
+   "text": "Insert 15. Now the root holds 4 keys, one more than the 3 allowed. That's an overflow, and the node has to split.",
+   "src": "audio/9db12389cab35bbe.mp3",
+   "start": 0,
+   "end": 8.45,
+   "dur": 8.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 5,
+   "text": "Split. The third of the four keys, 12, moves up. 4 and 6 stay, and 15 becomes a new node to the right. There's no parent, so 12 becomes a new root, and the tree grows one level taller. All leaves move down together.",
+   "src": "audio/8e5b6362a6f57bcc.mp3",
+   "start": 0,
+   "end": 15.6,
+   "dur": 15.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 6,
+   "text": "Insert 3. It's less than 12, so it goes into the first child, the leaf holding 4 and 6. That leaf now holds 3 keys: within the limit, done.",
+   "src": "audio/3e3069d7149c4b7b.mp3",
+   "start": 0,
+   "end": 10.34,
+   "dur": 10.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 7,
+   "text": "Insert 5. Again less than 12, so into the first child, which now holds 3, 4, 5 and 6. Four keys, one too many: another overflow.",
+   "src": "audio/d20d9cb455accb91.mp3",
+   "start": 0,
+   "end": 10.61,
+   "dur": 10.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 8,
+   "text": "Split. The third key, 5, moves up into the parent. 3 and 4 stay, and 6 becomes a new node to its right. The parent, now 5 and 12, has room: done.",
+   "src": "audio/f4cde87e59c657e5.mp3",
+   "start": 0,
+   "end": 11.23,
+   "dur": 11.2
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 9,
+   "text": "Insert 10. It lies between 5 and 12, so it goes to the second child, the leaf holding 6. Now that leaf holds 6 and 10: done.",
+   "src": "audio/e9a0c0af6ddc9c78.mp3",
+   "start": 0,
+   "end": 10.15,
+   "dur": 10.2
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 10,
+   "text": "Insert 8, also between 5 and 12. It lands in the same leaf, which becomes 6, 8 and 10. Three keys, exactly the limit, still fine.",
+   "src": "audio/cc9b45be5c5a3a90.mp3",
+   "start": 0,
+   "end": 10.32,
+   "dur": 10.3
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 11,
+   "text": "Insert 11. Same leaf again, and now it holds four keys: 6, 8, 10 and 11. One more than allowed: an overflow.",
+   "src": "audio/8d3e5af0a5fb4232.mp3",
+   "start": 0,
+   "end": 8.62,
+   "dur": 8.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 12,
+   "text": "Split. The third key, 10, moves up into the parent. 6 and 8 stay, and 11 becomes a new node to its right. The parent, now 5, 10 and 12, still has room.",
+   "src": "audio/5047b699377ddc66.mp3",
+   "start": 0,
+   "end": 11.47,
+   "dur": 11.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 13,
+   "text": "Insert 13. It's greater than 12, so it goes to the last child, the leaf holding 15. That leaf now holds 13 and 15: done.",
+   "src": "audio/68b578f4fc090856.mp3",
+   "start": 0,
+   "end": 9.7,
+   "dur": 9.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 14,
+   "text": "Insert 14, also greater than 12. It goes into the last leaf, which becomes 13, 14 and 15. Three keys, still within the limit.",
+   "src": "audio/d734691c09580d3d.mp3",
+   "start": 0,
+   "end": 10.01,
+   "dur": 10
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 15,
+   "text": "Insert 17. The last leaf now holds 13, 14, 15 and 17. Four keys: an overflow, and this time the split will cascade.",
+   "src": "audio/beca3b5e12248fbf.mp3",
+   "start": 0,
+   "end": 10.56,
+   "dur": 10.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 16,
+   "text": "Split. The third key, 15, moves up into the parent. 13 and 14 stay, and 17 becomes a new node. But now the parent holds 4 keys, so it overflows too, and splits next.",
+   "src": "audio/56ba1d271017b5d2.mp3",
+   "start": 0,
+   "end": 13.39,
+   "dur": 13.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 17,
+   "text": "The parent splits. Its third key, 12, moves up. 5 and 10 stay, and 15 becomes a new node to the right. There's no parent, so 12 becomes a new root, and the tree grows one level taller.",
+   "src": "audio/2f8edcec118ff024.mp3",
+   "start": 0,
+   "end": 13.46,
+   "dur": 13.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Insertion: overflow, split, and a new root",
+   "step": 18,
+   "text": "Done: 12 keys in 3 levels, every leaf at depth 2. A search reads one node per level. Now try the order 3 run with sorted keys: it splits the rightmost leaf over and over.",
+   "src": "audio/3406de676219335b.mp3",
+   "start": 0,
+   "end": 12.89,
+   "dur": 12.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "A split never moves a node to another level"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Why do all leaves stay at one depth? A split never moves a node to another level: it turns one node into two, side by side, and pushes one key up. The only way to grow taller is a root split, which adds a level above everything, so every path grows by one at once. And both halves keep at least the ceiling of d over two, minus one keys, so the size rule holds too.",
+   "src": "audio/075497954dba623d.mp3",
+   "start": 0,
+   "end": 24.82,
+   "dur": 24.8
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "Deleting from a leaf is the easy case"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Deleting from a leaf is the easy case. To delete a key from an internal node, first swap it with its predecessor, the largest key in the subtree to its left. Step once into the left child, then always into the last child, until you reach a leaf. The predecessor fits the gap. Now the key sits in a leaf, and removing it disturbs no child pointers.",
+   "src": "audio/01eeea2b86c94f2b.mp3",
+   "start": 0,
+   "end": 20.98,
+   "dur": 21
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "If the leaf is left with fewer than"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "If the leaf is left with fewer than the ceiling of d over two, minus one keys, it underflows. Then look at its adjacent siblings. There are two possible repairs, shown in the table.",
+   "src": "audio/268c63dc150bf04d.mp3",
+   "start": 0,
+   "end": 11.09,
+   "dur": 11.1
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "A sibling has more than the minimum"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "First, transfer, when a sibling has more than the minimum. The parent's key that separates the two moves down into the underflowing node, and the sibling's nearest key moves up to replace it. With internal nodes, the sibling's nearest child moves over too. No other node changes size, so you're done.",
+   "src": "audio/ff66379e60fab874.mp3",
+   "start": 0,
+   "end": 18.19,
+   "dur": 18.2
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "Every adjacent sibling has exactly the minimum"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Second, fusion, when every adjacent sibling has exactly the minimum. Merge the node with a sibling, pulling the separating key down from the parent. The merged node has at most two times the quantity, the ceiling of d over two minus one, keys, which is at most d minus one, so it fits. But the parent lost a key and may underflow: repeat there.",
+   "src": "audio/373fcee3c7e1396b.mp3",
+   "start": 0,
+   "end": 21.38,
+   "dur": 21.4
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "A fusion that empties the root"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "If a fusion empties the root, leaving it with no keys and one child, remove it. The tree gets one level shorter, again for every leaf at once. The figure starts from the tree the two four insertions built, and tries the left sibling first, then the right.",
+   "src": "audio/621175fab82d89cf.mp3",
+   "start": 0,
+   "end": 15.38,
+   "dur": 15.4
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 0,
+   "text": "Here is that order 4 tree, where every node but the root keeps at least one key. We'll delete five keys in turn: 17, 12, 4, 14 and 6.",
+   "src": "audio/048b3fd6ade8b765.mp3",
+   "start": 0,
+   "end": 10.1,
+   "dur": 10.1
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 1,
+   "text": "Delete 17. It sits in a leaf, so it can simply be taken out, without any swap. Let's see what that leaves behind.",
+   "src": "audio/403e7d0fa0453c8d.mp3",
+   "start": 0,
+   "end": 7.3,
+   "dur": 7.3
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 2,
+   "text": "Remove 17. Its node is left with zero keys, fewer than the one required. That's an underflow, so look at the adjacent siblings.",
+   "src": "audio/83c7e2537676d71f.mp3",
+   "start": 0,
+   "end": 8.88,
+   "dur": 8.9
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 3,
+   "text": "Transfer. The left sibling has a key to spare. The separating key, 15, moves down from the parent into the empty node, and the sibling's largest key, 14, moves up to replace it. Done.",
+   "src": "audio/6ae5701be4e088e0.mp3",
+   "start": 0,
+   "end": 12.36,
+   "dur": 12.4
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 4,
+   "text": "Delete 12. It's in an internal node, so first find its predecessor: go to the child left of 12, then always to the last child. That's 11, in a leaf.",
+   "src": "audio/dd578f72df5e69c5.mp3",
+   "start": 0,
+   "end": 9.79,
+   "dur": 9.8
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 5,
+   "text": "Swap 12 with its predecessor 11. Keys stay in order, since 11 is larger than everything left of it and smaller than everything right. Now 12 is in a leaf.",
+   "src": "audio/207b0e0439ef474c.mp3",
+   "start": 0,
+   "end": 10.58,
+   "dur": 10.6
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 6,
+   "text": "Remove 12. Its node is left with zero keys, so it underflows again. Look at the adjacent siblings for a key to spare.",
+   "src": "audio/be45b4850bd0a789.mp3",
+   "start": 0,
+   "end": 7.58,
+   "dur": 7.6
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 7,
+   "text": "Transfer. The left sibling can spare a key. The separating key 10 moves down from the parent, and the sibling's largest key, 8, moves up to replace it. Done.",
+   "src": "audio/31b1bb1991b6e52f.mp3",
+   "start": 0,
+   "end": 10.03,
+   "dur": 10
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 8,
+   "text": "Delete 4. It sits in a leaf, so it can simply be taken out. This one turns out to be the easy case.",
+   "src": "audio/b853d425038d6fee.mp3",
+   "start": 0,
+   "end": 6.12,
+   "dur": 6.1
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 9,
+   "text": "Remove 4. The node keeps one key, which meets the minimum of one. No underflow, so we're done right away.",
+   "src": "audio/f5b3fe458b5bdb88.mp3",
+   "start": 0,
+   "end": 6.5,
+   "dur": 6.5
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 10,
+   "text": "Delete 14. It's in an internal node, so find its predecessor: go to the child left of 14, then always to the last child. That's 13, in a leaf.",
+   "src": "audio/447dc75348e53bf2.mp3",
+   "start": 0,
+   "end": 9.86,
+   "dur": 9.9
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 11,
+   "text": "Swap 14 with its predecessor 13. Order is kept: 13 is larger than everything on its left and smaller than everything on its right. Now 14 is in a leaf.",
+   "src": "audio/b02aced67e065a37.mp3",
+   "start": 0,
+   "end": 11.18,
+   "dur": 11.2
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 12,
+   "text": "Remove 14. The node is left with zero keys, fewer than the one required: an underflow. Check the adjacent siblings.",
+   "src": "audio/71daf72b73ef643b.mp3",
+   "start": 0,
+   "end": 7.94,
+   "dur": 7.9
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 13,
+   "text": "Fusion. The only adjacent sibling has just the minimum, one key. So merge the node with its right sibling, pulling the separating key 13 down from the parent, giving 13 and 15. But the parent lost a key and now underflows itself.",
+   "src": "audio/3014d95be4a4f88c.mp3",
+   "start": 0,
+   "end": 15.58,
+   "dur": 15.6
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 14,
+   "text": "One level up, a transfer. The left sibling has a key to spare. The separating key 11 moves down, and the sibling's largest key, 8, moves up to replace it, taking the child next to it along. Done.",
+   "src": "audio/8047bb2f293ed925.mp3",
+   "start": 0,
+   "end": 13.15,
+   "dur": 13.2
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 15,
+   "text": "Delete 6. It sits in a leaf, so it can simply be taken out. This last deletion will end up shrinking the whole tree.",
+   "src": "audio/f1ee188c3add2234.mp3",
+   "start": 0,
+   "end": 7.37,
+   "dur": 7.4
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 16,
+   "text": "Remove 6. The node is left with zero keys, fewer than the one required: an underflow. Look at the adjacent siblings once more.",
+   "src": "audio/8e6c08c797ebfd7f.mp3",
+   "start": 0,
+   "end": 8.54,
+   "dur": 8.5
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 17,
+   "text": "Fusion. The only adjacent sibling has just one key. Merge the node with its left sibling, pulling the separating key 5 down from the parent, giving 3 and 5. The parent now underflows: repeat one level up.",
+   "src": "audio/02bbf83d27b476f7.mp3",
+   "start": 0,
+   "end": 14.06,
+   "dur": 14.1
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 18,
+   "text": "Fusion again. The only adjacent sibling has just one key, so merge with the right sibling, pulling 8 down from the parent, giving 8 and 11. That parent was the root, and it's now empty, with a single child.",
+   "src": "audio/179d8f114b6bc68d.mp3",
+   "start": 0,
+   "end": 13.49,
+   "dur": 13.5
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Deletion: transfer and fusion in a (2,4) tree",
+   "step": 19,
+   "text": "Remove the empty root. Its only child becomes the new root. The tree is one level shorter, and every leaf moved up together, so all leaves stay at one depth.",
+   "src": "audio/41622cd7768ca6ce.mp3",
+   "start": 0,
+   "end": 9.98,
+   "dur": 10
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "Always check the siblings for a spare key first"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So always try a transfer before a fusion. A transfer fixes the underflow on the spot, while a fusion takes a key from the parent and can cascade to the root. Fusing with a sibling that has keys to spare isn't just wasteful: the merged node could end up with more than d minus one keys, breaking the size rule.",
+   "src": "audio/0c0f9d9cf938589c.mp3",
+   "start": 0,
+   "end": 18.65,
+   "dur": 18.7
+  },
+  {
+   "section": 5,
+   "voice": "am_michael",
+   "at": [
+    "Inside a node it can binary search"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A search reads one node per level. Inside a node, it can binary search the up to d minus one keys in big-Oh of log d time. But on disk, what matters is the number of block transfers, and that's the number of levels. A 4 kilobyte block with 16 byte entries holds about 256 of them, so d is about 256, and a billion keys fit in at most 5 levels. With the top levels cached in memory, that leaves a couple of disk reads per search.",
+   "src": "audio/f35fa24891a91126.mp3",
+   "start": 0,
+   "end": 30.79,
+   "dur": 30.8
+  },
+  {
+   "section": 5,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Search: one node read per level",
+   "step": 0,
+   "text": "This is the order 5 tree from the insertion figure. Search for 27. Read the root, holding 25: one disk block. 27 is greater than 25, so go to the second child.",
+   "src": "audio/87e284e77594772b.mp3",
+   "start": 0,
+   "end": 13.46,
+   "dur": 13.5
+  },
+  {
+   "section": 5,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Search: one node read per level",
+   "step": 1,
+   "text": "Read the node holding 30 and 40. 27 isn't here, and it's less than 30, so take the first child. Two nodes read so far.",
+   "src": "audio/74b5863d6f2671b1.mp3",
+   "start": 0,
+   "end": 9.98,
+   "dur": 10
+  },
+  {
+   "section": 5,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Search: one node read per level",
+   "step": 2,
+   "text": "Read the leaf holding 26 and 27. There it is: found, after three node reads, one per level. Try searching for 33: it isn't in the tree, so the search ends in a leaf.",
+   "src": "audio/7375a4b83e5330ff.mp3",
+   "start": 0,
+   "end": 12.82,
+   "dur": 12.8
+  },
+  {
+   "section": 5,
+   "voice": "am_michael",
+   "at": [
+    "For n keys in a B-tree of order d",
+    "then at most one split per level"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here are the costs for n keys in a B-tree of order d. Search takes big-Oh of log base d of n block transfers, and big-Oh of log n computation. Insert and remove also take big-Oh of log base d of n transfers: at most one split or fusion per level, plus one transfer. Their computation is big-Oh of d times log base d of n. Space is big-Oh of n, since every node but the root is at least half full.",
+   "src": "audio/deea08b09663373a.mp3",
+   "start": 0,
+   "end": 28.15,
+   "dur": 28.2
+  },
+  {
+   "section": 5,
+   "voice": "am_michael",
+   "at": [
+    "hence the factor d in the computation"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Why the factor d? A split or a fusion copies big-Oh of d keys within memory. But the number of blocks touched is still a constant per level, and on disk, that's what really counts.",
+   "src": "audio/87c2587cfe6da6c4.mp3",
+   "start": 0,
+   "end": 12.17,
+   "dur": 12.2
+  },
+  {
+   "section": 5,
+   "voice": "am_michael",
+   "at": [
+    "Real databases and file systems mostly use a variant"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Real databases and file systems mostly use a variant, the B plus tree. All keys and records live in the leaves; internal nodes hold only copies of keys as signposts, and the leaves are linked left to right. Internal nodes then fit even more children per block, and a range query finds its first key and walks along the leaf list.",
+   "src": "audio/7bc806ebf31236f7.mp3",
+   "start": 0,
+   "end": 22.54,
+   "dur": 22.5
+  },
+  {
+   "section": 5,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint on splits, transfers, fusions and height bounds. After that, we move on to the next chapter, skip lists.",
+   "src": "audio/5ba83e0961abe1f3.mp3",
+   "start": 0,
+   "end": 8.62,
+   "dur": 8.6
+  }
+ ]
+}

@@ -1,0 +1,147 @@
+{
+ "chapter": "rotations",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "takes a node and its child and swaps who is on top"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Every balanced tree is built from one small move: the rotation. A rotation takes a node and its child, and swaps who is on top. The child moves up one level, and the parent moves down one level. Exactly one subtree changes hands along the way, so that the binary search tree order still holds.",
+   "src": "audio/deb1ba9417b6e44f.mp3",
+   "start": 0,
+   "end": 18.82,
+   "dur": 18.8
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "ride along untouched"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "In the next figure, a and b are single nodes, and a is less than b. T one, T two and T three are whole subtrees, drawn as triangles. They ride along untouched, and each one keeps its color, so you can follow where it goes.",
+   "src": "audio/d127f31d163c2372.mp3",
+   "start": 0,
+   "end": 14.62,
+   "dur": 14.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "A single rotation",
+   "step": 0,
+   "text": "Here is the tree before the move. We will do a right rotation at b. That means b's left child, a, comes up, and b goes down to the right.",
+   "src": "audio/78b149a3f4da1aae.mp3",
+   "start": 0,
+   "end": 9.86,
+   "dur": 9.9
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "A single rotation",
+   "step": 1,
+   "text": "And after. Now a is on top. T two sits between a and b in inorder, so it is the one subtree that changes parent, from a to b. The flashing links are the only pointers that changed: just three of them. The inorder strip did not change at all. Switch the figure to left rotation and watch the mirror image.",
+   "src": "audio/1893bf2806d6e187.mp3",
+   "start": 0,
+   "end": 21.22,
+   "dur": 21.2
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "simply moves to the one place that keeps it between them"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Why is this safe? In inorder, everything reads T one, a, T two, b, T three, both before and after. T one is still left of a, and T three is still right of b. T two holds the keys between a and b, and it simply moves to the one place that keeps it between them. Order preserved means the tree is still a valid BST.",
+   "src": "audio/4081e3c507ecc0b3.mp3",
+   "start": 0,
+   "end": 22.97,
+   "dur": 23
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Books name rotations two ways"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "One warning about names. Books describe rotations in two ways: by the node that goes down and the direction it goes, or by the node that comes up. Both names describe the same operation.",
+   "src": "audio/ef8dbf0a4c3fa5bf.mp3",
+   "start": 0,
+   "end": 12.05,
+   "dur": 12.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "b goes down-right"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The table lines them up. When b's left child a comes up, that's a right rotation at b, since b goes down and to the right. The other naming calls it rotate a, or rotate a over b. In the mirror case, a's right child b comes up: that's a left rotation at a, or rotate b over a.",
+   "src": "audio/3642de674698920a.mp3",
+   "start": 0,
+   "end": 18.53,
+   "dur": 18.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "In the restructure chapter"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Keep this in mind for the restructure chapter. There, a right rotation at z and rotate y will mean the same thing, whenever y is z's left child.",
+   "src": "audio/94f7ea24b04e6528.mp3",
+   "start": 0,
+   "end": 9.62,
+   "dur": 9.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Rotation sandbox",
+   "step": null,
+   "text": "Now try it on real keys. This tree has 50 at the root, with 30 and 70 below it. Click any node except the root, and it rotates above its parent. First, try to make 35 the root. Then make the tree as tall as you can, and as short as you can. You can turn on heights to check. Notice that the inorder strip never changes.",
+   "src": "audio/588a99078525b8a5.mp3",
+   "start": 0,
+   "end": 21.89,
+   "dur": 21.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "When you're ready, take the checkpoint. Next up, the trinode restructure, built from these rotations.",
+   "src": "audio/8f390b097858f224.mp3",
+   "start": 0,
+   "end": 6.07,
+   "dur": 6.1
+  }
+ ]
+}

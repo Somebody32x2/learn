@@ -1,0 +1,156 @@
+{
+ "chapter": "walkthrough",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Type a recurrence into the fields, or pick one of the classics"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "This last chapter is pure practice. Type a recurrence into the fields, or pick a classic from the menu, such as merge sort, binary search, Karatsuba or Strassen. Whatever you enter, the solver follows the same procedure, so you can drill it until it becomes automatic.",
+   "src": "audio/44863af256efb9db.mp3",
+   "start": 0,
+   "end": 16.56,
+   "dur": 16.6
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "The solver runs the same procedure every time"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here is that procedure. Read off a, b and f of n. Compute log base b of a. Compare f of n with n to the log base b of a, and pick the case. If it is case 3, check the regularity condition. Then conclude.",
+   "src": "audio/67efe9cc8ed49a01.mp3",
+   "start": 0,
+   "end": 15.29,
+   "dur": 15.3
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "mode it asks you each step before it explains it"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "There are two modes. Quiz me on each step asks you every decision before it explains it. That way you find out exactly which step you cannot make yet. Just show the steps turns the solver into a worked example that you can simply read through.",
+   "src": "audio/1cbfc7bb33d1ccab.mp3",
+   "start": 0,
+   "end": 14.3,
+   "dur": 14.3
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Try these on purpose"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Three inputs are worth trying on purpose. Set a to one half, and the rule that a must be at least 1 rejects the recurrence. Set k to minus one with p equal to log base b of a, for example a equals 2, b equals 2, p equals 1. That lands in the gap between case 1 and case 2. Finally, pick T of n minus one, plus n. It is not of the divide and conquer form at all.",
+   "src": "audio/a2ce455d858c9970.mp3",
+   "start": 0,
+   "end": 24,
+   "dur": 24
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Walk through any recurrence",
+   "step": null,
+   "text": "Here is the solver. The fields spell out T of n equals a T of n over b, plus c times n to the p, times log to the k of n. It starts on merge sort, 2 T of n over 2, plus n. The first step asks you to read off a and b. Press Check, or Show me. p can be a fraction such as three halves. k can be negative, and k equal to minus one means n to the p, over log n. Constants like c never change the Theta answer.",
+   "src": "audio/4917c56bd540674f.mp3",
+   "start": 0,
+   "end": 28.85,
+   "dur": 28.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Where the work goes",
+   "step": 0,
+   "text": "This figure shows where the work goes. There is one bar per level of the recursion tree, for n equal to b to the fourth. For merge sort, that makes n equal to 16. Level 0 costs f of n, which is n, so 16.",
+   "src": "audio/cfb8916c3bba3f76.mp3",
+   "start": 0,
+   "end": 14.35,
+   "dur": 14.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Where the work goes",
+   "step": 1,
+   "text": "Level 1 has 2 subproblems of size n over 2. Together they cost 2 times n over 2, which is again n. That is 16.",
+   "src": "audio/2081e7363a22eba6.mp3",
+   "start": 0,
+   "end": 8.21,
+   "dur": 8.2
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Where the work goes",
+   "step": 2,
+   "text": "Level 2 has 4 subproblems of size n over 4. The total is still n, and still 16. The bar has the same length as before.",
+   "src": "audio/f8ead44a42723a47.mp3",
+   "start": 0,
+   "end": 8.78,
+   "dur": 8.8
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Where the work goes",
+   "step": 3,
+   "text": "Level 3 has 8 subproblems of size n over 8. Once more the total is n, which is 16. Every bar so far has the same length.",
+   "src": "audio/8e2435ad126a40fd.mp3",
+   "start": 0,
+   "end": 8.98,
+   "dur": 9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Where the work goes",
+   "step": 4,
+   "text": "Then come the leaves. There are n of them, so 16 for n equal to 16. That matches the cost of every level above.",
+   "src": "audio/343d8fa1c90e7e8d.mp3",
+   "start": 0,
+   "end": 7.54,
+   "dur": 7.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Where the work goes",
+   "step": 5,
+   "text": "So every level costs the same, and there are about log n levels. From one level to the next, the cost is multiplied by a, divided by the quantity b to the p. Here that is 2 over 2, which is 1. That is case 2, and T of n is Theta of n log n. Change the recurrence in the solver, and these bars follow it. This is the end of the topic. Good luck on the final!",
+   "src": "audio/5523562ff1bc1e33.mp3",
+   "start": 0,
+   "end": 22.44,
+   "dur": 22.4
+  }
+ ]
+}

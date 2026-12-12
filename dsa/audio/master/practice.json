@@ -1,0 +1,212 @@
+{
+ "chapter": "practice",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Every problem below is generated from a seed"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "This chapter is practice. Every problem is generated from a seed, the problem number in the corner. The wrong answer choices come from real mistakes: the case 1 answer when it is really case 3, a missing log, or a flipped log base b of a. Pick an answer with the keys 1 to 5, and check it with Enter. A right answer gets a one-line reason. If you only guessed, open the full solution anyway.",
+   "src": "audio/8bf8442076689c01.mp3",
+   "start": 0,
+   "end": 23.88,
+   "dur": 23.9
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "A wrong answer starts a walkthrough of the same steps"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A wrong answer starts a walkthrough of the steps you would write on an exam. Read off a and b. Compute log base b of a. Compare, pick the case, and check regularity. Each step asks you first, and the steps you miss stay marked in red. Use the chips to drill only the cases you find hard. Once the plain problems feel easy, turn on fractions, logs and coefficients.",
+   "src": "audio/64c2ebcd0a7e5aa0.mp3",
+   "start": 0,
+   "end": 23.54,
+   "dur": 23.5
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now work a few problems. When you are done, continue, and we will look at the four mistakes the walkthrough catches most often.",
+   "src": "audio/292b237fbadf776c.mp3",
+   "start": 0,
+   "end": 7.25,
+   "dur": 7.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Four mistakes the walkthrough catches",
+    "Most wrong answers come from one of these"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Most wrong answers come from one of four mistakes. Each one has its own step in the walkthrough. Under each mistake there is a button that opens the step that would have caught it.",
+   "src": "audio/2d856a5332c44e3a.mp3",
+   "start": 0,
+   "end": 10.68,
+   "dur": 10.7
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "The base of the log is b, the factor the size shrinks by"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Mistake one: flipping log base b of a into log base a of b. The base is b, the factor the size shrinks by. The number of calls, a, goes inside. Take T of n equals 8 T of n over 2, plus n squared. Log base 2 of 8 is 3, so the leaves cost n cubed. The flipped log, base 8 of 2, is one third.",
+   "src": "audio/119e3f3791118046.mp3",
+   "start": 0,
+   "end": 22.63,
+   "dur": 22.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "The base of the log is b, the factor the size shrinks by"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "With that flipped value, n squared would look polynomially larger. That sends you to case 3 and the wrong answer, Theta of n squared. The right answer is Theta of n cubed. The step that catches this one is compute log base b of a.",
+   "src": "audio/c05b7105a376febb.mp3",
+   "start": 0,
+   "end": 16.61,
+   "dur": 16.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Case 2 multiplies f(n) by one more log n"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Mistake two: forgetting the plus one on k. Case 2 multiplies f of n by one more log n. That is because each of the roughly log n levels costs Theta of f of n. Take T of n equals 2 T of n over 2, plus n log n. Here f of n is n to the log base b of a, times log to the k of n, with k equal to 1.",
+   "src": "audio/374ae12d2c03cddf.mp3",
+   "start": 0,
+   "end": 24.14,
+   "dur": 24.1
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "so T(n) is"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So T of n is Theta of n times log squared of n, and not Theta of n log n. The step that catches this mistake is pick the case.",
+   "src": "audio/aa705a794ce611af.mp3",
+   "start": 0,
+   "end": 9.74,
+   "dur": 9.7
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Calling a log factor polynomial"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Mistake three: calling a log factor polynomial. Log n grows more slowly than n to the epsilon, for every positive epsilon. So a log factor alone never makes f of n polynomially smaller or polynomially larger. The step that catches this one is compare f of n with n to the log base b of a.",
+   "src": "audio/91932a49f0343b8d.mp3",
+   "start": 0,
+   "end": 20.54,
+   "dur": 20.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "is below n only by a log"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Take T of n equals 2 T of n over 2, plus n over log n. Here f of n is below n only by a log. That is not case 1. And k equal to minus one is not case 2 either. So the master theorem does not apply at all.",
+   "src": "audio/ab2eb5c0e4c37a60.mp3",
+   "start": 0,
+   "end": 15.43,
+   "dur": 15.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Skipping the regularity condition"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Mistake four: skipping the regularity condition. Case 3 has a second condition. The number of calls, a, times f evaluated at n over b, must be at most c times f of n, for some constant c less than 1. In other words, the work shrinks by a constant factor on the way down. The step that catches this one is check the regularity condition.",
+   "src": "audio/abd78553d44c2ef3.mp3",
+   "start": 0,
+   "end": 21.53,
+   "dur": 21.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "so c = "
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Take T of n equals 3 T of n over 4, plus n log n. Then 3 times n over 4, times log of n over 4, is at most three quarters of n log n. So c equals three quarters works, and T of n is Theta of n log n.",
+   "src": "audio/490df0bc91aeb1c3.mp3",
+   "start": 0,
+   "end": 15.36,
+   "dur": 15.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "for an f(n) that oscillates it can fail"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "When f of n is n to the p, times log to the k of n, regularity always holds. But it is still part of the theorem, so state it on the exam. For an f of n that oscillates, it can fail.",
+   "src": "audio/445c95513d65b1b1.mp3",
+   "start": 0,
+   "end": 12.34,
+   "dur": 12.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": ".quiz ~ .quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint on these four mistakes. After that, the last chapter walks through any recurrence you type in.",
+   "src": "audio/23a307294a00b501.mp3",
+   "start": 0,
+   "end": 6.65,
+   "dur": 6.7
+  }
+ ]
+}

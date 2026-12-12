@@ -1,0 +1,271 @@
+{
+ "chapter": "dags",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "Some directed graphs describe dependencies: course prerequisites"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Some directed graphs describe dependencies. Think of course prerequisites, build steps where one file needs another compiled first, or spreadsheet cells that read other cells. An edge from u to v says u must come before v. Such a graph is only usable if it has no directed cycle, because a cycle would say a task has to come before itself. A directed graph with no directed cycle is a directed acyclic graph, or dag.",
+   "src": "audio/ff876da90b39cfef.mp3",
+   "start": 0,
+   "end": 26.93,
+   "dur": 26.9
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "lists all its n vertices so that every edge points forward"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A topological order lists all n vertices so that every edge points forward. Whenever there is an edge from u to v, u is listed before v. Do the tasks in that order, and every task runs after everything it needs.",
+   "src": "audio/6cfec51d87477fbd.mp3",
+   "start": 0,
+   "end": 13.99,
+   "dur": 14
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "its vertices cannot all point forward"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A topological order exists exactly for dags. With a directed cycle, the first cycle vertex in any listing has an edge coming in from a later one. Conversely, a dag always has a vertex with in-degree zero, since walking backwards along in-edges would otherwise repeat a vertex, which is a cycle. Put that vertex first, delete it, and the rest is still a dag. Repeat. That argument is also the algorithm.",
+   "src": "audio/1966e9cd837a545d.mp3",
+   "start": 0,
+   "end": 26.04,
+   "dur": 26
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Sorting by in-counts",
+    "Deleting vertices is not necessary"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "We don't actually need to delete vertices. Instead, keep an in-count for each vertex: how many of its in-edges come from vertices not yet output. A vertex is ready when its count is zero. Output a ready vertex, then lower the count of each of its out-neighbors. Any that reach zero become ready.",
+   "src": "audio/6075ca801764c58a.mp3",
+   "start": 0,
+   "end": 20.59,
+   "dur": 20.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "outgoing edge (u, w)"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Here is the pseudocode. Start with an empty stack of ready vertices. Set each vertex's count to its in-degree, and push the ones at zero. Then, while the stack isn't empty, pop a vertex, give it the next rank, and lower the count of each vertex it points to, pushing any that hit zero. At the end, if the counter is still at most n, some vertex never got a rank, so the graph has a directed cycle.",
+   "src": "audio/8cac287f0acaa638.mp3",
+   "start": 0,
+   "end": 27.36,
+   "dur": 27.4
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "could just as well be a queue or any container"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The stack could just as well be a queue, or any container. It only holds vertices that are free to go next. Later, you can switch the figure to a graph with one extra edge, from H to C, to watch the algorithm get stuck on a cycle.",
+   "src": "audio/c0ed6555d78fcd47.mp3",
+   "start": 0,
+   "end": 15.79,
+   "dur": 15.8
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Topological sort: output a vertex nothing waits on, repeat",
+   "step": 0,
+   "text": "The number beside each vertex is its in-count: how many edges come into it. A and B both have in-count zero. Nothing has to come before them, so both are pushed on the ready stack.",
+   "src": "audio/354d8b57444c2b4e.mp3",
+   "start": 0,
+   "end": 11.06,
+   "dur": 11.1
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Topological sort: output a vertex nothing waits on, repeat",
+   "step": 1,
+   "text": "Pop B, the last one pushed, and output it as number 1. Its out-edges no longer count, so the in-counts of C and E go down by one.",
+   "src": "audio/efe5d09abe9a999f.mp3",
+   "start": 0,
+   "end": 8.54,
+   "dur": 8.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Topological sort: output a vertex nothing waits on, repeat",
+   "step": 2,
+   "text": "Pop A and output it as number 2. Lower the in-counts of C and D. C drops to zero: everything it waited on is done, so push it.",
+   "src": "audio/d1925bb07b51de71.mp3",
+   "start": 0,
+   "end": 8.71,
+   "dur": 8.7
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Topological sort: output a vertex nothing waits on, repeat",
+   "step": 3,
+   "text": "Pop C and output it as number 3. Lower the in-counts of D and E. Both drop to zero, so both are pushed on the stack.",
+   "src": "audio/d1317457b118f56d.mp3",
+   "start": 0,
+   "end": 7.87,
+   "dur": 7.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Topological sort: output a vertex nothing waits on, repeat",
+   "step": 4,
+   "text": "Pop E, the one pushed last, and output it as number 4. Lower the in-counts of F and H. Neither reaches zero yet.",
+   "src": "audio/c7e9efc5f0895669.mp3",
+   "start": 0,
+   "end": 7.34,
+   "dur": 7.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Topological sort: output a vertex nothing waits on, repeat",
+   "step": 5,
+   "text": "Pop D and output it as number 5. Lower the in-counts of F and G. F drops to zero, so push it.",
+   "src": "audio/4ec461fa4857e399.mp3",
+   "start": 0,
+   "end": 6.82,
+   "dur": 6.8
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Topological sort: output a vertex nothing waits on, repeat",
+   "step": 6,
+   "text": "Pop F and output it as number 6. Lower the in-counts of G and H. Both drop to zero, and both are pushed.",
+   "src": "audio/aaffa54424fab5ab.mp3",
+   "start": 0,
+   "end": 7.34,
+   "dur": 7.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Topological sort: output a vertex nothing waits on, repeat",
+   "step": 7,
+   "text": "Pop H and output it as number 7. H has no out-edges, so no counts change. G is still waiting on the stack.",
+   "src": "audio/8f9bdd1f842d36f7.mp3",
+   "start": 0,
+   "end": 7.63,
+   "dur": 7.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Topological sort: output a vertex nothing waits on, repeat",
+   "step": 8,
+   "text": "Pop G and output it as number 8. It has no out-edges, and nothing new is ready. Every vertex was output, so this is a topological order. Now switch to the graph with a cycle, and see where it gets stuck.",
+   "src": "audio/8ed1de0cb701689b.mp3",
+   "start": 0,
+   "end": 13.3,
+   "dur": 13.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Computing in-degrees reads every edge once"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Running time. Computing in-degrees reads every edge once. After that, each vertex is pushed and popped once, and each edge lowers one count once, when its tail is output. With an adjacency list, that's big-Oh of n plus m time, and big-Oh of n extra space for the counts and the stack.",
+   "src": "audio/245bf1021e0a66ca.mp3",
+   "start": 0,
+   "end": 18.48,
+   "dur": 18.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Depth-first search gives a second"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Depth-first search gives a second big-Oh of n plus m algorithm. A directed graph is acyclic exactly when a full DFS finds no back edge. Then every edge from u to v ends at a vertex that finishes before u does. So listing the vertices in reverse order of finishing is a topological order. For the eight tasks it gives B, A, C, E, D, F, H, G. Any topological order is just as correct.",
+   "src": "audio/1b19796c08dec0fa.mp3",
+   "start": 0,
+   "end": 27.38,
+   "dur": 27.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "many questions about DAGs take one pass"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Where does this go next? Once the vertices are in topological order, many questions about dags take a single pass, handling vertices left to right. For example: the longest chain of tasks, which is the least time a project can take if independent tasks run in parallel, the number of paths between two vertices, or shortest paths with negative weights.",
+   "src": "audio/29df4bacd3762b7b.mp3",
+   "start": 0,
+   "end": 23.52,
+   "dur": 23.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint. After that, we move on to minimum spanning trees.",
+   "src": "audio/0dbb542f72474f5d.mp3",
+   "start": 0,
+   "end": 4.99,
+   "dur": 5
+  }
+ ]
+}

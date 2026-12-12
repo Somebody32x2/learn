@@ -1,0 +1,403 @@
+{
+ "chapter": "terms",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "It is the shape of anything made of things and connections"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A graph is a set of vertices and a collection of edges, where each edge joins a pair of vertices. Graphs model anything made of things and connections: road maps, computer networks, friends on a social site, tasks that wait on other tasks. Throughout this topic, n is the number of vertices, and m is the number of edges.",
+   "src": "audio/04ab08f44391d6de.mp3",
+   "start": 0,
+   "end": 19.9,
+   "dur": 19.9
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "if it goes both ways, like a two-way street"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "An edge from u to v is undirected if it goes both ways, like a two-way street. It is directed if it goes one way, from its origin u to its destination v, like a flight. If every edge is undirected, we have an undirected graph. If every edge is directed, we have a directed graph, or digraph. The figures draw directed edges as arrows.",
+   "src": "audio/0764b02947492243.mp3",
+   "start": 0,
+   "end": 21.96,
+   "dur": 22
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Words for vertices and edges",
+    "The two vertices an edge joins are its"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Now some vocabulary. The two vertices an edge joins are its end vertices, or endpoints. The edge is incident to each of them, and the two endpoints are adjacent to each other.",
+   "src": "audio/78d322223755e515.mp3",
+   "start": 0,
+   "end": 12.82,
+   "dur": 12.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "is the number of edges incident to v"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The degree of a vertex v is the number of edges incident to v. In a directed graph we split this in two. The out-degree counts the edges leaving v, its outgoing edges. The in-degree counts the edges coming into v.",
+   "src": "audio/8b544ec30846d202.mp3",
+   "start": 0,
+   "end": 15.26,
+   "dur": 15.3
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "An edge from a vertex to itself is a"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "An edge from a vertex back to itself is a self-loop. Two edges with the same ends, and the same direction if they are directed, are parallel. A graph with neither is called simple. Every graph in this part of the course is simple.",
+   "src": "audio/ebae4799e78590fe.mp3",
+   "start": 0,
+   "end": 15.6,
+   "dur": 15.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Count every degree, add them up",
+   "step": 0,
+   "text": "Here is an undirected graph with 8 vertices and 7 edges. We'll visit each vertex, count the edges that touch it, which is its degree, and keep a running sum.",
+   "src": "audio/8efd697f9ba3fa89.mp3",
+   "start": 0,
+   "end": 10.01,
+   "dur": 10
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Count every degree, add them up",
+   "step": 1,
+   "text": "Vertex A has degree 2: it touches B and C. The running sum starts at 2.",
+   "src": "audio/a12e972858dc6730.mp3",
+   "start": 0,
+   "end": 5.04,
+   "dur": 5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Count every degree, add them up",
+   "step": 2,
+   "text": "B has degree 3, because it touches A, C and D. The running sum climbs to 5.",
+   "src": "audio/d4eb34ce3a4ffbb2.mp3",
+   "start": 0,
+   "end": 5.26,
+   "dur": 5.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Count every degree, add them up",
+   "step": 3,
+   "text": "C also has degree 3: it touches A, B and D. The running sum is now 8.",
+   "src": "audio/bba09e771087151a.mp3",
+   "start": 0,
+   "end": 5.42,
+   "dur": 5.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Count every degree, add them up",
+   "step": 4,
+   "text": "D has degree 3 as well, touching B, C and E. The running sum reaches 11.",
+   "src": "audio/1a8533e942f5f39b.mp3",
+   "start": 0,
+   "end": 5.35,
+   "dur": 5.4
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Count every degree, add them up",
+   "step": 5,
+   "text": "E has degree 1, since its only neighbour is D. The running sum is 12.",
+   "src": "audio/7e0d698443ec2c0c.mp3",
+   "start": 0,
+   "end": 4.51,
+   "dur": 4.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Count every degree, add them up",
+   "step": 6,
+   "text": "F has degree 1: it touches only G. The running sum goes up to 13.",
+   "src": "audio/14d466244c7bf772.mp3",
+   "start": 0,
+   "end": 4.87,
+   "dur": 4.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Count every degree, add them up",
+   "step": 7,
+   "text": "G has degree 1 too, touching only F. The running sum is now 14.",
+   "src": "audio/a3aa84cacacab159.mp3",
+   "start": 0,
+   "end": 4.85,
+   "dur": 4.9
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Count every degree, add them up",
+   "step": 8,
+   "text": "H has degree 0. No edge touches it, so we call it isolated. The running sum stays at 14.",
+   "src": "audio/19e4222f51373b18.mp3",
+   "start": 0,
+   "end": 6.48,
+   "dur": 6.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [],
+   "sel": null,
+   "figure": "Count every degree, add them up",
+   "step": 9,
+   "text": "The degrees add up to 14, which is two times 7, or two m. Every edge has two ends, so it gets counted once from each end, twice in total. That means the total is always even, so the number of odd-degree vertices is even too. Here there are 6. Switch the figure to Directed to see in- and out-degrees.",
+   "src": "audio/ecb88ed72c1d47fb.mp3",
+   "start": 0,
+   "end": 19.63,
+   "dur": 19.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "Three counting rules"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "This gives three counting rules. Rule one: in an undirected graph, the degrees add up to two m, because every edge is counted once from each of its ends. So the number of vertices with odd degree is always even.",
+   "src": "audio/6037f9f3b462d734.mp3",
+   "start": 0,
+   "end": 13.3,
+   "dur": 13.3
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "In a directed graph, the in-degrees add up to"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Rule two: in a directed graph, the in-degrees add up to m, and so do the out-degrees. Each directed edge adds one to the out-degree of its origin, and one to the in-degree of its destination.",
+   "src": "audio/98c4c901a1360f31.mp3",
+   "start": 0,
+   "end": 12.53,
+   "dur": 12.5
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "there are only that many pairs"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Rule three: a simple undirected graph has at most n times the quantity n minus one, all divided by two, edges. A simple directed graph has at most n times the quantity n minus one. There are only that many pairs. So m is big-Oh of n squared, and log m is big-Oh of log n.",
+   "src": "audio/73deb9a441b668ec.mp3",
+   "start": 0,
+   "end": 18.72,
+   "dur": 18.7
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Paths, cycles, connectivity",
+    "is a sequence of vertices, each adjacent to the next"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Next, paths and cycles. A path is a sequence of vertices, each one adjacent to the next, like A, B, D, E in the graph above. It is simple if no vertex repeats. In a directed graph, a directed path follows every edge forward.",
+   "src": "audio/b09fc904f011ebd5.mp3",
+   "start": 0,
+   "end": 16.99,
+   "dur": 17
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "that ends where it starts"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A cycle is a path with at least one edge that ends where it starts, such as A, B, C, and back to A. It is simple if only the first vertex comes back. A graph with no cycle at all is called acyclic.",
+   "src": "audio/e46b4ac08cf50080.mp3",
+   "start": 0,
+   "end": 14.47,
+   "dur": 14.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "if some path leads from u to v"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "v is reachable from u if some path leads from u to v. An undirected graph is connected if every vertex can reach every other one. A directed graph is strongly connected if every vertex can reach every other one along directed paths.",
+   "src": "audio/45c19c178fd4c720.mp3",
+   "start": 0,
+   "end": 16.78,
+   "dur": 16.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "uses some of the vertices and some of the edges between them"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A subgraph uses some of the vertices, and some of the edges between them. It is spanning if it keeps all the vertices. And the maximal connected subgraphs are the connected components.",
+   "src": "audio/01004ec2563ea3c5.mp3",
+   "start": 0,
+   "end": 11.93,
+   "dur": 11.9
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": null,
+   "figure": "Connected components",
+   "step": null,
+   "text": "Here is the same graph again. It has 3 components, so it is not connected. Click a vertex: the vertices you can reach from it turn blue, and the edges inside its component turn green. Try clicking H, the isolated vertex. Nothing is reachable from it, so it forms a component on its own.",
+   "src": "audio/e3c4abf0a80d77ff.mp3",
+   "start": 0,
+   "end": 19.87,
+   "dur": 19.9
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "is an acyclic graph, and a"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A forest is an acyclic graph, and a tree is a connected forest. These trees have no root, no parents and no children. They are sometimes called free trees, to set them apart from the rooted trees of earlier chapters. Pick any vertex as the root, and a free tree becomes a rooted one.",
+   "src": "audio/5630ed54bb7f4f23.mp3",
+   "start": 0,
+   "end": 17.57,
+   "dur": 17.6
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "traversals build one, and the last chapters look for the lightest one"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A spanning tree of a connected graph is a spanning subgraph that is a tree. Graph traversals build one, and the last chapters of this topic look for the lightest one.",
+   "src": "audio/451ce053bb35f602.mp3",
+   "start": 0,
+   "end": 9.98,
+   "dur": 10
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "Edges in connected graphs, trees and forests"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Now count the edges in an undirected graph. If it is connected, m is at least n minus one. You start with n separate components, and each edge can merge at most two of them. A tree has exactly n minus one edges.",
+   "src": "audio/b5bfc5432d9b45e1.mp3",
+   "start": 0,
+   "end": 14.06,
+   "dur": 14.1
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [
+    "For an undirected graph with n vertices and m edges"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A forest has at most n minus one edges. In fact, m equals n minus the number of trees. The graph above has 8 vertices, 7 edges and 3 components. But it contains the cycle A, B, C, so it is not a forest.",
+   "src": "audio/32a2cccbdf4d3b81.mp3",
+   "start": 0,
+   "end": 15.38,
+   "dur": 15.4
+  },
+  {
+   "section": 4,
+   "voice": "af_heart",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Now try the checkpoint. Next, we'll see how to store a graph in a computer.",
+   "src": "audio/22609e1e5cf5a164.mp3",
+   "start": 0,
+   "end": 4.37,
+   "dur": 4.4
+  }
+ ]
+}

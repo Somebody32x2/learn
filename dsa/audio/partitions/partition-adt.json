@@ -1,0 +1,170 @@
+{
+ "chapter": "partition-adt",
+ "blocks": [
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "keeps a forest of trees and now and then merges"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Kruskal's algorithm keeps a forest of trees, and now and then it merges two neighbors. Behind that is a more general problem. We have n elements split into disjoint groups. Every element sits in exactly one group, and groups only ever grow, by merging. Which computers can reach each other as cables get plugged in? Which pixels belong to the same blob? Which variables in a program must have the same type?",
+   "src": "audio/0fbd98bc77d1bb59.mp3",
+   "start": 0,
+   "end": 25.37,
+   "dur": 25.4
+  },
+  {
+   "section": 0,
+   "voice": "af_heart",
+   "at": [
+    "data structure manages exactly this"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "A partition data structure manages exactly this. Its groups are called clusters, so we don't confuse them with the Set ADT. A partition can't walk through a cluster, and it can't ask whether a cluster contains some element. It only needs to tell clusters apart. So each cluster has one designated element, its leader. Two elements are in the same cluster exactly when they have the same leader.",
+   "src": "audio/4988370d68e7f944.mp3",
+   "start": 0,
+   "end": 23.59,
+   "dur": 23.6
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "Three operations",
+    "one per element, so an operation reaches its element"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The partition ADT has three operations, and it works with positions, one per element. That way, an operation reaches its element in big-Oh of one time, without searching for it.",
+   "src": "audio/9d7a323d212de5ad.mp3",
+   "start": 0,
+   "end": 12.67,
+   "dur": 12.7
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "creates a new cluster holding only the new element x"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "First, makeCluster of x creates a new cluster holding only x, and returns x's position. Second, union of p and q merges the cluster containing p with the cluster containing q. If they're already one cluster, nothing happens. Third, find of p returns the position of the leader of p's cluster.",
+   "src": "audio/ddfac53db940c832.mp3",
+   "start": 0,
+   "end": 21.77,
+   "dur": 21.8
+  },
+  {
+   "section": 1,
+   "voice": "am_michael",
+   "at": [
+    "are p and q together"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So to ask whether p and q are together, check whether find of p equals find of q. You'll also see this structure called union-find, or disjoint sets. And the leader is sometimes called a representative.",
+   "src": "audio/e80e09ae6e9823ea.mp3",
+   "start": 0,
+   "end": 14.64,
+   "dur": 14.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "The structure is also called"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The next figure shows one partition of the elements 0 to 7. We start with makeCluster on each of them. Then we call union of 4 and 1, union of 1 and 0, union of 3 and 2, union of 6 and 2, and union of 7 and 6. That leaves three clusters. The first is 0, 1 and 4. The second is 2, 3, 6 and 7. The third is 5 on its own.",
+   "src": "audio/4af13c70719dad1d.mp3",
+   "start": 0,
+   "end": 22.61,
+   "dur": 22.6
+  },
+  {
+   "section": 2,
+   "voice": "af_heart",
+   "at": [
+    "The structure is also called"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "In the Sequences view, each cluster is a list, and its first position is the leader: 1, 2 and 5. Every position refers back to its list. Now switch the figure to Trees. It holds the same clusters with the same leaders. The next two chapters build each of these structures.",
+   "src": "audio/a7220323a42ccc21.mp3",
+   "start": 0,
+   "end": 17.52,
+   "dur": 17.5
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "What it is for",
+    "is the classic user: every vertex starts with makeCluster"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "So what is it for? Kruskal's algorithm is the classic user. Every vertex starts with makeCluster. An edge from u to v is kept only when find of u differs from find of v, and keeping it calls union of u and v. Kruskal does up to two m finds and n minus one unions. How fast those are decides whether sorting the edges stays the slowest part.",
+   "src": "audio/7c125f7f3d182a2b.mp3",
+   "start": 0,
+   "end": 23.76,
+   "dur": 23.8
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "as edges arrive one by one"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "The same pattern answers connectivity as edges arrive one by one. Call union on each edge, and compare finds to ask. It also labels connected regions in an image. And it decides equivalence. Given facts like a equals b and b equals c, union each pair. Then a equals c holds when their finds match. Compilers do exactly this to unify types.",
+   "src": "audio/f400b988b7e75a5f.mp3",
+   "start": 0,
+   "end": 24.43,
+   "dur": 24.4
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [
+    "Two implementations ahead"
+   ],
+   "sel": null,
+   "figure": null,
+   "step": null,
+   "text": "Two implementations lie ahead. Store each cluster as a sequence, and find is big-Oh of one, while union has to move positions. Store it as a tree of parent pointers, and union is big-Oh of one once the roots are known, while find has to climb. With the right rules, k operations cost big-Oh of k plus n log n for sequences, and big-Oh of k log star of n for trees.",
+   "src": "audio/529e88736919650e.mp3",
+   "start": 0,
+   "end": 25.58,
+   "dur": 25.6
+  },
+  {
+   "section": 3,
+   "voice": "am_michael",
+   "at": [],
+   "sel": ".quiz",
+   "figure": null,
+   "step": null,
+   "text": "Try the checkpoint. Then we'll build the first version: clusters as sequences.",
+   "src": "audio/fea7a17aae3dc574.mp3",
+   "start": 0,
+   "end": 4.87,
+   "dur": 4.9
+  }
+ ]
+}
