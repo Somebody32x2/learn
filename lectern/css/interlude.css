@@ -331,109 +331,15 @@
 /* ---------------------------------------------------------------- paper (interlude/paper.js) */
 .ix-worktoggles { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .ix-paperbox { display: grid; gap: 8px; width: 100%; }
-.px [hidden] { display: none !important; }
-.px { display: grid; gap: 8px; width: 100%; min-width: 0; outline: none; }
-/* in a card: pen, eraser, undo, redo and full screen; full screen has every tool */
-.px:not(.is-full) .px-fullonly, .px.is-full .px-inlineonly { display: none !important; }
-.px-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.px-group { display: flex; align-items: center; gap: 4px; }
-.px-end { margin-left: auto; }
-.ix-btn.px-tool { min-width: 40px; min-height: 40px; }
-.ix-btn.px-tool .ix-icon { width: 17px; height: 17px; }
-.ix-btn.px-tool[aria-pressed='true'] { background: var(--accent-bg); color: var(--accent); border-color: transparent; }
-.ix-btn.px-tool:disabled { opacity: 0.35; }
-.px-size-dot { display: block; width: var(--px-dot, 7px); height: var(--px-dot, 7px); border-radius: 50%; background: currentColor; }
-.px-swatches, .px-selcolors { display: flex; align-items: center; }
-.px-swatch { position: relative; width: 30px; height: 40px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.px-swatch::before { content: ''; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--px-c); transition: transform 150ms var(--ease-out); }
-.px-swatch[aria-pressed='true']::before { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--px-c); }
-.px-swatch:active::before { transform: scale(0.9); }
-.px-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
-.ix-btn.px-zoom { min-width: 58px; padding: 0 6px; font: 500 12px var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
-
-.px-scroll { position: relative; display: grid; gap: 8px; min-width: 0; }
-.px-sheets { display: grid; gap: 12px; min-width: 0; }
-.px.is-loading .px-sheets { opacity: 0.5; }
-/* a sheet of paper: squared, lined or plain; the ruling is CSS (never in the images sent), 40 paper units apart */
-.px-page {
-  --px-rule: color-mix(in srgb, var(--line-strong) 55%, transparent);
-  position: relative;
-  width: 100%;
-  min-height: 120px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background-color: var(--surface);
-  background-image: linear-gradient(var(--px-rule) 1px, transparent 1px), linear-gradient(90deg, var(--px-rule) 1px, transparent 1px);
-  background-size: calc(var(--px-unit, 1px) * 40) calc(var(--px-unit, 1px) * 40);
-  background-position: -1px -1px;
-  overflow: hidden;
-  cursor: crosshair;
-  /* a finger scrolls; the stylus never does (paper.js cancels its touches) */
-  touch-action: pan-y;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  -webkit-tap-highlight-color: transparent;
+/* the ink library's pad (vendor/ink, its own styles) in lectern's tokens; full screen sits above the lecture's bars */
+.ink {
+  --ink-bg: var(--bg); --ink-surface: var(--surface); --ink-fg: var(--ink); --ink-emph: var(--ink-strong);
+  --ink-muted: var(--muted); --ink-faint: var(--faint); --ink-line: var(--line); --ink-line-strong: var(--line-strong);
+  --ink-accent: var(--accent); --ink-accent-bg: var(--accent-bg); --ink-shadow: var(--shadow); --ink-radius: var(--radius-sm);
+  --ink-font: var(--sans); --ink-mono: var(--mono);
+  --ink-c0: var(--lx-ink); --ink-c1: var(--lx-blue); --ink-c2: var(--lx-red); --ink-c3: var(--lx-green); --ink-c4: var(--lx-yellow);
 }
-.px[data-sheet='lines'] .px-page { background-image: linear-gradient(var(--px-rule) 1px, transparent 1px); }
-.px[data-sheet='plain'] .px-page { background-image: none; }
-.px.finger-draws .px-page, .px.pen-near .px-page { touch-action: none; }
-.px[data-tool='eraser'] .px-page { cursor: cell; }
-.px[data-tool='lasso'] .px-page { cursor: default; }
-.px-ink, .px-live { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
-.px-tag { position: absolute; right: 10px; bottom: 6px; font: 11px var(--mono); color: var(--faint); pointer-events: none; }
-.ix-btn.px-remove { position: absolute; top: 6px; right: 6px; min-width: 36px; min-height: 36px; background: var(--surface); }
-.px-add { justify-self: start; }
-
-/* the lasso's selection: drag inside to move, the corner handle resizes, the bar acts on it */
-.px-sel { position: absolute; z-index: 2; border: 1.5px dashed var(--accent); border-radius: 6px; background: color-mix(in srgb, var(--accent) 6%, transparent); cursor: move; touch-action: none; }
-.px-selbar {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px 4px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  white-space: nowrap;
-  cursor: default;
-  animation: px-pop 160ms var(--ease-out);
-}
-.px-sel.bar-below .px-selbar { bottom: auto; top: calc(100% + 8px); }
-.px-selbar .ix-btn.px-tool { border-color: transparent; min-width: 36px; min-height: 36px; }
-.px-selbar .px-swatch { width: 26px; height: 36px; }
-.px-sel-handle { position: absolute; right: -11px; bottom: -11px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--accent); background: var(--surface); cursor: nwse-resize; touch-action: none; }
-/* a wider target for fingers and the pen than the visible dot */
-.px-sel-handle::after { content: ''; position: absolute; inset: -11px; }
-@keyframes px-pop { from { opacity: 0; transform: translateX(-50%) translateY(4px); } }
-
-/* full screen: the problem above, the pages scroll and zoom under it; above the lecture's bars */
-.px.is-full {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  background: var(--bg);
-  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
-}
-.px.is-full .px-head { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px 8px; border-bottom: 1px solid var(--line); }
-.px-prompt { flex: 1; min-width: 0; max-height: 26vh; overflow-y: auto; font-size: 1rem; line-height: 1.5; color: var(--ink-strong); }
-.px-prompt-empty { flex: 1; }
-.px.is-full .px-bar { padding: 6px 16px; border-bottom: 1px solid var(--line); }
-/* every touch is the paper's own here (pan, pinch, draw) */
-.px.is-full .px-scroll { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px)); align-content: start; touch-action: none; }
-.px.is-full .px-page { touch-action: none; }
-.px.is-full .px-sheets { margin: 0 auto; }
-.px.is-full .px-add { justify-self: center; }
-
-@media (prefers-reduced-motion: reduce) { .px-swatch::before { transition: none; } .px-selbar { animation: none; } }
+.ink .ink-prompt { font-family: var(--sans); }
 
 /* ---------------------------------------------------------------- explain */
 .ix-live { width: 100%; display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--bg); font-size: 0.9375rem; }

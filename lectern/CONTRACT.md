@@ -40,14 +40,13 @@ lectern/
   src/core/              dom.js (el, svg, helpers), tween.js (Clock, ease), stage.js (Stage, C, FILL, extend),
                          mobject.js (Mob, Tex, Text, Group, katexHtml, inlineMath), frac.js, linalg.js, answer.js,
                          expr.js (safe expression reader), calc.js (numeric calculus for answer keys),
-                         hash.js (fnv64, clipKey, rng), md.js, highlight.js (syntax highlighter), code-mob.js (CodeMob),
-                         ink.js (strokes on paper: hit tests, drawing, cutting pages into images)
+                         hash.js (fnv64, clipKey, rng), md.js, highlight.js (syntax highlighter), code-mob.js (CodeMob)
   src/viz/               common.js (cards, stamps, scratch, strike, ring, symbols), shapes.js, matrix.js, plane.js,
                          fields.js (2D calculus on planes), space.js (3D, canvas-backed), surface.js (surfaces,
                          curves, solids, fields in 3D), logic.js, sets.js, graph.js (graphs, automata, tapes);
                          index.js registers them all; demos*.js feed #/kit
   src/interlude/         index.js (renderInterlude), try.js, blanks.js, workout.js, explain.js, lab.js, common.js,
-                         samples.js, paper.js (pages to write on by hand)
+                         samples.js, paper.js (pages to write on by hand, on vendor/ink)
   src/player/            player.js (LecturePlayer), narrator.js, controls.js
   src/pages/             home.js, bank.js (the course menus), menu.js (their shared pieces), kit.js, audit.js
   src/progress/store.js  Store
@@ -343,7 +342,9 @@ photo** in the workout; a phone offers its camera). Thumbnails wait with a remov
 card until removed (memory only, not stored). Sent images show as thumbnails under their message. Every reply box but
 a workout's, and the Ask box, also have **Draw**: a sketch pad (not kept) whose drawing joins the attached images.
 
-Paper (`src/interlude/paper.js`, public and private): squared pages to write on with a stylus (S Pen, Apple Pencil),
+Paper (`src/interlude/paper.js` over the shared ink library in `vendor/ink/`, a copy of
+github.com/Somebody32x2/ink's `src/`: change it there and copy it over; public and private): squared pages to write
+on with a stylus (S Pen, Apple Pencil),
 a finger or a mouse. A workout has **Work on paper** (open by itself on a device where a stylus has drawn, or when
 the card has kept pages); a try card with a typed answer has **Scratch paper**. The stylus always draws and its side
 button (or eraser end, or the right mouse button) erases whole strokes while held; a finger draws until a stylus has
@@ -353,7 +354,9 @@ the pages and every tool: highlighter, lasso (move, resize, delete, duplicate, r
 (pinch, Ctrl + wheel, buttons; a finger pans with momentum; two / three fingers tapped undo / redo), squared, lined or
 plain paper (Back, Escape or Done leave it). A pen held still at the end of a stroke snaps it to a straight line.
 More pages; a page grows as you near its bottom. Pages are kept per card on the device (IndexedDB `lectern-paper`, key
-`<course>:wo:<key>` / `<course>:q:<key>`; never synced), cleared by **New numbers**. In private mode a workout's
+`<course>:wo:<key>` / `<course>:q:<key>`) and, in private mode, on the tutor as ink document
+`paper/<course>/wo|q/<key>`, synced live between devices (the device copy is the sync cache, so paper drawn offline
+goes up later); cleared by **New numbers**. In private mode a workout's
 pages with ink go to the tutor first among the images of grading and help (cropped to the ink, tall pages cut
 between lines, PNG on white; the context's `paper` says how many, prompts.js tells the tutor they are handwritten),
 and again with any follow-up after they changed. Ink on the paper is enough to ask for grading.
