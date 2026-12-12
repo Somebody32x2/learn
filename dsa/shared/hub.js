@@ -1,13 +1,19 @@
 import { h } from './ui/dom.js';
-import { subject, topics, extras } from './topics.js';
+import { subject, topics, extras, review } from './topics.js';
 import { setChalk, setMenu, topBar, head, unit, row, toc, foot, chapterState, nextUp, lastVisited, loadJSON } from './menu.js';
 
 /**
- * The DSA home: the subject's header and the table of contents of every topic (and the extras), with checkpoint
- * progress. Chapter progress needs the chapter -> questions map a topic saves when it is opened (menu.js
- * saveChapterMap); before that its chapters show as not started, which they are.
+ * The DSA home: the subject's header, then two tabs: Topics (the table of contents of every topic and the extras,
+ * with checkpoint progress) and Final review (its sections, opening the review page). Chapter progress needs the
+ * chapter -> questions map a topic saves when it is opened (menu.js saveChapterMap; the review saves one per
+ * section); before that its chapters show as not started, which they are. `#review` selects the review tab.
  */
 const folder = (t) => t.href.replace(/\/$/, '');
+const TABS = [
+  { id: 'topics', label: 'Topics' },
+  { id: 'review', label: 'Final review' },
+];
+let tab = location.hash === '#review' ? 'review' : 'topics';
 
 function topicState(t) {
   const data = loadJSON(`${t.storage}.progress.v1`);
@@ -15,6 +21,75 @@ function topicState(t) {
   const solved = Object.values(data).filter((v) => v === true).length;
   const items = t.chapters.map((ch) => ({ ch, href: `${t.href}#/${ch.id}`, st: chapterState(map[ch.id] ?? null, data) }));
   return { t, solved, items, done: items.every((x) => x.st.done || x.st.total === 0) && items.some((x) => x.st.done) };
+}
+
+/** The Final review tab: the default mixed practice, the guide, the sections, and the cumulative drill unit by unit. */
+function reviewPanel() {
+  const data = loadJSON(`${review.storage}.progress.v1`);
+  const map = loadJSON(`${review.storage}.chapters.v1`);
+  const solved = Object.values(data).filter((v) => v === true).length;
+  const link = (id) => `${review.href}#/${id === 'mixed' ? '' : id}`;
+  const st = (id) => chapterState(map[id] ?? null, data);
+  const num = (i) => String(i + 1).padStart(2, '0');
+  const lead = [
+    { id: 'mixed', title: 'Everything, mixed', blurb: 'Every question and problem from every section in a random order, with the choices shuffled. Reshuffle any time, or switch to exam mode: 30 questions, answers at the end.' },
+    { id: 'guide', title: 'How the final works', blurb: 'What the cumulative final covers, how its two sections are graded, which units it tests for the first time, and how to use this review.' },
+    ...review.sections.filter((s) => s.group === 'Sections'),
+  ];
+  const units = review.sections.filter((s) => s.group !== 'Sections');
+  return toc({
+    units: [
+      unit({
+        id: 'r-review',
+        title: review.title,
+        href: review.href,
+        mark: review.mark,
+        meta: solved > 0 && [h('b', { text: String(solved) }), ' solved'],
+        note: review.blurb,
+        rows: lead.map((s, i) => row({ num: num(i), title: s.title, line: s.blurb, href: link(s.id), st: s.id === 'guide' ? null : st(s.id) })),
+      }),
+      unit({
+        id: 'r-units',
+        title: units[0].group,
+        meta: [h('b', { text: String(units.length) }), ' units'],
+        note: 'The cumulative questions of one unit at a time, in written order.',
+        rows: units.map((s, i) => row({ num: num(i), title: s.title, href: link(s.id), st: st(s.id) })),
+      }),
+    ],
+  });
+}
+
+function tabBar() {
+  const select = (id) => {
+    tab = id;
+    history.replaceState(null, '', id === 'review' ? '#review' : location.pathname + location.search);
+    render();
+    document.getElementById(`tab-${id}`)?.focus();
+  };
+  // Arrow keys move between the tabs (and select them), Home and End jump to the ends.
+  const onkeydown = (e) => {
+    const i = TABS.findIndex((t) => t.id === tab);
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key];
+    if (to == null) return;
+    e.preventDefault();
+    select(TABS[(to + TABS.length) % TABS.length].id);
+  };
+  return h('div', { class: 'm-tabs', role: 'tablist', 'aria-label': `${subject.short} contents` },
+    TABS.map((t) =>
+      h('button', {
+        class: 'm-tab',
+        type: 'button',
+        role: 'tab',
+        id: `tab-${t.id}`,
+        'aria-selected': String(t.id === tab),
+        'aria-controls': `panel-${t.id}`,
+        tabindex: t.id === tab ? '0' : '-1',
+        text: t.label,
+        onclick: () => t.id !== tab && select(t.id),
+        onkeydown,
+      }),
+    ),
+  );
 }
 
 function render() {
@@ -37,6 +112,16 @@ function render() {
       rows: s.items.map((x, i) => row({ num: String(i + 1).padStart(2, '0'), title: x.ch.title, line: x.ch.blurb, href: x.href, st: x.st, next: x === next.item })),
     });
 
+  const panel =
+    tab === 'review'
+      ? reviewPanel()
+      : toc({
+          units: all.map(section),
+          index: all.map((s) => ({ id: `t-${folder(s.t)}`, label: s.t.title, n: s.t.chapters.length, done: s.done })),
+          indexTitle: 'Topics',
+          jumpLabel: 'Jump to a topic',
+        });
+
   const page = h('div', { class: 'm-page' },
     topBar({ hub: '../', path: [{ label: subject.short }], nav: [{ label: 'Lab tools', href: '../lab/#/c/dsa' }] }),
     h('div', { class: 'm-wrap m-layout' },
@@ -48,12 +133,10 @@ function render() {
         action: { label: next.label, title: next.item.ch.title, href: next.item.href },
         facts: [[topics.length, 'topics'], [chapters, 'chapters'], [extras.chapters.length, 'extras'], solved > 0 && [solved, 'checkpoint questions solved']].filter(Boolean),
       }),
-      toc({
-        units: all.map(section),
-        index: all.map((s) => ({ id: `t-${folder(s.t)}`, label: s.t.title, n: s.t.chapters.length, done: s.done })),
-        indexTitle: 'Topics',
-        jumpLabel: 'Jump to a topic',
-      }),
+      h('div', { class: 'm-tabbed' },
+        tabBar(),
+        h('div', { class: 'm-panel', role: 'tabpanel', id: `panel-${tab}`, 'aria-labelledby': `tab-${tab}` }, panel),
+      ),
     ),
     h('div', { class: 'm-wrap' },
       foot(

@@ -49,7 +49,11 @@ function paperBox(p) {
   return { btn, box };
 }
 
-export function problemCard(p, n) {
+/**
+ * n: the problem's number. In a review run, `head` replaces the card's head (the run's progress) and `actions`
+ * (the run's buttons) follow the card's own.
+ */
+export function problemCard(p, n, { head = null, actions = [] } = {}) {
   const saved = progress.lab(p.id) ?? {};
   let checked = new Set(saved.checked ?? []);
   let open = Boolean(saved.open);
@@ -111,12 +115,11 @@ export function problemCard(p, n) {
     new Scene(fig, { height: p.figure.height }).show(p.figure.frame(), { animate: false });
   }
   const paper = paperBox(p);
+  const units = p.units.map((u) => unitOf(u).lg).join(' + ');
   card.append(
-    h('div', { class: 'quiz-head' },
-      h('span', { class: 'eyebrow', text: `Problem ${n}` }),
-      h('span', { class: 'rv-units', text: p.units.map((u) => unitOf(u).lg).join(' + ') }),
-    ),
+    head ?? h('div', { class: 'quiz-head' }, h('span', { class: 'eyebrow', text: `Problem ${n}` }), h('span', { class: 'rv-units', text: units })),
     h('div', { class: 'quiz-body' },
+      head && h('div', { class: 'rv-unit', text: `Problem ${n} \u00b7 ${units}` }),
       h('h3', { class: 'rv-title', text: p.title }),
       h('p', { html: p.scenario }),
       fig,
@@ -124,7 +127,7 @@ export function problemCard(p, n) {
       paper.box,
       solution,
     ),
-    h('div', { class: 'quiz-foot rv-foot' }, paper.btn, !open && showBtn),
+    h('div', { class: 'quiz-foot rv-foot' }, paper.btn, !open && showBtn, ...actions),
   );
   if (open) update();
   return card;

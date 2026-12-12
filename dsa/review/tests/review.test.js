@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CUMULATIVE, SINCE_EXAM2, runIds, shuffled, score } from '../src/model/bank.js';
+import { CUMULATIVE, SINCE_EXAM2, shuffled, score } from '../src/model/bank.js';
+import { MIXED, SECTIONS, EXAM_SIZE, ITEMS, section, pool, runIds } from '../src/model/sections.js';
 import { UNITS, SINCE_EXAM2 as SINCE_UNITS } from '../src/model/units.js';
 import { G1, G2, G3, CYCLIC, prefixClash } from '../src/model/computed.js';
 import { PROBLEMS, COURSES, courseGraph, kahn, kahnPartial, topK, treeRows, dijkstraTable } from '../src/model/problems.js';
@@ -329,18 +330,45 @@ test('application problems: traces and numbers', () => {
   assert.deepEqual(dijkstraTable(D.GRAPH, 'A').rows.at(-1).dist, D.bellmanFord(D.GRAPH, 'A').dist);
 });
 
-/* ---------- drill helpers ---------- */
+/* ---------- sections and runs ---------- */
 
-test('runs: filter by unit, only missed, shuffle by seed, limit, score', () => {
-  const lg7 = runIds(CUMULATIVE, { units: ['lg7'] });
-  assert.ok(lg7.length > 0 && lg7.every((id) => byId.get(id).unit === 'lg7'));
-  assert.equal(runIds(CUMULATIVE).length, 100);
-  const progress = Object.fromEntries(lg7.slice(0, 3).map((id) => [id, true]));
-  assert.equal(runIds(CUMULATIVE, { units: ['lg7'], missed: true, progress }).length, lg7.length - 3);
-  const a = runIds(CUMULATIVE, { seed: 7, limit: 30 });
-  assert.deepEqual(a, runIds(CUMULATIVE, { seed: 7, limit: 30 }));
-  assert.equal(a.length, 30);
-  assert.notDeepEqual(a, runIds(CUMULATIVE, { limit: 30 }));
+test('sections: the cumulative set, since Exam 2, the problems, and the cumulative set unit by unit', () => {
+  assert.equal(new Set(SECTIONS.map((x) => x.id)).size, SECTIONS.length, 'section ids are unique');
+  assert.ok(!section(MIXED), 'mixed is not a section');
+  assert.deepEqual(section('cumulative').items, CUMULATIVE);
+  assert.deepEqual(section('since-exam2').items, SINCE_EXAM2);
+  assert.deepEqual(section('application').items, PROBLEMS);
+  const units = SECTIONS.filter((x) => x.group === 'Cumulative, by unit');
+  assert.deepEqual(units.flatMap((x) => x.items), CUMULATIVE, 'the unit sections split the cumulative set in its order');
+  for (const x of units) assert.ok(x.items.length > 0 && x.items.every((q) => q.unit === x.id), x.id);
+  assert.equal(ITEMS.size, CUMULATIVE.length + SINCE_EXAM2.length + PROBLEMS.length, 'question and problem ids do not collide');
+});
+
+test('runs: mixed is everything shuffled by seed; a section keeps its written order; exam mode, only missed', () => {
+  const everything = [...ALL, ...PROBLEMS].map((x) => x.id);
+  const a = runIds(MIXED, { seed: 7 });
+  assert.deepEqual([...a].sort(), [...everything].sort(), 'mixed: every question and problem, once');
+  assert.deepEqual(a, runIds(MIXED, { seed: 7 }), 'the same seed, the same order');
+  assert.notDeepEqual(a, runIds(MIXED, { seed: 8 }));
+  assert.notDeepEqual(a, everything, 'shuffled');
+  for (const s of SECTIONS) assert.deepEqual(runIds(s.id, { seed: 7 }), s.items.map((x) => x.id), `${s.id}: written order`);
+
+  const exam = runIds(MIXED, { mode: 'exam', seed: 3 });
+  assert.equal(exam.length, EXAM_SIZE);
+  assert.ok(exam.every((id) => byId.has(id)), 'exam mode: multiple choice only');
+  assert.equal(new Set(exam).size, EXAM_SIZE);
+  const since = runIds('since-exam2', { mode: 'exam', seed: 3 });
+  const order = SINCE_EXAM2.map((x) => x.id);
+  assert.equal(since.length, EXAM_SIZE, '30 of the 40');
+  assert.deepEqual(since, order.filter((id) => since.includes(id)), 'a section exam keeps the written order');
+  assert.deepEqual(runIds('lg7', { mode: 'exam', seed: 3 }), section('lg7').items.map((x) => x.id), 'a small section: all of it');
+  assert.deepEqual(pool('application', 'exam'), [], 'no problems in exam mode');
+
+  const lg7 = section('lg7').items.map((x) => x.id);
+  const progress = Object.fromEntries([...lg7.slice(0, 3), PROBLEMS[0].id].map((id) => [id, true]));
+  assert.deepEqual(runIds('lg7', { missed: true, progress }), lg7.slice(3));
+  assert.equal(runIds(MIXED, { missed: true, progress, seed: 1 }).length, everything.length - 4);
+
   for (const x of ALL.slice(0, 20)) {
     const s = shuffled(x, 12345);
     assert.equal(s.choices[s.answer].html, x.choices[x.answer].html);

@@ -1,6 +1,6 @@
 /**
- * DSA's data: the subject (code, chalk colour, mark), its topics in the order the DSA home lists them, and the
- * extras. Each topic is a compartment: a folder with its own index.html (<html data-site="<storage>">), mounted
+ * DSA's data: the subject (code, chalk colour, mark), its topics in the order the DSA home lists them, the
+ * extras, and the final review (a tab of its own). Each topic is a compartment: a folder with its own index.html (<html data-site="<storage>">), mounted
  * with shared/shell.js (trees/ has its own copy). Its `chapters` mirror the compartment's src/lessons (id, title,
  * blurb, in reading order) so this page can list them without loading every lesson; shared/tests/topics.test.js
  * checks that they match. Marks: one 60 x 36 line drawing in chrome.css's vocabulary (.t thin, .w white chalk,
@@ -168,21 +168,37 @@ export const topics = [
       { id: 'post-dominators', title: 'Post-dominators', blurb: 'Dominance run backwards from the exit: what must run after a block, where branches meet again, and control dependence.' },
     ],
   },
-  {
-    href: 'review/',
-    title: 'Final review',
-    short: 'Final Review', // sidebar and tab title of the topic site
-    blurb: '140 exam-style questions (100 cumulative, 40 on hashing and graphs, which no midterm covered) with every option explained, and application problems graded as strictly as the exams.',
-    storage: 'review', // localStorage namespace of the topic's checkpoint progress
-    mark: '<svg viewBox="0 0 60 36"><rect x="6" y="3" width="8" height="8" rx="1" class="t w"/><path d="M7.6 7.2 9.6 9.2 13 4.6" class="t"/><path d="M20 7H54" class="t w"/><rect x="6" y="14" width="8" height="8" rx="1" class="t w"/><path d="M7.6 18.2 9.6 20.2 13 15.6" class="t"/><path d="M20 18H46" class="t w"/><rect x="6" y="25" width="8" height="8" rx="1" class="soft"/><path d="M20 29H38" class="t w"/></svg>',
-    chapters: [
-      { id: 'exam', title: 'How the final works', blurb: 'What the cumulative final covers, how its two sections are graded, which units it tests for the first time, and how to use this review.' },
-      { id: 'cumulative', title: 'Cumulative drill', blurb: '100 baseline-style questions over every unit, from array lists to minimum spanning trees, with every option explained.' },
-      { id: 'since-exam2', title: 'Since Exam 2', blurb: '40 harder questions on the units no midterm tested: hash tables, graph traversals and topological sort, Dijkstra, minimum spanning trees and union-find, and Huffman coding.' },
-      { id: 'application', title: 'Application problems', blurb: 'Seven exam-style problems: choose a structure or algorithm, justify it, write the Java, trace it, bound it. Model solutions and a rubric as strict as the exams.' },
-    ],
-  },
 ];
+
+/**
+ * The final review: not a topic but its own tab on the DSA home and one page (review/, <html data-site="review">,
+ * its own src/main.js). Its practice mixes every section by default; `sections` mirror review/src/model/sections.js
+ * (id, group, title, blurb) so the DSA home can list them without loading the question banks; shared/tests/topics.test.js
+ * checks that they match.
+ */
+export const review = {
+  href: 'review/',
+  title: 'Final review',
+  short: 'Final Review', // sidebar and tab title of the review page
+  blurb: '140 exam-style questions (100 cumulative, 40 on hashing and graphs, which no midterm covered) with every option explained, and application problems graded as strictly as the exams.',
+  storage: 'review', // localStorage namespace of the review's progress
+  mark: '<svg viewBox="0 0 60 36"><rect x="6" y="3" width="8" height="8" rx="1" class="t w"/><path d="M7.6 7.2 9.6 9.2 13 4.6" class="t"/><path d="M20 7H54" class="t w"/><rect x="6" y="14" width="8" height="8" rx="1" class="t w"/><path d="M7.6 18.2 9.6 20.2 13 15.6" class="t"/><path d="M20 18H46" class="t w"/><rect x="6" y="25" width="8" height="8" rx="1" class="soft"/><path d="M20 29H38" class="t w"/></svg>',
+  sections: [
+    { id: 'cumulative', group: 'Sections', title: 'Cumulative', blurb: '100 baseline-style questions over every unit, from array lists to minimum spanning trees, with every option explained.' },
+    { id: 'since-exam2', group: 'Sections', title: 'Since Exam 2', blurb: '40 harder questions on the units no midterm tested: hash tables, graph traversals and topological sort, Dijkstra, minimum spanning trees and union-find, and Huffman coding.' },
+    { id: 'application', group: 'Sections', title: 'Application problems', blurb: 'Seven exam-style problems: choose a structure or algorithm, justify it, write the Java, trace it, bound it. Model solutions and a rubric as strict as the exams.' },
+    { id: 'lg1', group: 'Cumulative, by unit', title: 'LG 1 \u00b7 Lists, stacks and queues' },
+    { id: 'lg2', group: 'Cumulative, by unit', title: 'LG 2 \u00b7 Asymptotic analysis' },
+    { id: 'lg3', group: 'Cumulative, by unit', title: 'LG 3 \u00b7 Searching and sorting' },
+    { id: 'lg4', group: 'Cumulative, by unit', title: 'LG 4 \u00b7 Recurrences and the master theorem' },
+    { id: 'lg5', group: 'Cumulative, by unit', title: 'LG 5 \u00b7 Binary search trees and AVL trees' },
+    { id: 'lg6', group: 'Cumulative, by unit', title: 'LG 6 \u00b7 Heaps and priority queues' },
+    { id: 'lg7', group: 'Cumulative, by unit', title: 'LG 7 \u00b7 Hash tables' },
+    { id: 'lg8-1', group: 'Cumulative, by unit', title: 'LG 8.1 \u00b7 Graphs, BFS, DFS, topological sort' },
+    { id: 'lg8-2', group: 'Cumulative, by unit', title: 'LG 8.2 \u00b7 Shortest paths (Dijkstra)' },
+    { id: 'lg8-3', group: 'Cumulative, by unit', title: 'LG 8.3 \u00b7 Minimum spanning trees and union-find' },
+  ],
+};
 
 /**
  * Extras: structures that come up in interviews, libraries and later courses but are not on the syllabus.

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { subject, topics, extras } from '../topics.js';
+import { subject, topics, extras, review } from '../topics.js';
 
 const dsa = new URL('../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, dsa), 'utf8');
@@ -40,4 +40,11 @@ for (const t of [...topics, extras]) {
 test('subject data: a chalk colour and a mark', () => {
   assert.match(subject.color, /^#[0-9a-f]{6}$/);
   for (const t of [subject, ...topics, extras]) assert.match(t.mark, /^<svg viewBox="0 0 60 36">.*<\/svg>$/);
+});
+
+test('review/: the DSA home lists the review page\'s sections as its model does', async () => {
+  const { SECTIONS } = await import('../../review/src/model/sections.js');
+  assert.deepEqual(review.sections, SECTIONS.map(({ id, group, title, blurb }) => (blurb ? { id, group, title, blurb } : { id, group, title })));
+  assert.equal(/data-site="([^"]+)"/.exec(read(`${review.href}index.html`))?.[1], review.storage);
+  assert.match(review.mark, /^<svg viewBox="0 0 60 36">.*<\/svg>$/);
 });

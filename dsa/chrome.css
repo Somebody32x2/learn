@@ -197,6 +197,27 @@ body.is-menu :focus-visible { outline: 2px solid var(--chalk); outline-offset: 3
   .m-unit-head:not(.has-mark) .m-unit-meta { text-align: left; }
 }
 
+/* ---------- tabs: the DSA home's topics and final review (shared/hub.js) ---------- */
+.m-tabbed { grid-area: toc; min-width: 0; }
+.m-tabs { display: flex; gap: 8px; margin: 0 0 32px; border-bottom: 1px solid var(--chalk-line); overflow-x: auto; scrollbar-width: none; }
+.m-tab {
+  flex: none;
+  min-height: 48px;
+  margin: 0 0 -1px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font: 400 21px/1.2 var(--serif);
+  color: var(--chalk-dim);
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+.m-tab + .m-tab { margin-left: 20px; }
+.m-tab[aria-selected='true'] { color: var(--chalk); border-bottom-color: var(--class-chalk); }
+body.is-menu .m-tab:focus-visible { outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .m-tab:hover { color: var(--chalk); } }
+
 /* ---------- part pager, more sections, footer ---------- */
 .m-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 56px; }
 .m-pager a { display: flex; flex-direction: column; gap: 2px; min-height: 64px; padding: 14px 18px; border: 1px solid var(--chalk-line); border-radius: 10px; text-decoration: none; color: var(--chalk); font: 400 20px/1.25 var(--serif); transition: border-color 160ms ease, background-color 160ms ease; }

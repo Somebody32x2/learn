@@ -92,6 +92,13 @@ export const subjects = [
         blurb: 'Red-black, splay and B-trees, skip lists, Bloom filters, tries, segment and Fenwick trees.',
         storage: 'extra',
       },
+      {
+        title: 'Final review',
+        href: 'dsa/review/',
+        meta: '140 questions \u00b7 7 problems',
+        blurb: 'Every question mixed and shuffled by default, or one section at a time: cumulative by unit, since Exam 2, application problems with rubrics. Exam mode: 30 questions.',
+        storage: 'review',
+      },
       { title: 'Calculators & explorers', href: 'lab/#/c/dsa', meta: 'lab \u00b7 1 tool', blurb: 'A master theorem solver for any f(n), with the recursion tree drawn level by level.' },
     ],
     // Line-art mark for the card: a small tree beside shrinking level-cost bars.
