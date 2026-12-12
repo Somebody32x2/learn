@@ -16,8 +16,14 @@ FISH=${FISH_CLIPS:-1000}
 day=$(date +%F)
 status=0
 
+# Bring the repo up to date, replaying commits made here by hand (a fix not pushed yet) on top of origin: a
+# fast-forward-only pull refuses as soon as both sides have commits, which would stop every night after it.
+sync() {
+  git pull --rebase --autostash --quiet || { git rebase --abort 2>/dev/null; echo "$day: $(pwd): local commits do not rebase onto origin; fix by hand"; exit 1; }
+}
+
 cd "$LECTERN"
-git pull --ff-only --quiet
+sync
 node lectern/tts/gen.mjs --gemini "$GEMINI" --max "$FISH" || status=$? # keep and publish what was made even if a request failed
 
 # "+slug" public, "-slug" private, from voices.mjs
@@ -32,10 +38,11 @@ for c in "${courses[@]}"; do
 done
 git add -A -- "${mine[@]}"
 git diff --cached --quiet || git commit --quiet -m "Narration: daily recording ($day)"
+sync # the run takes an hour or more; others may have pushed meanwhile
 git push --quiet # also what was committed here by hand since the last run (a re-cut, say)
 
 cd "$HUB"
-git pull --ff-only --quiet
+sync
 for s in "${public[@]}"; do rsync -a --delete "$LECTERN/$s/audio/" "$HUB/$s/audio/"; done
 git add -A -- "${public[@]/%//audio}"
 if git diff --cached --quiet; then
@@ -44,6 +51,7 @@ if git diff --cached --quiet; then
 fi
 npm test --silent > "$HOME/.cache/narration-daily-test.log" 2>&1 || { tail -40 "$HOME/.cache/narration-daily-test.log"; exit 1; }
 git commit --quiet -m "Narration: daily recording ($day)"
+sync
 git push --quiet
 echo "$day: published"
 exit "$status"

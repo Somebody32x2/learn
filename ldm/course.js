@@ -2,7 +2,8 @@
  * Logic and Discrete Mathematics (WashU CSE 2400): the course manifest.
  *
  * Units 1–10 follow the CSE 2400 schedule in order; `section` is the class date a lecture belongs to.
- * Units 11–14 are supplementary: topics beyond the 2400 schedule, marked as such on the home page.
+ * Then the final review (lectures final-*; data and keys in ./model/final-review.js).
+ * Units 11–15 are supplementary: topics beyond the 2400 schedule, marked as such on the home page.
  * The lecture map and status live in ./PLAN.md; each lecture's beat design is in its file's header comment.
  */
 const L = (id, title, section, minutes, summary) => ({ id, title, section, minutes, summary, load: () => import(`./lectures/${id}.js`) });
@@ -115,6 +116,17 @@ export default {
         L('regular-grammars', 'Regular grammars', 'Dec 3', 13, 'Grammars whose productions are A → a, A → aB and S → λ, and the translations between them and automata.'),
         L('distinguishable', 'Distinguishable strings and smallest DFAs', 'Dec 3', 14, 'When two strings must reach different states, lower bounds on the number of states, and proving that a DFA is as small as possible.'),
         L('machines-preview', 'Beyond finite automata', 'Dec 3', 10, 'A first look at pushdown automata and Turing machines: what they add to a finite automaton, and their definitions.'),
+      ],
+    },
+    {
+      title: 'Final review',
+      note: 'Exam-style practice for the final, weighted like the post-exam 2 guide and Assignment 13: quick questions with every option explained, then written problems with model solutions and rubrics, to work on paper.',
+      lectures: [
+        L('final-counting', 'Final review: recursion and counting', 'Final exam', 40, 'Recursive sets and structural induction, every counting rule, the binomial theorem, combinatorial proofs and the pigeonhole principle.'),
+        L('final-relations', 'Final review: relations', 'Final exam', 30, 'Relation properties from pairs, digraphs and rules, proofs that a relation is an equivalence relation, classes, posets and Hasse diagrams.'),
+        L('final-graphs', 'Final review: graphs', 'Final exam', 35, 'The handshake theorem, representations, isomorphism proofs, vertex and edge connectivity, Euler and Hamilton.'),
+        L('final-automata', 'Final review: automata and Turing machines', 'Final exam', 45, 'Tracing and designing DFAs and NFAs, complements, the subset construction, reading and writing regular expressions, and simulating Turing machines.'),
+        L('final-cumulative', 'Final review: logic, proofs, sets and functions', 'Final exam', 25, 'The first two exams in brief: equivalences, quantifiers, arguments, set identities, functions, induction and proof techniques.'),
       ],
     },
     // ---- Supplementary: beyond the CSE 2400 schedule ----

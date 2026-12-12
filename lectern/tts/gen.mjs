@@ -29,7 +29,7 @@
  * any more are deleted: those of replaced voices and of edited lines (a lecture's upgrade clips in progress stay).
  *
  * Needs ffmpeg, ffprobe; Fish: ~/.config/fish-audio.key; Gemini: ~/.config/gemini.key and Vosk (TTS_PY, a python
- * with vosk, and VOSK_MODEL; default the ~/tts-lab install).
+ * with vosk, and VOSK_MODEL; default lectern/tts/.venv and lectern/tts/models, README.md).
  */
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -50,8 +50,8 @@ const WORK = join(TTS, '.work');
 const FISH_JOBS = 4; // Fish allows 5 concurrent requests on pay-as-you-go
 const GROUP_CHARS = 1500; // Gemini: about 1.5 minutes of speech per request
 const GROUP_LINES = 12;
-const ALIGN_PY = process.env.TTS_PY ?? join(homedir(), 'tts-lab', 'venv', 'bin', 'python');
-const ALIGN_MODEL = process.env.VOSK_MODEL ?? join(homedir(), 'tts-lab', 'models', 'vosk-model-small-en-us-0.15');
+const ALIGN_PY = process.env.TTS_PY ?? join(TTS, '.venv', 'bin', 'python');
+const ALIGN_MODEL = process.env.VOSK_MODEL ?? join(TTS, 'models', 'vosk-model-small-en-us-0.15');
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? Number(args[args.indexOf(name) + 1]) : fallback);
@@ -416,12 +416,30 @@ async function main() {
   if (dry) return;
 
   mkdirSync(join(WORK, 'gemini'), { recursive: true });
+  // The lock holds the run's PID. A lock whose process is gone (the Pi rebooted mid-run) is taken over, so one
+  // reboot during the nightly run does not block every night after it.
   const lock = join(WORK, '.lock');
+  const alive = (pid) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (e) {
+      return e.code === 'EPERM';
+    }
+  };
   let fd;
-  try {
-    fd = openSync(lock, 'wx');
-  } catch {
-    throw new Error(`another run holds ${lock} (delete it if no run is active)`);
+  for (let tries = 0; ; tries++) {
+    try {
+      fd = openSync(lock, 'wx');
+      writeFileSync(fd, `${process.pid}\n`);
+      break;
+    } catch (e) {
+      if (e.code !== 'EEXIST' || tries) throw e;
+      const pid = Number(readFileSync(lock, 'utf8').trim());
+      if (pid && alive(pid)) throw new Error(`another run (pid ${pid}) holds ${lock}`);
+      console.warn(`taking over ${lock}: its run (${pid ? `pid ${pid}` : 'no pid'}) is gone`);
+      unlinkSync(lock);
+    }
   }
   let made = 0;
   let started = 0; // the --max budget counts requests as they start (FISH_JOBS run at once)

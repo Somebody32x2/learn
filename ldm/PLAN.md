@@ -16,6 +16,7 @@ Every lecture in `course.js` has a file; a placeholder ("Coming soon", one beat)
 |---|---|---|---|
 | 1–10 (scheduled, 51 lectures) | all | all | Fish "calm storyteller" (`lectern/tts/voices.mjs`), recorded from main |
 | 11–15 (supplementary, 15 lectures) | all | all | same |
+| Final review (5 lectures, after unit 10) | all | all | `say` lines written; not yet recorded |
 
 Unit 10 was reworked into nine lectures on finite automata and regular languages; Turing machines and
 decision problems moved to the supplementary unit 15. Narration: `node lectern/tts/gen.mjs ldm` (see
@@ -162,6 +163,20 @@ Models with tests: `ldm/model/*.js`, `ldm/tests/*.test.js` (automata core, regex
     minimality proofs, a smallest DFA for a given NFA.
 51. `machines-preview` (Dec 3): finite memory as the limit; pushdown automata (a stack) and Turing machines
     (a tape) by definition only.
+
+### Final review (after unit 10, not supplementary)
+Exam-style practice for the final, weighted by the post-exam 2 guide (sections 5.8–5.9, 6.1, 6.3–6.8, 7.2–7.3,
+8.1–8.3, 8.7, 8.9, 9.1–9.7, 10.4–10.7) and assignment 13. Each lecture: a scope slide (what the guide lists), many
+quick `try` questions with a `why` on every option, a scene with the proof / design templates, written problems as
+`workout`s with `{ type: 'proof' }`, a model solution and a point rubric in the exam's style (Work on paper on every
+one), one `explain`, a recap. Every key, witness and figure comes from `ldm/model/final-review.js` (on
+`ldm/model/discrete.js`: relations, posets, graphs, counting, recursive sets, Turing machines, plus the unit 10
+models); `ldm/tests/final-review.test.js` re-derives the keys by brute force.
+52. `final-counting`: recursive sets, structural induction, counting rules, binomial theorem, pigeonhole.
+53. `final-relations`: properties, equivalence relations and classes, posets and Hasse diagrams.
+54. `final-graphs`: handshake, representations, isomorphism, connectivity, Euler, Hamilton.
+55. `final-automata`: DFAs, NFAs, subset construction, regular expressions, Turing machines; every A13 problem.
+56. `final-cumulative`: logic, proofs, sets, functions, induction (the first two exams in brief).
 
 ## Supplementary units (beyond the CSE 2400 schedule)
 

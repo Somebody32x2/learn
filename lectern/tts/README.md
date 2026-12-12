@@ -44,11 +44,13 @@ changing. Editing a `say` later re-records only that line.
   aloud ("short pause"), so it is sent none: pause tags become sentence breaks, and a recording in which Vosk hears
   "pause" or "break" that the text doesn't say makes no clips. A recording that makes no clips (that, or a line it
   doesn't hold) is set aside in `.work/gemini/` as `<hash>.failed.wav`, and the next run records its lines again as
-  two halves. Key: `~/.config/gemini.key`; Vosk: `TTS_PY` (a python with `vosk`) and `VOSK_MODEL`, default the
-  `~/tts-lab` install on the Pi.
+  two halves. Key: `~/.config/gemini.key`; Vosk: `TTS_PY` (a python with `vosk`) and `VOSK_MODEL`, default
+  `.venv/` and `models/vosk-model-small-en-us-0.15/` here (gitignored), set up with
+  `python3 -m venv .venv && .venv/bin/pip install vosk` and the model zip from alphacephei.com/vosk/models.
 
 The raw audio of every request is saved in `.work/` before anything else, so a failed conversion is never paid
-for (or counted against the quota) twice. A lock file stops two runs at once.
+for (or counted against the quota) twice. A lock file (holding the run's PID) stops two runs at once; a lock left
+by a run that died is taken over.
 
 ## Run (from the repo root)
 
