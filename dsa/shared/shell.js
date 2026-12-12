@@ -4,6 +4,7 @@ import { figure } from './ui/figure.js';
 import { progress } from './ui/progress.js';
 import { subject, topicOf } from './topics.js';
 import { setChalk, setMenu, crumbs, topBar, head, unit, row, toc, foot, chapterState, nextUp, lastVisited, saveChapterMap, plural } from './menu.js';
+import { mountNarration, stopNarration } from './ui/narrator.js';
 
 /**
  * Mounts one compartment (topic site) of DSA. Its title, blurb and mark come from shared/topics.js (by the page's
@@ -168,11 +169,13 @@ export function mountSite({ chapters, hero = null, legend = [] }) {
           : h('a', { class: 'pager-link next', href: '../' }, h('span', { class: 'eyebrow', text: 'Done' }), h('span', { text: `All ${subject.short} topics` })),
       ),
     );
+    mountNarration(ch, article, topic);
   }
 
   const currentId = () => chapters.find((c) => location.hash === `#/${c.id}`)?.id ?? 'home';
 
   function route() {
+    stopNarration();
     const ch = chapters.find((c) => location.hash === `#/${c.id}`);
     document.body.classList.remove('nav-open');
     setMenu(!ch);

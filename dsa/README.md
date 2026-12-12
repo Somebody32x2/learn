@@ -46,6 +46,9 @@ npm test         # model tests for every subject (node:test, Node 22+)
 `npm start` and `npm test` inside `dsa/` work too, serving or testing this subject alone (the hub's
 manifest and service worker then 404, and registration fails quietly).
 
+Every chapter has narration: a Listen button that plays recorded voices (Kokoro-82M, made offline) while it
+highlights the paragraph being read and steps the figures. Scripts, setup and generation: [`tts/README.md`](tts/README.md).
+
 ## Serving and the hub
 
 The hub's `Dockerfile` serves this folder as is. Every `index.html` adds the trailing slash itself
@@ -70,6 +73,9 @@ shared/
                     hub.js, shell.js and trees/; same module as physics2/src/ui/menu.js
   core/scene.js     keyed SVG renderer: items glide between frames by id
   ui/               dom helpers, Player (stepper), checkpoint quizzes, figures, progress store
+  ui/narrator.js    narration player (Listen button, bar, figure stepping; links ui/narration.css)
+audio/              narration: one mp3 per block, <topic>/<chapter>.json manifests, index.json (made by tts/gen.mjs)
+tts/                narration scripts (script/<topic>/<chapter>.js) and the Kokoro generator; not served
 trees/              Trees compartment (its own engine, TreeView and copy of the UI; predates shared/)
 master/             Master theorem compartment
   src/model/        master.js (analysis, generator, walkthrough), frames.js (recursion-tree figures)
@@ -116,6 +122,8 @@ each chapter's progress without loading the lessons.
 4. Add an entry to `shared/topics.js` (title, short, blurb, storage = `data-site`, a 60 × 36 chalk mark, and the
    chapters as the lessons have them; `npm test` says when they differ); the DSA home lists it. A structure that is not on the syllabus goes in
    `extra/` as a chapter instead, with an entry in `extras` in the same file.
+5. Narrate each chapter: `tts/script/<topic>/<chapter>.js`, then `node tts/gen.mjs` ([`tts/README.md`](tts/README.md));
+   `npm test` says which chapters have no narration.
 
 ## Notation
 

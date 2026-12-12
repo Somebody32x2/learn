@@ -1,0 +1,139 @@
+/* Narration (shared/ui/narrator.js, which links this file): Listen button, bar, checkpoint gate, "listen from here". */
+.listen-btn { margin-top: 22px; }
+.listen-btn svg { fill: none; }
+.listen-min { color: var(--faint); font-size: 12.5px; }
+.listen-restart {
+  margin: 22px 0 0 4px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.listen-btn, .listen-restart { vertical-align: middle; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.listen-restart:active { transform: scale(0.97); }
+.listen-btn:focus-visible, .listen-restart:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .listen-restart:hover { color: var(--ink); text-decoration-color: currentColor; } }
+
+.tts-now { transition: background 0.25s, box-shadow 0.25s; }
+p.tts-now, ul.tts-now, ol.tts-now, dl.tts-now, h2.tts-now, h3.tts-now { background: var(--blue-bg); box-shadow: 0 0 0 8px var(--blue-bg); border-radius: 2px; }
+.fig.tts-now, .callout.tts-now, pre.code.tts-now, .formula.tts-now, .theorem.tts-now, .mnemonic.tts-now, .eqcard.tts-now, .table-wrap.tts-now, .defs-card.tts-now, .quiz.tts-now { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--blue); }
+
+/* The bar: enters and leaves with a transition (interruptible: reopening mid-exit turns it around). */
+.tts-bar {
+  position: fixed;
+  z-index: 40;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  left: calc(50% + var(--side) / 2);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+  transition: opacity 0.26s var(--ease), transform 0.3s var(--ease);
+}
+.tts-bar.out { opacity: 0; transform: translate(-50%, 16px); pointer-events: none; transition-duration: 0.18s, 0.2s; }
+.tts-bar button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.tts-bar .icon-btn, .tts-rate { transition: background-color 0.15s ease, transform 0.12s var(--ease); }
+.tts-bar button:active:not(:disabled) { transform: scale(0.95); }
+.tts-bar button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.tts-bar .tts-play { width: 40px; height: 34px; justify-content: center; padding: 0; }
+.tts-bar .tts-play.wide { width: auto; padding: 0 12px 0 14px; gap: 6px; }
+.tts-bar .tts-play svg { width: 14px; height: 14px; }
+.tts-bar .tts-play svg .fill { fill: currentColor; stroke: none; }
+.tts-label { font: 12.5px var(--mono); color: var(--muted); min-width: 52px; text-align: center; white-space: nowrap; }
+.tts-bar.gated .tts-label { font: 500 13px var(--sans); color: var(--ink-strong); }
+.tts-rate { min-width: 48px; height: 32px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: 500 12.5px var(--sans); font-variant-numeric: tabular-nums; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .tts-rate:hover { background: var(--sunk); } }
+.tts-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 900px) { .tts-bar { left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); } }
+@media (pointer: coarse) {
+  .tts-bar { gap: 4px; padding: 6px 8px; }
+  .tts-bar .icon-btn, .tts-bar .tts-play, .tts-rate { min-width: 44px; height: 44px; }
+  .tts-label { min-width: 44px; }
+  .listen-btn, .listen-restart { min-height: 44px; }
+}
+@media (max-width: 520px) {
+  .tts-bar.gated .tts-rate, .tts-bar.gated .tts-wide { display: none; }
+}
+
+/* Checkpoint gate: narration waits at the quiz (a row at the foot of the card) until Continue. */
+.tts-gate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--line);
+  background: var(--sunk);
+  font-size: 13.5px;
+  color: var(--muted);
+  animation: tts-gate-in 0.24s var(--ease);
+}
+.tts-gate .tts-continue { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.tts-gate .tts-continue:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.tts-gate.ready { color: var(--ink); }
+.tts-gate.ready .tts-continue svg, .tts-bar .tts-play.ready svg { animation: tts-nudge 0.7s var(--ease) 0.15s 2; }
+.tts-bar .tts-play.ready { box-shadow: 0 0 0 3px var(--blue-bg); }
+@keyframes tts-gate-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes tts-nudge { 40% { transform: translateX(3px); } }
+@media (pointer: coarse) { .tts-gate .tts-continue { min-height: 44px; } }
+
+/* "Listen from here": beside every block narration can start at (placed by narrator.js, left margin). Mouse:
+   shown on hover or focus of the block. Touch: no hover, so shown faintly while the bar is open; phones have
+   only the page padding, so the button is a small dot flush left with a taller invisible hit area. */
+.tts-from {
+  position: absolute;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.92);
+  transition: opacity 0.15s ease, transform 0.15s var(--ease), background-color 0.15s ease, color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.tts-from svg { width: 10px; height: 10px; margin-left: 1px; }
+.tts-from svg .fill { fill: currentColor; stroke: none; }
+.tts-from:focus-visible { opacity: 1; transform: none; outline: 2px solid var(--blue); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .tts-from:hover, .tts-from:has(+ :hover), .tts-from:has(+ :focus-within) { opacity: 1; transform: none; }
+  .tts-from:hover { background: var(--sunk); color: var(--ink-strong); border-color: var(--faint); }
+}
+@media not ((hover: hover) and (pointer: fine)) {
+  .tts-from { visibility: hidden; width: 20px; height: 20px; }
+  .tts-from::before { content: ''; position: absolute; inset: -12px -10px; }
+  .tts-open .tts-from { visibility: visible; opacity: 0.6; transform: none; }
+  .tts-open .tts-from:has(+ .reveal:not(.in)) { opacity: 0; }
+  .tts-from svg { width: 8px; height: 8px; }
+}
+.tts-from:active, .tts-open .tts-from:active { transform: scale(0.9); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tts-bar { transition-property: opacity; }
+  .tts-bar.out { transform: translateX(-50%); }
+  .tts-gate, .tts-gate.ready .tts-continue svg, .tts-bar .tts-play.ready svg { animation: none; }
+  .tts-from, .tts-from:active { transform: none; }
+}
+@media print { .tts-bar, .tts-from, .tts-gate { display: none; } }
+@media (max-width: 900px) { .page.tts-open { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } }

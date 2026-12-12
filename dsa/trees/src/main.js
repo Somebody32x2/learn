@@ -6,6 +6,7 @@ import { chapters } from './lessons/index.js';
 import { caseFrames, tag } from './lessons/kit.js';
 import { subject, topicOf } from '../../shared/topics.js';
 import { setChalk, setMenu, crumbs, topBar, head, unit, row, toc, foot, chapterState, nextUp, lastVisited, saveChapterMap, plural } from '../../shared/menu.js';
+import { mountNarration, stopNarration } from '../../shared/ui/narrator.js';
 
 // This compartment predates shared/shell.js and keeps its own shell; its title, blurb and mark are its
 // shared/topics.js entry, like every other topic's.
@@ -165,6 +166,7 @@ function renderChapter(ch) {
         : h('a', { class: 'pager-link next', href: '../' }, h('span', { class: 'eyebrow', text: 'Done' }), h('span', { text: `All ${subject.short} topics` })),
     ),
   );
+  mountNarration(ch, article, topic);
 }
 
 const observer = new IntersectionObserver(
@@ -182,6 +184,7 @@ const observer = new IntersectionObserver(
 const currentId = () => chapters.find((c) => location.hash === `#/${c.id}`)?.id ?? 'home';
 
 function route() {
+  stopNarration();
   const id = location.hash.replace(/^#\/?/, '');
   const ch = chapters.find((c) => c.id === id);
   document.body.classList.remove('nav-open');
