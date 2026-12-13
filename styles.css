@@ -921,6 +921,14 @@ button {
 .resume-card:active {
   transform: scale(0.99);
 }
+/* study time this day and week (hub/study.js), under the card */
+.study {
+  font-size: 13.5px;
+  color: var(--chalk-dim);
+}
+.resume-card + .study {
+  margin-top: 10px;
+}
 .resume-text {
   display: grid;
   gap: 2px;

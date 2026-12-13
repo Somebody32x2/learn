@@ -57,6 +57,11 @@ would download, or that it is up to date.
 app reopens there on launch. A class's row on the hub opens it; its size opens a sheet with its lectures (lectern
 courses, read from `<slug>/course.js`) or its topics, with the checkpoints solved in each.
 
+`resume.js` also counts study time on lesson pages: time with the page visible and in use (input, scrolling or
+narration within the last two minutes), per subject and day, practice apart. A practice view calls
+`window.learnStudy.kind('practice')` while it is open and `kind('lesson')` when it closes. The hub shows today's
+and this week's time under the "Continue" card, and each class's in its sheet (`hub/study.js`).
+
 ## Adding a subject
 
 1. Create `<slug>/` with its own `index.html` (copy the head of `physics2/index.html`: the trailing-slash

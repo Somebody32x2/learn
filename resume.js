@@ -14,6 +14,14 @@
  *   online ('learn:online'), so classes saved for offline use catch up with the server (sw.js decides whether a
  *   check is due) without competing with the page's own loading; not when this device has turned that off in the
  *   hub's Downloads sheet (localStorage `learn.offline.auto` = '0', hub/offline.js).
+ * - Study time on lesson pages: seconds of active study (the page visible, and an input or scroll within the last
+ *   IDLE_MS, or media playing) per day, per top-level folder (the subject), and per kind: 'p' practice or 'l' lesson.
+ *   A practice view says so while it is open: `window.learnStudy.kind('practice')`, and `kind('lesson')` when it
+ *   closes (or sets `document.documentElement.dataset.studyKind` itself). Stored per week in localStorage
+ *   `learn.study.<that week's Monday, YYYY-MM-DD>.visited.v1` = { '<device>|<YYYY-MM-DD>|<folder>|<p or l>': seconds },
+ *   each device adding only to its own entries (its id in `learn.device`). The private tutor syncs every
+ *   `*.visited.v1` key by keeping the larger number of each entry, so the devices' entries add up without one
+ *   overwriting another's. Weeks older than KEEP_WEEKS are removed (on the server too). hub/study.js reads them.
  *
  * The hub's root is derived from this script's own URL, so the site works at any root or path prefix.
  */
@@ -167,4 +175,116 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') save();
   });
+
+  /* ---------- study time ---------- */
+
+  var IDLE_MS = 2 * 60 * 1000;
+  var TICK_MS = 5000;
+  var FLUSH_MS = 60 * 1000;
+  var KEEP_WEEKS = 12;
+  var STUDY = /^learn\.study\.(\d{4}-\d\d-\d\d)\.visited\.v1$/;
+  var html = document.documentElement;
+  var folder = file.split('/')[0];
+  var device = null;
+  try {
+    device = localStorage.getItem('learn.device');
+    if (!device) localStorage.setItem('learn.device', (device = Math.random().toString(36).slice(2, 8)));
+  } catch (e) {}
+  if (!device || folder === file) return; // no storage, or a page at the root
+
+  function pad(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+  function ymd(d) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function monday(d) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+  }
+
+  var lastInput = Date.now();
+  var lastTick = Date.now();
+  var media = []; // media elements started on this page; playing ones count as study
+  var unsaved = {}; // week key -> { entry: seconds } not yet written
+  var dirty = false;
+  function input() {
+    lastInput = Date.now();
+  }
+  var inputs = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchstart', 'input'];
+  for (var k = 0; k < inputs.length; k++) addEventListener(inputs[k], input, { passive: true, capture: true });
+  function watch(el) {
+    if (media.indexOf(el) < 0) media.push(el);
+  }
+  // narrators play detached Audio elements, whose events never reach the document
+  var play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () {
+    watch(this);
+    return play.apply(this, arguments);
+  };
+  document.addEventListener('play', function (e) {
+    watch(e.target);
+  }, true);
+  function playing() {
+    for (var i = media.length - 1; i >= 0; i--) {
+      if (!media[i].paused && !media[i].ended) return true;
+      if (!media[i].isConnected) media.splice(i, 1);
+    }
+    return false;
+  }
+
+  /** Credits the time since the last tick, if it was spent studying, to the kind the page is in now. */
+  function tick() {
+    var now = Date.now();
+    var spent = Math.min(now - lastTick, 2 * TICK_MS); // a frozen or sleeping page doesn't count its sleep
+    lastTick = now;
+    if (document.visibilityState !== 'visible' || (now - lastInput > IDLE_MS && !playing())) return;
+    var d = new Date(now);
+    var week = 'learn.study.' + ymd(monday(d)) + '.visited.v1';
+    var entry = device + '|' + ymd(d) + '|' + folder + '|' + (html.dataset.studyKind === 'practice' ? 'p' : 'l');
+    var bucket = (unsaved[week] = unsaved[week] || {});
+    bucket[entry] = (bucket[entry] || 0) + spent / 1000;
+    dirty = true;
+  }
+  /** Adds what this page has counted to the stored weeks (read again first: another tab may have added too). */
+  function flush() {
+    if (!dirty) return;
+    dirty = false;
+    for (var week in unsaved) {
+      try {
+        var all = JSON.parse(localStorage.getItem(week)) || {};
+        for (var entry in unsaved[week]) all[entry] = Math.round((all[entry] || 0) + unsaved[week][entry]);
+        localStorage.setItem(week, JSON.stringify(all));
+      } catch (e) {}
+    }
+    unsaved = {};
+  }
+  setInterval(tick, TICK_MS);
+  setInterval(flush, FLUSH_MS);
+  document.addEventListener('visibilitychange', function () {
+    tick();
+    if (document.visibilityState === 'hidden') flush();
+  });
+  addEventListener('pagehide', function () {
+    tick();
+    flush();
+  });
+
+  window.learnStudy = {
+    /** 'practice' while a practice view or question is open, 'lesson' (the default) otherwise. */
+    kind: function (kind) {
+      tick();
+      html.dataset.studyKind = kind === 'practice' ? 'practice' : 'lesson';
+    },
+  };
+
+  // Weeks no one looks at any more go, here and (through the tutor) on every device.
+  var oldest = ymd(new Date(monday(new Date()).getTime() - KEEP_WEEKS * 7 * 864e5));
+  try {
+    var old = [];
+    for (var i = 0; i < localStorage.length; i++) {
+      var m = STUDY.exec(localStorage.key(i) || '');
+      if (m && m[1] < oldest) old.push(m[0]);
+    }
+    for (var j = 0; j < old.length; j++) localStorage.removeItem(old[j]);
+  } catch (e) {}
 })();

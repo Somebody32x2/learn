@@ -33,7 +33,7 @@
  */
 importScripts('hub/offline-sync.js');
 
-const VERSION = 'v7';
+const VERSION = 'v8';
 const CACHE = `learn-${VERSION}`;
 const FONTS = 'learn-fonts'; // also in hub/offline.js
 const { OFFLINE, LISTS } = self.LearnOffline;
@@ -53,6 +53,7 @@ const SHELL = [
   'hub/list.js',
   'hub/offline.js',
   'hub/offline-sync.js',
+  'hub/study.js',
   'hub/scenes/dsa.js',
   'hub/scenes/physics2.js',
   'hub/scenes/matrix.js',

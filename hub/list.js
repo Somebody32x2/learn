@@ -9,6 +9,7 @@
  */
 import { colorOf, classUrl, lectureUrl, code, esc, sizeOf, solved, due, loadCourse } from './classes.js';
 import { mountAll, mountOffline, savedOf, subscribe } from './offline.js';
+import { studyTime, studyText } from './study.js';
 
 const chevron = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>';
 const sum = (s, count) => (s.topics ?? []).reduce((a, t) => a + count(t.storage), 0);
@@ -130,6 +131,8 @@ export function createSheet(dialog) {
     const body = course
       ? `<h3 class="sheet-h">Lectures</h3>${lectureList(s, course)}`
       : `<h3 class="sheet-h">Topics</h3>${topicList(s.topics ?? [])}`;
+    const time = studyTime((key) => localStorage.getItem(key), [s]).bySlug[s.slug];
+    const studied = time && [time.today.total && `today ${studyText(time.today)}`, `this week ${studyText(time.week)}`].filter(Boolean).join(' · ');
     dialog.style.setProperty('--c', colorOf(s));
     dialog.innerHTML = `
     <div class="sheet-in">
@@ -140,6 +143,7 @@ export function createSheet(dialog) {
       </header>
       ${s.blurb ? `<p class="sheet-blurb">${esc(s.blurb)}</p>` : ''}
       <p class="sheet-facts">${esc([sizeOf(s), course && n > 0 && `${n} solved`].filter(Boolean).join(' \u00b7 '))}</p>
+      ${studied ? `<p class="sheet-facts">Studied ${esc(studied)}</p>` : ''}
       <a class="sheet-open" href="${esc(self)}">Open ${esc(s.short ?? s.title)}${chevron}</a>
       ${links.length ? `<ul class="sheet-links">${links.map((t) => `<li><a href="${esc(t.href)}">${esc(t.title)}</a></li>`).join('')}</ul>` : ''}
       <div class="sheet-offline"></div>

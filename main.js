@@ -3,6 +3,7 @@ import { createBoard } from './hub/board.js';
 import { colorOf, rgbOf, code, classUrl, esc, loadScenes, scenesNow, loadCourse, sourceOf } from './hub/classes.js';
 import { renderRows, setMark, createSheet } from './hub/list.js';
 import { supported as canSave } from './hub/offline.js';
+import { studyTime, studyText } from './hub/study.js';
 
 const params = new URLSearchParams(location.search);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -44,9 +45,23 @@ function resumeCard() {
     </a>`;
 }
 
+/** This device's and the others' study time (resume.js records it on lesson pages, hub/study.js adds it up). */
+function studyLine() {
+  const { today, week } = studyTime((key) => localStorage.getItem(key), subjects);
+  if (!week.total) return '';
+  const parts = [today.total && `today ${studyText(today)}`, `this week ${studyText(week)}`].filter(Boolean);
+  return `<p class="study">Studied ${esc(parts.join(' · '))}</p>`;
+}
+
 const resume = $('#resume');
-resume.innerHTML = resumeCard();
-resume.hidden = !resume.innerHTML;
+function showResume() {
+  resume.innerHTML = resumeCard() + studyLine();
+  resume.hidden = !resume.innerHTML;
+}
+showResume();
+// back from a lesson (the back/forward cache keeps this page as it was), or another tab studied
+addEventListener('pageshow', (e) => { if (e.persisted) showResume(); });
+addEventListener('storage', (e) => { if (e.key === null || e.key.startsWith('learn.')) showResume(); });
 // resume.js puts the scroll position back when it sees this flag on arrival.
 resume.addEventListener('click', (e) => {
   if (e.target.closest('.resume-card')) sessionStorage.setItem('learn.resume.restore', '1');
