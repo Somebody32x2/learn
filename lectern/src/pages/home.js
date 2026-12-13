@@ -5,8 +5,9 @@
  * `note` under the heading), each lecture a row (number, title, summary, minutes, section, progress), then the
  * course's `sources`. Supplementary units (`supplementary: true`) come after a divider, numbered S1, S2, … in the
  * contents and the index; their lectures keep counting on. Courses with more than one unit get a unit index: a
- * sticky side column on wide screens, a sticky jump menu on narrow ones. Re-renders when the store changes in
- * another tab or through the tutor's sync.
+ * sticky side column on wide screens, a sticky jump menu on narrow ones. A course with a `review` gets the tabs
+ * Lectures / Final review (menu.js courseTabs) above the contents and a Final review link at the end of the index.
+ * Re-renders when the store changes in another tab or through the tutor's sync.
  *
  *   renderHome(root, { course, store, bridge, shell }) → { showUnit(n, { instant }?), destroy() }
  *     showUnit: scrolls to unit n (from 1, in course order) and focuses its heading (#/u/<n>, the index links)
@@ -20,7 +21,8 @@ import { inlineMath } from '../core/mobject.js';
 import { md } from '../core/md.js';
 import { icon } from '../player/controls.js';
 import { bankItems } from './bank.js';
-import { progressOf, ring, hours, firstSentence, classMark, labTools } from './menu.js';
+import { progressOf, ring, hours, firstSentence, classMark, labTools, courseTabs } from './menu.js';
+import { reviewTitle } from './review-deck.js';
 
 export function allLectures(course) {
   let number = 0;
@@ -104,7 +106,15 @@ export function renderHome(root, { course, store, bridge, shell }) {
         });
         const firstSupp = unit.supplementary && !units[u - 1]?.supplementary;
         return [firstSupp && el('li', { class: 'lx-index-sep', 'aria-hidden': 'true', text: 'Supplementary' }), el('li', {}, a)].filter(Boolean);
-      }));
+      }),
+      course.review?.sections?.length && [
+        el('li', { class: 'lx-index-sep', 'aria-hidden': 'true', text: 'Practice' }),
+        el('li', {},
+          el('a', { href: '#/review', class: 'is-review' },
+            el('span', { class: 'lx-index-n', 'aria-hidden': 'true' }),
+            el('span', { class: 'lx-index-title', text: reviewTitle(course) }),
+            el('span', { class: 'lx-index-count', text: String(course.review.sections.length), 'aria-label': `${course.review.sections.length} sections` }))),
+      ]);
 
   const paint = () => {
     const banked = bankItems(store, course);
@@ -249,7 +259,7 @@ export function renderHome(root, { course, store, bridge, shell }) {
     const id = (n) => `${n.tagName}|${n.getAttribute('href') ?? ''}|${n.closest('.lx-index, .lx-jump, .lx-facts')?.className ?? ''}`;
     const focused = page.contains(document.activeElement) ? id(document.activeElement) : null;
     if (jump && page.querySelector('.lx-jump')?.open) jump.open = true;
-    page.replaceChildren(...[header, toc, sources, foot].filter(Boolean));
+    page.replaceChildren(...[header, courseTabs(course, 'home'), toc, sources, foot].filter(Boolean));
     if (focused) [...page.querySelectorAll('a, summary')].find((n) => id(n) === focused)?.focus({ preventScroll: true });
 
     if (indexed) {

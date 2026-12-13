@@ -17,8 +17,8 @@
  * a passed checkpoint shows its stored conversation. Typing never writes `status`.
  *
  * Store: `cp:<lecture>/<beat>` { status: 'open'|'talking'|'passed', text, thread, since, turns, log: [{ role,
- * text, error }], later, compared, checks: [bool] }. ctx.onDone() fires on live completion. ctx.inBank hides
- * 'remind me later'.
+ * text, error }], later, compared, checks: [bool] }. ctx.onDone() fires on live completion. ctx.inBank and
+ * ctx.inReview hide 'remind me later'.
  */
 import { el, svg, reducedMotion } from '../core/dom.js';
 import { md } from '../core/md.js';
@@ -98,7 +98,7 @@ export function renderExplain(beat, ctx) {
 
   let later = null;
   const laterButton = () =>
-    ctx.inBank
+    ctx.inBank || ctx.inReview
       ? null
       : (later = button('I can\u2019t talk now \u2014 remind me later', {
           variant: 'quiet',

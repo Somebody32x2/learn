@@ -1,15 +1,15 @@
 /**
- * The ldm final review (unit "Final review", lectures final-*): every problem's data and every answer key, computed
- * here from the course models (discrete.js, automata.js, regex.js, subset.js, strings.js, the logic lecture library)
- * and asserted at load. The lectures only phrase them. Tests: ldm/tests/final-review.test.js re-derive the keys by
- * brute force (enumerating strings, subsets, relations, graphs, interpretations).
+ * The ldm final review (course.js `review`, sections in ldm/review/*.js): every problem's data and every answer key,
+ * computed here from the course models (discrete.js, automata.js, regex.js, subset.js, strings.js, the logic lecture
+ * library) and asserted at load. The review sections only phrase them. Tests: ldm/tests/final-review.test.js
+ * re-derive the keys by brute force (enumerating strings, subsets, relations, graphs, interpretations).
  *
- * Exports, one namespace per lecture:
- *   RC    final-counting   recursive sets, structural induction, counting, binomial theorem, pigeonhole
- *   REL   final-relations  relation properties, equivalence relations and classes, posets and Hasse diagrams
- *   GR    final-graphs     handshake, representations, isomorphism, connectivity, Euler and Hamilton
- *   AUT   final-automata   DFAs, NFAs and the subset construction, regular expressions, Kleene closure, Turing machines
- *   CUM   final-cumulative logic, quantifiers, arguments, proofs, sets, functions, induction
+ * Exports, one namespace per review section:
+ *   RC    counting     recursive sets, structural induction, counting, binomial theorem, pigeonhole
+ *   REL   relations    relation properties, equivalence relations and classes, posets and Hasse diagrams
+ *   GR    graphs       handshake, representations, isomorphism, connectivity, Euler and Hamilton
+ *   AUT   automata     DFAs, NFAs and the subset construction, regular expressions, Kleene closure, Turing machines
+ *   CUM   cumulative   logic, quantifiers, arguments, proofs, sets, functions, induction
  * and `describe(M, descs, n)`: each { id, pred } with `disagree` (witness, extra, missing) between M and pred.
  */
 import { dfa, machine, accepts, runDFA, strings, isDFA } from './automata.js';

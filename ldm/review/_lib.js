@@ -1,9 +1,7 @@
 /**
- * Shared helpers for the final review lectures (final-*.js): TeX for strings, states, sets and Turing machine
- * configurations, automaton and graph figures, and the scope / recap scenes. Pure apart from the scene builders,
- * which only touch the stage they are given.
+ * Shared helpers for the final review sections (review/*.js): TeX for strings, states, sets, automaton tables and
+ * Turing machine configurations, and automaton edges for figures. Pure.
  */
-import { C } from '../../lectern/src/core/stage.js';
 import { edges } from '../model/automata.js';
 import { BLANK, ACC, REJ } from '../model/discrete.js';
 
@@ -61,22 +59,3 @@ export function confTex(c) {
   const right = show(c.tape.slice(c.head, end));
   return `${left ? `\\mathtt{${left}}\\,` : ''}${stTex(c.state)}\\,\\mathtt{${right}}`;
 }
-
-// ---------------------------------------------------------------- scenes
-
-/** A left-aligned line of text (scope lists and recaps). */
-export const line = (s, str, y, color = C.ink, o = {}) => s.text(str, { x: 70, y, size: 31, anchor: [0, 0.5], width: 830, align: 'left', color, visible: false, ...o });
-
-/** The opening slide: a muted source line, then the skills the exam guide lists, one line each. */
-export function scope(s, source, items, { top = 140, gap = 92 } = {}) {
-  const head = s.text(source, { x: 480, y: 62, size: 30, color: C.muted, visible: false });
-  const rows = items.map((str, i) => line(s, str, top + i * gap));
-  return { head, rows };
-}
-
-/** A proof template card: title and body, with a muted caption below. */
-export function template(s, title, body, { y = 70, width = 860, kind = 'note' } = {}) {
-  return s.defCard({ kind, title, body, width, y, anchor: [0.5, 0], visible: false });
-}
-
-export const fadeRow = (m, delay = 0) => m.fadeIn({ shift: [-16, 0], delay });

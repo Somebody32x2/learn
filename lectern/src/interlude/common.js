@@ -33,7 +33,7 @@
  *   answerMd(spec, choices) → Markdown of the expected answer (for the solution box)
  *
  * Helpers
- *   ids(ctx, beat) → { course, lecture, beat, key, id, source, title }
+ *   ids(ctx, beat) → { course, lecture, beat, key, id, source, title }   source: ctx.source, else the lecture file
  *   deferred() → { promise, resolve, done }
  *   viaKeyboard() → true when the latest user action came from the keyboard (skip animations then)
  *   pickRng(key) → seeded rng (deterministic shuffles)
@@ -81,7 +81,7 @@ export function ids(ctx, beat) {
     beat: beat.id,
     key: ctx.key ?? `${lecture}/${beat.id}`,
     id: ctx.id ?? `${lecture}.${beat.id}`,
-    source: `${course}/lectures/${lecture}.js`,
+    source: ctx.source ?? `${course}/lectures/${lecture}.js`,
     title: beat.title ?? '',
   };
 }
@@ -109,6 +109,8 @@ const PATHS = {
   minus: 'M5 12h14',
   dice: 'M5 5h14v14H5zM9 9h.01M15 15h.01M15 9h.01M9 15h.01',
   pen: 'M4.5 19.5l1-4L16 5l3 3L8.5 18.5l-4 1zM13.5 7.5l3 3',
+  prev: 'M14.5 6l-6 6 6 6',
+  next: 'M9.5 6l6 6-6 6',
 };
 
 export function icon(name, cls = 'ix-icon') {

@@ -30,10 +30,11 @@
  * after a reload) }.
  * Progress: store.mark(id, ok) on each check (true sticks), false when the solution is revealed unsolved,
  * true/false from a tutor verdict. ready: solved, revealed, banked (also when restored in that state).
- * ctx.onDone() fires on every live completion (solved, revealed, banked). ctx.inBank and ctx.inLecture hide
- * 'Skip for now' (in a lecture the player's gate offers banking). `everSolved: true` is set on solving and survives
- * 'New numbers', so solved counts never go down. Tutor conversations and hints render above the buttons and scroll
- * into view; while grading, the grade button shows a spinner and 'Grading…'.
+ * ctx.onDone() fires on every live completion (solved, revealed, banked). ctx.inBank, ctx.inLecture and ctx.inReview
+ * hide 'Skip for now' (in a lecture the player's gate offers banking; the review page has its own Next).
+ * `everSolved: true` is set on solving and survives 'New numbers', so solved counts never go down. Tutor
+ * conversations and hints render above the buttons and scroll into view; while grading, the grade button shows a
+ * spinner and 'Grading…'.
  * Typing saves drafts that never write `status` (only default it to 'open'), so a 'solved' from another device
  * survives.
  *
@@ -202,8 +203,9 @@ export function renderWorkout(beat, ctx) {
     const hintBtn = hints.count ? button('Hint', { variant: 'ghost', icon: 'hint', onclick: () => showHints((saved.hintsShown ?? 0) + 1, true) }) : null;
     const helpBtn = bridge ? button('Help me through it', { variant: 'ghost', icon: 'chat', onclick: () => help() }) : null;
     const solBtn = !proof && p.solution ? button('Show solution', { variant: 'quiet', icon: 'eye', onclick: () => reveal(true) }) : null;
-    // the lecture's own gate offers 'Bank it, go on' (ctx.inLecture); the bank page needs no skip at all
-    const skipBtn = !ctx.inBank && !ctx.inLecture ? button('Skip for now', { variant: 'quiet', icon: 'skip', onclick: () => bank() }) : null;
+    // the lecture's own gate offers 'Bank it, go on' (ctx.inLecture); the bank page needs no skip at all, the review
+    // page has its own Next
+    const skipBtn = !ctx.inBank && !ctx.inLecture && !ctx.inReview ? button('Skip for now', { variant: 'quiet', icon: 'skip', onclick: () => bank() }) : null;
     const newBtn = typeof beat.generate === 'function' ? button('New numbers', { variant: 'quiet', icon: 'dice', onclick: () => newNumbers() }) : null;
     card.actions.append(
       el('div', { class: 'ix-actions-main' }, checkBtn, proof ? gradeBtn : null, compareBtn, hintBtn),

@@ -6,8 +6,10 @@
  * scene(), ≥ 1 step, non-empty `say`, `do` a function or absent); interlude kinds and required fields (CONTRACT.md);
  * no `$…$` in narration without `{spoken words}` right after it; choice answers name existing choices; chips contain
  * their answer; every checkable answer spec accepts its own value; generate(rng(seed)) variants are well-formed and
- * self-check. The #/kit `lab` samples get the same interlude checks. Also unit tests for tts/speech.mjs (narration →
- * spoken words). Subjects without course.js are skipped.
+ * self-check. The #/kit `lab` samples get the same interlude checks. A course's `review` (the final review page):
+ * unique section ids, each module's id and title, unique item ids, and every item checked like a lecture interlude
+ * (try, blanks, workout, explain), except that it carries no `say` (nothing on the review page is narrated). Also
+ * unit tests for tts/speech.mjs (narration → spoken words). Subjects without course.js are skipped.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -128,7 +130,10 @@ function checkGenerate(beat, where) {
   }
 }
 
-function checkBeat(beat, where) {
+const REVIEW_KINDS = ['try', 'blanks', 'workout', 'explain'];
+
+/** narrated: false for review items, which have no narration and must not carry a `say`. */
+function checkBeat(beat, where, { narrated = true } = {}) {
   if (!beat.kind) {
     assert.ok(nonEmpty(beat.title), `${where}: scene beat needs a title`);
     assert.equal(typeof beat.scene, 'function', `${where}: scene beat needs scene(s)`);
@@ -143,7 +148,8 @@ function checkBeat(beat, where) {
   }
   assert.ok(KINDS.includes(beat.kind), `${where}: unknown kind ${beat.kind}`);
   assert.ok(nonEmpty(beat.title), `${where}: interlude needs a title`);
-  assertSay(beat.say, where);
+  if (narrated) assertSay(beat.say, where);
+  else assert.equal(beat.say, undefined, `${where}: review items are not narrated (no say)`);
   if (beat.figure !== undefined) assert.equal(typeof beat.figure, 'function', `${where}: figure must be a function`);
   switch (beat.kind) {
     case 'try':
@@ -283,6 +289,33 @@ for (const slug of SUBJECTS) {
         assert.ok(beatIds.every(nonEmpty), 'beat without id');
         assert.equal(new Set(beatIds).size, beatIds.length, `duplicate beat ids: ${beatIds.filter((x, i) => beatIds.indexOf(x) !== i)}`);
         for (const beat of lecture.beats) checkBeat(beat, `${slug}/${entry.id}/${beat.id}`);
+      });
+    }
+
+    if (course.review === undefined) return;
+    const sections = course.review.sections;
+    assert.ok(Array.isArray(sections) && sections.length > 0, 'review.sections must be a non-empty array');
+    const sectionIds = sections.map((s) => s.id);
+    assert.equal(new Set(sectionIds).size, sectionIds.length, `duplicate review section ids: ${sectionIds}`);
+    for (const entry of sections) {
+      await t.test(`review/${entry.id}`, async () => {
+        assert.ok(nonEmpty(entry.id) && /^[a-z0-9-]+$/.test(entry.id), `bad review section id ${entry.id}`);
+        assert.ok(nonEmpty(entry.title), `review/${entry.id}: title missing`);
+        assert.equal(typeof entry.load, 'function', `review/${entry.id}: load must be a function`);
+        assert.ok(existsSync(`${ROOT}${slug}/review/${entry.id}.js`), `review/${entry.id}: the module must be ${slug}/review/${entry.id}.js (the tutor reads it there)`);
+        const { default: mod } = await entry.load();
+        assert.equal(mod?.id, entry.id, 'section module id must match its course.js entry');
+        assert.ok(nonEmpty(mod.title), 'section module title missing');
+        if (mod.guide !== undefined) assert.ok(nonEmpty(mod.guide) || (Array.isArray(mod.guide) && mod.guide.every(nonEmpty)), 'guide must be markdown (a string or paragraphs)');
+        assert.ok(Array.isArray(mod.items) && mod.items.length > 0, 'section has no items');
+        const itemIds = mod.items.map((b) => b.id);
+        assert.ok(itemIds.every(nonEmpty), 'item without id');
+        assert.equal(new Set(itemIds).size, itemIds.length, `duplicate item ids: ${itemIds.filter((x, i) => itemIds.indexOf(x) !== i)}`);
+        for (const beat of mod.items) {
+          const where = `${slug}/review/${entry.id}/${beat.id}`;
+          assert.ok(REVIEW_KINDS.includes(beat.kind), `${where}: review items are ${REVIEW_KINDS.join(', ')}`);
+          checkBeat(beat, where, { narrated: false });
+        }
       });
     }
   });

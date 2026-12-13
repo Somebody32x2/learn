@@ -1,21 +1,17 @@
 /**
- * Final review 2 · Relations (exam guide: sections 8.1–8.3, 8.7, 8.9; assignment 11).
+ * Final review, section `relations` · Relations (exam guide: sections 8.1–8.3, 8.7, 8.9; assignment 11).
  * Every key comes from ldm/model/final-review.js (REL); tests in ldm/tests/final-review.test.js.
  *
- * Beat design:
- *   scope            what the guide lists for chapter 8
+ * Items, in the order of section mode (the review page scrambles them with the other sections by default):
  *   q-pairs … q-both ten quick questions: properties from a digraph, a matrix and rules; counting relations; maximal
  *                    elements, comparability, Hasse edges; equivalence classes (every option explained)
- *   toolkit          prove a property for arbitrary elements, refute it with one counterexample; drawing a Hasse diagram
  *   wo-equivalence   5 | 2x + 3y is an equivalence relation on ℤ; its classes
  *   wo-meet          A ∩ B ≠ ∅ on P({1, 2, 3}): decide and justify all five properties
  *   wo-poset         divisibility on eight numbers: partial order, Hasse diagram, extremal and incomparable elements
  *   explain-props    how to read the properties off a digraph
- *   recap            before the exam
  */
-import { C } from '../../lectern/src/core/stage.js';
 import { REL } from '../model/final-review.js';
-import { texSet, strSet, pairsTex, line, scope, template, fadeRow, listAnd } from './_final-lib.js';
+import { texSet, strSet, pairsTex, listAnd } from './_lib.js';
 
 const {
   A4, R1, R1P, R2, R2P, R2_CLASSES, RULE_PROPS, RULE_EQUIV, COUNTS, POSET, POSET_INFO, MAXQ, MAXQ_MAX, D36, D36_COVERS,
@@ -82,52 +78,19 @@ const onlyIn = (x, y) => [...x].find((c) => !y.includes(c));
 const P_SET = (x) => (x === '' ? '\\varnothing' : `\\{${[...x].join(', ')}\\}`);
 
 export default {
-  id: 'final-relations',
-  title: 'Final review: relations',
-  goals: [
-    'Decide the five properties of a relation from its pairs, digraph, matrix or rule, and prove or refute each one',
-    'Prove that a relation is an equivalence relation and find its classes',
-    'Draw and read Hasse diagrams: comparable elements, maximal and minimal elements',
+  id: 'relations',
+  title: 'Relations',
+  guide: [
+    '#### What the final asks\nFrom the post-exam 2 guide: sections 8.1–8.3, 8.7, 8.9.\n- Draw the digraph of a relation from its pairs or from a description.\n- Decide reflexive, anti-reflexive, symmetric, anti-symmetric, transitive, from a picture or from pairs.\n- Prove those properties from a description, including that a relation is an equivalence relation.\n- Draw a Hasse diagram and read it: comparable pairs, maximal and minimal elements.\n- Partition a domain into the equivalence classes of a relation.',
+    '#### Templates for the written problems\n**Prove or refute.** **To prove** a property, start from **arbitrary** elements: "Let $x, y \\in A$ with $x \\mathrel{R} y$." Use the definition of $R$ and end with the property’s conclusion. **To refute** it, give **one** specific counterexample and check it.',
+    '- Reflexive: let $x \\in A$; show $x \\mathrel{R} x$.\n- Symmetric: assume $x \\mathrel{R} y$; show $y \\mathrel{R} x$.\n- Anti-symmetric: assume $x \\mathrel{R} y$ and $y \\mathrel{R} x$; show $x = y$.\n- Transitive: assume $x \\mathrel{R} y$ and $y \\mathrel{R} z$; show $x \\mathrel{R} z$.\n- Hasse diagram: no loops, no implied arrows, bigger higher.',
+    '#### Before the exam\n- Prove a property for arbitrary elements; refute it with one checked counterexample.\n- Equivalence relation: reflexive, symmetric, transitive. Its classes partition the domain.\n- Partial order: reflexive, anti-symmetric, transitive. Hasse diagram: covers only, bigger above.\n- Maximal is not greatest: several maximal elements mean no greatest one.',
   ],
-  beats: [
-    // 1 ------------------------------------------------------------------------------------------------
-    {
-      id: 'scope',
-      title: 'What the final asks: chapter 8',
-      scene(s) {
-        return scope(s, 'From the post-exam 2 guide: sections 8.1–8.3, 8.7, 8.9', [
-          '• Draw the digraph of a relation from its pairs or from a description.',
-          '• Decide reflexive, anti-reflexive, symmetric, anti-symmetric, transitive, from a picture or from pairs.',
-          '• Prove those properties from a description, including that a relation is an equivalence relation.',
-          '• Draw a Hasse diagram and read it: comparable pairs, maximal and minimal elements.',
-          '• Partition a domain into the equivalence classes of a relation.',
-        ]);
-      },
-      steps: [
-        {
-          say: 'Chapter eight is relations. You draw their digraphs, and you decide the five properties from a picture or a list of pairs.',
-          do: async (s, o) => {
-            await o.head.fadeIn();
-            await s.all(fadeRow(o.rows[0]), fadeRow(o.rows[1], 500));
-          },
-        },
-        {
-          say: 'From a description, you prove each property or give a counterexample, including the three that make an equivalence relation.',
-          do: (s, o) => fadeRow(o.rows[2]),
-        },
-        {
-          say: 'And partial orders: draw the Hasse diagram, read it, and split a set into equivalence classes.',
-          do: (s, o) => s.all(fadeRow(o.rows[3]), fadeRow(o.rows[4], 600)),
-        },
-      ],
-    },
-
-    // 2 ------------------------------------------------------------------------------------------------
+  items: [
     {
       id: 'q-pairs',
       kind: 'try',
       title: 'Quick: properties from a digraph',
-      say: 'Check each property against the arrows. Select all that hold.',
       prompt: `The digraph shows a relation $R$ on $A = ${texSet(A4)}$: $R = ${pairsTex(R1)}$. Select **all** properties $R$ has.`,
       figure: (s) => s.graph({ x: 480, y: 320, nodes: R1_POS, edges: R1.map(([a, b]) => [String(a), String(b), '', a === b ? { loop: 'up' } : {}]), directed: true, nodeR: 44, size: 52 }),
       answer: { type: 'multi', value: holdIds(R1P) },
@@ -139,12 +102,10 @@ export default {
       ],
     },
 
-    // 3 ------------------------------------------------------------------------------------------------
     {
       id: 'q-matrix',
       kind: 'try',
       title: 'Quick: properties from a matrix',
-      say: 'The same five checks, read off a zero-one matrix.',
       prompt: `The matrix (rows and columns in the order $${A4.join(', ')}$) gives a relation $R$ on $${texSet(A4)}$:\n\n$$${matTex(A4, R2)}$$\n\nSelect **all** properties $R$ has.`,
       answer: { type: 'multi', value: holdIds(R2P) },
       choices: propChoices(R2P),
@@ -155,12 +116,10 @@ export default {
       ],
     },
 
-    // 4 ------------------------------------------------------------------------------------------------
     {
       id: 'q-rule',
       kind: 'try',
       title: 'Quick: which is an equivalence relation?',
-      say: 'Reflexive, symmetric and transitive: which rule passes all three?',
       prompt: 'Which relation on $\\mathbb{Z}$ is an equivalence relation?',
       answer: { type: 'choice', value: RULE_EQUIV },
       choices: Object.keys(RULE_TEXT).map((k) => ({ id: k, label: RULE_TEXT[k], why: ruleWhy(k) })),
@@ -171,12 +130,10 @@ export default {
       ],
     },
 
-    // 5 ------------------------------------------------------------------------------------------------
     {
       id: 'q-count-reflexive',
       kind: 'try',
       title: 'Quick: counting reflexive relations',
-      say: 'A relation is a set of pairs. Which pairs are forced, and which are free?',
       prompt: 'How many relations on a set with $4$ elements are **reflexive**?',
       answer: { type: 'choice', value: 'b' },
       choices: [
@@ -189,12 +146,10 @@ export default {
       solution: ['A relation on $A$ is a subset of the $16$ pairs in $A \\times A$. Reflexive forces the $4$ pairs $(x, x)$ in; each of the remaining $12$ is free (product rule): $2^{12} = 4096$.'],
     },
 
-    // 6 ------------------------------------------------------------------------------------------------
     {
       id: 'q-sym-anti',
       kind: 'try',
       title: 'Quick: symmetric and anti-symmetric',
-      say: 'Can a relation be both symmetric and anti-symmetric? Count them.',
       prompt: 'How many relations on $\\{a, b, c\\}$ are **both** symmetric and anti-symmetric?',
       answer: { type: 'choice', value: 'c' },
       choices: [
@@ -210,12 +165,10 @@ export default {
       ],
     },
 
-    // 7 ------------------------------------------------------------------------------------------------
     {
       id: 'q-maximal',
       kind: 'try',
       title: 'Quick: maximal elements',
-      say: 'Maximal means nothing above it in the poset. Select all of them.',
       prompt: `$A = ${texSet(MAXQ)}$ is partially ordered by divisibility ($x \\preceq y$ iff $x \\mid y$). Select **all** maximal elements among the choices.`,
       answer: { type: 'multi', value: MAXQ_MAX.filter((x) => MAXQ_CHOICES.includes(x)).map(String) },
       choices: MAXQ_CHOICES.map((x) => ({
@@ -230,12 +183,10 @@ export default {
       ],
     },
 
-    // 8 ------------------------------------------------------------------------------------------------
     {
       id: 'q-incomparable',
       kind: 'try',
       title: 'Quick: incomparable elements',
-      say: 'Two elements are comparable when one is below the other. Find the pair that is not.',
       prompt: 'In the poset $(P(\\{a, b, c\\}), \\subseteq)$, which pair is **incomparable**?',
       answer: { type: 'choice', value: String(PSET_PAIRS.indexOf(PSET_INC)) },
       choices: PSET_PAIRS.map(([x, y], i) => {
@@ -250,12 +201,10 @@ export default {
       solution: [`$${P_SET(PSET_INC[0])} \\not\\subseteq ${P_SET(PSET_INC[1])}$ and $${P_SET(PSET_INC[1])} \\not\\subseteq ${P_SET(PSET_INC[0])}$. The other pairs are comparable (the empty set is below everything, and every set is below $\\{a, b, c\\}$).`],
     },
 
-    // 9 ------------------------------------------------------------------------------------------------
     {
       id: 'q-classes',
       kind: 'try',
       title: 'Quick: equivalence classes',
-      say: 'Group the strings by the rule. How many groups, and how big is the one holding $\\mathtt{0110}${zero one one zero}?',
       prompt: `On the set of bit strings of length $4$, let $x \\mathrel{R} y$ iff $x$ and $y$ have the same number of 1s. How many equivalence classes are there, and how many elements does $[\\mathtt{${SAME1_X}}]$ have?`,
       answer: { type: 'choice', value: 'a' },
       choices: [
@@ -271,12 +220,10 @@ export default {
       ],
     },
 
-    // 10 -----------------------------------------------------------------------------------------------
     {
       id: 'q-hasse-edges',
       kind: 'try',
       title: 'Quick: edges of a Hasse diagram',
-      say: 'A Hasse diagram keeps only the covering pairs. How many edges does this one have?',
       prompt: `How many edges does the Hasse diagram of the divisors of $36$, $${texSet(D36)}$, ordered by divisibility, have?`,
       answer: { type: 'choice', value: 'b' },
       choices: [
@@ -292,12 +239,10 @@ export default {
       ],
     },
 
-    // 11 -----------------------------------------------------------------------------------------------
     {
       id: 'q-both',
       kind: 'try',
       title: 'Quick: an equivalence relation that is also a partial order',
-      say: 'Symmetric and anti-symmetric at once. What is left?',
       prompt: 'How many relations on $\\{1, 2, 3\\}$ are **both** an equivalence relation and a partial order?',
       answer: { type: 'choice', value: 'b' },
       choices: [
@@ -310,53 +255,10 @@ export default {
       solution: ['Symmetric and anti-symmetric together allow no pair of different elements; reflexive requires every loop. The only such relation is equality, which is also transitive. Exactly one.'],
     },
 
-    // 12 -----------------------------------------------------------------------------------------------
-    {
-      id: 'toolkit',
-      title: 'Written problems: proving a property',
-      scene(s) {
-        const card = template(
-          s,
-          'Prove or refute',
-          '**To prove** a property, start from **arbitrary** elements: "Let $x, y \\in A$ with $x \\mathrel{R} y$." Use the definition of $R$ and end with the property’s conclusion. **To refute** it, give **one** specific counterexample and check it.',
-          { y: 40 },
-        );
-        const rows = [
-          line(s, 'Reflexive: let $x \\in A$; show $x \\mathrel{R} x$.', 330),
-          line(s, 'Symmetric: assume $x \\mathrel{R} y$; show $y \\mathrel{R} x$.', 378),
-          line(s, 'Anti-symmetric: assume $x \\mathrel{R} y$ and $y \\mathrel{R} x$; show $x = y$.', 426),
-          line(s, 'Transitive: assume $x \\mathrel{R} y$ and $y \\mathrel{R} z$; show $x \\mathrel{R} z$.', 474),
-          line(s, 'Hasse: no loops, no implied arrows, bigger higher.', 535, C.blue),
-        ];
-        return { card, rows };
-      },
-      steps: [
-        {
-          say: 'Written relation problems are proofs. To prove a property, start from arbitrary elements and use the definition. To refute one, a single checked counterexample is enough.',
-          do: (s, o) => o.card.reveal(),
-          hold: 2500,
-        },
-        {
-          say: 'Each property tells you what to assume and what to show. Reflexive and symmetric first.',
-          do: (s, o) => s.all(fadeRow(o.rows[0]), fadeRow(o.rows[1], 500)),
-        },
-        {
-          say: 'Anti-symmetric ends in $x = y${x equals y}, and transitive takes two steps and makes a shortcut.',
-          do: (s, o) => s.all(fadeRow(o.rows[2]), fadeRow(o.rows[3], 600)),
-        },
-        {
-          say: 'For a Hasse diagram, drop the loops and every arrow transitivity already implies, and draw bigger elements higher up.',
-          do: (s, o) => fadeRow(o.rows[4]),
-        },
-      ],
-    },
-
-    // 13 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-equivalence',
       kind: 'workout',
       title: 'Written problem: an equivalence relation on the integers',
-      say: 'An exam-style proof. Do all three properties, then find the classes.',
       prompt:
         'Define $R$ on $\\mathbb{Z}$ by $x \\mathrel{R} y$ iff $5 \\mid 2x + 3y$.\n\n' +
         '(a) Prove that $R$ is an equivalence relation.\n\n' +
@@ -384,12 +286,10 @@ export default {
       ],
     },
 
-    // 14 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-meet',
       kind: 'workout',
       title: 'Written problem: decide all five properties',
-      say: 'Decide each property. Prove the ones that hold for arbitrary sets; refute the others with a specific counterexample.',
       prompt:
         'On the power set $P(\\{1, 2, 3\\})$, define $A \\mathrel{R} B$ iff $A \\cap B \\ne \\varnothing$.\n\n' +
         'For each property (reflexive, anti-reflexive, symmetric, anti-symmetric, transitive), prove that $R$ has it or give a counterexample.',
@@ -414,12 +314,10 @@ export default {
       ],
     },
 
-    // 15 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-poset',
       kind: 'workout',
       title: 'Written problem: a Hasse diagram',
-      say: 'Draw the Hasse diagram on paper, then answer from it.',
       prompt:
         `Let $A = ${texSet(POSET)}$ with $x \\preceq y$ iff $x \\mid y$.\n\n` +
         '(a) Prove that divisibility is a partial order on $A$ (in fact on $\\mathbb{Z}^+$).\n\n' +
@@ -445,48 +343,16 @@ export default {
       ],
     },
 
-    // 16 -----------------------------------------------------------------------------------------------
     {
       id: 'explain-props',
       kind: 'explain',
       title: 'Explain it back',
-      say: 'Explain how you read the five properties off a digraph.',
       prompt: 'Explain how to read each of the five properties (reflexive, anti-reflexive, symmetric, anti-symmetric, transitive) off the digraph of a relation, and why a relation can be neither reflexive nor anti-reflexive, or both symmetric and anti-symmetric.',
       points: [
         'Reflexive: a loop at every vertex. Anti-reflexive: no loop anywhere. Some loops: neither.',
         'Symmetric: every arrow between two different vertices has its reverse. Anti-symmetric: no such pair of opposite arrows.',
         'A relation with only loops (or none) is both symmetric and anti-symmetric.',
         'Transitive: whenever $x \\to y \\to z$ there is an arrow $x \\to z$ (with a loop when $x = z$).',
-      ],
-    },
-
-    // 17 -----------------------------------------------------------------------------------------------
-    {
-      id: 'recap',
-      title: 'Before the exam',
-      scene(s) {
-        const items = [
-          line(s, '• Prove a property for arbitrary elements; refute it with one checked counterexample.', 100),
-          line(s, '• Equivalence relation: reflexive, symmetric, transitive. Its classes partition the domain.', 190),
-          line(s, '• Partial order: reflexive, anti-symmetric, transitive. Hasse diagram: covers only, bigger above.', 280),
-          line(s, '• Maximal is not greatest: several maximal elements mean no greatest one.', 370),
-          line(s, 'Next review: graphs.', 480, C.blue),
-        ];
-        return { items };
-      },
-      steps: [
-        {
-          say: 'Prove a property for arbitrary elements, and refute it with one checked counterexample.',
-          do: (s, o) => fadeRow(o.items[0]),
-        },
-        {
-          say: 'An equivalence relation partitions its domain into classes. A partial order draws as a Hasse diagram, covers only, bigger elements above.',
-          do: (s, o) => s.all(fadeRow(o.items[1]), fadeRow(o.items[2], 900)),
-        },
-        {
-          say: 'And maximal is not the same as greatest. Next, graphs.',
-          do: (s, o) => s.all(fadeRow(o.items[3]), fadeRow(o.items[4], 700)),
-        },
       ],
     },
   ],

@@ -1,5 +1,5 @@
 /**
- * Shared pieces of the course menu pages (home #/ and bank #/bank), which sit on the hub's graphite board.
+ * Shared pieces of the course menu pages (home #/, bank #/bank, review #/review), which sit on the hub's graphite board.
  *
  *   progressOf(store, entry) → { status: 'new'|'progress'|'done', frac, pos, solved }   one lecture's progress
  *   ring(frac, status) → SVG string                     the progress ring of a lecture row
@@ -9,11 +9,14 @@
  *                                                       ../subjects.js (same slug, or a topic href in <slug>/),
  *                                                       else a plain mark drawn in its color
  *   labTools(course) → Promise<{ href, count } | null>   the hub lab's tools for this course or its hub entry
+ *   courseTabs(course, current) → <nav> | null          'Lectures' / 'Final review' tabs (current: 'home' |
+ *                                                       'review'), null for a course without `review`
  *   ensureChalk()                                        adds the chalk-grain SVG filter (#lx-chalk) once
  *
  * The course's chalk color is `course.color` (CONTRACT.md); app.js puts it on the root as --course-c.
  */
 import { el } from '../core/dom.js';
+import { reviewTitle } from './review-deck.js';
 
 /** { status, frac, pos, solved } for one lecture: `pos:<id>` from the player, solved practice entries. */
 export function progressOf(store, entry) {
@@ -48,6 +51,19 @@ export function hours(lectures) {
 export function firstSentence(text) {
   const s = String(text ?? '').trim();
   return s.match(/^[\s\S]*?[.!?](?=\s+[A-Z]|$)/)?.[0] ?? s;
+}
+
+export function courseTabs(course, current) {
+  if (!course.review?.sections?.length) return null;
+  const lectures = (course.units ?? []).reduce((n, u) => n + (u.lectures?.length ?? 0), 0);
+  const sections = course.review.sections.length;
+  const tab = (href, label, n, on) =>
+    el('a', { class: 'lx-tab', href, 'aria-current': on ? 'page' : null },
+      el('span', { text: label }),
+      el('span', { class: 'lx-tab-n', text: n }));
+  return el('nav', { class: 'lx-tabs', 'aria-label': 'Course pages' },
+    tab('#/', 'Lectures', String(lectures), current === 'home'),
+    tab('#/review', reviewTitle(course), `${sections} ${sections === 1 ? 'section' : 'sections'}`, current === 'review'));
 }
 
 export function ensureChalk() {

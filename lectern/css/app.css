@@ -231,11 +231,11 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; color: var(--ink-stron
   .lx-foot a:hover { color: var(--ink-strong); text-decoration: underline; text-underline-offset: 3px; }
 }
 
-/* ---------- menu pages: course home (#/) and problem bank (#/bank) on the hub's graphite board ----------
+/* ---------- menu pages: course home (#/), problem bank (#/bank) and final review (#/review) on the hub's graphite board ----------
  * app.js sets html[data-page] and --course-c (the course's `color`). Every lectern token is remapped onto the
  * board here, so whatever renders on these pages (the bank's practice cards too) sits on it. Lecture pages keep
  * their own theme. */
-html:is([data-page='home'], [data-page='bank']) {
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) {
   color-scheme: dark;
   --board: #1e1f20;
   --raise: #26272a;
@@ -292,12 +292,12 @@ html:is([data-page='home'], [data-page='bank']) {
   --hl-punct: #9ca3af;
   background: var(--board);
 }
-html:is([data-page='home'], [data-page='bank']) body::before {
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) body::before {
   inset: -20vh -10vw auto auto;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 7%, transparent), transparent);
 }
 /* chalk dust settled into the slate (the hub's texture) */
-html:is([data-page='home'], [data-page='bank']) body::after {
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) body::after {
   content: '';
   position: fixed;
   inset: 0;
@@ -307,37 +307,37 @@ html:is([data-page='home'], [data-page='bank']) body::after {
   opacity: 0.4;
 }
 .lx-defs { position: absolute; }
-html:is([data-page='home'], [data-page='bank']) :focus-visible { outline-color: var(--chalk); }
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) :focus-visible { outline-color: var(--chalk); }
 
 /* top bar: "Learn" (to the hub) / course / page */
-html:is([data-page='home'], [data-page='bank']) .lx-top {
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) .lx-top {
   background: color-mix(in srgb, var(--board) 86%, transparent);
   border-bottom-color: var(--line);
 }
-html:is([data-page='home'], [data-page='bank']) .lx-top-inner,
-html:is([data-page='home'], [data-page='bank']) .lx-main { max-width: 1312px; }
-html:is([data-page='home'], [data-page='bank']) .lx-main { --pad: clamp(16px, 4.4vw, 64px); }
-html:is([data-page='home'], [data-page='bank']) .lx-top-inner {
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) .lx-top-inner,
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) .lx-main { max-width: 1312px; }
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) .lx-main { --pad: clamp(16px, 4.4vw, 64px); }
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) .lx-top-inner {
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 12px;
   padding-left: max(clamp(16px, 4.4vw, 64px), env(safe-area-inset-left));
   padding-right: max(clamp(16px, 4.4vw, 64px), env(safe-area-inset-right));
 }
-html:is([data-page='home'], [data-page='bank']) .lx-back { max-width: none; overflow: visible; font: 500 24px/1 var(--serif); letter-spacing: -0.01em; color: var(--chalk); }
-html:is([data-page='home'], [data-page='bank']) .lx-back > svg { display: none; }
-html:is([data-page='home'], [data-page='bank']) .lx-top .lx-top-inner .lx-back span { display: inline; overflow: visible; }
-html:is([data-page='home'], [data-page='bank']) .lx-top-title { display: flex; align-items: center; gap: 10px; text-align: left; font: 400 14.5px/1.3 var(--sans); color: var(--chalk-dim); }
-html:is([data-page='home'], [data-page='bank']) .lx-top-title::before { content: '/'; color: var(--chalk-faint); }
-html:is([data-page='home'], [data-page='bank']) .lx-top-title > * { flex: none; }
-html:is([data-page='home'], [data-page='bank']) .lx-top-title > :last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) .lx-back { max-width: none; overflow: visible; font: 500 24px/1 var(--serif); letter-spacing: -0.01em; color: var(--chalk); }
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) .lx-back > svg { display: none; }
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) .lx-top .lx-top-inner .lx-back span { display: inline; overflow: visible; }
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) .lx-top-title { display: flex; align-items: center; gap: 10px; text-align: left; font: 400 14.5px/1.3 var(--sans); color: var(--chalk-dim); }
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) .lx-top-title::before { content: '/'; color: var(--chalk-faint); }
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) .lx-top-title > * { flex: none; }
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) .lx-top-title > :last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lx-trail-sep { color: var(--chalk-faint); }
-html:is([data-page='home'], [data-page='bank']) .lx-top-title a { display: inline-flex; align-items: center; min-height: 44px; color: var(--chalk-dim); text-decoration: none; transition: color 160ms var(--ease-out); }
-html:is([data-page='home'], [data-page='bank']) .lx-top-title [aria-current] { color: var(--chalk); }
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) .lx-top-title a { display: inline-flex; align-items: center; min-height: 44px; color: var(--chalk-dim); text-decoration: none; transition: color 160ms var(--ease-out); }
+html:is([data-page='home'], [data-page='bank'], [data-page='review']) .lx-top-title [aria-current] { color: var(--chalk); }
 @media (hover: hover) and (pointer: fine) {
   .lx-top-title a:hover { color: var(--chalk); }
 }
 
-.lx-home, .lx-bank-page { animation: lx-rise 420ms var(--ease-out) both; }
+.lx-home, .lx-bank-page, .lx-review-page { animation: lx-rise 420ms var(--ease-out) both; }
 
 /* course header: copy on the left, the class's chalk mark on the right */
 .lx-course {
@@ -560,6 +560,91 @@ a.lx-source-title { text-decoration: underline 1px var(--chalk-line); text-under
   .lx-bank-page .ix-bank-lecture a:hover { text-decoration-color: var(--c); }
 }
 
+/* tabs on the course home and the review: Lectures / Final review (pages/menu.js courseTabs) */
+.lx-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--chalk-line); }
+.lx-tabs + .lx-toc { border-top: 0; }
+.lx-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 16px 14px 15px;
+  font: 400 19px/1.2 var(--serif);
+  letter-spacing: -0.005em;
+  color: var(--chalk-dim);
+  text-decoration: none;
+  transition: color 160ms var(--ease-out);
+}
+.lx-tab:first-child { padding-left: 2px; }
+.lx-tab-n { font: 500 12px var(--sans); color: var(--chalk-faint); white-space: nowrap; }
+.lx-tab[aria-current='page'] { color: var(--chalk); }
+.lx-tab[aria-current='page']::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--c); }
+.lx-tab:first-child[aria-current='page']::after { left: 2px; }
+.lx-tab:focus-visible { outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .lx-tab:hover { color: var(--chalk); } }
+.lx-index-list a.is-review .lx-index-title { color: var(--chalk); }
+
+/* the final review (pages/review.js) */
+.lx-review { max-width: 820px; padding-top: clamp(28px, 6vh, 64px); }
+.lx-rv-head { padding-bottom: 28px; }
+.lx-rv-head h1 { margin: 10px 0 0; font: 400 clamp(36px, 4.4vw, 56px)/1.04 var(--serif); letter-spacing: -0.018em; color: var(--chalk); }
+.lx-rv-picker { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 22px; }
+.lx-rv-picker-label { margin-right: 4px; font-size: 13.5px; color: var(--chalk-dim); }
+.lx-rv-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 11px 14px;
+  border: 1px solid var(--chalk-line);
+  border-radius: 999px;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--chalk-dim);
+  text-decoration: none;
+  transition: border-color 160ms var(--ease-out), color 160ms var(--ease-out), background-color 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+.lx-rv-chip:active { transform: var(--press); }
+.lx-rv-chip-n { font: 500 12px var(--mono); color: var(--chalk-faint); font-variant-numeric: tabular-nums; }
+.lx-rv-chip[aria-current='page'] { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); color: var(--chalk); }
+.lx-rv-chip[aria-current='page'] .lx-rv-chip-n { color: var(--c); }
+@media (hover: hover) and (pointer: fine) { .lx-rv-chip:hover { border-color: var(--chalk-faint); color: var(--chalk); } }
+.lx-rv-mode { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 20px; }
+.lx-rv-mode p { flex: 1 1 320px; margin: 0; max-width: 60ch; font-size: 14.5px; line-height: 1.55; color: var(--chalk-dim); text-wrap: pretty; }
+.lx-rv-guide { margin-top: 20px; border-top: 1px solid var(--chalk-line); border-bottom: 1px solid var(--chalk-line); }
+.lx-rv-guide summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; list-style: none; cursor: pointer; font: 400 18px/1.3 var(--serif); color: var(--chalk); -webkit-user-select: none; user-select: none; }
+.lx-rv-guide summary::-webkit-details-marker { display: none; }
+.lx-rv-guide summary:focus-visible { outline-offset: -2px; }
+.lx-rv-chev { flex: none; width: 8px; height: 8px; margin: 0 6px 4px; border-right: 1.6px solid var(--chalk-dim); border-bottom: 1.6px solid var(--chalk-dim); transform: rotate(45deg); transition: transform 200ms var(--ease-out); }
+.lx-rv-guide[open] .lx-rv-chev { transform: translateY(4px) rotate(-135deg); }
+.lx-rv-guide-body { max-width: 68ch; padding: 0 0 18px; font-size: 15px; line-height: 1.6; color: var(--chalk-dim); }
+.lx-rv-guide-body h4 { margin: 18px 0 6px; font: 400 17px/1.3 var(--serif); color: var(--chalk); }
+.lx-rv-guide-body h4:first-child { margin-top: 2px; }
+.lx-rv-guide-body strong { font-weight: 500; color: var(--chalk); }
+.lx-rv-guide-body ul, .lx-rv-guide-body ol { margin: 0.3em 0 0.8em; padding-left: 1.2em; }
+.lx-rv-strip { display: flex; gap: 2px; margin-top: 22px; }
+.lx-rv-seg { flex: 1; min-width: 0; height: 22px; padding: 9px 0; border: 0; background: none; cursor: pointer; }
+.lx-rv-seg::before { content: ''; display: block; height: 4px; border-radius: 2px; background: var(--chalk-line); transition: background-color 200ms var(--ease-out), transform 200ms var(--ease-out); }
+.lx-rv-seg.is-started::before { background: color-mix(in srgb, var(--c) 45%, transparent); }
+.lx-rv-seg.is-ok::before { background: var(--c); }
+.lx-rv-seg.is-wrong::before { background: var(--bad); }
+.lx-rv-seg.is-shown::before { background: var(--chalk-faint); }
+.lx-rv-seg.is-current::before { transform: scaleY(2); box-shadow: 0 0 0 1px var(--chalk); }
+.lx-rv-seg:focus-visible { outline-offset: 0; }
+.lx-rv-stage { scroll-margin-top: calc(var(--top-h) + 12px); }
+.lx-rv-where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 18px 0 12px; font-size: 13.5px; color: var(--chalk-dim); }
+.lx-rv-where b { font: 500 13px var(--mono); color: var(--chalk); font-variant-numeric: tabular-nums; }
+.lx-rv-from::before { content: '\00b7'; margin-right: 10px; color: var(--chalk-faint); }
+.lx-rv-nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; }
+.lx-rv-next .ix-icon { order: 1; }
+@media (max-width: 720px) {
+  .lx-rv-head { padding-bottom: 20px; }
+  /* the section chips in one row that scrolls sideways, edge to edge */
+  .lx-rv-picker { flex-wrap: nowrap; overflow-x: auto; margin: 18px calc(-1 * var(--pad)) 0; padding: 2px var(--pad); scrollbar-width: none; }
+  .lx-rv-picker::-webkit-scrollbar { display: none; }
+  .lx-rv-picker-label { display: none; }
+  .lx-rv-chip { flex: none; }
+}
+
 /* menu pages, narrower screens: the mark goes above the code, rows fold their meta under the title */
 @media (max-width: 899px) {
   .lx-course { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 24px; }
@@ -590,7 +675,7 @@ a.lx-source-title { text-decoration: underline 1px var(--chalk-line); text-under
 }
 @media (max-width: 559px) {
   .lx-lec-sum { display: none; }
-  html:is([data-page='home'], [data-page='bank']) .lx-back { font-size: 22px; padding-right: 2px; }
+  html:is([data-page='home'], [data-page='bank'], [data-page='review']) .lx-back { font-size: 22px; padding-right: 2px; }
 }
 
 /* ---------- lecture ----------

@@ -1,24 +1,20 @@
 /**
- * Final review 5 · The first two exams in brief: logic, quantifiers, arguments, proofs, sets, functions, induction
+ * Final review, section `cumulative` · The first two exams in brief: logic, quantifiers, arguments, proofs, sets, functions, induction
  * (chapters 1–5; assignments 1–8). Keys come from ldm/model/final-review.js (CUM): equivalences and arguments by truth
  * table (the unit 1 library), the quantifier negation over every interpretation on a small domain, set identities on
  * every triple of subsets of {1, 2, 3}, functions on a window of integers; tests in ldm/tests/final-review.test.js.
  *
- * Beat design:
- *   scope           the earlier material, and why it still matters on the final (every proof uses it)
+ * Items, in the order of section mode (the review page scrambles them with the other sections by default):
  *   q-equivalent … q-uncountable   nine quick questions, every option explained
- *   toolkit         the proof methods and when each one fits
  *   wo-induction    Σ i·2^i = (n − 1)2^(n+1) + 2
  *   wo-strong       every n ≥ 12 is 4a + 5b (strong induction, four base cases)
  *   wo-proofs       contrapositive, contradiction, cases
  *   wo-bijection    f(x) = (2x + 3)/(x − 1): a bijection from ℝ − {1} to ℝ − {2}, and its inverse
  *   explain-methods choosing a proof method
- *   recap           before the exam
  */
-import { C } from '../../lectern/src/core/stage.js';
 import { CUM } from '../model/final-review.js';
-import { tex, tableTex, envTex } from './_logic-lib.js';
-import { texSet, line, scope, fadeRow } from './_final-lib.js';
+import { tex, tableTex, envTex } from '../lectures/_logic-lib.js';
+import { texSet } from './_lib.js';
 
 const { EQ_TARGET, EQ_CANDS, EQ_VARS, EQ_ANSWER, EQ_ROW, ARGS, ARG_ROW, ARG_VALID, NEG_ANSWER, SET_ROW, SET_TRUE, PP, FUN_KIND, FUN_BIJ, POST_BASE } = CUM;
 
@@ -53,47 +49,18 @@ const FUN_WHY = {
 const kind = (k) => `${FUN_KIND[k].inj ? 'one-to-one' : 'not one-to-one'}, ${FUN_KIND[k].surj ? 'onto' : 'not onto'}`;
 
 export default {
-  id: 'final-cumulative',
-  title: 'Final review: logic, proofs, sets and functions',
-  goals: [
-    'Recheck the tools from the first two exams that every later proof uses: equivalences, quantifiers, arguments',
-    'Recall set identities, function properties and countability',
-    'Write induction, strong induction, contrapositive, contradiction and bijection proofs in full',
+  id: 'cumulative',
+  title: 'Logic, proofs, sets and functions',
+  guide: [
+    '#### What the final asks\nChapters 1–5, assignments 1–8.\n- Logic: equivalences, negating quantified statements, valid arguments.\n- Proofs: direct, contrapositive, contradiction, cases; induction and strong induction.\n- Sets and functions: identities, power sets, one-to-one, onto, inverses, countability.\n- Every later proof (relations, graphs, structural induction) is written with these tools.',
+    '#### Choosing the proof method\n- **Direct:** hypothesis, definitions, conclusion.\n- **Contrapositive:** when "not $q$" is easier to use.\n- **Contradiction:** "no such…", irrational, infinite.\n- **Cases:** even / odd, sign, remainder.\n- **Induction:** every $n \\ge n_0$; strong if needed.\n- **Bijection:** one-to-one and onto, or an inverse.\n\nAlways: name the method and what you assume.',
+    '#### Before the exam\n1. Redo every problem waiting in your bank, on paper, without the hints.\n2. For every written problem: name the method, state the assumptions, finish the argument.\n3. Check answers on small cases: a short string, a tiny graph, $n = 1$.',
   ],
-  beats: [
-    // 1 ------------------------------------------------------------------------------------------------
-    {
-      id: 'scope',
-      title: 'The first two exams, in brief',
-      scene(s) {
-        return scope(s, 'Chapters 1–5: assignments 1–8', [
-          '• Logic: equivalences, negating quantified statements, valid arguments.',
-          '• Proofs: direct, contrapositive, contradiction, cases; induction and strong induction.',
-          '• Sets and functions: identities, power sets, one-to-one, onto, inverses, countability.',
-          '• Every later proof (relations, graphs, structural induction) is written with these tools.',
-        ]);
-      },
-      steps: [
-        {
-          say: 'The final also reaches back to the first two exams: logic, proof techniques, sets and functions.',
-          do: async (s, o) => {
-            await o.head.fadeIn();
-            await s.all(fadeRow(o.rows[0]), fadeRow(o.rows[1], 500), fadeRow(o.rows[2], 1000));
-          },
-        },
-        {
-          say: 'And every proof in the later chapters is built from them. This lecture is a short, sharp check.',
-          do: (s, o) => fadeRow(o.rows[3]),
-        },
-      ],
-    },
-
-    // 2 ------------------------------------------------------------------------------------------------
+  items: [
     {
       id: 'q-equivalent',
       kind: 'try',
       title: 'Quick: an equivalent form',
-      say: 'Which one says the same thing as the original, in every row of the truth table?',
       prompt: `Which proposition is logically equivalent to $${tex(EQ_TARGET)}$?`,
       answer: { type: 'choice', value: EQ_ANSWER },
       choices: Object.keys(EQ_CANDS).map((k) => ({
@@ -108,12 +75,10 @@ export default {
       ],
     },
 
-    // 3 ------------------------------------------------------------------------------------------------
     {
       id: 'q-negation',
       kind: 'try',
       title: 'Quick: negate a nested statement',
-      say: 'Push the negation all the way in: flip each quantifier, then negate the conditional.',
       prompt: 'Which statement is equivalent to $\\neg\\,\\forall x\\, \\exists y\\, (P(x, y) \\to Q(y))$?',
       answer: { type: 'choice', value: NEG_ANSWER },
       choices: Object.keys(NEG_TEX).map((k) => ({ id: k, label: `$${NEG_TEX[k]}$`, why: NEG_WHY[k] })),
@@ -124,12 +89,10 @@ export default {
       ],
     },
 
-    // 4 ------------------------------------------------------------------------------------------------
     {
       id: 'q-argument',
       kind: 'try',
       title: 'Quick: which argument is valid?',
-      say: 'Valid means: whenever all the premises are true, so is the conclusion.',
       prompt: 'Which argument form is **valid**?',
       answer: { type: 'choice', value: ARG_VALID },
       choices: Object.keys(ARGS).map((k) => ({
@@ -144,12 +107,10 @@ export default {
       ],
     },
 
-    // 5 ------------------------------------------------------------------------------------------------
     {
       id: 'q-contrapositive',
       kind: 'try',
       title: 'Quick: the contrapositive',
-      say: 'Contrapositive: negate both parts and swap them.',
       prompt: 'What is the contrapositive of "if $n^2$ is odd, then $n$ is odd"?',
       answer: { type: 'choice', value: 'a' },
       choices: [
@@ -162,12 +123,10 @@ export default {
       solution: ['$p$: "$n^2$ is odd", $q$: "$n$ is odd". Contrapositive $\\neg q \\to \\neg p$: if $n$ is even, then $n^2$ is even. It is equivalent to the original, which is why proving it proves the original.'],
     },
 
-    // 6 ------------------------------------------------------------------------------------------------
     {
       id: 'q-sets',
       kind: 'try',
       title: 'Quick: a set identity',
-      say: 'Only one of these holds for all sets. Test the others with small examples.',
       prompt: 'Which identity holds for **all** sets $A$, $B$, $C$?',
       answer: { type: 'choice', value: SET_TRUE },
       choices: Object.keys(SET_TEX).map((k) => ({
@@ -182,12 +141,10 @@ export default {
       ],
     },
 
-    // 7 ------------------------------------------------------------------------------------------------
     {
       id: 'q-powerset',
       kind: 'try',
       title: 'Quick: a power set of a power set',
-      say: 'Power sets grow fast. Take it one level at a time.',
       prompt: 'What is $|P(P(\\{1, 2\\}))|$?',
       answer: { type: 'choice', value: 'c' },
       choices: [
@@ -200,12 +157,10 @@ export default {
       solution: [`$|P(\\{1, 2\\})| = 2^2 = 4$ (namely $\\varnothing, \\{1\\}, \\{2\\}, \\{1, 2\\}$), and $|P(P(\\{1, 2\\}))| = 2^4 = ${PP}$.`],
     },
 
-    // 8 ------------------------------------------------------------------------------------------------
     {
       id: 'q-function',
       kind: 'try',
       title: 'Quick: a bijection on the integers',
-      say: 'One-to-one and onto. Which function is both?',
       prompt: 'Which function $f: \\mathbb{Z} \\to \\mathbb{Z}$ is a **bijection**?',
       answer: { type: 'choice', value: FUN_BIJ },
       choices: Object.keys(FUN_TEX).map((k) => ({ id: k, label: `$${FUN_TEX[k]}$`, why: FUN_WHY[k] })),
@@ -213,12 +168,10 @@ export default {
       solution: Object.keys(FUN_TEX).map((k) => `$${FUN_TEX[k]}$: ${kind(k)}. ${FUN_WHY[k].replace(/^Right: /, '')}`),
     },
 
-    // 9 ------------------------------------------------------------------------------------------------
     {
       id: 'q-induction',
       kind: 'try',
       title: 'Quick: the inductive step',
-      say: 'What exactly does the inductive step assume, and what does it prove?',
       prompt: 'To prove $\\sum_{i=1}^{n} (2i - 1) = n^2$ for all $n \\ge 1$ by induction, what does the inductive step do?',
       answer: { type: 'choice', value: 'b' },
       choices: [
@@ -231,12 +184,10 @@ export default {
       solution: ['Assume $P(k)$: $\\sum_{i=1}^{k} (2i - 1) = k^2$. Then $\\sum_{i=1}^{k+1} (2i - 1) = k^2 + (2(k + 1) - 1) = k^2 + 2k + 1 = (k + 1)^2$, which is $P(k + 1)$.'],
     },
 
-    // 10 -----------------------------------------------------------------------------------------------
     {
       id: 'q-uncountable',
       kind: 'try',
       title: 'Quick: which set is uncountable?',
-      say: 'Countable means you can list the elements. Which set cannot be listed?',
       prompt: 'Which set is **uncountable**?',
       answer: { type: 'choice', value: 'c' },
       choices: [
@@ -249,45 +200,10 @@ export default {
       solution: ['$\\mathbb{Z} \\times \\mathbb{Z}$, $\\mathbb{Q}$ and $\\{0, 1\\}^*$ can each be listed (by size, or by length). Given any list $S_0, S_1, \\ldots$ of subsets of $\\mathbb{N}$, the set $D = \\{n : n \\notin S_n\\}$ differs from every $S_n$ at $n$, so $P(\\mathbb{N})$ cannot be listed.'],
     },
 
-    // 11 -----------------------------------------------------------------------------------------------
-    {
-      id: 'toolkit',
-      title: 'Written problems: choosing the proof method',
-      scene(s) {
-        const rows = [
-          line(s, '**Direct:** hypothesis, definitions, conclusion.', 80, C.blue),
-          line(s, '**Contrapositive:** when "not $q$" is easier to use.', 152, C.blue),
-          line(s, '**Contradiction:** "no such…", irrational, infinite.', 224, C.blue),
-          line(s, '**Cases:** even / odd, sign, remainder.', 296, C.blue),
-          line(s, '**Induction:** every $n \\ge n_0$; strong if needed.', 368, C.blue),
-          line(s, '**Bijection:** one-to-one and onto, or an inverse.', 440, C.blue),
-          line(s, 'Always: name the method and what you assume.', 525, C.green),
-        ];
-        return { rows };
-      },
-      steps: [
-        {
-          say: 'Choose the method from the statement. Direct is the default. Use the contrapositive when the negated conclusion gives you something concrete, and contradiction for statements that something does not exist.',
-          do: (s, o) => s.all(fadeRow(o.rows[0]), fadeRow(o.rows[1], 800), fadeRow(o.rows[2], 1600)),
-          hold: 2000,
-        },
-        {
-          say: 'Cases when the statement splits naturally; induction for every $n${n} from some point on, strong induction when one step back is not enough.',
-          do: (s, o) => s.all(fadeRow(o.rows[3]), fadeRow(o.rows[4], 800)),
-        },
-        {
-          say: 'For a bijection, prove one-to-one and onto, or give the inverse. And in every proof, name the method and say what you assume.',
-          do: (s, o) => s.all(fadeRow(o.rows[5]), fadeRow(o.rows[6], 900)),
-        },
-      ],
-    },
-
-    // 12 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-induction',
       kind: 'workout',
       title: 'Written problem: induction',
-      say: 'A full induction proof: base case, inductive hypothesis, inductive step, conclusion.',
       prompt: 'Prove by induction that for every integer $n \\ge 1$, $$\\sum_{i=1}^{n} i\\,2^i = (n - 1)\\,2^{n+1} + 2.$$',
       answer: { type: 'proof' },
       hints: ['In the step, split off the last term: $\\sum_{i=1}^{k+1} i2^i = \\sum_{i=1}^{k} i2^i + (k + 1)2^{k+1}$.'],
@@ -306,12 +222,10 @@ export default {
       ],
     },
 
-    // 13 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-strong',
       kind: 'workout',
       title: 'Written problem: strong induction',
-      say: 'Strong induction with several base cases. Decide how far back the step reaches before you choose them.',
       prompt: 'Prove by strong induction that every integer $n \\ge 12$ can be written as $n = 4a + 5b$ with integers $a, b \\ge 0$.',
       answer: { type: 'proof' },
       hints: ['If $k - 3$ can be written that way, adding one more $4$ gives $k + 1$. Which base cases does that need?'],
@@ -329,12 +243,10 @@ export default {
       ],
     },
 
-    // 14 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-proofs',
       kind: 'workout',
       title: 'Written problem: three proof methods',
-      say: 'Three short proofs, each with a different method. Name the method at the start of each one.',
       prompt:
         '(a) Prove by **contrapositive**: for every integer $n$, if $n^3 + 5$ is odd, then $n$ is even.\n\n' +
         '(b) Prove by **contradiction**: there are no integers $a$, $b$ with $4a + 6b = 1$.\n\n' +
@@ -357,12 +269,10 @@ export default {
       ],
     },
 
-    // 15 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-bijection',
       kind: 'workout',
       title: 'Written problem: a bijection and its inverse',
-      say: 'Prove one-to-one and onto, then write down the inverse. Watch the excluded values.',
       prompt: 'Let $f: \\mathbb{R} - \\{1\\} \\to \\mathbb{R} - \\{2\\}$, $f(x) = \\dfrac{2x + 3}{x - 1}$.\n\n(a) Show that $f$ is well defined: $f(x) \\ne 2$ for every $x \\ne 1$.\n\n(b) Prove that $f$ is one-to-one and onto.\n\n(c) Find $f^{-1}$.',
       answer: { type: 'proof' },
       hints: ['(a) Suppose $\\frac{2x + 3}{x - 1} = 2$ and solve.', '(b), (c) Solve $y = \\frac{2x + 3}{x - 1}$ for $x$.'],
@@ -380,47 +290,16 @@ export default {
       ],
     },
 
-    // 16 -----------------------------------------------------------------------------------------------
     {
       id: 'explain-methods',
       kind: 'explain',
       title: 'Explain it back',
-      say: 'Explain how you choose a proof method for a statement you have never seen.',
       prompt: 'You are given a statement to prove on the exam. How do you choose between a direct proof, the contrapositive, contradiction, cases and induction?',
       points: [
         'Statements about every $n \\ge n_0$, especially sums, recurrences and divisibility: induction (strong if the step needs several earlier cases).',
         'An implication where the negated conclusion is easier to use (an even $n = 2k$, an equality): contrapositive.',
         'Non-existence, irrationality, "infinitely many": contradiction.',
         'A statement that splits into exhaustive cases (parity, sign, remainder): cases. Otherwise start direct from the definitions.',
-      ],
-    },
-
-    // 17 -----------------------------------------------------------------------------------------------
-    {
-      id: 'recap',
-      title: 'Good luck',
-      scene(s) {
-        const items = [
-          line(s, '1. Redo every problem waiting in your bank, on paper, without the hints.', 140),
-          line(s, '2. For every written problem: name the method, state the assumptions, finish the argument.', 230),
-          line(s, '3. Check answers on small cases: a short string, a tiny graph, $n = 1$.', 320),
-          line(s, 'The four other final review lectures cover chapters 5–10 in depth.', 440, C.blue),
-        ];
-        return { items };
-      },
-      steps: [
-        {
-          say: 'Before the exam, redo every problem in your bank on paper, without the hints.',
-          do: (s, o) => fadeRow(o.items[0]),
-        },
-        {
-          say: 'On every written problem, name the method, state what you assume, and finish the argument. Then check your answer on a small case.',
-          do: (s, o) => s.all(fadeRow(o.items[1]), fadeRow(o.items[2], 1000)),
-        },
-        {
-          say: 'The other four review lectures go deeper into chapters five to ten. Good luck.',
-          do: (s, o) => fadeRow(o.items[3]),
-        },
       ],
     },
   ],

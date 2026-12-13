@@ -48,7 +48,8 @@ lectern/
   src/interlude/         index.js (renderInterlude), try.js, blanks.js, workout.js, explain.js, lab.js, common.js,
                          samples.js, paper.js (pages to write on by hand, on vendor/ink)
   src/player/            player.js (LecturePlayer), narrator.js, controls.js
-  src/pages/             home.js, bank.js (the course menus), menu.js (their shared pieces), kit.js, audit.js
+  src/pages/             home.js, bank.js, review.js (the course menus), review-deck.js (the review's deck, pure),
+                         menu.js (their shared pieces), kit.js, audit.js
   src/progress/store.js  Store
   src/tutor/             detect.js (getBridge()), thread.js (inline tutor conversations), voice.js (mic, read aloud),
                          attach.js (images for the tutor), links.js (slide links in replies)
@@ -126,6 +127,7 @@ export default {
   color: '#ecd27e',                // the class's chalk color (see below)
   blurb: '…',                     // the course menu shows its first sentence
   units: [{ title, supplementary?, note?, lectures: [{ id, title, section, minutes, summary, load: () => import('./lectures/<id>.js') }] }],
+  review: { title?, note?, sections: [{ id, title, summary?, load: () => import('./review/<id>.js') }] },  // optional
   sources: [...],                 // optional: listed under "Sources" at the bottom of the course home
 };
 ```
@@ -144,6 +146,19 @@ a supplementary unit is for.
 **Sources:** optional `course.sources` is listed as "Sources" at the bottom of the course home. Each entry is a
 string (inline math allowed) or `{ title, url?, detail? }` (title linked when `url` is given, opening in a new tab;
 `detail` underneath). Use it for textbooks, the course syllabus and attribution. Courses without it show nothing.
+
+**Review:** optional `course.review` is the course's final review, a page of its own (`#/review`, the "Final review"
+tab beside "Lectures" on the course home, and the last entry of its unit index), never mixed into the lecture list.
+Each section is a module `<subject>/review/<id>.js` (that path: the tutor reads it as the items' source) whose
+default export is `{ id, title, guide?, items: [...] }`: `guide` is markdown (a string or paragraphs: what the exam
+asks, templates, a recap), `items` are interlude beats (`try`, `blanks`, `workout`, `explain`) without `say`. By
+default the page mixes every section's items in a random order with each item's options shuffled ('Reshuffle' draws
+another; the seed is kept as `rv:order` { seed }, so reloads and other devices see the same order); picking a
+section (`#/review/<id>`) shows its guide and its items in authored order. One item at a time, Previous / Next; the
+item each mode was at is kept as `rv:at` { all | <section>: item key }. Items store under `review/<section>/<item>`
+(`q:` / `wo:` / `cp:` keys in the synced attempts area, ids `review.<section>.<item>`), the same in both modes, so
+item ids are stable forever within a section. Keep choices' `why` free of letters ("option B"): the letters follow
+the shown order.
 
 ## A lecture (`<subject>/lectures/<id>.js`, default export)
 
@@ -275,11 +290,12 @@ card and `#/bank` all count with it.
 `renderInterlude(beat, ctx) → { node, ready: Promise<void>, destroy() }`; `ready` resolves when the learner may go
 on; `destroy()` stops tutor watchers / grading and releases figure stages.
 
-ctx: `{ store, course, lecture, beat, key, id, bridge, onDone(), speak?(text), inLecture?, inBank? }`.
+ctx: `{ store, course, lecture, beat, key, id, source?, bridge, onDone(), speak?(text), inLecture?, inBank?, inReview? }`.
 `key` = `<lecture>/<beat>`, `id` = `<lecture>.<beat>` (derived when missing; course / lecture may be objects or
-ids). `bridge` is the tutor bridge or null. `onDone()` fires on a live completion (not on restore). `inLecture`
-(set by the player) and `inBank` (set by the bank) hide the card's own 'Skip for now'; `inBank` also hides
-'remind me later'. All inputs restore from the store and save as the learner types.
+ids). `source` is the module the tutor reads for the beat (default `<course>/lectures/<lecture>.js`). `bridge` is the
+tutor bridge or null. `onDone()` fires on a live completion (not on restore). `inLecture` (set by the player),
+`inBank` (set by the bank) and `inReview` (set by the review page) hide the card's own 'Skip for now'; `inBank` and
+`inReview` also hide 'remind me later'. All inputs restore from the store and save as the learner types.
 
 The player shows the interlude in place of the stage with a gate: **Continue** (active once `ready`), plus **Skip**
 for try/blanks/lab and **Bank it, go on** for workouts. In private mode (bridge present) an explain checkpoint locks
@@ -372,8 +388,9 @@ tab; anything else shows as plain text.
 
 `boot(course)` (src/app.js) routes on the hash:
 `#/` home (`#/u/<n>`: scrolled to unit n) · `#/l/<lecture>` (resumes) · `#/l/<lecture>/<beat>` (also `/end`) · `#/l/<lecture>/<beat>/<step>`
-(step from 1: that step shown, paused; the tutor's slide links) · `#/bank` · `#/kit` (every viz demo and interlude
-sample, in-memory store) · `#/audit[/<lecture>]` (dev layout audit, not linked; report in `window.__audit`).
+(step from 1: that step shown, paused; the tutor's slide links) · `#/bank` · `#/review[/<section>]` (the final review,
+when the course has one) · `#/kit` (every viz demo and interlude sample, in-memory store) · `#/audit[/<lecture>]` (dev
+layout audit, not linked; report in `window.__audit`).
 
 - Lecture page: `<article class="page">` → `<figure class="lx-figure">` with `h2.fig-title`, `.lx-screen` (stage,
   interlude, title or end card) and `.player` (`.caption`, `.count`); the tutor overlay reads these.

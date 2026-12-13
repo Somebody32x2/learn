@@ -1,16 +1,13 @@
 /**
- * Final review 4 · Finite automata, regular languages and Turing machines (exam guide: sections 10.4–10.7;
- * assignment 13, which this lecture covers problem by problem). Every machine, run, witness and key comes from
+ * Final review, section `automata` · Finite automata, regular languages and Turing machines (exam guide: sections 10.4–10.7;
+ * assignment 13, which this section covers problem by problem). Every machine, run, witness and key comes from
  * ldm/model/final-review.js (AUT), built on automata.js, regex.js, subset.js, strings.js and discrete.js (Turing
  * machines); each machine is checked against its language there, and again by brute force in the tests.
  *
- * Beat design:
- *   scope              what the guide and assignment 13 ask for chapter 10
+ * Items, in the order of section mode (the review page scrambles them with the other sections by default):
  *   q-trace … q-kleene-member   fourteen quick questions: runs, languages of DFAs (diagram and table), reading and
  *                      writing regular expressions, NFA acceptance, the subset construction, why swapping final states
  *                      fails for an NFA, Turing machine steps and runs, Kleene closure
- *   toolkit            designing a DFA (what each state remembers, a dead state, every row complete), Kleene's
- *                      constructions, writing out a Turing machine run
  *   wo-design          A13 #2: begins with 00 and has an odd number of 1s
  *   wo-complement      A13 #4: complementing a DFA; no 00 and no 11, then 00 or 11
  *   wo-regex-read      A13 #6: describe four regular sets
@@ -19,14 +16,12 @@
  *   wo-subset          an NFA to a DFA by the subset construction
  *   wo-tm              simulating a Turing machine: a configuration, a full run, its language
  *   explain-nfa        DFA versus NFA, and what the subset construction does
- *   recap              before the exam
  */
-import { C } from '../../lectern/src/core/stage.js';
 import { AUT } from '../model/final-review.js';
 import { accepts, runDFA } from '../model/automata.js';
 import { parse as parseRe, tex as reTex } from '../model/regex.js';
 import { BLANK } from '../model/discrete.js';
-import { tt, texSet, sub, autEdges, deltaTable, nfaTable, runTex, tmTable, confTex, line, scope, fadeRow } from './_final-lib.js';
+import { tt, texSet, sub, autEdges, deltaTable, nfaTable, runTex, tmTable, confTex } from './_lib.js';
 
 const {
   NO11, NO11_X, NO11_RUN, NO11_DESCS, NO11_ANSWER, AAB, AAB_DESCS, AAB_ANSWER, READ, WRITE, N1, N1_STRINGS, N1_ACC, N1_SUB, N1_SWAP_W,
@@ -86,7 +81,7 @@ const TM_DIST = [
   { id: 'c', c: { ...TM_C3, state: 'q1' } },
   { id: 'd', c: { ...TM_C3, head: TM_C3.head - 1 } },
 ];
-if (new Set(TM_DIST.map((d) => confTex(d.c))).size !== 4) throw new Error('final-automata: TM choices collide');
+if (new Set(TM_DIST.map((d) => confTex(d.c))).size !== 4) throw new Error('review/automata: TM choices collide');
 const TM_STEP_WHY = {
   a: 'Right: each 1 is crossed off as $x$ and flips the state; each 0 is skipped. After 3 steps the head is on cell 4.',
   b: 'The machine writes $x$ over every 1 it reads; the tape changes.',
@@ -108,52 +103,18 @@ const subsetTable = () => {
 const TM_PAL_SYMS = ['a', 'b', BLANK];
 
 export default {
-  id: 'final-automata',
-  title: 'Final review: automata and Turing machines',
-  goals: [
-    'Trace finite automata and Turing machines on inputs, and name the language a DFA or a regular expression describes',
-    'Design DFAs and NFAs for a regular language, complement a DFA, and convert an NFA to a DFA',
-    'Write regular expressions for sets of strings, and every assignment 13 problem type',
+  id: 'automata',
+  title: 'Automata and Turing machines',
+  guide: [
+    '#### What the final asks\nFrom the exam guide (10.4–10.7) and assignment 13.\n- Follow an input through a finite state machine: the states, the last state, accepted or not.\n- Say which strings a machine accepts: the language it recognizes.\n- Draw a DFA or an NFA for a regular language, directly or with Kleene’s theorem.\n- Given an NFA, describe a DFA that recognizes the same language.\n- Read and write regular expressions; simulate a Turing machine on an input.',
+    '#### Designing machines\n- **DFA:** label what each state remembers. One arrow per state and symbol; a dead state. Test strings just inside and just outside.\n- **Complement:** swap $F$ and $S - F$ in a DFA.\n- **Kleene:** $A \\cup B$, $AB$, $A^*$ from machines for the parts.\n- **NFA to DFA:** the reachable sets from $\\{s_0\\}$.\n- **Turing machine:** one configuration per step. Empty table cells mean reject.',
+    '#### Before the exam\n- Trace one state per symbol; name a language by what each state remembers, then test it.\n- Design: label states, one arrow per symbol, a dead state. Complement a DFA by swapping $F$.\n- NFA: accepts if some path does. Subset construction: reachable sets only.\n- Regular expressions: blocks under a star; check $\\lambda$ and the borderline strings.\n- Turing machines: one configuration per step; empty cells reject.',
   ],
-  beats: [
-    // 1 ------------------------------------------------------------------------------------------------
-    {
-      id: 'scope',
-      title: 'What the final asks: chapter 10',
-      scene(s) {
-        return scope(s, 'From the exam guide (10.4–10.7) and assignment 13', [
-          '• Follow an input through a finite state machine: the states, the last state, accepted or not.',
-          '• Say which strings a machine accepts: the language it recognizes.',
-          '• Draw a DFA or an NFA for a regular language, directly or with Kleene’s theorem.',
-          '• Given an NFA, describe a DFA that recognizes the same language.',
-          '• Read and write regular expressions; simulate a Turing machine on an input.',
-        ]);
-      },
-      steps: [
-        {
-          say: 'The automata unit is the newest material and assignment thirteen covers it completely. First you trace machines and name their languages.',
-          do: async (s, o) => {
-            await o.head.fadeIn();
-            await s.all(fadeRow(o.rows[0]), fadeRow(o.rows[1], 500));
-          },
-        },
-        {
-          say: 'Then you build them: DFAs and NFAs for a language, and a DFA from an NFA.',
-          do: (s, o) => s.all(fadeRow(o.rows[2]), fadeRow(o.rows[3], 500)),
-        },
-        {
-          say: 'Plus regular expressions both ways, and simulating a Turing machine. Every assignment thirteen problem type is in this review.',
-          do: (s, o) => fadeRow(o.rows[4]),
-        },
-      ],
-    },
-
-    // 2 ------------------------------------------------------------------------------------------------
+  items: [
     {
       id: 'q-trace',
       kind: 'try',
       title: 'Quick: trace a DFA',
-      say: 'Follow the input one symbol at a time.',
       prompt: `Run the DFA in the figure (input alphabet $\\{0, 1\\}$) on $${tt(NO11_X)}$. Which state does it end in, and is the string accepted?`,
       figure: (s) => fig(s, NO11, NO11_POS),
       answer: { type: 'choice', value: TRACE_ANSWER },
@@ -174,12 +135,10 @@ export default {
       ],
     },
 
-    // 3 ------------------------------------------------------------------------------------------------
     {
       id: 'q-language',
       kind: 'try',
       title: 'Quick: the language of a DFA',
-      say: 'Same machine. Which strings does it accept?',
       prompt: 'Which set of strings does the DFA in the figure recognize?',
       figure: (s) => fig(s, NO11, NO11_POS),
       answer: { type: 'choice', value: NO11_ANSWER },
@@ -192,12 +151,10 @@ export default {
       ],
     },
 
-    // 4 ------------------------------------------------------------------------------------------------
     {
       id: 'q-table',
       kind: 'try',
       title: 'Quick: a DFA given by its table',
-      say: 'This machine is given as a table. What does it look for?',
       prompt: `A DFA over $\\{a, b\\}$ has this transition table ($\\to$ marks the start state, $*$ the accepting state):\n\n$$${deltaTable(AAB)}$$\n\nWhich language does it recognize?`,
       answer: { type: 'choice', value: AAB_ANSWER },
       choices: AAB_DESCS.map((d) => ({ id: d.id, label: d.text.replace(/^strings /, 'Strings '), why: descWhy(d, '$q$ remembers "a", $r$ "aa or more a\'s", and $b$ after that reaches $t$, which loops forever.') })),
@@ -209,12 +166,10 @@ export default {
       ],
     },
 
-    // 5 ------------------------------------------------------------------------------------------------
     {
       id: 'q-read-1',
       kind: 'try',
       title: 'Quick: read a regular expression',
-      say: 'Read the expression: what are its building blocks?',
       prompt: `Which description matches $${re(READ.r1.re)}$ over $\\{0, 1\\}$?`,
       answer: { type: 'choice', value: READ.r1.answer },
       choices: READ.r1.descs.map((d) => ({ id: d.id, label: d.text[0].toUpperCase() + d.text.slice(1), why: reDescWhy(READ.r1, d, 'the string is cut into blocks $0$ and $10$, so every 1 is followed by a 0.') })),
@@ -225,12 +180,10 @@ export default {
       ],
     },
 
-    // 6 ------------------------------------------------------------------------------------------------
     {
       id: 'q-read-2',
       kind: 'try',
       title: 'Quick: count from the end',
-      say: 'Where in the string is the fixed 1?',
       prompt: `Which description matches $${re(READ.r2.re)}$?`,
       answer: { type: 'choice', value: READ.r2.answer },
       choices: READ.r2.descs.map((d) => ({ id: d.id, label: d.text[0].toUpperCase() + d.text.slice(1), why: reDescWhy(READ.r2, d, 'after the 1 come exactly two symbols, so it is third from the end.') })),
@@ -241,12 +194,10 @@ export default {
       ],
     },
 
-    // 7 ------------------------------------------------------------------------------------------------
     {
       id: 'q-write-1',
       kind: 'try',
       title: 'Quick: write a regular expression',
-      say: 'At least two zeros, anywhere. Which expression says exactly that?',
       prompt: 'Which regular expression describes the strings over $\\{0, 1\\}$ with **at least two** 0s?',
       answer: { type: 'choice', value: WRITE.two0.answer },
       choices: Object.entries(WRITE.two0.cands).map(([k, r]) => ({ id: k, label: `$${re(r)}$`, why: writeWhy(WRITE.two0, k, 'the first two 0s, with any 1s before and between them, then anything.') })),
@@ -257,12 +208,10 @@ export default {
       ],
     },
 
-    // 8 ------------------------------------------------------------------------------------------------
     {
       id: 'q-write-2',
       kind: 'try',
       title: 'Quick: even length',
-      say: 'Even length. Do not forget the empty string.',
       prompt: 'Which regular expression describes the strings over $\\{0, 1\\}$ of **even length**?',
       answer: { type: 'choice', value: WRITE.even.answer },
       choices: Object.entries(WRITE.even.cands).map(([k, r]) => ({ id: k, label: `$${re(r)}$`, why: writeWhy(WRITE.even, k, 'blocks of two arbitrary symbols, any number of them, including none.') })),
@@ -273,12 +222,10 @@ export default {
       ],
     },
 
-    // 9 ------------------------------------------------------------------------------------------------
     {
       id: 'q-nfa',
       kind: 'try',
       title: 'Quick: does the NFA accept?',
-      say: 'An NFA accepts if some path ends in an accepting state. Select every string it accepts.',
       prompt: 'Select **all** strings the NFA in the figure accepts.',
       figure: (s) => fig(s, N1, N1_POS, N1_OPTS),
       answer: { type: 'multi', value: N1_ACC },
@@ -298,12 +245,10 @@ export default {
       ],
     },
 
-    // 10 -----------------------------------------------------------------------------------------------
     {
       id: 'q-subset',
       kind: 'try',
       title: 'Quick: size of the subset construction',
-      say: 'Build only the subsets you can actually reach. How many are there?',
       prompt: 'Apply the subset construction to the same NFA, keeping only the subsets reachable from $\\{a\\}$. How many states does the DFA have?',
       figure: (s) => fig(s, N1, N1_POS, N1_OPTS),
       answer: { type: 'choice', value: 'b' },
@@ -321,12 +266,10 @@ export default {
       ],
     },
 
-    // 11 -----------------------------------------------------------------------------------------------
     {
       id: 'q-swap',
       kind: 'try',
       title: 'Quick: complementing an NFA',
-      say: 'Swapping accepting and non-accepting states complements a DFA. Does it work for this NFA?',
       prompt: 'Make every accepting state of the NFA in the figure non-accepting and vice versa. Does the new NFA recognize the complement of the original language?',
       figure: (s) => fig(s, N1, N1_POS, N1_OPTS),
       answer: { type: 'choice', value: 'b' },
@@ -344,12 +287,10 @@ export default {
       ],
     },
 
-    // 12 -----------------------------------------------------------------------------------------------
     {
       id: 'q-tm-step',
       kind: 'try',
       title: 'Quick: a Turing machine configuration',
-      say: 'Look up the state and the symbol under the head, write, change state, move. Three times.',
       prompt: `A Turing machine with input alphabet $\\{0, 1\\}$, blank $*$ and this table (an empty cell means $(q_{\\text{rej}}, \\text{same symbol}, R)$):\n\n$$${tmTable(TM_PAR, ['0', '1', BLANK])}$$\n\nIt starts in $q_0$ on the leftmost cell of $${tt(TM_PAR_X)}$. Which is the configuration after **${TM_PAR_K} steps** (written $u\\,q\\,v$: the state sits just left of the scanned symbol)?`,
       answer: { type: 'choice', value: 'a' },
       choices: [TM_DIST[2], TM_DIST[0], TM_DIST[3], TM_DIST[1]].map((d) => ({ id: d.id, label: `$${confTex(d.c)}$`, why: TM_STEP_WHY[d.id] })),
@@ -360,12 +301,10 @@ export default {
       ],
     },
 
-    // 13 -----------------------------------------------------------------------------------------------
     {
       id: 'q-tm-run',
       kind: 'try',
       title: 'Quick: run a Turing machine to the end',
-      say: 'Run the machine until it halts. How many steps, and which way does it halt?',
       prompt: `This Turing machine has input alphabet $\\{a, b\\}$ and blank $*$ (an empty cell means $(q_{\\text{rej}}, \\text{same symbol}, R)$; a move left on the leftmost cell stays put):\n\n$$${tmTable(TM_PAL, TM_PAL_SYMS)}$$\n\nOn input $${tt('ab')}$, how many steps does it run, and does it accept?`,
       answer: { type: 'choice', value: 'c' },
       choices: [
@@ -381,12 +320,10 @@ export default {
       ],
     },
 
-    // 14 -----------------------------------------------------------------------------------------------
     {
       id: 'q-kleene-empty',
       kind: 'try',
       title: 'Quick: the star of the empty set',
-      say: 'What is the Kleene star of the empty set?',
       prompt: 'What is $\\varnothing^*$?',
       answer: { type: 'choice', value: 'b' },
       choices: [
@@ -399,12 +336,10 @@ export default {
       solution: ['$\\varnothing^* = \\bigcup_{k \\ge 0} \\varnothing^k = \\{\\lambda\\} \\cup \\varnothing \\cup \\varnothing \\cup \\cdots = \\{\\lambda\\}$: the empty concatenation is always available.'],
     },
 
-    // 15 -----------------------------------------------------------------------------------------------
     {
       id: 'q-kleene-member',
       kind: 'try',
       title: 'Quick: in the Kleene closure?',
-      say: 'Cut the string into blocks from the set. Which one can be cut?',
       prompt: `Which string is in $${texSet(KL_SET.map(tt))}^*$?`,
       answer: { type: 'choice', value: KL_IN },
       choices: KL_CANDS.map((x) => ({
@@ -421,46 +356,10 @@ export default {
       solution: [`$${tt(KL_IN)} = \\mathtt{0}\\,\\mathtt{01}\\,\\mathtt{0}$. A string is in $\\{\\mathtt{0}, \\mathtt{01}\\}^*$ iff it is empty or starts with $0$ and has no $11$; the others fail one of these.`],
     },
 
-    // 16 -----------------------------------------------------------------------------------------------
-    {
-      id: 'toolkit',
-      title: 'Written problems: designing machines',
-      scene(s) {
-        const rows = [
-          line(s, '**DFA:** label what each state remembers.', 80, C.blue),
-          line(s, '• One arrow per state and symbol; a dead state.', 138),
-          line(s, '• Test strings just inside and just outside.', 196),
-          line(s, '**Complement:** swap $F$ and $S - F$ in a DFA.', 275, C.blue),
-          line(s, '**Kleene:** $A \\cup B$, $AB$, $A^*$ from parts.', 345, C.blue),
-          line(s, '**NFA to DFA:** reachable sets from $\\{s_0\\}$.', 415, C.blue),
-          line(s, '**Turing machine:** one configuration per step.', 485, C.blue),
-          line(s, 'Empty table cells mean reject.', 540, C.muted),
-        ];
-        return { rows };
-      },
-      steps: [
-        {
-          say: 'For a DFA design, decide what each state remembers and write it next to the state. Then make sure every state has one arrow for each symbol, with a dead state if needed, and test a few strings.',
-          do: (s, o) => s.all(fadeRow(o.rows[0]), fadeRow(o.rows[1], 900), fadeRow(o.rows[2], 1800)),
-          hold: 2000,
-        },
-        {
-          say: 'To complement, swap accepting and non-accepting states of a DFA, never of an NFA. Kleene\'s theorem builds machines for union, concatenation and star.',
-          do: (s, o) => s.all(fadeRow(o.rows[3]), fadeRow(o.rows[4], 900)),
-        },
-        {
-          say: 'The subset construction starts from the set holding the start state. And a Turing machine problem is a list of configurations, one per step, where an empty table cell means reject.',
-          do: (s, o) => s.all(fadeRow(o.rows[5]), fadeRow(o.rows[6], 900), fadeRow(o.rows[7], 1600)),
-        },
-      ],
-    },
-
-    // 17 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-design',
       kind: 'workout',
       title: 'Written problem: design a DFA (A13 #2)',
-      say: 'Assignment thirteen, problem two. Draw the DFA on paper, and label what each state remembers.',
       prompt: 'Design a deterministic finite-state automaton with input alphabet $\\{0, 1\\}$ that accepts a string $x$ if and only if $x$ **begins with 00** and has an **odd number of 1s**.',
       answer: { type: 'proof', noun: 'design' },
       hints: [
@@ -482,12 +381,10 @@ export default {
       ],
     },
 
-    // 18 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-complement',
       kind: 'workout',
       title: 'Written problem: complementing a DFA (A13 #4)',
-      say: 'Assignment thirteen, problem four: complement a DFA, then use it.',
       prompt:
         '(a) Let $M_0$ be a DFA with input alphabet $I$ that recognizes $L \\subseteq I^*$. Explain how to modify $M_0$ into a machine $M_1$ that recognizes $\\overline{L} = I^* - L$, and why it works.\n\n' +
         '(b) Design a DFA with input alphabet $\\{0, 1\\}$ that accepts exactly the strings that contain **no** $00$ and **no** $11$.\n\n' +
@@ -512,12 +409,10 @@ export default {
       ],
     },
 
-    // 19 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-regex-read',
       kind: 'workout',
       title: 'Written problem: describe the regular sets (A13 #6)',
-      say: 'Assignment thirteen, problem six. Describe each set in words, precisely enough that a reader could test any string.',
       prompt: `Describe the set of strings in each regular set (over $\\{0, 1\\}$).\n\n(a) $${re(RE6.a.re)}$ (b) $${re(RE6.b.re)}$ (c) $${re(RE6.c.re)}$ (d) $${re(RE6.d.re)}$`,
       answer: { type: 'proof', noun: 'answer' },
       hints: ['For (c) and (d), cut a string into the blocks inside the star and ask what the blocks force.'],
@@ -536,12 +431,10 @@ export default {
       ],
     },
 
-    // 20 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-regex-write',
       kind: 'workout',
       title: 'Written problem: write regular expressions (A13 #7)',
-      say: 'Assignment thirteen, problem seven. For each set, write the expression, then test it on the empty string and one borderline string.',
       prompt:
         'Express each subset of $\\{0, 1\\}^*$ with a regular expression.\n\n' +
         '(a) The strings that contain exactly one 0.\n\n' +
@@ -568,12 +461,10 @@ export default {
       ],
     },
 
-    // 21 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-nfa',
       kind: 'workout',
       title: 'Written problem: NFAs for regular sets (A13 #8)',
-      say: 'Assignment thirteen, problem eight. An NFA may leave out moves, which keeps these small.',
       prompt: `Find nondeterministic finite-state automata that recognize each regular set over $\\{0, 1\\}$.\n\n(a) $${re(NFA8.a.re)}$ (b) $${re(NFA8.b.re)}$`,
       answer: { type: 'proof', noun: 'design' },
       hints: [
@@ -593,12 +484,10 @@ export default {
       ],
     },
 
-    // 22 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-subset',
       kind: 'workout',
       title: 'Written problem: NFA to DFA',
-      say: 'An exam-style conversion. Build the table one reachable set at a time.',
       prompt: `The NFA $N$ over $\\{a, b\\}$ has this table (start $p$, accepting $r$):\n\n$$${nfaTable(N5)}$$\n\n(a) Use the subset construction to describe a DFA that recognizes the same language (only reachable states).\n\n(b) Which language is it?`,
       answer: { type: 'proof', noun: 'construction' },
       hints: ['Start from $\\{p\\}$. For each new set $T$ and symbol $\\sigma$, the next set is the union of $f(t, \\sigma)$ over $t \\in T$.'],
@@ -615,12 +504,10 @@ export default {
       ],
     },
 
-    // 23 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-tm',
       kind: 'workout',
       title: 'Written problem: simulate a Turing machine',
-      say: 'A Turing machine problem, zyBooks style. Write every configuration until the machine halts.',
       prompt: `A Turing machine has input alphabet $\\{a, b\\}$, blank $*$, start state $q_0$ and this table (an empty cell means $(q_{\\text{rej}}, \\text{same symbol}, R)$; a move left on the leftmost cell stays put):\n\n$$${tmTable(TM_PAL, TM_PAL_SYMS)}$$\n\n(a) Give the configuration after ${TM_PAL_K} steps on input $${tt(TM_PAL_X)}$.\n\n(b) Simulate it on $${tt(TM_PAL_Y)}$: how many steps until it halts, and does it accept? Give the last two configurations.\n\n(c) Describe in words the strings it accepts.`,
       answer: { type: 'proof', noun: 'solution' },
       hints: [
@@ -640,48 +527,16 @@ export default {
       ],
     },
 
-    // 24 -----------------------------------------------------------------------------------------------
     {
       id: 'explain-nfa',
       kind: 'explain',
       title: 'Explain it back',
-      say: 'Explain the difference between a DFA and an NFA, and what the subset construction does.',
       prompt: 'What is the difference between a DFA and an NFA, when does an NFA accept, and how does the subset construction turn an NFA into a DFA? Why must you use a DFA to complement a language?',
       points: [
         'A DFA has exactly one move per state and symbol; an NFA may have several or none.',
         'An NFA accepts a string when at least one way of reading it ends in an accepting state.',
         'The subset construction tracks the set of states the NFA could be in: start at $\\{s_0\\}$, move a set to the union of its moves, accept sets that contain an accepting state.',
         'Swapping accepting states complements a DFA (one run per string) but not an NFA, where one path may accept and another reject the same string.',
-      ],
-    },
-
-    // 25 -----------------------------------------------------------------------------------------------
-    {
-      id: 'recap',
-      title: 'Before the exam',
-      scene(s) {
-        const items = [
-          line(s, '• Trace one state per symbol; name a language by what each state remembers, then test it.', 100),
-          line(s, '• Design: label states, one arrow per symbol, a dead state. Complement a DFA by swapping $F$.', 190),
-          line(s, '• NFA: accepts if some path does. Subset construction: reachable sets only.', 280),
-          line(s, '• Regular expressions: blocks under a star; check $\\lambda$ and the borderline strings.', 370),
-          line(s, '• Turing machines: one configuration per step; empty cells reject.', 460),
-        ];
-        return { items };
-      },
-      steps: [
-        {
-          say: 'Trace one state per symbol, and name a language by what each state remembers. Design with labelled states and a dead state, and complement a DFA by swapping its accepting states.',
-          do: (s, o) => s.all(fadeRow(o.items[0]), fadeRow(o.items[1], 1000)),
-        },
-        {
-          say: 'An NFA accepts if some path does, and the subset construction keeps only reachable sets. For regular expressions, think in blocks and check the empty string.',
-          do: (s, o) => s.all(fadeRow(o.items[2]), fadeRow(o.items[3], 1000)),
-        },
-        {
-          say: 'And for a Turing machine, write one configuration per step until it halts.',
-          do: (s, o) => fadeRow(o.items[4]),
-        },
       ],
     },
   ],

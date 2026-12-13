@@ -164,19 +164,21 @@ Models with tests: `ldm/model/*.js`, `ldm/tests/*.test.js` (automata core, regex
 51. `machines-preview` (Dec 3): finite memory as the limit; pushdown automata (a stack) and Turing machines
     (a tape) by definition only.
 
-### Final review (after unit 10, not supplementary)
+### Final review (the course's review page, `#/review`; not in the lecture list)
 Exam-style practice for the final, weighted by the post-exam 2 guide (sections 5.8–5.9, 6.1, 6.3–6.8, 7.2–7.3,
-8.1–8.3, 8.7, 8.9, 9.1–9.7, 10.4–10.7) and assignment 13. Each lecture: a scope slide (what the guide lists), many
-quick `try` questions with a `why` on every option, a scene with the proof / design templates, written problems as
-`workout`s with `{ type: 'proof' }`, a model solution and a point rubric in the exam's style (Work on paper on every
-one), one `explain`, a recap. Every key, witness and figure comes from `ldm/model/final-review.js` (on
-`ldm/model/discrete.js`: relations, posets, graphs, counting, recursive sets, Turing machines, plus the unit 10
-models); `ldm/tests/final-review.test.js` re-derives the keys by brute force.
-52. `final-counting`: recursive sets, structural induction, counting rules, binomial theorem, pigeonhole.
-53. `final-relations`: properties, equivalence relations and classes, posets and Hasse diagrams.
-54. `final-graphs`: handshake, representations, isomorphism, connectivity, Euler, Hamilton.
-55. `final-automata`: DFAs, NFAs, subset construction, regular expressions, Turing machines; every A13 problem.
-56. `final-cumulative`: logic, proofs, sets, functions, induction (the first two exams in brief).
+8.1–8.3, 8.7, 8.9, 9.1–9.7, 10.4–10.7) and assignment 13. `course.js` `review` lists five sections; each
+`ldm/review/<id>.js` has a `guide` (what the guide lists, the proof / design templates, a recap) and `items`: many
+quick `try` questions with a `why` on every option, written problems as `workout`s with `{ type: 'proof' }`, a model
+solution and a point rubric in the exam's style (Work on paper on every one), and one `explain`. The page mixes every
+section's items in random order by default; picking a section shows its guide and its items in this order. Every
+key, witness and figure comes from `ldm/model/final-review.js` (on `ldm/model/discrete.js`: relations, posets,
+graphs, counting, recursive sets, Turing machines, plus the unit 10 models); `ldm/tests/final-review.test.js`
+re-derives the keys by brute force.
+- `counting`: recursive sets, structural induction, counting rules, binomial theorem, pigeonhole.
+- `relations`: properties, equivalence relations and classes, posets and Hasse diagrams.
+- `graphs`: handshake, representations, isomorphism, connectivity, Euler, Hamilton.
+- `automata`: DFAs, NFAs, subset construction, regular expressions, Turing machines; every A13 problem.
+- `cumulative`: logic, proofs, sets, functions, induction (the first two exams in brief).
 
 ## Supplementary units (beyond the CSE 2400 schedule)
 

@@ -1,25 +1,21 @@
 /**
- * Final review 1 · Recursion and counting (exam guide: sections 5.8–5.9, 6.1, 6.3–6.8, 7.2–7.3; assignments 9–10).
+ * Final review, section `counting` · Recursion and counting (exam guide: sections 5.8–5.9, 6.1, 6.3–6.8, 7.2–7.3; assignments 9–10).
  * Every key comes from ldm/model/final-review.js (RC), which computes it by the route the solution takes; the tests
  * (ldm/tests/final-review.test.js) count the same things by enumeration.
  *
- * Beat design:
- *   scope            what the guide lists for chapters 5–7, and how written answers are graded
+ * Items, in the order of section mode (the review page scrambles them with the other sections by default):
  *   q-levels … q-pascal   fifteen quick questions: recursive sets, structural induction, every counting rule,
  *                    binomial theorem, pigeonhole, combinatorial proof (every option explained)
- *   toolkit          the structural induction template and the four questions to ask of a counting problem
  *   wo-pairs         a recursive set of pairs: list the levels, prove 5 | a + b, show the converse fails
  *   wo-trees         full binary trees: n(T) = 2 l(T) − 1 by structural induction
  *   wo-team          a five-part counting problem (complement, product, inclusion–exclusion, ordered selections)
  *   wo-identity      a combinatorial proof and two binomial-theorem sums
  *   wo-pigeonhole    seven integers: a sum or difference divisible by 10, and six are not enough
  *   explain-count    how to pick the counting tool
- *   recap            before the exam
  */
-import { C } from '../../lectern/src/core/stage.js';
 import { RC } from '../model/final-review.js';
 import { choose, perm } from '../model/discrete.js';
-import { big, texSet, line, scope, template, fadeRow } from './_final-lib.js';
+import { big, texSet } from './_lib.js';
 
 const { S_LEVELS, S_IN2, S_NOT2, S_CANDS, S_NEVER, S_ALL, P_LEVELS, P_NOT, T_COUNT2, C: K, TEAM, HOLES, SIX } = RC;
 
@@ -31,7 +27,7 @@ function numChoices(rows, order = [2, 0, 3, 1]) {
   const ids = ['a', 'b', 'c', 'd'];
   const placed = order.map((i) => rows[i]);
   const vals = rows.map((r) => r.value);
-  if (new Set(vals).size !== vals.length) throw new Error(`final-counting: duplicate choice values ${vals}`);
+  if (new Set(vals).size !== vals.length) throw new Error(`review/counting: duplicate choice values ${vals}`);
   return {
     answer: { type: 'choice', value: ids[order.indexOf(0)] },
     choices: placed.map((r, i) => ({ id: ids[i], label: `$${big(r.value)}$`, why: r.why })),
@@ -66,56 +62,19 @@ const P2 = newAt(P_LEVELS, 2);
 const T = TEAM;
 
 export default {
-  id: 'final-counting',
-  title: 'Final review: recursion and counting',
-  goals: [
-    'List the levels of a recursively defined set and prove a property of every element by structural induction',
-    'Choose between the sum, product, complement and inclusion–exclusion rules, and between permutations and combinations',
-    'Use the binomial theorem, write a combinatorial proof, and pick pigeons and holes for the pigeonhole principle',
+  id: 'counting',
+  title: 'Recursion and counting',
+  guide: [
+    '#### What the final asks\nFrom the post-exam 2 guide: sections 5.8–5.9, 6.1, 6.3–6.8, 7.2–7.3.\n- Recursive sets: list what the first few applications generate; prove facts by structural induction.\n- Counting: sum, product, complement, inclusion–exclusion; $r$-permutations and $r$-combinations.\n- The binomial theorem, combinatorial proofs, and the pigeonhole principle.\n- Written answers are graded on the reasoning: say which rule gives each factor. You need not simplify binomial coefficients or factorials unless asked.',
+    '#### Templates for the written problems\n**Structural induction.** **Claim:** every $x \\in S$ has property $Q$. **Basis:** check $Q$ on each basis element. **Recursive step:** one case per rule: assume $Q$ for the elements the rule uses, prove it for the element it builds. **Conclude:** $Q$ holds on all of $S$.',
+    '**Counting, before any formula:**\n- Does order matter? Can things repeat?\n- Stages in sequence (product) or cases (sum)?\n- Easier complement? Overlapping cases (inclusion–exclusion)?',
+    '#### Before the exam\n- A recursive set is the basis plus whatever the rules build; list it level by level.\n- Structural induction: the basis, then one case per rule, with the hypothesis on the inputs.\n- Count by the four questions: order, repetition, stages or cases, complement or overlap.\n- Combinatorial proof: one set, two counts. Pigeonhole: choose the holes, then count.',
   ],
-  beats: [
-    // 1 ------------------------------------------------------------------------------------------------
-    {
-      id: 'scope',
-      title: 'What the final asks: chapters 5 to 7',
-      scene(s) {
-        return scope(s, 'From the post-exam 2 guide: sections 5.8–5.9, 6.1, 6.3–6.8, 7.2–7.3', [
-          '• Recursive sets: list what the first few applications generate; prove facts by structural induction.',
-          '• Counting: sum, product, complement, inclusion–exclusion; $r$-permutations and $r$-combinations.',
-          '• The binomial theorem, combinatorial proofs, and the pigeonhole principle.',
-          '• Written answers are graded on the reasoning: say which rule gives each factor.',
-          '• You need not simplify binomial coefficients or factorials unless asked.',
-        ]);
-      },
-      steps: [
-        {
-          say: 'This review follows the exam guide. For chapters five to seven it asks for recursive definitions and structural induction, then counting.',
-          do: async (s, o) => {
-            await o.head.fadeIn();
-            await s.all(fadeRow(o.rows[0]), fadeRow(o.rows[1], 500));
-          },
-        },
-        {
-          say: 'Add the binomial theorem, combinatorial proofs and the pigeonhole principle.',
-          do: (s, o) => fadeRow(o.rows[2]),
-        },
-        {
-          say: 'On written problems, every factor needs a reason: name the rule that produces it. An answer like $\\binom{12}{5}${twelve choose five} can stay as it is.',
-          do: (s, o) => s.all(fadeRow(o.rows[3]), fadeRow(o.rows[4], 600)),
-        },
-        {
-          say: 'First a set of quick questions. Answer each one fast, then read why every other option is wrong.',
-          do: (s, o) => o.rows[0].indicate({ color: C.blue }),
-        },
-      ],
-    },
-
-    // 2 ------------------------------------------------------------------------------------------------
+  items: [
     {
       id: 'q-levels',
       kind: 'try',
       title: 'Quick: the first levels',
-      say: 'Generate the set level by level.',
       prompt: `Let $S \\subseteq \\mathbb{Z}$ be defined by **basis** $1 \\in S$ and **recursive step**: if $x \\in S$ then $2x \\in S$ and $x + 3 \\in S$. Which number is **not** generated by at most two applications of the recursive step?`,
       answer: { type: 'choice', value: String(S_IN2.cands.indexOf(S_NOT2)) },
       choices: S_IN2.cands.map((x, i) => ({
@@ -134,12 +93,10 @@ export default {
       ],
     },
 
-    // 3 ------------------------------------------------------------------------------------------------
     {
       id: 'q-never',
       kind: 'try',
       title: 'Quick: never generated',
-      say: 'Same set. Which number can never appear, no matter how many steps?',
       prompt: `Same $S$: basis $1 \\in S$; if $x \\in S$ then $2x \\in S$ and $x + 3 \\in S$. Which number is **never** in $S$?`,
       answer: { type: 'choice', value: String(S_CANDS.indexOf(S_NEVER)) },
       choices: S_CANDS.map((x, i) => ({
@@ -159,12 +116,10 @@ export default {
       ],
     },
 
-    // 4 ------------------------------------------------------------------------------------------------
     {
       id: 'q-induction-step',
       kind: 'try',
       title: 'Quick: the shape of structural induction',
-      say: 'What exactly does the inductive step have to show?',
       prompt: 'For the same $S$, you want to prove "every $x \\in S$ has property $Q$" by structural induction. After the basis, what must the **inductive step** show?',
       answer: { type: 'choice', value: 'b' },
       choices: [
@@ -180,12 +135,10 @@ export default {
       ],
     },
 
-    // 5 ------------------------------------------------------------------------------------------------
     {
       id: 'q-trees',
       kind: 'try',
       title: 'Quick: full binary trees',
-      say: 'Count the full binary trees the definition builds in two rounds.',
       prompt: '**Full binary trees.** Basis: a single vertex is a full binary tree. Recursive rule: if $T_1$ and $T_2$ are full binary trees, a new root with left subtree $T_1$ and right subtree $T_2$ is one. How many different full binary trees exist after **at most two** applications of the rule (counting the single vertex)?',
       ...(() => {
         const rows = [
@@ -204,12 +157,10 @@ export default {
       ],
     },
 
-    // 6 ------------------------------------------------------------------------------------------------
     {
       id: 'q-at-least',
       kind: 'try',
       title: 'Quick: at least three',
-      say: '"At least" is a signal. Which rule does it call for?',
       prompt: `How many bit strings of length $${AL.n}$ contain **at least three** 1s?`,
       ...numChoices([
         { value: AL.value, why: `Right, by complement: $2^{10} - \\left[${binom(10, 0)} + ${binom(10, 1)} + ${binom(10, 2)}\\right] = 1024 - (1 + 10 + 45) = ${AL.value}$.` },
@@ -225,12 +176,10 @@ export default {
       ],
     },
 
-    // 7 ------------------------------------------------------------------------------------------------
     {
       id: 'q-chair',
       kind: 'try',
       title: 'Quick: a committee with a chair',
-      say: 'Order matters for one seat only. How do you count that?',
       prompt: `From $${CH.n}$ people, choose a committee of $${CH.k}$ and name one of its members chair. How many outcomes?`,
       ...numChoices([
         { value: CH.value, why: `Right: chair first ($10$ ways), then the other three ($${binom(9, 3)} = 84$): $10 \\cdot 84 = ${CH.value}$. Or committee then chair: $${binom(10, 4)} \\cdot 4 = 210 \\cdot 4$.` },
@@ -245,12 +194,10 @@ export default {
       ],
     },
 
-    // 8 ------------------------------------------------------------------------------------------------
     {
       id: 'q-ie',
       kind: 'try',
       title: 'Quick: inclusion–exclusion for three sets',
-      say: 'Three overlapping conditions. Add, subtract, add.',
       prompt: 'How many integers in $\\{1, 2, \\ldots, 1000\\}$ are divisible by $3$, $5$ or $7$?',
       ...numChoices([
         { value: IE.value, why: `Right: $${IE.singles.join(' + ')} - (${IE.pairs.join(' + ')}) + ${IE.triple} = ${IE.value}$.` },
@@ -266,12 +213,10 @@ export default {
       ],
     },
 
-    // 9 ------------------------------------------------------------------------------------------------
     {
       id: 'q-coefficient',
       kind: 'try',
       title: 'Quick: a binomial coefficient',
-      say: 'Use the binomial theorem, and keep track of the sign.',
       prompt: 'What is the coefficient of $x^5 y^3$ in $(2x - 3y)^8$?',
       ...numChoices([
         { value: CO.value, why: `Right: $${binom(8, 3)}(2)^5(-3)^3 = 56 \\cdot 32 \\cdot (-27) = ${big(CO.value)}$.` },
@@ -286,12 +231,10 @@ export default {
       ],
     },
 
-    // 10 -----------------------------------------------------------------------------------------------
     {
       id: 'q-months',
       kind: 'try',
       title: 'Quick: the generalized pigeonhole principle',
-      say: 'What is the smallest crowd that forces five people into one birth month?',
       prompt: 'What is the smallest number of people that guarantees that at least $5$ of them were born in the same month?',
       ...numChoices([
         { value: K.months.value, why: `Right: with $N$ people some month has at least $\\lceil N/12 \\rceil$; $\\lceil 49/12 \\rceil = 5$, while $48$ people can be spread $4$ per month.` },
@@ -307,12 +250,10 @@ export default {
       ],
     },
 
-    // 11 -----------------------------------------------------------------------------------------------
     {
       id: 'q-vowel',
       kind: 'try',
       title: 'Quick: no repeated letters',
-      say: 'Fill the positions left to right. What does the first letter use up?',
       prompt: 'How many $5$-letter strings over the $26$ lowercase letters have **no repeated letter** and **start with a vowel** (a, e, i, o, u)?',
       ...numChoices([
         { value: VO.value, why: `Right: $5$ vowels for the first position, then $P(25, 4) = 25 \\cdot 24 \\cdot 23 \\cdot 22$ for the rest: $${big(VO.value)}$.` },
@@ -327,12 +268,10 @@ export default {
       ],
     },
 
-    // 12 -----------------------------------------------------------------------------------------------
     {
       id: 'q-password',
       kind: 'try',
       title: 'Quick: at least one digit',
-      say: 'At least one digit. Count directly, or count what you do not want?',
       prompt: 'A password is $6$ characters, each a lowercase letter or a digit ($36$ symbols). How many passwords contain **at least one digit**?',
       ...numChoices([
         { value: PA.value, why: `Right, by complement: all $36^6$ minus the $26^6$ with no digit: $${big(PA.value)}$.` },
@@ -344,12 +283,10 @@ export default {
       solution: [`Product rule: $36^6$ passwords in all, $26^6$ of them letters only. At least one digit: $36^6 - 26^6 = ${big(PA.value)}$.`],
     },
 
-    // 13 -----------------------------------------------------------------------------------------------
     {
       id: 'q-contains',
       kind: 'try',
       title: 'Quick: contains 1 or 2',
-      say: 'Two ways in: subtract the bad subsets, or split into cases. Make sure nothing is counted twice.',
       prompt: 'How many $4$-element subsets of $\\{1, 2, \\ldots, 10\\}$ contain $1$ or $2$ (or both)?',
       ...numChoices([
         { value: C12.value, why: `Right: $${binom(10, 4)} - ${binom(8, 4)} = 210 - 70 = ${C12.value}$ (or by cases: exactly one, $${C12_ONE}$, plus both, $${C12_BOTH}$).` },
@@ -364,12 +301,10 @@ export default {
       ],
     },
 
-    // 14 -----------------------------------------------------------------------------------------------
     {
       id: 'q-sum21',
       kind: 'try',
       title: 'Quick: forcing a sum',
-      say: 'Choose the holes so that two pigeons in one hole give the sum you want.',
       prompt: 'How many numbers must you pick from $\\{1, 2, \\ldots, 20\\}$ to be **sure** that two of them add up to $21$?',
       ...numChoices([
         { value: K.sum21.value, why: 'Right: the holes are the $10$ pairs $\\{1, 20\\}, \\{2, 19\\}, \\ldots, \\{10, 11\\}$; $11$ picks put two in one pair, and those add to $21$.' },
@@ -384,12 +319,10 @@ export default {
       ],
     },
 
-    // 15 -----------------------------------------------------------------------------------------------
     {
       id: 'q-pascal',
       kind: 'try',
       title: 'Quick: which argument is combinatorial?',
-      say: 'A combinatorial proof counts one set in two ways. Which argument does that?',
       prompt: 'Which argument is a **combinatorial proof** of Pascal’s identity $\\binom{n}{k} = \\binom{n-1}{k-1} + \\binom{n-1}{k}$?',
       answer: { type: 'choice', value: 'c' },
       choices: [
@@ -406,12 +339,10 @@ export default {
       ],
     },
 
-    // 16 -----------------------------------------------------------------------------------------------
     {
       id: 'q-binomial-sum',
       kind: 'try',
       title: 'Quick: a binomial sum',
-      say: 'This sum is the binomial theorem in disguise. What are $x${x} and $y${y}?',
       prompt: 'Evaluate $\\displaystyle\\sum_{k=0}^{6} \\binom{6}{k} 2^k$.',
       ...numChoices([
         { value: K.sumBinom.value, why: 'Right: it is $(1 + 2)^6 = 3^6 = 729$, the binomial theorem with $x = 1$, $y = 2$.' },
@@ -423,52 +354,10 @@ export default {
       solution: ['With $x = 1$ and $y = 2$: $\\sum_{k=0}^{6} \\binom{6}{k} 1^{6-k} 2^k = (1 + 2)^6 = 3^6 = 729$.'],
     },
 
-    // 17 -----------------------------------------------------------------------------------------------
-    {
-      id: 'toolkit',
-      title: 'Written problems: two templates',
-      scene(s) {
-        const si = template(
-          s,
-          'Structural induction',
-          '**Claim:** every $x \\in S$ has property $Q$. **Basis:** check $Q$ on each basis element. **Recursive step:** one case per rule: assume $Q$ for the elements the rule uses, prove it for the element it builds. **Conclude:** $Q$ holds on all of $S$.',
-          { y: 40 },
-        );
-        const qs = [
-          line(s, 'Counting, before any formula:', 380, C.blue),
-          line(s, '• Does order matter? Can things repeat?', 428),
-          line(s, '• Stages in sequence (product) or cases (sum)?', 476),
-          line(s, '• Easier complement? Overlapping cases (I–E)?', 524),
-        ];
-        return { si, qs };
-      },
-      steps: [
-        {
-          say: 'The written problems ask for proofs. Structural induction has a fixed shape: check the basis elements, then one case for each recursive rule.',
-          do: (s, o) => o.si.reveal(),
-          hold: 3000,
-        },
-        {
-          say: 'In each case, assume the property for what the rule starts from, and prove it for what the rule builds. Then conclude for the whole set.',
-          do: (s, o) => o.si.indicate({ color: C.blue }),
-        },
-        {
-          say: 'For counting, ask four questions before writing any formula. Does order matter, and can things repeat?',
-          do: (s, o) => s.all(fadeRow(o.qs[0]), fadeRow(o.qs[1], 400)),
-        },
-        {
-          say: 'Is it one stage after another, or separate cases? And is the complement easier, or do the cases overlap, which calls for inclusion–exclusion?',
-          do: (s, o) => s.all(fadeRow(o.qs[2]), fadeRow(o.qs[3], 700)),
-        },
-      ],
-    },
-
-    // 18 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-pairs',
       kind: 'workout',
       title: 'Written problem: a recursive set of pairs',
-      say: 'An exam-style written problem. Work it on paper, then compare with the model solution and the rubric.',
       prompt:
         'Let $P \\subseteq \\mathbb{Z} \\times \\mathbb{Z}$ be defined recursively.\n\n**Basis:** $(0, 0) \\in P$. **Recursive step:** if $(a, b) \\in P$, then $(a + 2, b + 3) \\in P$ and $(a + 3, b + 2) \\in P$.\n\n' +
         '(a) List the elements added by the first and by the second application of the recursive step.\n\n' +
@@ -497,12 +386,10 @@ export default {
       ],
     },
 
-    // 19 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-trees',
       kind: 'workout',
       title: 'Written problem: vertices and leaves of a full binary tree',
-      say: 'Structural induction on trees. Define the functions recursively first, then follow the definition.',
       prompt:
         '**Full binary trees.** Basis: a single vertex $r$ is a full binary tree. Recursive rule: if $T_1$, $T_2$ are full binary trees, then the tree $T$ made of a new root $r$ with an edge to the root of $T_1$ (left) and an edge to the root of $T_2$ (right) is a full binary tree.\n\n' +
         '(a) Give recursive definitions of $n(T)$, the number of vertices of $T$, and $l(T)$, the number of leaves of $T$.\n\n' +
@@ -528,12 +415,10 @@ export default {
       ],
     },
 
-    // 20 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-team',
       kind: 'workout',
       title: 'Written problem: choosing a team',
-      say: 'A multi-part counting problem, like the exam. For each part, name the rule behind every factor.',
       prompt:
         `A class has $${T.cs}$ CS majors and $${T.math}$ math majors ($${T.n}$ students, all different). Justify each answer; you need not simplify.\n\n` +
         `(a) How many ways are there to choose a team of $${T.size}$?\n\n` +
@@ -563,12 +448,10 @@ export default {
       ],
     },
 
-    // 21 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-identity',
       kind: 'workout',
       title: 'Written problem: a combinatorial proof and the binomial theorem',
-      say: 'Two kinds of identity proof. For the first, tell a counting story; for the second, choose $x${x} and $y${y} in the binomial theorem.',
       prompt:
         '(a) Give a combinatorial proof that $k\\binom{n}{k} = n\\binom{n-1}{k-1}$ for integers $1 \\le k \\le n$.\n\n' +
         '(b) Use the binomial theorem to prove that $\\displaystyle\\sum_{k=0}^{n} (-1)^k \\binom{n}{k} = 0$ for every integer $n \\ge 1$.\n\n' +
@@ -595,12 +478,10 @@ export default {
       ],
     },
 
-    // 22 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-pigeonhole',
       kind: 'workout',
       title: 'Written problem: a pigeonhole proof',
-      say: 'A pigeonhole proof. The whole problem is choosing the holes.',
       prompt:
         '(a) Prove that among any $7$ distinct integers there are two whose **sum or difference** is divisible by $10$.\n\n' +
         '(b) Show that $6$ integers are not enough.',
@@ -624,48 +505,16 @@ export default {
       ],
     },
 
-    // 23 -----------------------------------------------------------------------------------------------
     {
       id: 'explain-count',
       kind: 'explain',
       title: 'Explain it back',
-      say: 'Last check before the recap. Explain how you choose a counting tool.',
       prompt: 'You face a counting problem on the exam. Explain how you decide between the product rule, the sum rule, permutations, combinations, the complement and inclusion–exclusion, with a one-line example of each signal.',
       points: [
         'Stages one after another (each choice made after the previous one) multiply: product rule. Disjoint cases add: sum rule.',
         'Order matters and no repetition: $P(n, r)$; order does not matter: $\\binom{n}{r}$; a mix (a chair) can be done in stages.',
         '"At least one", "not all": the complement is usually one easy count to subtract.',
         'Overlapping cases ("divisible by 3 or 5", "contains Alice or Bob"): inclusion–exclusion, adding back the intersections counted twice.',
-      ],
-    },
-
-    // 24 -----------------------------------------------------------------------------------------------
-    {
-      id: 'recap',
-      title: 'Before the exam',
-      scene(s) {
-        const items = [
-          line(s, '• A recursive set is the basis plus whatever the rules build; list it level by level.', 100),
-          line(s, '• Structural induction: the basis, then one case per rule, with the hypothesis on the inputs.', 190),
-          line(s, '• Count by the four questions: order, repetition, stages or cases, complement or overlap.', 280),
-          line(s, '• Combinatorial proof: one set, two counts. Pigeonhole: choose the holes, then count.', 370),
-          line(s, 'Next review: relations.', 480, C.blue),
-        ];
-        return { items };
-      },
-      steps: [
-        {
-          say: 'A recursive set is its basis plus whatever the rules build. List it level by level, and prove facts about it with one case per rule.',
-          do: (s, o) => s.all(fadeRow(o.items[0]), fadeRow(o.items[1], 700)),
-        },
-        {
-          say: 'Count by asking about order, repetition, stages, cases, the complement and overlaps.',
-          do: (s, o) => fadeRow(o.items[2]),
-        },
-        {
-          say: 'A combinatorial proof counts one set two ways, and a pigeonhole proof is mostly the choice of holes. Next, relations.',
-          do: (s, o) => s.all(fadeRow(o.items[3]), fadeRow(o.items[4], 900)),
-        },
       ],
     },
   ],

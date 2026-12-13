@@ -10,11 +10,13 @@
  *   #/l/<lecture>[/<beat>[/<step>]]  lecture player (player/player.js); a beat change inside the same lecture
  *                         reuses it; `step` (from 1) shows that step of the beat (links from the tutor)
  *   #/bank                problem bank (pages/bank.js)
+ *   #/review[/<section>]  the course's final review (pages/review.js), when course.js declares `review`: every
+ *                         section mixed and shuffled, or one section in order
  *   #/kit                 authoring kit (pages/kit.js, loaded on demand, not linked)
  *   #/audit[/<lecture>]   layout audit for authors (pages/audit.js, on demand, not linked; report in window.__audit)
  * Each page renders into <main> and returns something with an optional destroy(); document.title follows.
- * The root element carries `data-page` (home, bank, lecture, kit, audit): app.css puts the menu pages (home and
- * bank) on the hub's graphite board, in the course's chalk color `course.color` (root variable --course-c).
+ * The root element carries `data-page` (home, bank, review, lecture, kit, audit): app.css puts the menu pages (home,
+ * bank and review) on the hub's graphite board, in the course's chalk color `course.color` (root variable --course-c).
  *
  * Shell API handed to pages as `shell`: setTop({ back: { href, label }?, title?, trail?: [{ href?, label }],
  * actions?: Node[] }). `trail` (menu pages) replaces the title with a path, linked where it has an href.
@@ -26,6 +28,8 @@ import { Store } from './progress/store.js';
 import { getBridge } from './tutor/detect.js';
 import { renderHome, allLectures } from './pages/home.js';
 import { renderBank } from './pages/bank.js';
+import { renderReview } from './pages/review.js';
+import { reviewTitle } from './pages/review-deck.js';
 import { LecturePlayer } from './player/player.js';
 import { icon } from './player/controls.js';
 
@@ -48,6 +52,7 @@ function parse(hash) {
   if (parts[0] === 'l' && parts[1]) return { kind: 'lecture', id: parts[1], beat: parts[2] ?? null, step: /^\d+$/.test(parts[3] ?? '') ? Number(parts[3]) : null };
   if (parts[0] === 'u' && /^\d+$/.test(parts[1] ?? '')) return { kind: 'home', unit: Number(parts[1]) };
   if (parts[0] === 'bank') return { kind: 'bank' };
+  if (parts[0] === 'review') return { kind: 'review', section: parts[1] ?? null };
   if (parts[0] === 'kit') return { kind: 'kit' };
   if (parts[0] === 'audit') return { kind: 'audit', id: parts[1] ?? null };
   return { kind: 'home' };
@@ -120,7 +125,7 @@ export async function boot(course) {
     shell.setTop({});
     window.scrollTo(0, 0);
     document.documentElement.dataset.page = r.kind;
-    if (r.kind === 'home' || r.kind === 'bank') document.head.prepend(boardTheme);
+    if (r.kind === 'home' || r.kind === 'bank' || r.kind === 'review') document.head.prepend(boardTheme);
     else boardTheme.remove();
 
     let page = null;
@@ -147,6 +152,25 @@ export async function boot(course) {
       current = { kind: 'bank', page };
       const out = await renderBank(root, { course, store, bridge });
       if (my === token && out?.destroy) current.page = { destroy: () => (out.destroy(), root.remove()) };
+      return;
+    }
+    if (r.kind === 'review') {
+      const sections = course.review?.sections ?? [];
+      if (!sections.length || (r.section && !sections.some((s) => s.id === r.section))) {
+        history.replaceState(history.state, '', sections.length ? '#/review' : '#/');
+        return route();
+      }
+      const label = reviewTitle(course);
+      const sec = sections.find((s) => s.id === r.section);
+      document.title = `${sec ? `${sec.title.replace(/\$/g, '')} · ` : ''}${label} · ${course.title}`;
+      shell.setTop({ trail: [{ href: '#/', label: course.title }, sec ? { href: '#/review', label } : { label }, sec && { label: sec.title }].filter(Boolean) });
+      const root = el('article', { class: 'page lx-review-page' });
+      main.append(root);
+      page = { destroy: () => root.remove() };
+      current = { kind: 'review', page };
+      const out = await renderReview(root, { course, store, bridge, shell, section: r.section });
+      if (my === token) current.page = { destroy: () => (out.destroy(), root.remove()) };
+      else out.destroy();
       return;
     }
     if (r.kind === 'kit') {

@@ -1,25 +1,21 @@
 /**
- * Final review 3 · Graphs (exam guide: sections 9.1–9.7; assignment 12).
+ * Final review, section `graphs` · Graphs (exam guide: sections 9.1–9.7; assignment 12).
  * Every key comes from ldm/model/final-review.js (GR), computed with ldm/model/discrete.js (degrees, components,
  * brute-force connectivity, Hierholzer, backtracking Hamilton search, brute-force isomorphism); tests in
  * ldm/tests/final-review.test.js and ldm/tests/discrete.test.js.
  *
- * Beat design:
- *   scope             what the guide lists for chapter 9
+ * Items, in the order of section mode (the review page scrambles them with the other sections by default):
  *   q-handshake … q-property   ten quick questions: handshake theorem, degree sequences, matrix and list
  *                     representations, special graphs, isomorphism invariants, connectivity, Euler, graph properties
- *   toolkit           how to prove isomorphic / not isomorphic, Euler yes / no, Hamilton yes / no
  *   wo-iso            G ≅ H with a bijection; G ≇ L by an invariant
  *   wo-euler          an Euler circuit, an Euler trail, and why the second graph has no circuit
  *   wo-hamilton       K_{2,3}: a Hamiltonian path but no cycle; the cube Q3: a Hamiltonian cycle
  *   wo-connectivity   two 4-cycles sharing a vertex: vertex connectivity 1, edge connectivity 2, with proofs
  *   explain-iso       how to show two graphs are or are not isomorphic
- *   recap             before the exam
  */
-import { C } from '../../lectern/src/core/stage.js';
 import { GR } from '../model/final-review.js';
 import { degree } from '../model/discrete.js';
-import { texSet, line, scope, fadeRow } from './_final-lib.js';
+import { texSet } from './_lib.js';
 
 const {
   HS_SEQ, HS_EDGES, SEQS, SEQ_OK, SEQ_REAL, REG, MAT_G, MAT, MAT_EDGES, MAT_DEG2, LIST_G, LIST, LIST_COMPS, CLAIMS,
@@ -98,52 +94,18 @@ const E2_ODD = E2.V.filter((v) => degree(E2.E, v) % 2 === 1);
 const K23_SIDES = [['x', 'y'], ['1', '2', '3']];
 
 export default {
-  id: 'final-graphs',
-  title: 'Final review: graphs',
-  goals: [
-    'Use the handshake theorem and move between edge lists, drawings, adjacency lists and matrices',
-    'Prove that two graphs are isomorphic with a bijection, or that they are not with an invariant',
-    'Find vertex and edge connectivity, and decide Euler circuits and trails and Hamiltonian cycles and paths, with proofs',
+  id: 'graphs',
+  title: 'Graphs',
+  guide: [
+    '#### What the final asks\nFrom the post-exam 2 guide: sections 9.1–9.7.\n- The handshake theorem: the degrees add up to twice the number of edges.\n- Translate between edge sets, drawings, adjacency lists and adjacency matrices.\n- Decide whether two graphs are isomorphic, and prove it either way.\n- Find vertex and edge connectivity.\n- Euler circuits and trails; Hamiltonian cycles and paths in small graphs: decide, prove, exhibit.',
+    '#### What a full written answer contains\n- **Isomorphic:** give the bijection $f$, then check that every edge maps to an edge (same edge count).\n- **Not isomorphic:** name one graph property, show it differs.\n- **Euler circuit:** connected and every degree even. **Trail:** exactly two odd vertices. Show one.\n- **No Euler circuit or trail:** list the odd-degree vertices.\n- **Hamiltonian:** no degree test. Yes: exhibit the cycle or path, vertex by vertex.\n- **No Hamiltonian cycle:** forced edges at degree-2 vertices, a cut vertex, or two unequal sides.',
+    '#### Before the exam\n- Handshake: the degrees add to $2|E|$, so the number of odd vertices is even.\n- Isomorphic: a bijection and an edge check. Not: one property that differs.\n- Connectivity: show a cut, then argue nothing smaller disconnects.\n- Euler: count odd vertices. Hamilton: exhibit it, or a structural reason it cannot exist.',
   ],
-  beats: [
-    // 1 ------------------------------------------------------------------------------------------------
-    {
-      id: 'scope',
-      title: 'What the final asks: chapter 9',
-      scene(s) {
-        return scope(s, 'From the post-exam 2 guide: sections 9.1–9.7', [
-          '• The handshake theorem: the degrees add up to twice the number of edges.',
-          '• Translate between edge sets, drawings, adjacency lists and adjacency matrices.',
-          '• Decide whether two graphs are isomorphic, and prove it either way.',
-          '• Find vertex and edge connectivity.',
-          '• Euler circuits and trails; Hamiltonian cycles and paths in small graphs: decide, prove, exhibit.',
-        ]);
-      },
-      steps: [
-        {
-          say: 'Chapter nine is graphs. Start with the handshake theorem and the four ways of writing a graph down.',
-          do: async (s, o) => {
-            await o.head.fadeIn();
-            await s.all(fadeRow(o.rows[0]), fadeRow(o.rows[1], 500));
-          },
-        },
-        {
-          say: 'Then isomorphism, with a proof in either direction, and connectivity.',
-          do: (s, o) => s.all(fadeRow(o.rows[2]), fadeRow(o.rows[3], 500)),
-        },
-        {
-          say: 'And Euler and Hamilton: decide, prove, and when the answer is yes, show one.',
-          do: (s, o) => fadeRow(o.rows[4]),
-        },
-      ],
-    },
-
-    // 2 ------------------------------------------------------------------------------------------------
+  items: [
     {
       id: 'q-handshake',
       kind: 'try',
       title: 'Quick: the handshake theorem',
-      say: 'Add the degrees. What does the total count?',
       prompt: `A graph has degree sequence $${seqTex(HS_SEQ)}$. How many edges does it have?`,
       answer: { type: 'choice', value: 'c' },
       choices: [
@@ -156,12 +118,10 @@ export default {
       solution: [`$\\sum \\deg v = ${HS_SEQ.join(' + ')} = ${HS_EDGES * 2}$. Each edge has two endpoints, so it is counted twice: $|E| = ${HS_EDGES}$.`],
     },
 
-    // 3 ------------------------------------------------------------------------------------------------
     {
       id: 'q-sequence',
       kind: 'try',
       title: 'Quick: which degree sequence is possible?',
-      say: 'Only one of these is the degree sequence of a simple graph. Rule the others out.',
       prompt: 'Which sequence is the degree sequence of some **simple** graph?',
       answer: { type: 'choice', value: SEQ_OK },
       choices: Object.keys(SEQS).map((k) => ({ id: k, label: `$${seqTex(SEQS[k])}$`, why: SEQ_WHY[k] })),
@@ -172,12 +132,10 @@ export default {
       ],
     },
 
-    // 4 ------------------------------------------------------------------------------------------------
     {
       id: 'q-matrix',
       kind: 'try',
       title: 'Quick: reading an adjacency matrix',
-      say: 'Read the matrix: count the ones, and read one row.',
       prompt: `The adjacency matrix of a graph on $${MAT_G.V.map(vx).join(', ')}$ (in that order) is\n\n$$${matTex(MAT)}$$\n\nHow many edges does the graph have, and what is $\\deg v_2$?`,
       answer: { type: 'choice', value: 'b' },
       choices: [
@@ -193,12 +151,10 @@ export default {
       ],
     },
 
-    // 5 ------------------------------------------------------------------------------------------------
     {
       id: 'q-list',
       kind: 'try',
       title: 'Quick: components from an adjacency list',
-      say: 'Follow the lists from vertex to vertex. How many pieces is the graph in?',
       prompt: `A graph is given by its adjacency list:\n\n${listMd(LIST)}\n\nHow many connected components does it have?`,
       answer: { type: 'choice', value: String(LIST_COMPS.length) },
       choices: [1, 2, 3, 7].map((n) => ({
@@ -217,12 +173,10 @@ export default {
       solution: [`Components: $${LIST_COMPS.map((c) => texSet(c.map(vx))).join(',\\ ')}$: ${LIST_COMPS.length} of them.`],
     },
 
-    // 6 ------------------------------------------------------------------------------------------------
     {
       id: 'q-special',
       kind: 'try',
       title: 'Quick: special graphs',
-      say: 'Select every true statement. Degrees settle most of them.',
       prompt: 'Select **all** true statements.',
       answer: { type: 'multi', value: Object.keys(CLAIMS).filter((k) => CLAIMS[k]) },
       choices: Object.keys(CLAIMS).map((k) => ({ id: k, label: CLAIM_TEXT[k], why: CLAIM_WHY[k] })),
@@ -230,12 +184,10 @@ export default {
       solution: Object.keys(CLAIMS).map((k) => `${CLAIM_TEXT[k]}: ${CLAIM_WHY[k]}`),
     },
 
-    // 7 ------------------------------------------------------------------------------------------------
     {
       id: 'q-invariants',
       kind: 'try',
       title: 'Quick: not isomorphic, and why',
-      say: 'These two graphs are not isomorphic. Select every statement that proves it.',
       prompt: 'Left: the hexagon $C_6$. Right: two disjoint triangles. Select **all** statements that, on their own, prove the graphs are **not** isomorphic.',
       figure(s) {
         s.graph({ x: 250, y: 320, nodes: HEX_POS, edges: GR.HEX.E, nodeR: 34, size: 40 });
@@ -256,12 +208,10 @@ export default {
       ],
     },
 
-    // 8 ------------------------------------------------------------------------------------------------
     {
       id: 'q-connectivity',
       kind: 'try',
       title: 'Quick: vertex and edge connectivity',
-      say: 'Find the fewest vertices, and then the fewest edges, whose removal disconnects the graph.',
       prompt: 'Two copies of $K_4$ share the edge $uv$ (figure). What are the vertex connectivity $\\kappa(G)$ and the edge connectivity $\\lambda(G)$?',
       figure: (s) => graph(s, KK, KK_POS),
       answer: { type: 'choice', value: 'c' },
@@ -278,12 +228,10 @@ export default {
       ],
     },
 
-    // 9 ------------------------------------------------------------------------------------------------
     {
       id: 'q-euler',
       kind: 'try',
       title: 'Quick: Euler circuit or trail?',
-      say: 'Can you draw the house with its crossed square without lifting the pen? Count degrees.',
       prompt: 'Does the graph in the figure have an Euler circuit, an Euler trail, or neither?',
       figure: (s) => graph(s, EQ, EQ_POS),
       answer: { type: 'choice', value: 'trail' },
@@ -300,12 +248,10 @@ export default {
       ],
     },
 
-    // 10 -----------------------------------------------------------------------------------------------
     {
       id: 'q-regular',
       kind: 'try',
       title: 'Quick: a regular graph',
-      say: 'Every vertex has the same degree. Use the handshake theorem backwards.',
       prompt: `A graph has $${REG.edges}$ edges and every vertex has degree $${REG.deg}$. How many vertices does it have?`,
       answer: { type: 'choice', value: 'a' },
       choices: [
@@ -318,12 +264,10 @@ export default {
       solution: [`$\\sum_v \\deg v = ${REG.deg}n$ and $2|E| = ${2 * REG.edges}$, so $n = ${REG.value}$.`],
     },
 
-    // 11 -----------------------------------------------------------------------------------------------
     {
       id: 'q-property',
       kind: 'try',
       title: 'Quick: what counts as a graph property?',
-      say: 'A graph property is one every isomorphic copy shares. Select all of them.',
       prompt: 'Select **all** graph properties (properties preserved under isomorphism).',
       answer: { type: 'multi', value: ['a', 'd', 'e'] },
       choices: [
@@ -337,44 +281,10 @@ export default {
       solution: ['Isomorphisms preserve everything about adjacency: degrees, counts of degrees, cycles of each length, connectedness, connectivity. Names and drawings are not part of the graph.'],
     },
 
-    // 12 -----------------------------------------------------------------------------------------------
-    {
-      id: 'toolkit',
-      title: 'Written problems: what a full answer contains',
-      scene(s) {
-        const rows = [
-          line(s, '**Isomorphic:** give the bijection $f$, then check that every edge maps to an edge (same edge count).', 85, C.green),
-          line(s, '**Not isomorphic:** name one graph property, show it differs.', 165, C.red),
-          line(s, '**Euler circuit:** connected and every degree even. **Trail:** exactly two odd vertices. Show one.', 260, C.green),
-          line(s, '**No Euler circuit / trail:** list the odd-degree vertices.', 340, C.red),
-          line(s, '**Hamiltonian:** no degree test. Yes: exhibit the cycle or path, vertex by vertex.', 435, C.green),
-          line(s, '**No Hamiltonian cycle:** forced edges at degree-2 vertices, a cut vertex, or two unequal sides.', 515, C.red),
-        ];
-        return { rows };
-      },
-      steps: [
-        {
-          say: 'On written graph problems, a yes answer needs a witness and a no answer needs a reason. To prove isomorphic, give the bijection and check every edge. To prove not, name one property that differs.',
-          do: (s, o) => s.all(fadeRow(o.rows[0]), fadeRow(o.rows[1], 1200)),
-          hold: 2000,
-        },
-        {
-          say: 'Euler is all about degrees: all even means a circuit, exactly two odd means a trail. Show the walk, or list the odd vertices.',
-          do: (s, o) => s.all(fadeRow(o.rows[2]), fadeRow(o.rows[3], 1000)),
-        },
-        {
-          say: 'Hamilton has no such test. For yes, write the cycle out. For no, use forced edges at degree-two vertices, a cut vertex, or counting the two sides of a bipartite graph.',
-          do: (s, o) => s.all(fadeRow(o.rows[4]), fadeRow(o.rows[5], 1200)),
-        },
-      ],
-    },
-
-    // 13 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-iso',
       kind: 'workout',
       title: 'Written problem: isomorphic or not?',
-      say: 'An exam-style isomorphism problem. One pair is isomorphic, one is not: prove both.',
       prompt:
         `Left: $G$ with $V = ${texSet(ISO_G.V)}$ and edges ${edgeList(ISO_G.E)}.\n\nRight: $H$ with $V = ${texSet(ISO_H.V)}$ and edges ${edgeList(ISO_H.E)}.\n\n` +
         `Also $L$ with $V = ${texSet(ISO_L.V.map(vx))}$ and edges ${edgeList(ISO_L.E)} (not drawn).\n\n` +
@@ -403,12 +313,10 @@ export default {
       ],
     },
 
-    // 14 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-euler',
       kind: 'workout',
       title: 'Written problem: Euler circuits and trails',
-      say: 'Degrees first, then the walk itself. Write the walk vertex by vertex.',
       prompt:
         `$G_1$ (figure) has $V = ${texSet(E1.V)}$ and edges ${edgeList(E1.E)}. $G_2$ is $G_1$ with the edge $\\{b, d\\}$ added.\n\n` +
         '(a) Does $G_1$ have an Euler circuit? If so, give one.\n\n' +
@@ -429,12 +337,10 @@ export default {
       ],
     },
 
-    // 15 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-hamilton',
       kind: 'workout',
       title: 'Written problem: Hamiltonian cycles and paths',
-      say: 'Hamilton has no degree test. Show a path when there is one, and give an argument when there is not.',
       prompt:
         `(a) $K_{2,3}$ (figure) has parts $${texSet(K23_SIDES[0])}$ and $${texSet(K23_SIDES[1])}$. Show that it has a Hamiltonian path but no Hamiltonian cycle.\n\n` +
         '(b) The cube $Q_3$ has the $8$ bit strings of length $3$ as vertices, two of them adjacent when they differ in exactly one bit. Give a Hamiltonian cycle of $Q_3$.',
@@ -456,12 +362,10 @@ export default {
       ],
     },
 
-    // 16 -----------------------------------------------------------------------------------------------
     {
       id: 'wo-connectivity',
       kind: 'workout',
       title: 'Written problem: connectivity',
-      say: 'Find both connectivities, and prove each one: a cut that works, and why nothing smaller does.',
       prompt:
         `$G$ (figure) is two 4-cycles that share the vertex $v$; its edges are ${edgeList(FIG8.E)}.\n\n` +
         '(a) Find the vertex connectivity $\\kappa(G)$, with proof.\n\n' +
@@ -483,48 +387,16 @@ export default {
       ],
     },
 
-    // 17 -----------------------------------------------------------------------------------------------
     {
       id: 'explain-iso',
       kind: 'explain',
       title: 'Explain it back',
-      say: 'Explain how you decide whether two graphs are isomorphic, and what each answer needs as proof.',
       prompt: 'How do you decide whether two graphs are isomorphic, and what does a complete proof look like in each case?',
       points: [
         'Compare graph properties first: numbers of vertices and edges, degree sequences, connectedness, cycles of each length.',
         'If one differs, that single property proves they are not isomorphic.',
         'If all agree, look for a bijection that respects degrees (and neighbours of each degree), then check every edge maps to an edge.',
         'Matching invariants alone never prove isomorphism: graphs with the same degree sequence can differ.',
-      ],
-    },
-
-    // 18 -----------------------------------------------------------------------------------------------
-    {
-      id: 'recap',
-      title: 'Before the exam',
-      scene(s) {
-        const items = [
-          line(s, '• Handshake: the degrees add to $2|E|$, so the number of odd vertices is even.', 100),
-          line(s, '• Isomorphic: a bijection and an edge check. Not: one property that differs.', 190),
-          line(s, '• Connectivity: show a cut, then argue nothing smaller disconnects.', 280),
-          line(s, '• Euler: count odd vertices. Hamilton: exhibit it, or a structural reason it cannot exist.', 370),
-          line(s, 'Next review: automata and Turing machines.', 480, C.blue),
-        ];
-        return { items };
-      },
-      steps: [
-        {
-          say: 'The degrees add up to twice the edges. Isomorphic needs a bijection and an edge check; not isomorphic needs one property that differs.',
-          do: (s, o) => s.all(fadeRow(o.items[0]), fadeRow(o.items[1], 900)),
-        },
-        {
-          say: 'For connectivity, show a cut and argue that nothing smaller works. For Euler, count odd vertices; for Hamilton, show it or give a reason it cannot exist.',
-          do: (s, o) => s.all(fadeRow(o.items[2]), fadeRow(o.items[3], 1100)),
-        },
-        {
-          say: 'Next, the automata unit, the heaviest part of this final.',
-          do: (s, o) => fadeRow(o.items[4]),
-        },
       ],
     },
   ],
