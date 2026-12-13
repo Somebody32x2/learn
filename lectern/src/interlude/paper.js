@@ -4,12 +4,15 @@
  * with grading and help), scratch paper on a quick question, and the sketch pad behind "Draw" wherever the tutor
  * takes images (src/tutor/attach.js). This module adds where the pages are kept.
  *
- *   const pad = paperPad({ key, label, prompt, material, onFull, history })
+ *   const pad = paperPad({ key, label, prompt, material, wait, onFull, history })
  *       key: the card's paper (kept, see below); null: a sketch, not kept
  *       label: the paper's accessible name; prompt: HTML shown above the pages in full screen (the problem)
- *       material: HTML printed at the top of the first page, under the ink (the library's `material`: the question,
- *         its figure, its options; never erased, and in the images only when asked: pad.images({ material: true }),
- *         as the practice view's tutor does). Class `ix-mat` styles it (interlude.css)
+ *       material: HTML of the problem (material.js: the question, its figure, its options), printed at the top of the
+ *         first page under the ink as ONE picture kept with the document (the library's page `bg`): rendered once, on
+ *         the first device that opens the paper without one (materialPicture), then every device draws those pixels,
+ *         so ink lines up with the problem everywhere. Never erased; in the images when asked: pad.images({ material:
+ *         true }), as the practice view's tutor does. `wait` (ms): how long to wait for another device's picture
+ *         before rendering one here (the desk: the laptop sends it)
  *       onFull, history: as the library's pad (desk/ leaves full screen its own way)
  *   pad.node, pad.hasInk, pad.version, pad.images({ max }), pad.onChange(fn), pad.setFull(on), pad.clear(),
  *   pad.destroy()
@@ -19,7 +22,11 @@
  *   clearPaper(key)                    forgets it
  *   penDevice()                        a stylus has drawn on this device (paper opens by itself there)
  *   putOnDesk({ key, label, prompt, material })   private mode, from a device without a stylus: this paper is the
- *                                      one the tablet shows now (desk/), its problem printed on it
+ *                                      one the tablet shows now (desk/); the problem's picture is rendered here and
+ *                                      put in the paper's document first, so the tablet draws it from there
+ *   materialPicture(html) → Promise<{ src, w, h } | null>   the problem as a page picture (once per HTML here):
+ *                                      laid out MATERIAL_W px wide in the print theme (`ix-mat-print`), MATERIAL_UNITS
+ *                                      of the page (62 %), 2× pixels
  *
  *   const slot = paperSlot({ key, label, prompt, material, openLabel, auto, desk })   a card's paper behind a toggle
  *                         (desk: the card is the one on screen: its paper goes on the desk at once, opened or not)
@@ -42,14 +49,16 @@
  */
 import { el } from '../core/dom.js';
 import { button, setLabel, revealIn } from './common.js';
-import { createPad, penSeen } from '../../vendor/ink/pad.js';
+import { createPad, penSeen, roomFor } from '../../vendor/ink/pad.js';
+import { renderMaterial } from '../../vendor/ink/material.js';
 import { injectStyles } from '../../vendor/ink/styles.js';
 import { parse, toJSON, uid } from '../../vendor/ink/model.js';
 import { liveLink } from '../../vendor/ink/sync.js';
 
 const PREFS_KEY = 'lectern.paper';
 export const MATERIAL_W = 560;
-export const MATERIAL_SHARE = 0.62;
+export const MATERIAL_UNITS = 620;
+const ROOM = 480;
 const SAVE_MS = 500;
 
 export const penDevice = () => penSeen(PREFS_KEY);
@@ -105,6 +114,21 @@ function upgrade(record) {
 }
 
 const inkOf = (doc) => (doc?.pages ?? []).some((pg) => pg.strokes?.length);
+/** Worth keeping on the device: ink, or the problem's picture (rendered once). */
+const keepOf = (doc) => inkOf(doc) || Boolean(doc?.pages?.[0]?.bg);
+
+const pictures = new Map(); // material HTML → Promise<bg | null>
+export function materialPicture(html) {
+  if (!html) return Promise.resolve(null);
+  if (!pictures.has(html)) {
+    pictures.set(html, renderMaterial(html, { width: MATERIAL_W, units: MATERIAL_UNITS, className: 'ix-mat-print' }).catch((err) => {
+      console.error('lectern: the problem could not be drawn for the paper', err);
+      pictures.delete(html);
+      return null;
+    }));
+  }
+  return pictures.get(html);
+}
 
 /** The tutor's root when it is live (private mode, online), else null (src/tutor/detect.js). */
 function tutorRoot() {
@@ -127,9 +151,28 @@ function docUrl(key) {
  * and shows it live, so a problem opened on the laptop is written on the tablet. Only from a device without a stylus
  * (the laptop), only in private mode.
  */
-export function putOnDesk({ key, label, prompt, material = null }) {
+/** The paper's document on the tutor gets the problem's picture, unless it has one (another device drew it first). */
+async function pictureInDoc(key, bg) {
+  const url = docUrl(key);
+  if (!url || !bg) return;
+  try {
+    const { doc } = await (await fetch(url, { cache: 'no-store' })).json();
+    const first = doc?.pages?.[0];
+    if (first?.bg) return;
+    const id = first?.id ?? 'p1';
+    const need = roomFor(bg.h, ROOM);
+    const ops = [];
+    if (!doc) ops.push({ t: 'pages', pages: [{ id, h: need }] });
+    else if (first.h < need) ops.push({ t: 'pages', pages: doc.pages.map((pg, i) => ({ id: pg.id, h: i === 0 ? need : pg.h })) });
+    ops.push({ t: 'bg', page: id, bg });
+    await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client: `material-${uid()}`, ops }) });
+  } catch {}
+}
+
+export async function putOnDesk({ key, label, prompt, material = null }) {
   const root = tutorRoot();
   if (root === null || penDevice()) return;
+  if (material) await pictureInDoc(key, await materialPicture(material));
   const desk = { paper: docId(key), key, label, prompt, ...(material ? { material } : {}), href: location.href, title: document.title, at: Date.now() };
   fetch(new URL(`${root}_tutor/desk`, location.href).href, {
     method: 'POST',
@@ -158,11 +201,10 @@ export async function clearPaper(key) {
 
 // ---------------------------------------------------------------- the pad
 
-export function paperPad({ key = null, label = 'Paper', prompt = null, material = null, onFull = null, history = true } = {}) {
+export function paperPad({ key = null, label = 'Paper', prompt = null, material = null, wait = 0, onFull = null, history = true } = {}) {
   injectStyles();
-  // the problem takes the left 62 % of the page, laid out 560 px wide: room to write beside and under it, the same on
-  // every device, so ink lines up with it on the laptop and the tablet
-  const pad = createPad({ label, header: prompt, material, materialWidth: MATERIAL_W, materialSize: MATERIAL_SHARE, prefsKey: PREFS_KEY, onFull, history });
+  const pad = createPad({ label, header: prompt, room: ROOM, prefsKey: PREFS_KEY, onFull, history });
+  let gone = false;
   let link = null;
   let saveTimer = 0;
   let record = null;
@@ -170,7 +212,7 @@ export function paperPad({ key = null, label = 'Paper', prompt = null, material 
   const save = () => {
     clearTimeout(saveTimer);
     saveTimer = 0;
-    saveRecord(key, inkOf(record?.doc) || record?.base ? record : null);
+    saveRecord(key, keepOf(record?.doc) || record?.base ? record : null);
   };
   const onHide = () => saveTimer && save();
 
@@ -204,6 +246,16 @@ export function paperPad({ key = null, label = 'Paper', prompt = null, material 
     addEventListener('pagehide', onHide);
     document.addEventListener('visibilitychange', onHide);
   }
+  // the problem's picture: the document's, or rendered here once (and then the document's, for every device)
+  if (material) {
+    ready.then(async () => {
+      if (pad.background || gone) return;
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      if (pad.background || gone) return;
+      const bg = await materialPicture(material);
+      if (bg && !pad.background && !gone) pad.setBackground(bg);
+    });
+  }
 
   return {
     node: pad.node,
@@ -219,6 +271,7 @@ export function paperPad({ key = null, label = 'Paper', prompt = null, material 
     setFull: (on) => pad.setFull(on),
     clear: () => pad.clear(),
     destroy() {
+      gone = true;
       link?.close();
       if (saveTimer) save();
       removeEventListener('pagehide', onHide);

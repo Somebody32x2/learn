@@ -442,7 +442,9 @@ Paper (`src/interlude/paper.js` over the shared ink library in `vendor/ink/`, a 
 github.com/Somebody32x2/ink's `src/`: change it there and copy it over; public and private): squared pages to write
 on with a stylus (S Pen, Apple Pencil),
 a finger or a mouse, with the problem (its title, prompt and figure; interlude/material.js) printed at the top of the
-first page, under the ink and never erased. A workout has **Work on paper** (open by itself on a device where a stylus has drawn, or when
+first page, under the ink and never erased: rendered ONCE into a picture kept in the paper's document (the ink
+library's page `bg`; paper.js materialPicture, in a print theme, 2×), so the laptop, the desk and every other device
+draw the same pixels and ink lines up with the problem everywhere; the tutor's images of the paper show it too. A workout has **Work on paper** (open by itself on a device where a stylus has drawn, or when
 the card has kept pages); a try card with a typed answer has **Scratch paper**. The stylus always draws and its side
 button (or eraser end, or the right mouse button) erases whole strokes while held; a finger draws until a stylus has
 been seen, then scrolls, and touches while the stylus is near are the palm (the hand button switches fingers to

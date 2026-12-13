@@ -339,7 +339,24 @@
   --ink-font: var(--sans); --ink-mono: var(--mono);
   --ink-c0: var(--lx-ink); --ink-c1: var(--lx-blue); --ink-c2: var(--lx-red); --ink-c3: var(--lx-green); --ink-c4: var(--lx-yellow);
 }
+/* the graphite board is dark whatever the system's theme: the problem's picture (dark on white) shows inverted there */
+:is(.lx-board, html[data-page='home'], html[data-page='bank'], html[data-page='review']) .ink { --ink-bg-filter: invert(0.9) hue-rotate(180deg); }
 .ink .ink-prompt { font-family: var(--sans); }
+/* the problem printed at the top of a paper (interlude/material.js), rendered once into the page's picture
+   (paper.js materialPicture) in this print theme: dark on white whatever the page's theme (the ink library shows it
+   inverted on a dark paper), the same pixels on every device */
+.ix-mat-print {
+  --bg: #fbfbfa; --surface: #ffffff; --sunk: #f4f3f0; --ink: #2f3437; --ink-strong: #111111; --muted: #787774;
+  --faint: #a5a39e; --line: #eaeaea; --line-strong: #dcdad5; --accent: #1f6c9f;
+  --lx-stage: #ffffff; --lx-ink: #24282b; --lx-ink-bg: rgba(36, 40, 43, 0.06); --lx-muted: #858380; --lx-faint: #c9c7c2;
+  --lx-line: #e7e5e0; --lx-blue: #1f6c9f; --lx-blue-bg: #e1f3fe; --lx-red: #b8433f; --lx-red-bg: #fdebec;
+  --lx-green: #3b7a40; --lx-green-bg: #e8f2e7; --lx-yellow: #b07a00; --lx-yellow-bg: #fbf3db;
+  --lx-purple: #6a55a0; --lx-purple-bg: #efeaf7; --lx-teal: #2f7a70; --lx-teal-bg: #e3f1ee;
+  --lx-orange: #b0602f; --lx-orange-bg: #fbeee4;
+  box-sizing: border-box; padding: 22px 26px 20px; background: #ffffff; color: var(--ink-strong);
+  border-right: 1px dashed var(--line-strong); border-bottom: 1px dashed var(--line-strong); border-bottom-right-radius: 12px;
+  font: 400 15px/1.5 var(--sans); color-scheme: light;
+}
 /* the problem printed at the top of a paper (interlude/material.js, the ink library's material) */
 .ix-mat { display: grid; gap: 12px; font-size: 15px; line-height: 1.5; color: var(--ink-strong); }
 .ix-mat-title { font: 400 20px/1.25 var(--serif); }
