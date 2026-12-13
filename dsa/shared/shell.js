@@ -4,7 +4,6 @@ import { figure } from './ui/figure.js';
 import { progress } from './ui/progress.js';
 import { subject, topicOf } from './topics.js';
 import { setChalk, setMenu, crumbs, topBar, head, unit, row, toc, foot, chapterState, nextUp, lastVisited, saveChapterMap, plural } from './menu.js';
-import { mountNarration, stopNarration } from './ui/narrator.js';
 
 /**
  * Mounts one compartment (topic site) of DSA. Its title, blurb and mark come from shared/topics.js (by the page's
@@ -169,13 +168,13 @@ export function mountSite({ chapters, hero = null, legend = [] }) {
           : h('a', { class: 'pager-link next', href: '../' }, h('span', { class: 'eyebrow', text: 'Done' }), h('span', { text: `All ${subject.short} topics` })),
       ),
     );
-    mountNarration(ch, article, topic);
+    narrate(ch, article, topic);
   }
 
   const currentId = () => chapters.find((c) => location.hash === `#/${c.id}`)?.id ?? 'home';
 
   function route() {
-    stopNarration();
+    narrator?.stopNarration();
     const ch = chapters.find((c) => location.hash === `#/${c.id}`);
     document.body.classList.remove('nav-open');
     setMenu(!ch);
@@ -202,6 +201,15 @@ const observer = new IntersectionObserver(
   },
   { rootMargin: '0px 0px -8% 0px' },
 );
+
+/** The narration player (ui/narrator.js and its stylesheet), loaded with the first chapter; contents pages skip it. */
+let narrator = null;
+function narrate(ch, article, topic) {
+  import('./ui/narrator.js').then(
+    (m) => (narrator = m).mountNarration(ch, article, topic),
+    () => {}, // offline and never loaded: no narration
+  );
+}
 
 /** Fade in every `.reveal` under root as it scrolls into view. */
 export function observeReveals(root) {

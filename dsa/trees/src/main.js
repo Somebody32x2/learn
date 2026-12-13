@@ -6,7 +6,6 @@ import { chapters } from './lessons/index.js';
 import { caseFrames, tag } from './lessons/kit.js';
 import { subject, topicOf } from '../../shared/topics.js';
 import { setChalk, setMenu, crumbs, topBar, head, unit, row, toc, foot, chapterState, nextUp, lastVisited, saveChapterMap, plural } from '../../shared/menu.js';
-import { mountNarration, stopNarration } from '../../shared/ui/narrator.js';
 
 // This compartment predates shared/shell.js and keeps its own shell; its title, blurb and mark are its
 // shared/topics.js entry, like every other topic's.
@@ -143,6 +142,7 @@ function legendItem(sym, text) {
   return h('div', { class: 'legend-item' }, h('div', { class: 'legend-sym', html: sym }), h('div', { class: 'legend-text', html: text }));
 }
 
+let narrator = null; // shared/ui/narrator.js once a chapter has loaded it
 function renderChapter(ch) {
   const i = chapters.indexOf(ch);
   document.title = `${ch.title} \u00b7 ${topic.short}`;
@@ -166,7 +166,11 @@ function renderChapter(ch) {
         : h('a', { class: 'pager-link next', href: '../' }, h('span', { class: 'eyebrow', text: 'Done' }), h('span', { text: `All ${subject.short} topics` })),
     ),
   );
-  mountNarration(ch, article, topic);
+  // The narration player (and its stylesheet) loads with the first chapter; the contents page skips it.
+  import('../../shared/ui/narrator.js').then(
+    (m) => (narrator = m).mountNarration(ch, article, topic),
+    () => {}, // offline and never loaded: no narration
+  );
 }
 
 const observer = new IntersectionObserver(
@@ -184,7 +188,7 @@ const observer = new IntersectionObserver(
 const currentId = () => chapters.find((c) => location.hash === `#/${c.id}`)?.id ?? 'home';
 
 function route() {
-  stopNarration();
+  narrator?.stopNarration();
   const id = location.hash.replace(/^#\/?/, '');
   const ch = chapters.find((c) => c.id === id);
   document.body.classList.remove('nav-open');
