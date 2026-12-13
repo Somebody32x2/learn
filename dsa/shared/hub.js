@@ -94,10 +94,12 @@ function tabBar() {
 
 function render() {
   const all = [...topics, extras].map(topicState);
-  const main$ = all.slice(0, topics.length);
+  const syllabus = all.slice(0, topics.length);
+  const extrasState = all.at(-1);
   const last = lastVisited('dsa/');
-  const lastExtra = all.at(-1).items.find((x) => x.href === last && !x.st.done);
-  const next = lastExtra ? { item: lastExtra, label: 'Continue' } : nextUp(main$.flatMap((s) => s.items), last);
+  // An unfinished extra you were just reading wins; otherwise the next chapter of the syllabus.
+  const lastExtra = extrasState.items.find((x) => x.href === last && !x.st.done);
+  const next = lastExtra ? { item: lastExtra, label: 'Continue' } : nextUp(syllabus.flatMap((s) => s.items), last);
   const solved = all.reduce((n, s) => n + s.solved, 0);
   const chapters = topics.reduce((n, t) => n + t.chapters.length, 0);
 
