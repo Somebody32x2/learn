@@ -1137,126 +1137,6 @@ a.lx-source-title { text-decoration: underline 1px var(--chalk-line); text-under
 .lx-audit-beat code { font: 12px var(--mono); color: var(--muted); }
 .lx-audit-beat .k-error code, .lx-audit-beat .k-bounds code { color: var(--bad); }
 
-/* ---------- tutor, inline (private mode only: src/tutor/thread.js, the workout's tutor slot, the Ask box) ----------
-   A conversation inside the lecture: the learner's turns as quiet sunk boxes on the right, the tutor's as text with
-   a rule on the left (like a professor's margin note), a status line with Stop, a reply box. */
-.tt[hidden], .tt [hidden], .lx-ask-box [hidden], .ix-tutor-slot[hidden] { display: none !important; }
-/* the explain card's pass confirmation spans the card, under the conversation */
-.ix-body > .ix-passed { justify-self: stretch; }
-.tt { width: 100%; display: grid; gap: 10px; font-family: var(--sans); }
-.tt-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.tt-log:empty { display: none; }
-.tt-msg { display: grid; justify-items: start; gap: 4px; min-width: 0; font-size: 0.97rem; line-height: 1.55; color: var(--ink-strong); overflow-wrap: anywhere; }
-.tt-msg > .tt-text { width: 100%; min-width: 0; }
-.tt-who { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.tt-msg.is-tutor { padding: 1px 0 1px 14px; border-left: 2px solid var(--line-strong); }
-.tt-msg.is-learner { justify-self: end; max-width: min(100%, 560px); padding: 9px 14px 10px; border-radius: var(--radius-sm); background: var(--sunk); color: var(--ink); }
-.tt-msg.is-error .tt-text { color: var(--muted); }
-/* a reply that has not written anything yet: the status line speaks for it */
-.tt-msg.is-tutor.is-writing:has(.tt-text:empty) { display: none; }
-/* the reply still being written ends in a soft caret */
-.tt-msg.is-writing .tt-text > :last-child::after {
-  content: '';
-  display: inline-block;
-  width: 0.42em;
-  height: 1em;
-  margin-left: 3px;
-  vertical-align: -0.14em;
-  border-radius: 1px;
-  background: currentColor;
-  opacity: 0.3;
-  animation: tt-caret 1.1s steps(2, start) infinite;
-}
-@keyframes tt-caret { to { visibility: hidden; } }
-.tt-in { animation: ix-enter 240ms var(--ease-out) both; }
-.tt-effect { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.875rem; color: var(--muted); }
-.tt-effect .ix-btn { min-height: 36px; padding: 0 8px; font-size: 0.875rem; color: var(--accent); }
-
-.tt-status { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--muted); font-size: 0.9375rem; }
-.tt-status .tt-stop { margin-left: auto; }
-.tt-status.is-quiet .ix-spinner { display: none; }
-.tt-status .ix-btn-quiet { min-height: 40px; }
-.tt-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--warn-bg); color: var(--ink-strong); font-size: 0.9375rem; line-height: 1.45; }
-.tt-error > .ix-icon { color: var(--warn); }
-.tt-error-text { flex: 1 1 220px; min-width: 0; }
-.tt-error-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-
-/* wraps only for the attached images' tray (tutor/attach.js), which takes a row of its own above the box */
-.tt-reply { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; width: 100%; }
-/* .ix-in (interlude.css, loaded later) sets a mono font and 44px rows: the reply box reads as prose */
-/* width 0 + flex 1: the box fills the row without its intrinsic (cols) width widening the card on phones */
-.ix-in.tt-input { flex: 1; width: 0; min-width: 0; min-height: 44px; max-height: 168px; padding: 10px 12px; font: max(16px, 1rem)/1.45 var(--sans); resize: none; overflow-y: auto; }
-.tt-reply.is-waiting .tt-input { background: var(--sunk); }
-.ix-btn.tt-send { flex: none; width: 44px; padding: 0; }
-.tt-send .ix-icon { width: 18px; height: 18px; stroke-width: 2; }
-
-/* images for the tutor (src/tutor/attach.js): thumbnails waiting above the reply box (or under a workout's proof),
-   with a remove button; an image dragged over the box outlines it. Sent images show under their message. */
-.tt-attach-tray { flex: 0 0 100%; display: grid; gap: 6px; min-width: 0; }
-.tt-attach-tray[hidden], .tt-attach-error[hidden], .tt-attach[hidden] { display: none !important; }
-.tt-thumbs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.tt-thumb { position: relative; width: 64px; height: 64px; display: grid; place-items: center; border-radius: var(--radius-sm); overflow: hidden; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); }
-.tt-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.tt-thumb.is-loading img, .tt-thumb:not(.is-loading) > .ix-spinner { display: none; }
-.tt-thumb-remove { position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / 0.62); color: #fff; cursor: pointer; }
-.tt-thumb-remove .ix-icon { width: 14px; height: 14px; stroke-width: 2.2; }
-.tt-thumb-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.tt-attach-error { margin: 0; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--warn-bg); color: var(--ink-strong); font-size: 0.875rem; line-height: 1.4; }
-.ix-btn.tt-attach { flex: none; }
-.ix-dictate .tt-attach { min-height: 40px; }
-.is-drop { outline: 2px dashed var(--accent); outline-offset: 3px; border-radius: var(--radius-sm); }
-.tt-images { display: flex; flex-wrap: wrap; gap: 6px; }
-/* a sent image keeps its shape (a wide screenshot of work stays readable), at most 240 px wide */
-.tt-images > * { height: 96px; width: auto; max-width: min(240px, 100%); border-radius: var(--radius-sm); object-fit: contain; background: var(--line); }
-.tt-image-blank { width: 96px; display: grid; place-items: center; font-size: 0.75rem; color: var(--muted); }
-@media (pointer: coarse) {
-  .tt-thumb { width: 72px; height: 72px; }
-  .tt-thumb-remove { width: 32px; height: 32px; top: 2px; right: 2px; }
-}
-/* a phone: with the attach button the row holds four buttons, which would squeeze the box to a few words. The box
-   takes the whole row and the buttons line up under it: attach on the left, the others (send last) on the right. */
-@media (max-width: 560px) {
-  .tt-reply:has(> .tt-attach) { justify-content: flex-end; }
-  .tt-reply:has(> .tt-attach) > .ix-in.tt-input { flex: 1 1 100%; }
-  .tt-reply > .tt-attach:not(:has(+ .tt-attach)) { margin-right: auto; }
-}
-/* 'Draw' (attach.js): a sketch pad above the reply box, its drawing joins the attached images */
-.tt-sketch { display: grid; gap: 8px; min-width: 0; }
-.tt-sketch[hidden] { display: none !important; }
-.tt-sketch-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.tt-draw[aria-expanded='true'] { background: var(--accent-bg); color: var(--accent); border-color: transparent; }
-
-/* links in tutor replies (tutor/links.js): a slide or lecture opens in place, a web page in a new tab */
-.tt-text .md-link { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
-@media (hover: hover) and (pointer: fine) { .tt-text .md-link:hover { text-decoration-thickness: 2px; } }
-
-/* voice (src/tutor/voice.js): a mic and 'Read replies aloud' beside the reply box, a play button on each tutor reply,
-   a recording row (level meter, time, the words heard so far) under the box that is being dictated into */
-:is(.tt-mic, .tt-speak, .tt-say, .tt-rec, .ix-dictate)[hidden], .tt-rec [hidden] { display: none !important; }
-.tt-head { display: flex; align-items: center; gap: 4px; }
-.ix-btn.tt-say { min-height: 28px; height: 28px; margin: -6px 0; padding: 0 6px; }
-.tt-say .ix-icon { width: 13px; height: 13px; }
-.ix-btn.tt-say.is-on { color: var(--accent); }
-.ix-btn.tt-mic, .ix-btn.tt-speak { flex: none; }
-.ix-btn.tt-mic.is-on { background: var(--bad-bg); border-color: transparent; color: var(--bad); }
-.ix-btn.tt-speak.is-on { background: var(--accent-bg); border-color: transparent; color: var(--accent); }
-.tt-status .tt-speak { margin-left: auto; min-width: 40px; min-height: 40px; }
-.tt-status .tt-speak:not([hidden]) + .tt-stop { margin-left: 0; }
-.tt-rec { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 4px 4px 12px; border-radius: var(--radius-sm); background: var(--sunk); color: var(--muted); font-size: 0.9375rem; line-height: 1.4; }
-.tt-rec.is-error { background: var(--warn-bg); color: var(--ink-strong); }
-.tt-meter { flex: none; display: flex; align-items: center; gap: 2px; height: 20px; }
-.tt-meter i { width: 3px; height: 100%; border-radius: 2px; background: var(--ink-strong); transform: scaleY(0.12); transition: transform 80ms linear; }
-.tt-rec-time { flex: none; font: 500 0.8125rem var(--mono); }
-.tt-rec-words { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.ix-btn.tt-rec-cancel { flex: none; min-height: 36px; }
-.ix-dictate { display: flex; flex-wrap: wrap; gap: 8px; }
-.ix-dictate .tt-mic { min-height: 40px; }
-
-/* workout: the conversation sits right above the card's buttons */
-.ix-card > .ix-tutor-slot { margin: 14px 18px 0; padding: 10px 14px 14px; display: grid; gap: 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
-.ix-tutor-slot > .ix-tutor-head { justify-content: space-between; }
-.ix-btn.ix-tutor-close { margin: -4px -8px -4px 0; border-color: transparent; }
-
 /* the lecture player: Ask beside the step count, the Ask box under the caption */
 .lx-player-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .lx-ask-btn {
@@ -1302,16 +1182,13 @@ a.lx-source-title { text-decoration: underline 1px var(--chalk-line); text-under
 .lx-ask-first { display: grid; gap: 8px; justify-items: start; }
 .ix-btn.lx-ask-again { min-height: 40px; font-size: 0.875rem; }
 @media (max-width: 520px) {
-  .ix-card > .ix-tutor-slot { margin-left: 14px; margin-right: 14px; padding: 8px 12px 12px; }
-  .tt-msg.is-learner { max-width: 92%; }
   .lx-ask-box { padding: 10px 14px 14px; }
 }
 @media (orientation: landscape) and (max-height: 560px) {
   .lx-figure:not([data-mode='interlude']) > .lx-ask-box { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tt-in, .lx-ask-in { animation-name: ix-fade; }
-  .tt-msg.is-writing .tt-text > :last-child::after { animation: none; }
+  .lx-ask-in { animation-name: ix-fade; }
   .lx-ask-btn:active { transform: none; }
 }
 

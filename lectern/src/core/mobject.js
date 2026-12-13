@@ -267,6 +267,28 @@ export function katexHtml(latex, { display = true } = {}) {
   return katex.renderToString(src, { displayMode: display, throwOnError: false, trust: (ctx) => ctx.command === '\\htmlClass' || ctx.command === '\\htmlId', strict: 'ignore', output: 'html' });
 }
 
+let katexLoading = null;
+/**
+ * Loads the vendored KaTeX (script and styles, once) on a page that did not link it (another site hosting a lectern
+ * component, the practice view's tutor for instance). Resolves true once window.katex is there, false if it failed.
+ */
+export function loadKatex() {
+  if (globalThis.katex) return Promise.resolve(true);
+  return (katexLoading ??= new Promise((done) => {
+    const base = new URL('../../vendor/katex/', import.meta.url).href;
+    if (![...document.querySelectorAll('link[rel="stylesheet"]')].some((l) => l.href === `${base}katex.min.css`)) {
+      document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `${base}katex.min.css` }));
+    }
+    const script = Object.assign(document.createElement('script'), { src: `${base}katex.min.js` });
+    script.addEventListener('load', () => done(Boolean(globalThis.katex)), { once: true });
+    script.addEventListener('error', () => {
+      katexLoading = null;
+      done(false);
+    }, { once: true });
+    document.head.append(script);
+  }));
+}
+
 /**
  * KaTeX math. Mark parts with \htmlClass{p-name}{…} (or the shorthand \part{name}{…}) to address them:
  *   tex.part('name') → the elements; tex.color('name', C.blue); tex.boxPart('name') draws a box around it.

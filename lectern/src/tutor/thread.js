@@ -32,7 +32,9 @@
  * they open it (in place when it is this course's), web links open in a new tab.
  *
  * Streaming replies render through md() at most every 50 ms, with an unfinished $…$ held back so half-typed
- * math never flashes. Finished replies are announced (polite live region); the status line is role=status.
+ * math never flashes. On a page without KaTeX (another site's practice view) the vendored one is loaded at the
+ * first math and the replies are painted again. Finished replies are announced (polite live region); the status
+ * line is role=status.
  * Enter sends, Shift+Enter is a new line, Escape in the reply box stops a running reply and the reading.
  *
  * Voice (when the bridge has `voice`, src/tutor/voice.js): a mic beside the reply box (dictated text lands in the
@@ -42,6 +44,7 @@
  */
 import { el, svg, reducedMotion, nextId } from '../core/dom.js';
 import { md } from '../core/md.js';
+import { loadKatex } from '../core/mobject.js';
 import { micButton, speakToggle, sayButton, insertText } from './voice.js';
 import { imageAttach } from './attach.js';
 import { tutorLink } from './links.js';
@@ -79,6 +82,8 @@ export function streamSafe(text) {
   return s;
 }
 
+/** Text md() would set as math. */
+const MATH = /\$|\\\(|\\\[/;
 const plain = (text) => String(text ?? '').replace(/\$\$?([^$]*)\$\$?/g, '$1').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
 
 export function tutorThread({ bridge, kind, context, saved = null, lead = null, badge = null, placeholder = 'Reply to the tutor…', paper = null, onView, onSave }) {
@@ -155,6 +160,7 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
       r.done = msg.done;
       r.speech = msg.text ?? '';
       r.body.innerHTML = md(msg.done ? text : streamSafe(text), { link: tutorLink });
+      if (!globalThis.katex && MATH.test(text)) needKatex();
       if (live && msg.done && msg.role === 'tutor' && msg.text) announcer.textContent = `Tutor: ${plain(msg.text).slice(0, 600)}`;
       r.say?.sync();
     }
@@ -176,6 +182,21 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
       r.extra = el('div', { class: 'tt-effect' }, ico('figure'), el('span', { text: 'The tutor drew a figure under the lecture.' }), btn('Show it', 'quiet', null, () => bridge.reveal?.()));
       r.li.append(r.extra);
     }
+  }
+
+  /** A page without KaTeX (another site's practice view): load it, then paint the replies again with their math. */
+  let katexAsked = false;
+  function needKatex() {
+    if (katexAsked) return;
+    katexAsked = true;
+    loadKatex().then((ok) => {
+      if (!ok || destroyed) return;
+      for (const [key, r] of rows) {
+        r.text = null;
+        dirty.add(key);
+      }
+      render(false);
+    });
   }
 
   function messagesFor(v) {

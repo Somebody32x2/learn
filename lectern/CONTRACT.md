@@ -34,9 +34,10 @@ lectern/
   AUTHORING.md           how to write a lecture well
   docs/                  component references: viz-common.md, viz-la.md, viz-logic.md, viz-graph.md, viz-calc2d.md,
                          viz-calc3d.md, scene-player.md
-  vendor/katex/          KaTeX 0.16 (MIT)
+  vendor/katex/          KaTeX 0.16 (MIT); loadKatex() (mobject.js) loads it on a page that did not link it
   vendor/fonts/          JetBrains Mono (SIL OFL), vendored for offline code rendering
-  css/                   tokens.css (variables, the board, stage base), stage.css, stage-logic.css, app.css, interlude.css,
+  css/                   tokens.css (variables, the board, stage base), stage.css, stage-logic.css, app.css, tutor.css
+                         (the tutor's conversation; link it after app.css, before interlude.css), interlude.css,
                          practice.css
   src/core/              dom.js (el, svg, helpers), tween.js (Clock, ease), stage.js (Stage, C, FILL, extend),
                          mobject.js (Mob, Tex, Text, Group, katexHtml, inlineMath), frac.js, linalg.js, answer.js,

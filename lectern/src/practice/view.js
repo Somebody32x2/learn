@@ -51,17 +51,25 @@ const glyph = (name, cls = 'ix-icon') => svg('svg', { class: cls, viewBox: '0 0 
 
 // ---------------------------------------------------------------- styles (other sites load nothing but the module)
 
-const SHEETS = ['tokens.css', 'interlude.css', 'practice.css'];
+// in cascade order (lectern's pages link tutor.css before interlude.css): a missing sheet goes in before the next
+// one the page already has, so the order holds wherever a host linked some of them itself
+const SHEETS = ['tokens.css', 'tutor.css', 'interlude.css', 'practice.css'];
 function ensureStyles() {
-  const have = [...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => l.href);
-  const waits = SHEETS.map((name) => new URL(`../../css/${name}`, import.meta.url).href)
-    .filter((href) => !have.includes(href))
-    .map((href) => new Promise((done) => {
-      const link = el('link', { rel: 'stylesheet', href });
+  const links = new Map([...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => [l.href, l]));
+  const hrefs = SHEETS.map((name) => new URL(`../../css/${name}`, import.meta.url).href);
+  const waits = hrefs.map((href, i) => {
+    if (links.has(href)) return null;
+    const link = el('link', { rel: 'stylesheet', href });
+    const next = hrefs.slice(i + 1).map((h) => links.get(h)).find(Boolean);
+    const loaded = new Promise((done) => {
       link.addEventListener('load', done, { once: true });
       link.addEventListener('error', done, { once: true });
-      document.head.append(link);
-    }));
+    });
+    if (next) next.before(link);
+    else document.head.append(link);
+    links.set(href, link);
+    return loaded;
+  }).filter(Boolean);
   return Promise.race([Promise.all(waits), new Promise((r) => setTimeout(r, 2500))]);
 }
 

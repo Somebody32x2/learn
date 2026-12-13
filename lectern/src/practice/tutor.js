@@ -22,7 +22,7 @@
 import { el } from '../core/dom.js';
 import { button, setLabel } from '../interlude/common.js';
 import { tutorThread } from '../tutor/thread.js';
-import { materialHtml } from '../interlude/material.js';
+import { materialHtml, portableHtml } from '../interlude/material.js';
 
 const PAPER = () => import('../interlude/paper.js');
 const VERDICT = {
@@ -96,7 +96,7 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
     try {
       const { paperSlot } = await PAPER();
       if (gone) return;
-      slot = paperSlot({ key: bank.paperKey(item), label, prompt: promptNode?.innerHTML ?? '', material: material(), auto: true });
+      slot = paperSlot({ key: bank.paperKey(item), label, prompt: portableHtml(promptNode), material: material(), auto: true });
       paperBox.append(slot.box);
       paperToggle.replaceWith(slot.toggle);
       if (!auto) slot.toggle.focus({ preventScroll: true });
@@ -111,7 +111,7 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
   const label = `Paper for ${plain(bank, item.title) || FORM[item.kind]}`;
   if (desk) {
     PAPER().then(({ putOnDesk }) => requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (!gone) putOnDesk({ key: bank.paperKey(item), label, prompt: promptNode?.innerHTML ?? '', material: material() });
+      if (!gone) putOnDesk({ key: bank.paperKey(item), label, prompt: portableHtml(promptNode), material: material() });
     }))).catch(() => {});
   }
   // pages kept on the device (or the tutor) open by themselves, once the card (and its figure) is laid out
@@ -121,7 +121,8 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
     const pad = slot?.pad;
     if (!pad?.hasInk || !bridge?.images || max < 1) return [];
     const version = pad.version;
-    const { blobs } = await pad.images({ max });
+    // with the printed question under the ink, so the tutor sees what the marks point at (circled options, arrows)
+    const { blobs } = await pad.images({ max, material: true });
     const ready = await Promise.allSettled(blobs.map((b) => bridge.images.prepare(b)));
     paperSent = version;
     return ready.filter((r) => r.status === 'fulfilled').map((r) => r.value);

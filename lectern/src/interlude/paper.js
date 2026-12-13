@@ -8,7 +8,8 @@
  *       key: the card's paper (kept, see below); null: a sketch, not kept
  *       label: the paper's accessible name; prompt: HTML shown above the pages in full screen (the problem)
  *       material: HTML printed at the top of the first page, under the ink (the library's `material`: the question,
- *         its figure, its options; never erased, not sent as images). Class `ix-mat` styles it (interlude.css)
+ *         its figure, its options; never erased, and in the images only when asked: pad.images({ material: true }),
+ *         as the practice view's tutor does). Class `ix-mat` styles it (interlude.css)
  *       onFull, history: as the library's pad (desk/ leaves full screen its own way)
  *   pad.node, pad.hasInk, pad.version, pad.images({ max }), pad.onChange(fn), pad.setFull(on), pad.clear(),
  *   pad.destroy()

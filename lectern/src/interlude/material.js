@@ -3,7 +3,9 @@
  * library prints at the top of the paper's first page (paper.js `material`) and the desk prints on the tablet's.
  *
  *   materialHtml({ title, prompt, figure, choices, note }) → string
- *     title: HTML (one line); prompt: HTML string or a Node (its rendered contents: KaTeX, code, tables);
+ *   portableHtml(node) → string   a node's HTML that keeps its layout without its site's CSS (also the desk's header)
+ *     title: HTML (one line); prompt: HTML string or a Node (its rendered contents: KaTeX, code, tables), copied with
+ *     its layout (portableHtml: lines, whitespace, monospace, a listing's font size), since the desk has no site CSS;
  *     figure: the Node holding the figure as drawn (a lectern Stage, a site's SVG scene, a canvas), or null;
  *     choices: [{ letter, html }] (the options in the order shown); note: a small line under them
  *
@@ -51,11 +53,49 @@ function snapshot(node) {
   return { node: clone, frozen };
 }
 
+/** What lays text out, copied from the page where the HTML is shown (its site's CSS) onto a copy that has none. */
+const TEXT_PROPS = ['display', 'white-space', 'font-family', 'font-weight', 'font-style', 'text-align', 'tab-size', 'text-decoration-line'];
+/** The material's text width for a code listing (560 px laid out, the material's and the block's padding). */
+const CODE_W = 470;
+const CODE_MAX = 12.5;
+const CODE_MIN = 7.5;
+
+/**
+ * A node's HTML that keeps its layout without its site's CSS (the desk, the paper): block lines stay lines, `pre`
+ * keeps its whitespace and monospace font (a site's listing whose lines are `display: block` spans, say), and a code
+ * listing gets a font size at which its longest line fits the material without wrapping. Colors are left to the
+ * paper's theme. A string is returned as is; a node not in the document as its plain HTML.
+ */
+export function portableHtml(node) {
+  if (!node || typeof node === 'string') return node ?? '';
+  if (!node.isConnected) return node.innerHTML;
+  const clone = node.cloneNode(true);
+  const from = [...node.querySelectorAll('*')];
+  const to = [...clone.querySelectorAll('*')];
+  from.forEach((a, i) => {
+    const b = to[i];
+    if (!b || a instanceof SVGElement || a.closest('.katex')) return;
+    const cs = getComputedStyle(a);
+    const style = TEXT_PROPS.map((p) => [p, cs.getPropertyValue(p)]).filter(([p, v]) => v && !(p === 'display' && v === 'inline')).map(([p, v]) => `${p}:${v}`);
+    if (cs.position === 'absolute' || cs.position === 'fixed') style.push('display:none');
+    if (a.matches('pre')) {
+      const lines = (a.innerText || a.textContent).replace(/\n$/, '').split('\n');
+      const longest = Math.max(1, ...lines.map((l) => l.replace(/\t/g, '    ').length));
+      const size = Math.max(CODE_MIN, Math.min(CODE_MAX, CODE_W / (longest * 0.6)));
+      style.push('white-space:pre', `font-size:${size.toFixed(2)}px`, 'line-height:1.4', 'overflow:hidden');
+    }
+    b.setAttribute('style', `${style.join(';')};${b.getAttribute('style') ?? ''}`);
+    b.removeAttribute('id');
+  });
+  for (const b of clone.querySelectorAll('button')) b.remove();
+  return clone.innerHTML;
+}
+
 export function materialHtml({ title = '', prompt = '', figure = null, choices = [], note = '' } = {}) {
   const shot = figure && figure.isConnected && figure.childElementCount ? snapshot(figure) : null;
   const root = el('div', { class: 'ix-mat' },
     title && el('div', { class: 'ix-mat-title', html: title }),
-    el('div', { class: 'ix-mat-prompt', html: typeof prompt === 'string' ? prompt : prompt?.innerHTML ?? '' }),
+    el('div', { class: 'ix-mat-prompt', html: portableHtml(prompt) }),
     shot && el('div', { class: ['ix-mat-fig', shot.frozen && 'is-print'], style: { width: `${FIGURE_W}px` } }, shot.node),
     choices.length > 0 && el('ol', { class: 'ix-mat-choices' }, choices.map((c) => el('li', {}, el('b', { text: c.letter }), el('span', { html: c.html })))),
     note && el('p', { class: 'ix-mat-note', text: note }));
