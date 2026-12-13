@@ -448,7 +448,9 @@ been seen, then scrolls, and touches while the stylus is near are the palm (the 
 drawing). In a card the toolbar is short (pen, eraser, undo, redo, full screen); full screen shows the problem above
 the pages and every tool: highlighter, lasso (move, resize, delete, duplicate, recolor), 5 colors, 3 sizes, zoom 50–400 %
 (pinch, Ctrl + wheel, buttons; a finger pans with momentum; two / three fingers tapped undo / redo), squared, lined or
-plain paper (Back, Escape or Done leave it). A pen held still at the end of a stroke snaps it to a straight line.
+plain paper (Back, Escape or Done leave it). A pen held still at the end of a stroke snaps it to the shape it was drawn
+as (a straight line, circle, ellipse, rectangle, triangle or four-sided figure; anything else stays as drawn), which
+follows the pen until it lifts; one undo brings back the stroke as drawn.
 More pages; a page grows as you near its bottom. Pages are kept per card on the device (IndexedDB `lectern-paper`, key
 `<course>:wo:<key>` / `<course>:q:<key>`) and, in private mode, on the tutor as ink document
 `paper/<course>/wo|q/<key>`, synced live between devices (the device copy is the sync cache, so paper drawn offline
