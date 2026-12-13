@@ -20,14 +20,17 @@ Part of [the lessons hub](../README.md): this folder is served at `<hub>/dsa/`.
 
 ### Final review
 
-Not a topic: its own tab on the DSA home (`review` in `shared/topics.js`) and one page, [`review/`](review/).
-By default it mixes everything: all 140 multiple-choice questions (100 cumulative, 40 on the post-Exam-2 units:
-hashing, graphs, Huffman) and the seven application problems, in a random order with the choices shuffled, and
-a reshuffle. A section picker works on one section in written order: the cumulative set, one cumulative unit,
-since Exam 2, or the application problems. Feedback after each question with every option explained, or exam
-mode (30 questions, answers at the end, 24 to pass); only what is not yet right; problems with model solutions,
-strict rubrics and paper to work on. Trace answers are computed from the other compartments' models. `#/guide`
-explains how the final works and is graded.
+Not a topic: its own tab on the DSA home (`review` in `shared/topics.js`), opening [`review/`](review/) in lectern's
+practice view (`lectern/src/practice/`, see `lectern/CONTRACT.md`): full screen, one question at a time, keyboard
+driven. The bank (`review/src/model/practice.js`) holds the 140 multiple-choice questions (100 cumulative, 40 on the
+post-Exam-2 units: hashing, graphs, Huffman) under their units and the seven application problems; pick any topics
+or groups, shuffled or in order. "More like this" and "New questions" generate fresh ones from the lessons' models
+(`review/src/model/generators.js`: heap insert and removeMin, AVL insertions, linear probing, BFS and DFS orders,
+Dijkstra distances, MST weights, Huffman costs, the master theorem), each checked independently over many seeds in
+`review/tests/generators.test.js`. Practice mode explains every option; exam mode is the baseline section (30
+questions, an hour, answers at the end, 24 to pass). Performance shows accuracy and trend per topic, weakest first,
+and drills the weak ones. Every question has paper to work on with the question printed on it; on the private site
+the tutor grades the working on the paper and talks the question through. Guide explains how the final works.
 
 ### Extras (not on the syllabus)
 

@@ -42,9 +42,10 @@ test('subject data: a chalk colour and a mark', () => {
   for (const t of [subject, ...topics, extras]) assert.match(t.mark, /^<svg viewBox="0 0 60 36">.*<\/svg>$/);
 });
 
-test('review/: the DSA home lists the review page\'s sections as its model does', async () => {
-  const { SECTIONS } = await import('../../review/src/model/sections.js');
-  assert.deepEqual(review.sections, SECTIONS.map(({ id, group, title, blurb }) => (blurb ? { id, group, title, blurb } : { id, group, title })));
+test('review/: the DSA home lists the practice bank\'s groups and topics as its model does', async () => {
+  const { TOPICS, GROUPS } = await import('../../review/src/model/practice.js');
+  assert.deepEqual(review.topics, TOPICS.map(({ id, group, title }) => ({ id, group, title })));
+  assert.deepEqual(review.groups, GROUPS);
   assert.equal(/data-site="([^"]+)"/.exec(read(`${review.href}index.html`))?.[1], review.storage);
   assert.match(review.mark, /^<svg viewBox="0 0 60 36">.*<\/svg>$/);
 });

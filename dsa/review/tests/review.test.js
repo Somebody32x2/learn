@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CUMULATIVE, SINCE_EXAM2, shuffled, score } from '../src/model/bank.js';
-import { MIXED, SECTIONS, EXAM_SIZE, ITEMS, section, pool, runIds } from '../src/model/sections.js';
+import { CUMULATIVE, SINCE_EXAM2 } from '../src/model/bank.js';
+import { bankDef, TOPICS, EXAM } from '../src/model/practice.js';
+import { makeBank, validateItem, pool, examDeck } from '../../../lectern/src/practice/bank.js';
 import { UNITS, SINCE_EXAM2 as SINCE_UNITS } from '../src/model/units.js';
 import { G1, G2, G3, CYCLIC, prefixClash } from '../src/model/computed.js';
 import { PROBLEMS, COURSES, courseGraph, kahn, kahnPartial, topK, treeRows, dijkstraTable } from '../src/model/problems.js';
@@ -330,51 +331,31 @@ test('application problems: traces and numbers', () => {
   assert.deepEqual(dijkstraTable(D.GRAPH, 'A').rows.at(-1).dist, D.bellmanFord(D.GRAPH, 'A').dist);
 });
 
-/* ---------- sections and runs ---------- */
+/* ---------- the practice bank (lectern's practice view) ---------- */
 
-test('sections: the cumulative set, since Exam 2, the problems, and the cumulative set unit by unit', () => {
-  assert.equal(new Set(SECTIONS.map((x) => x.id)).size, SECTIONS.length, 'section ids are unique');
-  assert.ok(!section(MIXED), 'mixed is not a section');
-  assert.deepEqual(section('cumulative').items, CUMULATIVE);
-  assert.deepEqual(section('since-exam2').items, SINCE_EXAM2);
-  assert.deepEqual(section('application').items, PROBLEMS);
-  const units = SECTIONS.filter((x) => x.group === 'Cumulative, by unit');
-  assert.deepEqual(units.flatMap((x) => x.items), CUMULATIVE, 'the unit sections split the cumulative set in its order');
-  for (const x of units) assert.ok(x.items.length > 0 && x.items.every((q) => q.unit === x.id), x.id);
-  assert.equal(ITEMS.size, CUMULATIVE.length + SINCE_EXAM2.length + PROBLEMS.length, 'question and problem ids do not collide');
+test('practice bank: every question and problem under its unit, valid, with its own id and the right answer', () => {
+  const bank = makeBank(bankDef());
+  assert.equal(bank.items.length, CUMULATIVE.length + SINCE_EXAM2.length + PROBLEMS.length, 'ids do not collide');
+  for (const item of bank.items) assert.deepEqual(validateItem(item, bank), [], item.id);
+  for (const q of ALL) {
+    const item = bank.byId.get(q.id);
+    assert.equal(item.topic, q.unit);
+    assert.equal(item.choices.find((c) => c.id === item.answer).label, q.choices[q.answer].html, `${q.id}: the same right answer`);
+    assert.ok(item.revisit?.href, `${q.id}: revisit link`);
+  }
+  for (const p of PROBLEMS) assert.equal(bank.byId.get(p.id).rubric.length, p.rubric.length);
+  assert.ok(TOPICS.every((t) => pool(bank, [t.id]).length > 0), 'no empty topic');
+  assert.ok(bank.items.filter((x) => x.type).every((x) => bank.genByType.has(x.type)), 'every type has a generator');
 });
 
-test('runs: mixed is everything shuffled by seed; a section keeps its written order; exam mode, only missed', () => {
-  const everything = [...ALL, ...PROBLEMS].map((x) => x.id);
-  const a = runIds(MIXED, { seed: 7 });
-  assert.deepEqual([...a].sort(), [...everything].sort(), 'mixed: every question and problem, once');
-  assert.deepEqual(a, runIds(MIXED, { seed: 7 }), 'the same seed, the same order');
-  assert.notDeepEqual(a, runIds(MIXED, { seed: 8 }));
-  assert.notDeepEqual(a, everything, 'shuffled');
-  for (const s of SECTIONS) assert.deepEqual(runIds(s.id, { seed: 7 }), s.items.map((x) => x.id), `${s.id}: written order`);
-
-  const exam = runIds(MIXED, { mode: 'exam', seed: 3 });
-  assert.equal(exam.length, EXAM_SIZE);
-  assert.ok(exam.every((id) => byId.has(id)), 'exam mode: multiple choice only');
-  assert.equal(new Set(exam).size, EXAM_SIZE);
-  const since = runIds('since-exam2', { mode: 'exam', seed: 3 });
-  const order = SINCE_EXAM2.map((x) => x.id);
-  assert.equal(since.length, EXAM_SIZE, '30 of the 40');
-  assert.deepEqual(since, order.filter((id) => since.includes(id)), 'a section exam keeps the written order');
-  assert.deepEqual(runIds('lg7', { mode: 'exam', seed: 3 }), section('lg7').items.map((x) => x.id), 'a small section: all of it');
-  assert.deepEqual(pool('application', 'exam'), [], 'no problems in exam mode');
-
-  const lg7 = section('lg7').items.map((x) => x.id);
-  const progress = Object.fromEntries([...lg7.slice(0, 3), PROBLEMS[0].id].map((id) => [id, true]));
-  assert.deepEqual(runIds('lg7', { missed: true, progress }), lg7.slice(3));
-  assert.equal(runIds(MIXED, { missed: true, progress, seed: 1 }).length, everything.length - 4);
-
-  for (const x of ALL.slice(0, 20)) {
-    const s = shuffled(x, 12345);
-    assert.equal(s.choices[s.answer].html, x.choices[x.answer].html);
+test('practice bank: exam mode is the baseline section, 30 multiple-choice questions, 24 to pass', () => {
+  const bank = makeBank(bankDef());
+  assert.deepEqual([EXAM.size, EXAM.pass], [30, 24]);
+  for (const seed of [1, 2, 3]) {
+    const deck = examDeck(bank, pool(bank), seed);
+    assert.equal(deck.length, 30);
+    assert.equal(new Set(deck).size, 30);
+    assert.ok(deck.every((id) => bank.byId.get(id).kind === 'choice'), 'no problems in exam mode');
   }
-  const ids = CUMULATIVE.slice(0, 4).map((x) => x.id);
-  const answers = { [ids[0]]: answer(ids[0]), [ids[1]]: 'nope' };
-  const sc = score(CUMULATIVE, ids, answers);
-  assert.deepEqual([sc.total, sc.answered, sc.correct], [4, 2, 1]);
+  assert.equal(examDeck(bank, pool(bank, ['lg7']), 1).length, pool(bank, ['lg7']).length, 'a small topic: all of it');
 });

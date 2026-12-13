@@ -3,9 +3,15 @@ import { callout } from '../../../shared/ui/figure.js';
 import { UNITS } from '../model/units.js';
 import { CUMULATIVE, SINCE_EXAM2 } from '../model/bank.js';
 import { PROBLEMS } from '../model/problems.js';
-import { EXAM_SIZE, EXAM_PASS, section } from '../model/sections.js';
+import { EXAM } from '../model/practice.js';
 
-/** "How the final works": what the final covers, how it is graded, and where each unit is drilled and taught. */
+const EXAM_SIZE = EXAM.size;
+const EXAM_PASS = EXAM.pass;
+
+/**
+ * "How the final works": what the final covers, how it is graded, and where each unit is drilled and taught. The
+ * practice view shows it under Guide (main.js passes its HTML as the bank's guide); its #/<topic> links start a deck.
+ */
 const heading = (title) => h('h2', { class: 'reveal', html: title });
 
 function coverage() {
@@ -13,7 +19,7 @@ function coverage() {
   const rows = UNITS.map((u) => {
     const probs = PROBLEMS.filter((pr) => pr.units.includes(u.id)).length;
     const c = count(CUMULATIVE, u.id);
-    return `<tr><td>${u.lg}</td><td><a href="${u.href}">${u.title}</a></td><td>${u.exam ? `Exam ${u.exam}` : '<b>final only</b>'}</td><td class="mono">${c && section(u.id) ? `<a href="#/${u.id}">${c}</a>` : '\u2013'}</td><td class="mono">${count(SINCE_EXAM2, u.id) || '\u2013'}</td><td class="mono">${probs || '\u2013'}</td></tr>`;
+    return `<tr><td>${u.lg}</td><td><a href="${u.href}">${u.title}</a></td><td>${u.exam ? `Exam ${u.exam}` : '<b>final only</b>'}</td><td class="mono">${c ? `<a href="#/${u.id}">${c}</a>` : '\u2013'}</td><td class="mono">${count(SINCE_EXAM2, u.id) || '\u2013'}</td><td class="mono">${probs || '\u2013'}</td></tr>`;
   });
   return h('div', { class: 'table-wrap reveal' }, h('table', { html: `<thead><tr><th>Goal</th><th>Unit</th><th>Tested on</th><th>Cumulative</th><th>Since Exam 2</th><th>Problems</th></tr></thead><tbody>${rows.join('')}</tbody>` }));
 }
@@ -31,9 +37,9 @@ export function guide(root) {
     callout('key', 'What a satisfactory application answer has', '<ol style="margin:4px 0 0;padding-left:20px"><li>The structure or algorithm, named, and the property that makes it work.</li><li>Java with the exact signature asked for, that would compile: generics, return types, every path returning.</li><li>The edge cases the prompt implies: empty input, no answer (\u22121 or an empty list), unreachable vertices, cycles.</li><li>A tight bound (\u0398 or the tightest O) with one line of reason per term: what runs how many times at what cost.</li><li>A trace, if asked, with every intermediate value right.</li></ol>'),
     callout('warn', 'Grade it the way the exams do', 'A problem is satisfactory only if <b>every</b> rubric item holds. On the midterms, one significant error in an application answer cost the A even with a perfect bubble sheet: a condition that means something else because of a misplaced parenthesis or a "!", code that is pseudocode rather than Java, a missing edge case the prompt names, a bound that is not tight, or a bound stated without its reason.'),
     heading('What is here'),
-    p(`<b>${CUMULATIVE.length} cumulative questions</b> and <b>${SINCE_EXAM2.length} on the units since Exam 2</b>, each option explained, plus <b>${PROBLEMS.length} application problems</b> with model solutions and rubrics. <a href="#/">Everything, mixed</a> serves them all in a random order with the choices shuffled; pick a section to work through it in order. The table shows where each unit is drilled and where it is taught.`),
+    p(`<b>${CUMULATIVE.length} cumulative questions</b> and <b>${SINCE_EXAM2.length} on the units since Exam 2</b>, each option explained, plus <b>${PROBLEMS.length} application problems</b> with model solutions and rubrics. <a href="#/all">All topics</a> serves them all in a random order with the choices shuffled; pick topics under Topics, or a unit below, to work on them alone. "More like this" makes new questions on heaps, AVL trees, hashing, traversals, Dijkstra, spanning trees, Huffman codes and the master theorem. The table shows where each unit is drilled and where it is taught.`),
     coverage(),
-    p(`A sensible order: run <a href="#/since-exam2">Since Exam 2</a> with feedback after each question, then a few mixed runs in exam mode (${EXAM_SIZE} questions, aim for 27 or more, not ${EXAM_PASS}), turning on \u201cOnly what is not yet right\u201d as you go; do the <a href="#/application">application problems</a> on paper, timed at about 30 minutes each, and grade them strictly.`),
+    p(`A sensible order: practice the <a href="#/final">units since Exam 2</a> with feedback after each question, then a few runs in exam mode (${EXAM_SIZE} questions, aim for 27 or more, not ${EXAM_PASS}), and \u201cDrill my weak topics\u201d under Performance as you go; do the <a href="#/application">application problems</a> on paper, timed at about 30 minutes each, and grade them strictly.`),
     callout('note', 'Answering the exam way', 'Read every choice before picking one: the distractors are the classic slips (1-based heap formulas, BFS order where DFS was asked, the first label instead of the final one). Assume the tightest bound unless the question says otherwise, as the exams do.'),
     h('p', { class: 'muted', text: 'Answers on traces (heap arrays, AVL rotations, probe sequences, traversal orders, Dijkstra labels, Kruskal\u2019s choices, master theorem cases) and the numbers in the model solutions are computed by the lessons\u2019 models, so they match the figures elsewhere on this site.' }),
   );

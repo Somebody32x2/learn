@@ -4,9 +4,9 @@ import { setChalk, setMenu, topBar, head, unit, row, toc, foot, chapterState, ne
 
 /**
  * The DSA home: the subject's header, then two tabs: Topics (the table of contents of every topic and the extras,
- * with checkpoint progress) and Final review (its sections, opening the review page). Chapter progress needs the
- * chapter -> questions map a topic saves when it is opened (menu.js saveChapterMap; the review saves one per
- * section); before that its chapters show as not started, which they are. `#review` selects the review tab.
+ * with checkpoint progress) and Final review (ways into the review's practice view, and its topics). Chapter progress
+ * needs the chapter -> questions map a topic saves when it is opened (menu.js saveChapterMap; the review saves one per
+ * topic); before that its chapters show as not started, which they are. `#review` selects the review tab.
  */
 const folder = (t) => t.href.replace(/\/$/, '');
 const TABS = [
@@ -23,20 +23,22 @@ function topicState(t) {
   return { t, solved, items, done: items.every((x) => x.st.done || x.st.total === 0) && items.some((x) => x.st.done) };
 }
 
-/** The Final review tab: the default mixed practice, the guide, the sections, and the cumulative drill unit by unit. */
+/**
+ * The Final review tab: ways into the practice view (review/, lectern's practice view over the review's bank), then
+ * its topics by group, each opening a deck on that topic with its progress from the map the review saves.
+ */
 function reviewPanel() {
   const data = loadJSON(`${review.storage}.progress.v1`);
   const map = loadJSON(`${review.storage}.chapters.v1`);
   const solved = Object.values(data).filter((v) => v === true).length;
-  const link = (id) => `${review.href}#/${id === 'mixed' ? '' : id}`;
+  const link = (id) => `${review.href}${id ? `#/${id}` : ''}`;
   const st = (id) => chapterState(map[id] ?? null, data);
   const num = (i) => String(i + 1).padStart(2, '0');
   const lead = [
-    { id: 'mixed', title: 'Everything, mixed', blurb: 'Every question and problem from every section in a random order, with the choices shuffled. Reshuffle any time, or switch to exam mode: 30 questions, answers at the end.' },
+    { id: '', title: 'Practice', blurb: 'Full screen, one question at a time: the deck you were on, or a new one. Pick topics, switch to exam mode (30 questions, answers at the end), ask for more questions like the one on screen, and see your accuracy by topic.' },
+    { id: 'all', title: 'Everything, shuffled', blurb: 'A new deck over every topic, the questions and their options in a random order.' },
     { id: 'guide', title: 'How the final works', blurb: 'What the cumulative final covers, how its two sections are graded, which units it tests for the first time, and how to use this review.' },
-    ...review.sections.filter((s) => s.group === 'Sections'),
   ];
-  const units = review.sections.filter((s) => s.group !== 'Sections');
   return toc({
     units: [
       unit({
@@ -46,14 +48,17 @@ function reviewPanel() {
         mark: review.mark,
         meta: solved > 0 && [h('b', { text: String(solved) }), ' solved'],
         note: review.blurb,
-        rows: lead.map((s, i) => row({ num: num(i), title: s.title, line: s.blurb, href: link(s.id), st: s.id === 'guide' ? null : st(s.id) })),
+        rows: lead.map((s, i) => row({ num: num(i), title: s.title, line: s.blurb, href: link(s.id), st: null })),
       }),
-      unit({
-        id: 'r-units',
-        title: units[0].group,
-        meta: [h('b', { text: String(units.length) }), ' units'],
-        note: 'The cumulative questions of one unit at a time, in written order.',
-        rows: units.map((s, i) => row({ num: num(i), title: s.title, href: link(s.id), st: st(s.id) })),
+      ...review.groups.map((g) => {
+        const rows = review.topics.filter((t) => t.group === g.id);
+        return unit({
+          id: `r-${g.id}`,
+          title: g.title,
+          href: link(g.id),
+          meta: [h('b', { text: String(rows.length) }), rows.length === 1 ? ' topic' : ' topics'],
+          rows: rows.map((t, i) => row({ num: num(i), title: t.title, href: link(t.id), st: st(t.id) })),
+        });
       }),
     ],
   });

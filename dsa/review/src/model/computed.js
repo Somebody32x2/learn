@@ -5,6 +5,7 @@
  * independent computation and checks that no distractor is also right.
  *
  * cumulative(): the computed part of the 100 cumulative questions; sinceExam2(): of the 40 post-Exam-2 questions.
+ * masterQ, dijkstraDist, mstWeight, graphFigure, graphPrompt are also used by generators.js on random inputs.
  */
 import { mcq, options, list, order } from './make.js';
 import { bubblePasses, selectionPasses, insertionPasses, radixPass, probes, runLinear } from './sorts.js';
@@ -125,8 +126,8 @@ const edgeText = (g, [a, c, w]) => `${a}${g.directed ? '\u2192' : '\u2013'}${c}$
 const edgeList = (g) => g.edges.map((e) => edgeText(g, e)).join(', ');
 
 /** A static figure of a graph (frame from the graphs model) with its edge list in the prompt for reading. */
-const graphFigure = (g, height = 240) => ({ height, frame: () => G.graphFrame(g) });
-const graphPrompt = (g, text) => `${text}<div class="rv-edges">Edges: ${edgeList(g)}</div>`;
+export const graphFigure = (g, height = 240) => ({ height, frame: () => G.graphFrame(g) });
+export const graphPrompt = (g, text) => `${text}<div class="rv-edges">Edges: ${edgeList(g)}</div>`;
 
 /* ---------- LG 1 ---------- */
 
@@ -216,7 +217,7 @@ function radixQ() {
 /* ---------- LG 4 ---------- */
 
 /** T(n) = aT(n/b) + f(n), the correct Theta from master.analyze and its mistakes, each explained. */
-function masterQ(id, a, b, f) {
+export function masterQ(id, a, b, f) {
   const pr = { form: 'divide', a, b, f };
   const res = M.analyze(pr);
   const e = M.logInfo(a, b);
@@ -713,7 +714,7 @@ function firstLabel(run, v) {
   return run.steps.find((s) => s.kind === 'relax' && s.z === v && s.better)?.cand;
 }
 
-function dijkstraDist(id, g, v, unit = 'lg8-2') {
+export function dijkstraDist(id, g, v, unit = 'lg8-2') {
   const run = D.dijkstra(g, 'A');
   const d = run.dist[v];
   const path = [];
@@ -765,7 +766,7 @@ function dijkstraImproves() {
 
 /* ---------- LG 8.3 ---------- */
 
-function mstWeight(id, g) {
+export function mstWeight(id, g) {
   const k = G.kruskal(g);
   const sp = D.dijkstra({ ...g, directed: false }, 'A');
   const spw = g.vertices.filter((v) => v.id !== 'A').reduce((s, v) => {
