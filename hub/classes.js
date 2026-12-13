@@ -82,7 +82,6 @@ export const scenesNow = (s) => scenesLoaded.get(s.slug) ?? null;
 export const isLectern = (s) => (s.topics ?? []).some((t) => t.href === classUrl(s));
 
 const coursesLoading = new Map();
-const coursesLoaded = new Map();
 /** The course manifest of a lectern class ({ units: [{ title, lectures: [{ id, title, minutes }] }] }), or null. */
 export function loadCourse(s) {
   if (!isLectern(s)) return Promise.resolve(null);
@@ -90,14 +89,11 @@ export function loadCourse(s) {
   if (!p) {
     p = import(new URL(`${classUrl(s)}course.js`, document.baseURI).href)
       .then((m) => (Array.isArray(m.default?.units) ? m.default : null))
-      .catch(() => null)
-      .then((c) => (coursesLoaded.set(s.slug, c), c));
+      .catch(() => null);
     coursesLoading.set(s.slug, p);
   }
   return p;
 }
-/** The manifest if it has already arrived (null when not loaded or not a lectern course). */
-export const courseNow = (s) => coursesLoaded.get(s.slug) ?? null;
 
 /**
  * Where a scene comes from, for its caption: a lecture of a lectern course (`src.lecture`, its id), a topic of

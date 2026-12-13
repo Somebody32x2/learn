@@ -1,11 +1,15 @@
 /**
  * Saving classes for offline use, from a class's details sheet and from the Downloads sheet (every class, with
  * Download all / Update all / Remove all). Saving downloads the hub (with `fonts/` and `vendor/` where a hub vendors
- * them), the shared `lectern/` and `lab/`, and the class's own folder (narration included) into the OFFLINE cache,
- * which sw.js answers from when the network can't. Saves run one class at a time, in the order asked for: the shared
- * folders are fetched once, and Download all doesn't open dozens of requests at once. The download itself is
- * hub/offline-sync.js, which the service worker also runs to bring saved classes up to date by itself (only what
- * changed) whenever a page loads online or the device comes back online. Update here does the same on demand.
+ * them), the shared `lectern/` and `lab/`, the class's own folder (narration included) and any other folders its
+ * subjects.js entry names in `offline` (e.g. `offline: ['systems-lectures/']`, folders only that class uses) into
+ * the OFFLINE cache, which sw.js answers from when the network can't. Saves run one class at a time, in the order
+ * asked for: the shared folders are fetched once, and Download all doesn't open dozens of requests at once. The
+ * download itself is hub/offline-sync.js, which the service worker also runs to bring saved classes up to date by
+ * itself (only what changed) a little after a page has loaded online, or when the device comes back online, unless
+ * this device has turned that off in the Downloads sheet (localStorage `learn.offline.auto` = '0', read by resume.js,
+ * which then doesn't ask the worker). Update here does the same on demand; a saved class says how much it would
+ * download, or that it is up to date, from the server's lists compared with the saved ones.
  *
  * What is saved is recorded per device in localStorage (`learn.offline.v1`), for the rows to read synchronously;
  * the cache's saved file lists are the truth, and the record is brought in line with them on load and after the
@@ -19,12 +23,17 @@
  */
 import './offline-sync.js';
 import { esc } from './classes.js';
+import { subjects } from '../subjects.js';
 
-const { OFFLINE, sync, savedDirs, savedInfo, drop } = self.LearnOffline;
+const { OFFLINE, sync, pending, saved, drop, clear } = self.LearnOffline;
 const FONTS = 'learn-fonts'; // also in sw.js
 const KEY = 'learn.offline.v1'; // { [slug]: { at, bytes } }
+const AUTO = 'learn.offline.auto'; // '0': saved classes update only when asked (also in resume.js)
 const ROOT = new URL('./', document.baseURI).href; // the hub's folder
 const dirOf = (slug) => `${ROOT}${slug}/`;
+/** A class's folders: its own, then the extra ones its entry names in `offline` (optional: a site may not serve them). */
+const extrasOf = (slug) => (subjects.find((s) => s.slug === slug)?.offline ?? []).map((d) => ROOT + d);
+const dirsOf = (slug) => [dirOf(slug), ...extrasOf(slug)];
 // Folders every class needs; a site without one of them (404) just has nothing there to save.
 const SHARED = ['', 'hub/', 'icons/', 'fonts/', 'vendor/', 'lectern/', 'lab/'].map((d) => ROOT + d);
 // Cache Storage exists only in secure contexts (https, localhost).
@@ -59,12 +68,15 @@ function writeRecords(all) {
 }
 export const savedOf = (slug) => records()[slug] ?? null;
 
-/** A saved class's record from the cache: its size (with the shared folders) and when it was last checked. */
-async function recordOf(slug) {
-  const own = await savedInfo(dirOf(slug));
+/**
+ * A saved class's record from what is saved (`saved(ROOT)`): its size (with its extra and the shared folders) and
+ * when it was last checked.
+ */
+function recordOf(slug, info) {
+  const own = info.get(dirOf(slug));
   if (!own) return null;
-  const shared = await Promise.all(SHARED.map(savedInfo));
-  return { at: own.checked, bytes: shared.reduce((sum, info) => sum + (info?.bytes ?? 0), own.bytes) };
+  const bytes = [...extrasOf(slug), ...SHARED].reduce((sum, dir) => sum + (info.get(dir)?.bytes ?? 0), own.bytes);
+  return { at: own.checked, bytes };
 }
 
 /**
@@ -73,10 +85,12 @@ async function recordOf(slug) {
  */
 async function reconcile() {
   const all = records();
+  if (!Object.keys(all).length) return;
+  const info = await saved(ROOT);
   let changed = false;
   for (const slug of Object.keys(all)) {
     if (jobs.has(slug)) continue;
-    const rec = await recordOf(slug);
+    const rec = recordOf(slug, info);
     if (rec?.at === all[slug].at && rec?.bytes === all[slug].bytes) continue;
     if (rec) all[slug] = rec;
     else delete all[slug];
@@ -88,9 +102,13 @@ async function reconcile() {
 }
 if (supported) {
   reconcile();
-  // the worker brought the saved classes up to date (sw.js)
+  // the worker brought the saved classes up to date (sw.js): the server may have changed since this page asked
   navigator.serviceWorker.addEventListener('message', (e) => {
-    if (e.data?.type === 'learn-offline-synced') reconcile();
+    if (e.data?.type !== 'learn-offline-synced') return;
+    listed.clear();
+    updates.clear();
+    reconcile();
+    notify(null);
   });
 }
 
@@ -99,9 +117,10 @@ if (supported) {
 /** The Google Fonts the saved pages use (stylesheets and font files), into the worker's fonts cache. */
 async function storeFonts(slug, signal) {
   const cache = await caches.open(OFFLINE);
+  const dirs = dirsOf(slug);
   const pages = (await cache.keys())
     .map((r) => r.url)
-    .filter((u) => (u === ROOT || u.startsWith(dirOf(slug))) && (u.endsWith('/') || u.endsWith('.html')));
+    .filter((u) => (u === ROOT || dirs.some((d) => u.startsWith(d))) && (u.endsWith('/') || u.endsWith('.html')));
   const sheets = new Set();
   for (const url of pages) {
     const html = await (await cache.match(url))?.text();
@@ -127,8 +146,8 @@ async function storeFonts(slug, signal) {
 async function run(slug, job) {
   const { signal } = job.controller;
   const first = !savedOf(slug);
-  await sync([...SHARED, dirOf(slug)], {
-    optional: SHARED,
+  const { fetched } = await sync([...SHARED, ...dirsOf(slug)], {
+    optional: [...SHARED, ...extrasOf(slug)],
     signal,
     onTotal: async (total) => {
       job.total = total;
@@ -145,9 +164,12 @@ async function run(slug, job) {
       notify(slug);
     },
   });
-  // without the fonts the pages fall back to system ones, so a failure here doesn't fail the save
-  await storeFonts(slug, signal).catch(() => {});
-  writeRecords({ ...records(), [slug]: await recordOf(slug) });
+  // without the fonts the pages fall back to system ones, so a failure here doesn't fail the save; an update that
+  // downloaded nothing has no new page that could name another font
+  if (first || fetched) await storeFonts(slug, signal).catch(() => {});
+  writeRecords({ ...records(), [slug]: recordOf(slug, await saved(ROOT)) });
+  // the shared folders are part of every class: each one's update is asked for again
+  updates.clear();
 }
 
 let queue = Promise.resolve(); // the saves asked for, one after another
@@ -191,45 +213,88 @@ async function remove(slug) {
   const all = records();
   delete all[slug];
   writeRecords(all);
-  await drop([dirOf(slug)]);
+  // an extra folder another saved class also names stays
+  const kept = new Set(Object.keys(all).flatMap(dirsOf));
+  await drop(dirsOf(slug).filter((d) => !kept.has(d)));
   // the hub, lectern/ and lab/ stay while another class is saved, or is being saved (its list comes at the end)
-  const rest = (await savedDirs(ROOT)).filter((d) => !SHARED.includes(d));
-  if (!rest.length && ![...jobs.values()].some((j) => !j.error)) await caches.delete(OFFLINE);
+  const rest = [...(await saved(ROOT)).keys()].filter((d) => !SHARED.includes(d));
+  if (!rest.length && ![...jobs.values()].some((j) => !j.error)) await clear();
   notify(slug);
 }
 
-/* ---------- sizes before saving ---------- */
+/* ---------- what the server has: sizes before saving, updates after ---------- */
 
-// A folder's size from its offline-files.txt (`<bytes> <version> <path>` lines), fetched once per page; null offline.
+// A folder's offline-files.txt (`<bytes> <version> <path>` lines) as the server has it, fetched once per page (and
+// again after the worker has synced); null offline or where the site doesn't serve the folder.
 const listed = new Map();
-function listBytes(dir) {
+function listOf(dir) {
   if (!listed.has(dir)) {
     listed.set(
       dir,
       fetch(`${dir}offline-files.txt`, { cache: 'no-cache', headers: { 'Learn-Save': '1' } })
         .then((res) => (res.ok ? res.text() : null))
-        .then((text) => text && text.split('\n').reduce((sum, line) => sum + (parseInt(line, 10) || 0), 0))
         .catch(() => null),
     );
   }
   return listed.get(dir);
 }
-/** What saving these classes downloads now: their folders, and the shared ones while nothing is saved. */
+const listBytes = async (dir) => {
+  const text = await listOf(dir);
+  return text && text.split('\n').reduce((sum, line) => sum + (parseInt(line, 10) || 0), 0);
+};
+/** What saving these classes downloads now: their folders, and the shared ones while nothing is saved; null offline. */
 async function bytesToSave(slugs) {
-  const dirs = slugs.map(dirOf);
-  if (!Object.keys(records()).length) dirs.push(...SHARED);
-  const sizes = await Promise.all(dirs.map(listBytes));
-  return sizes.includes(null) && sizes.every((b) => !b) ? null : sizes.reduce((sum, b) => sum + (b ?? 0), 0);
+  const dirs = new Set(slugs.flatMap(dirsOf));
+  if (!Object.keys(records()).length) for (const d of SHARED) dirs.add(d);
+  const sizes = await Promise.all([...dirs].map(listBytes));
+  return sizes.every((b) => b === null) ? null : sizes.reduce((sum, b) => sum + (b ?? 0), 0);
+}
+
+// slug -> Promise of what Update would change for a saved class: { files, bytes } (files to download or delete,
+// bytes to download) over its folders and the shared ones; null when the server can't be asked (offline).
+const updates = new Map();
+function updateOf(slug) {
+  if (!updates.has(slug)) {
+    updates.set(slug, (async () => {
+      const dirs = [...SHARED, ...dirsOf(slug)];
+      const lists = await Promise.all(dirs.map(listOf));
+      if (lists[SHARED.length] === null) return null; // not even the class's own list
+      const counts = await Promise.all(dirs.map((dir, i) => lists[i] && pending(dir, lists[i])));
+      return counts.reduce((sum, c) => (c ? { files: sum.files + c.files, bytes: sum.bytes + c.bytes } : sum), { files: 0, bytes: 0 });
+    })().catch(() => null));
+  }
+  return updates.get(slug);
+}
+
+/** Whether the worker brings saved classes up to date by itself on this device (on unless turned off). */
+function autoUpdates() {
+  try {
+    return localStorage.getItem(AUTO) !== '0';
+  } catch {
+    return true;
+  }
+}
+function setAutoUpdates(on) {
+  try {
+    if (on) localStorage.removeItem(AUTO);
+    else localStorage.setItem(AUTO, '0');
+  } catch {
+    // Quota or storage off: the worker keeps doing what it did.
+  }
+  // turned on: catch up now if a check is due (sw.js decides)
+  if (on) navigator.serviceWorker.controller?.postMessage('learn:online');
 }
 
 /* ---------- the sheet's controls ---------- */
 
-export function size(bytes) {
+function size(bytes) {
   const mb = bytes / 1e6;
   return mb >= 1000 ? `${(mb / 1000).toFixed(1)} GB` : mb >= 10 ? `${Math.round(mb)} MB` : `${mb.toFixed(1)} MB`;
 }
 const day = (at) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const action = (act, label) => `<li><button type="button" data-act="${act}">${label}</button></li>`;
+/** "12 files, 3.4 MB": what an update changes (only removals: no size). */
+const changeText = ({ files, bytes }) => `${files} file${files === 1 ? '' : 's'}${bytes ? `, ${size(bytes)}` : ''}`;
 
 function stateOf(slug) {
   const job = jobs.get(slug);
@@ -244,7 +309,11 @@ function progressText(job, compact) {
 }
 const fraction = (job) => (job.total > 0 ? job.done / job.total : 0);
 
-function markup(s, state, { compact = false, bytes = null } = {}) {
+/**
+ * update: what Update would change ({ files, bytes }), null when that can't be known (offline: Update stays), undefined
+ * while it is being asked (no Update yet, so it doesn't flash before 'Up to date').
+ */
+function markup(s, state, { compact = false, bytes = null, update } = {}) {
   const job = jobs.get(s.slug), rec = savedOf(s.slug);
   const name = esc(s.short ?? s.title);
   switch (state) {
@@ -258,9 +327,15 @@ function markup(s, state, { compact = false, bytes = null } = {}) {
     case 'error':
       return `<p class="sheet-facts" role="status">Couldn’t finish saving ${name}: ${esc(job.error)}.</p>
         <ul class="sheet-links">${action('save', 'Try again')}${rec ? '' : action('remove', 'Discard')}</ul>`;
-    case 'saved':
-      return `<p class="sheet-facts" role="status">${compact ? `Saved ${day(rec.at)} · ${size(rec.bytes)}` : `Saved on this device for offline use · ${size(rec.bytes)} · updated ${day(rec.at)}`}</p>
-        <ul class="sheet-links">${action('save', 'Update')}${action('remove', 'Remove')}</ul>`;
+    case 'saved': {
+      const current = update?.files === 0;
+      const facts = compact
+        ? `Saved ${day(rec.at)} · ${size(rec.bytes)}${current ? ' · up to date' : ''}`
+        : `Saved on this device for offline use · ${size(rec.bytes)} · ${current ? 'up to date' : `updated ${day(rec.at)}`}`;
+      const updateAction = update === null ? action('save', 'Update') : update?.files ? action('save', `Update (${changeText(update)})`) : '';
+      return `<p class="sheet-facts" role="status">${facts}</p>
+        <ul class="sheet-links">${updateAction}${action('remove', 'Remove')}</ul>`;
+    }
     default:
       return compact
         ? `<p class="sheet-facts">Not saved${bytes ? ` · ${size(bytes)}` : ''}</p><ul class="sheet-links">${action('save', 'Save')}</ul>`
@@ -273,9 +348,19 @@ export function mountOffline(el, s, { compact = false } = {}) {
     el.hidden = true;
     return { destroy() {} };
   }
-  let state = null, bytes = null, gone = false;
+  let state = null, bytes = null, gone = false, asked = null, update, html = '';
   const render = () => {
     const now = stateOf(s.slug);
+    // a saved class says what Update would download, asked again whenever the answer may have changed
+    if (now === 'saved' && asked !== updateOf(s.slug)) {
+      const mine = (asked = updateOf(s.slug));
+      update = undefined;
+      mine.then((u) => {
+        if (gone || asked !== mine) return;
+        update = u;
+        render();
+      });
+    }
     if (now === state && now === 'saving') {
       // in place, so focus stays on Cancel
       const job = jobs.get(s.slug);
@@ -284,13 +369,15 @@ export function mountOffline(el, s, { compact = false } = {}) {
       return;
     }
     const focused = el.contains(document.activeElement);
+    const next = markup(s, now, { compact, bytes, update });
     state = now;
-    el.innerHTML = markup(s, now, { compact, bytes });
+    if (next === html) return;
+    el.innerHTML = html = next;
     if (focused) el.querySelector('button')?.focus();
   };
   // a row of the Downloads sheet says how much a class it hasn't saved would download
-  if (compact) listBytes(dirOf(s.slug)).then((b) => {
-    bytes = b;
+  if (compact) Promise.all(dirsOf(s.slug).map(listBytes)).then((sizes) => {
+    bytes = sizes.reduce((sum, b) => sum + (b ?? 0), 0);
     if (!gone && state === 'idle') { state = null; render(); }
   });
   let frame = 0;
@@ -324,9 +411,20 @@ export function mountAll(el, subjects) {
   const slugs = subjects.map((s) => s.slug);
   const busy = (slug) => jobs.has(slug) && !jobs.get(slug).error; // saving, or waiting its turn
   const unsavedNow = () => slugs.filter((slug) => !savedOf(slug) && !busy(slug)); // a failed save counts: it is retried
-  let usage = null, need = null, needFor = null, note = '', html = '', token = 0, frame = 0, gone = false;
+  // the summary and its buttons are drawn again as things change; the setting under them stays put
+  const status = document.createElement('div');
+  const setting = document.createElement('label');
+  setting.className = 'sheet-check';
+  setting.innerHTML = '<input type="checkbox" /><span>Keep saved classes up to date automatically</span>';
+  const box = setting.firstElementChild;
+  box.checked = autoUpdates();
+  box.addEventListener('change', () => setAutoUpdates(box.checked));
+  el.replaceChildren(status, setting);
+  // stale: the saved classes Update all would bring up to date (null while asking or offline)
+  let usage = null, need = null, needFor = null, stale = null, note = '', html = '', token = 0, frame = 0, gone = false;
   const render = () => {
     const saved = slugs.filter(savedOf), saving = slugs.filter(busy), unsaved = unsavedNow();
+    const changed = stale?.filter((slug) => savedOf(slug) && !busy(slug)) ?? [];
     const facts = [
       `${saved.length} of ${slugs.length} classes saved`,
       saving.length && `${saving.length} saving`,
@@ -336,26 +434,31 @@ export function mountAll(el, subjects) {
     const actions = [
       unsaved.length && action('save-all', unsaved.length === slugs.length ? `Download all${total}` : `Download the other ${unsaved.length}${total}`),
       saving.length && action('cancel-all', 'Cancel all'),
-      saved.length && !saving.length && action('update-all', 'Update all'),
+      changed.length && !saving.length && action('update-all', 'Update all'),
       saved.length && action('remove-all', 'Remove all'),
     ].filter(Boolean);
     const next = `<p class="sheet-facts" role="status">${esc(note || facts)}</p>${actions.length ? `<ul class="sheet-links">${actions.join('')}</ul>` : ''}`;
     if (next === html) return; // a save's progress ticks change nothing here; leave the buttons alone
     html = next;
-    const focused = el.contains(document.activeElement) && document.activeElement.dataset.act;
-    el.innerHTML = html;
-    if (focused) (el.querySelector(`[data-act="${focused}"]`) ?? el.querySelector('button'))?.focus();
+    const focused = status.contains(document.activeElement) && document.activeElement.dataset.act;
+    status.innerHTML = html;
+    if (focused) (status.querySelector(`[data-act="${focused}"]`) ?? status.querySelector('button'))?.focus();
   };
-  // the numbers that need a request: storage used, and what the classes not saved yet would download (lists are
-  // fetched once per page, so asking again as the classes change costs nothing)
+  // the numbers that need a request: storage used, what the classes not saved yet would download, and which saved
+  // ones have changes (lists are fetched once per page, so asking again as the classes change costs little)
   const refresh = async () => {
     const mine = ++token;
-    const unsaved = unsavedNow();
+    const unsaved = unsavedNow(), saved = slugs.filter(savedOf);
     needFor = unsaved.join();
-    const [estimate, bytes] = await Promise.all([navigator.storage?.estimate?.().catch(() => null), unsaved.length ? bytesToSave(unsaved) : null]);
+    const [estimate, bytes, pendingUpdates] = await Promise.all([
+      navigator.storage?.estimate?.().catch(() => null),
+      unsaved.length ? bytesToSave(unsaved) : null,
+      Promise.all(saved.map(updateOf)),
+    ]);
     if (gone || mine !== token) return;
     usage = estimate?.usage ?? null;
     need = bytes;
+    stale = saved.filter((slug, i) => pendingUpdates[i]?.files);
     render();
   };
   const off = subscribe(() => {
@@ -365,6 +468,7 @@ export function mountAll(el, subjects) {
       // the storage used moves with every file saved: read it again once the saves settle
       if (unsavedNow().join() !== needFor || !slugs.some(busy)) {
         need = null; // not the old total while the new one is asked for
+        stale = null;
         refresh();
       }
       render();
@@ -383,7 +487,7 @@ export function mountAll(el, subjects) {
         return;
       }
       unsaved.forEach(save);
-    } else if (act === 'update-all') slugs.filter(savedOf).forEach(save);
+    } else if (act === 'update-all') (stale ?? []).forEach(save);
     else if (act === 'cancel-all') slugs.filter(busy).forEach(cancel);
     else if (act === 'remove-all') {
       if (!confirm('Remove every saved class from this device? They will need a connection again.')) return;

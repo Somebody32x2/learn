@@ -2,6 +2,7 @@
  * Everything the hub lists. Each subject is a folder of this repo, served at <hub>/<slug>/
  * (see README.md, "Adding a subject"). `color` is the class's chalk on the hub's board; `art` is its line-art
  * mark, drawn on the board until the class has scenes of its own (hub/scenes/<slug>.js, see hub/scenes/README.md).
+ * `offline` (optional) lists other folders the class needs offline, saved with it (hub/offline.js).
  */
 export const subjects = [
   {

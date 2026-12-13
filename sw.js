@@ -3,18 +3,32 @@
  * (dsa/, physics2/, ...): installing the hub installs every subject, and any page you have opened works
  * offline afterwards.
  *
- * Same-origin requests are network-first (nothing has hashed file names, so the network is the source of
- * truth) with the cache as the offline fallback. Google Fonts are stale-while-revalidate. `_tutor/` requests
- * (live endpoints when the site is served by the private tutor, some of them long polls) go straight to the
- * network, except the tutor's copies of each site's files (`_tutor/site/`), which are cached like any page; its
- * scripts give up after NETWORK_TIMEOUT_MS so an unreachable tutor can't hold a cached page's parsing.
+ * Pages (navigations) and everything else not listed below are network-first (nothing has hashed file names, so
+ * the network is the source of truth) with the cache as the offline fallback; a navigation uses the navigation
+ * preload request, so it doesn't wait for this worker to start. A response is written to the cache only when it
+ * differs from the copy there (ETag, Last-Modified).
  *
- * Classes saved for offline use (hub/offline.js) live in OFFLINE, which survives new versions; a saved file is
- * refreshed there whenever the network answers for it. The hub's own downloads carry a `Learn-Save` header and
- * bypass this worker: they are stored by hub/offline-sync.js. Every page tells this worker when it loads online
- * and when the device comes back online (resume.js posts 'learn:online'); when the saved classes were last checked
- * CHECK_EVERY_MS ago or more, it brings them up to date (only what changed, hub/offline-sync.js) and tells the
- * open pages ('learn-offline-synced').
+ * Scripts, styles, fonts and images (STATIC) are cache-first while their folder is unchanged. Each top-level folder
+ * (and the root) has an `offline-files.txt` that the server writes anew whenever a file in it changes (see
+ * hub/offline-sync.js), so its ETag or Last-Modified is the folder's stamp: once per page load the worker asks for
+ * the stamp of each folder the page uses (a HEAD request), and a cached copy stored under that same stamp answers
+ * without a request. Any change to a folder (a deploy) shows on the next page load. When the server can't be reached
+ * a cached copy answers at once. Where the list has no stamp, and on development servers (localhost, whose lists are
+ * written once at start), they stay network-first.
+ *
+ * Google Fonts are stale-while-revalidate. `_tutor/` requests (live endpoints when the site is served by the
+ * private tutor, some of them long polls) go straight to the network, except the tutor's copies of each site's
+ * files (`_tutor/site/`), which are cached like any page; its scripts give up after NETWORK_TIMEOUT_MS so an
+ * unreachable tutor can't hold a cached page's parsing.
+ *
+ * Classes saved for offline use (hub/offline.js) live in OFFLINE (their lists in LISTS), which survive new
+ * versions; a saved file is refreshed there whenever the network answers for it. The hub's own downloads carry a
+ * `Learn-Save` header and bypass this worker: they are stored by hub/offline-sync.js. Every page tells this worker
+ * a little after it has loaded online, and when the device comes back online (resume.js posts 'learn:online', unless
+ * the device has turned automatic updates off in the hub's Downloads sheet); when
+ * the saved classes were last checked CHECK_EVERY_MS ago or more, it brings them up to date in the background (only
+ * what changed, a couple of low-priority downloads at a time, paused while any page is loading) and tells the open
+ * pages ('learn-offline-synced').
  * Bump VERSION when the shell list changes; old caches are dropped on activate.
  */
 importScripts('hub/offline-sync.js');
@@ -22,7 +36,7 @@ importScripts('hub/offline-sync.js');
 const VERSION = 'v7';
 const CACHE = `learn-${VERSION}`;
 const FONTS = 'learn-fonts'; // also in hub/offline.js
-const OFFLINE = self.LearnOffline.OFFLINE;
+const { OFFLINE, LISTS } = self.LearnOffline;
 const CHECK_EVERY_MS = 15 * 60 * 1000;
 // Caches this worker may delete: its own old versions. Other apps on the same origin keep theirs.
 const OWN = /^(learn|education)-/;
@@ -55,6 +69,13 @@ const SHELL = [
 ];
 // A slow network (not just no network) falls back to the cache after this long, if there is a cached copy.
 const NETWORK_TIMEOUT_MS = 4000;
+const SCOPE = new URL(self.registration.scope);
+const LIST = 'offline-files.txt';
+const STATIC = /\.(?:js|mjs|css|woff2?|svg|png)$/;
+const STAMP = 'Learn-Stamp'; // on a cached copy: its folder's stamp when it was stored
+const STAMPED = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+// A background sync waits until no page has asked for anything for this long (a page loading, narration playing).
+const QUIET_MS = 2000;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -69,7 +90,8 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => OWN.test(k) && ![CACHE, FONTS, OFFLINE].includes(k)).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => OWN.test(k) && ![CACHE, FONTS, OFFLINE, LISTS].includes(k)).map((k) => caches.delete(k))))
+      .then(() => self.registration.navigationPreload?.enable())
       .then(() => self.clients.claim()),
   );
 });
@@ -81,15 +103,19 @@ self.addEventListener('message', (event) => {
   event.waitUntil(syncing);
 });
 
+let pagesBusyUntil = 0;
+async function quiet() {
+  for (let wait; (wait = pagesBusyUntil - Date.now()) > 0; ) await new Promise((resolve) => setTimeout(resolve, wait));
+}
+
 /** Brings every saved folder up to date when they were last checked CHECK_EVERY_MS ago or more. */
 async function syncSaved() {
-  const { savedDirs, savedInfo, sync } = self.LearnOffline;
-  const dirs = await savedDirs(self.registration.scope);
-  if (!dirs.length) return;
-  const checked = await Promise.all(dirs.map(async (dir) => (await savedInfo(dir))?.checked ?? 0));
-  if (Date.now() - Math.min(...checked) < CHECK_EVERY_MS) return;
+  const { saved, sync } = self.LearnOffline;
+  const info = await saved(SCOPE.href);
+  if (!info.size || Date.now() - Math.min(...[...info.values()].map((d) => d.checked)) < CHECK_EVERY_MS) return;
+  const dirs = [...info.keys()];
   // a folder the server no longer has (404) keeps what was saved
-  const result = await sync(dirs, { optional: dirs });
+  const result = await sync(dirs, { optional: dirs, parallel: 2, priority: 'low', idle: quiet });
   for (const client of await self.clients.matchAll()) client.postMessage({ type: 'learn-offline-synced', ...result });
 }
 
@@ -103,23 +129,105 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   // Only our own path: leave the rest of the origin (and other origins) alone.
-  if (url.origin !== location.origin || !url.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
+  if (url.origin !== location.origin || !url.pathname.startsWith(SCOPE.pathname)) return;
   if (request.headers.has('Learn-Save')) return;
   if (url.pathname.includes('/_tutor/') && !url.pathname.includes('/_tutor/site/')) {
-    if (request.destination === 'script') event.respondWith(withTimeout(request));
+    if (request.mode === 'navigate') event.respondWith(preloaded(event));
+    else if (request.destination === 'script') event.respondWith(withTimeout(request));
     return;
   }
+  pagesBusyUntil = Date.now() + QUIET_MS;
 
+  if (request.mode === 'navigate') {
+    // a new page: every folder's stamp is asked for again (the page's own folder and the root right away)
+    stamps.clear();
+    if (STAMPED) { stampOf(SCOPE.href); stampOf(folderOf(url)); }
+  } else if (STAMPED && STATIC.test(url.pathname) && !url.pathname.startsWith(`${SCOPE.pathname}_tutor/`)) {
+    event.respondWith(stampedFirst(request, event, url));
+    return;
+  }
   event.respondWith(networkFirst(request, event));
 });
 
-async function networkFirst(request, event) {
+/* ---------- folder stamps ---------- */
+
+// folder URL -> Promise of its stamp (null: the folder has none; false: the server didn't answer), until the next
+// navigation
+const stamps = new Map();
+/** The top-level folder a URL is in ('' the root), as an absolute URL ending in '/'. */
+function folderOf(url) {
+  const rest = url.pathname.slice(SCOPE.pathname.length);
+  const slash = rest.indexOf('/');
+  return SCOPE.href + (slash < 0 ? '' : rest.slice(0, slash + 1));
+}
+function stampOf(dir) {
+  let stamp = stamps.get(dir);
+  if (!stamp) {
+    stamp = withTimeout(new Request(dir + LIST, { method: 'HEAD', cache: 'no-cache' })).then((res) =>
+      res.type === 'error' ? false : res.ok ? res.headers.get('ETag') ?? res.headers.get('Last-Modified') : null,
+    );
+    stamps.set(dir, stamp);
+  }
+  return stamp;
+}
+
+async function stampedFirst(request, event, url) {
+  const stamp = stampOf(folderOf(url));
+  // a saved copy first: it is the one networkFirst keeps up to date
+  const hit = (await caches.match(request, { cacheName: OFFLINE })) ?? (await caches.match(request, { cacheName: CACHE }));
+  // with nothing cached there is nothing to wait for: the network answers, and the copy is stored with the stamp
+  if (hit) {
+    const now = await stamp;
+    // offline (or the server too slow to say): the copy there is, without waiting on the network a second time
+    if (now === false || (now && hit.headers.get(STAMP) === now)) return hit;
+  }
+  return networkFirst(request, event, stamp);
+}
+
+/* ---------- network first ---------- */
+
+/** The same file: the validator the server sent for each copy matches, and so does the folder stamp. */
+function same(a, b) {
+  if (a.headers.get(STAMP) !== b.headers.get(STAMP)) return false;
+  const etag = a.headers.get('ETag');
+  if (etag) return etag === b.headers.get('ETag');
+  const modified = a.headers.get('Last-Modified');
+  return !!modified && modified === b.headers.get('Last-Modified');
+}
+
+/** A copy of a response to store, marked with its folder's stamp (if it has one). */
+function withStamp(response, stamp) {
+  if (!stamp) return response;
+  const headers = new Headers(response.headers);
+  headers.set(STAMP, stamp);
+  // the body is stored decoded
+  headers.delete('Content-Encoding');
+  headers.delete('Content-Length');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+/** The navigation preload response (or a plain request when there is none). */
+const preloaded = (event) => Promise.resolve(event.preloadResponse).then((res) => res ?? fetch(event.request));
+
+/**
+ * `stamp`: a promise of the folder stamp to store the copy with (STATIC files only). Such a copy is asked of the
+ * server, not of the HTTP cache, which may still hold the file from before the folder changed.
+ */
+async function networkFirst(request, event, stamp = null) {
   const [cache, saved] = await Promise.all([caches.open(CACHE), caches.open(OFFLINE)]);
-  const network = fetch(request).then((response) => {
+  const asked = request.mode === 'navigate' ? preloaded(event) : stamp ? fetch(request, { cache: 'no-cache' }) : fetch(request);
+  const network = asked.then((response) => {
     // 200 only: a ranged 206 (audio) can't be stored
     if (response.status === 200 && response.type === 'basic') {
-      const copy = response.clone();
-      event.waitUntil(saved.match(request).then((hit) => (hit ? saved : cache).put(request, copy)));
+      const clone = response.clone();
+      event.waitUntil(
+        (async () => {
+          const copy = withStamp(clone, (await stamp) || null);
+          const savedCopy = await saved.match(request);
+          const old = savedCopy ?? (await cache.match(request));
+          if (!old || !same(old, copy)) await (savedCopy ? saved : cache).put(request, copy);
+        })(),
+      );
     }
     return response;
   });

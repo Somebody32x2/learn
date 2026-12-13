@@ -10,7 +10,8 @@
  *
  * hub/scenes/README.md documents the scene API for authors.
  *
- * The clock only runs while the figure is on screen, the tab is visible and nothing is paused.
+ * The clock only runs while the figure is on screen, the tab is visible, nothing is paused and the page isn't on
+ * its way out (suspend()). It ticks at most FPS times a second; a turn the hand drives runs at the display's rate.
  */
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -36,6 +37,7 @@ export function stations(t, n, { start = 0, hold = 1, glide = 0.6, loop = false 
 }
 
 const WHITE = [236, 235, 229];
+const FPS = 30;
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 // The slate's grain, cut out of the drawing so lines break up the way chalk does on a real board.
@@ -99,7 +101,7 @@ export function createBoard(canvas, { reduced = false } = {}) {
   const grit = ctx.createPattern(grain(), 'repeat');
 
   const st = {
-    scene: null, C: [...WHITE], t: 0, paused: reduced, visible: true,
+    scene: null, C: [...WHITE], t: 0, paused: reduced, visible: true, suspended: false,
     dragYaw: 0, dragPitch: 0, vel: 0, dragging: false, onFrame: null,
   };
 
@@ -131,7 +133,7 @@ export function createBoard(canvas, { reduced = false } = {}) {
   }
 
   /* ---------- flat scenes: the chalk API, in the scene's logical units ---------- */
-  let s = 1, ox = 0, oy = 0;
+  let s = 1; // logical units to screen pixels
   const px = (v) => v / s; // screen pixels to logical units
   const weight = (w) => px(w === 2 ? (small ? 1.05 : 1.35) : small ? 1.7 : 2.3);
   const FONTS = { mono: "'Geist Mono', ui-monospace, monospace", sans: "Geist, ui-sans-serif, system-ui, sans-serif", serif: "Newsreader, Georgia, serif" };
@@ -296,13 +298,43 @@ export function createBoard(canvas, { reduced = false } = {}) {
 
   /* ---------- mesh scenes ---------- */
   const D = 5.2;
-  let N = 0, V, P;
+  // N × N samples; quads[] holds one reusable depth-sort item per quad, edges[] which of its sides are ruled
+  let N = 0, V, P, quads, edges;
+  const EDGE_L = 1, EDGE_R = 2, EDGE_B = 4, EDGE_T = 8;
   function alloc() {
     const n = small ? 26 : 38;
     if (n === N) return;
     N = n;
     V = new Float32Array(N * N * 3);
     P = new Float32Array(N * N * 3);
+    quads = [];
+    edges = new Uint8Array((N - 1) * (N - 1));
+    // every other grid line is ruled, the rim always, and a few short stretches are left out the way chalk skips
+    const step = 2, last = N - 2;
+    for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
+      quads.push({ type: 0, i, j, d: 0 });
+      edges[j * (N - 1) + i] =
+        (i % step === 0 && hash(i, j * 2) > 0.04 ? EDGE_L : 0) |
+        (((i + 1) % step === 0 || i === last) && hash(i + 1, j * 2) > 0.04 ? EDGE_R : 0) |
+        (j % step === 0 && hash(i, j * 2 + 1) > 0.04 ? EDGE_B : 0) |
+        (((j + 1) % step === 0 || j === last) && hash(i, j * 2 + 3) > 0.04 ? EDGE_T : 0);
+    }
+  }
+  // The colours a mesh repeats thousands of times a frame, as strings made once: quad fills by their light
+  // (WASH_STEPS levels), rulings by height and fog. Cleared whenever the scene or its chalk changes.
+  const WASH_STEPS = 64, RULE_STEPS = 32;
+  const washes = [], rules = new Map();
+  const washOf = (lam) => (washes[Math.round(lam * WASH_STEPS)] ??= rgba(mix(B, st.C, 0.02 + (0.05 * Math.round(lam * WASH_STEPS)) / WASH_STEPS)));
+  function ruleOf(zt, fog, alpha) {
+    const kz = Math.round(zt * RULE_STEPS), kf = Math.round(fog * RULE_STEPS);
+    const key = kz * (RULE_STEPS + 1) + kf;
+    let c = rules.get(key);
+    if (!c) {
+      const z = kz / RULE_STEPS;
+      c = rgba(mix(st.C, WHITE, 0.4 * z * z), (alpha * kf) / RULE_STEPS);
+      rules.set(key, c);
+    }
+    return c;
   }
   let cx = 0, cy = 0, S = 1, ca = 1, sa = 0, cp = 1, sp = 0, zs = 1;
   function setView(m, t) {
@@ -362,9 +394,10 @@ export function createBoard(canvas, { reduced = false } = {}) {
         }
       }
       if (zmax - zmin < 0.3) { const c = (zmax + zmin) / 2; zmin = c - 0.15; zmax = c + 0.15; }
-      for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
-        const k = (j * N + i) * 3;
-        items.push({ type: 0, i, j, d: (P[k + 2] + P[k + 5] + P[k + N * 3 + 2] + P[k + N * 3 + 5]) / 4 });
+      for (const q of quads) {
+        const k = (q.j * N + q.i) * 3;
+        q.d = (P[k + 2] + P[k + 5] + P[k + N * 3 + 2] + P[k + N * 3 + 5]) / 4;
+        items.push(q);
       }
     }
 
@@ -415,12 +448,12 @@ export function createBoard(canvas, { reduced = false } = {}) {
     const C = st.C;
     const lw = small ? 1.05 : 1.25;
     const lwO = small ? 1.8 : 2.4;
+    const meshAlpha = m.meshAlpha ?? 0.7;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    let dmin = Infinity, dmax = -Infinity;
-    for (const it of items) { if (it.d < dmin) dmin = it.d; if (it.d > dmax) dmax = it.d; }
+    // sorted far to near, so the depth range is the two ends
+    const dmax = items.length ? items[0].d : 0, dmin = items.length ? items[items.length - 1].d : 0;
     const dr = dmax - dmin || 1;
-    const step = 2, last = N - 2;
     for (const it of items) {
       const fog = 1 - 0.42 * ((it.d - dmin) / dr);
       if (it.type === 0) {
@@ -430,24 +463,21 @@ export function createBoard(canvas, { reduced = false } = {}) {
         const vx = V[k01] - V[k00], vy = V[k01 + 1] - V[k00 + 1], vz = (V[k01 + 2] - V[k00 + 2]) * zs;
         const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
         const lam = Math.abs((-0.45 * nx - 0.35 * ny + 0.82 * nz) / (Math.hypot(nx, ny, nz) || 1));
-        const wash = 0.02 + 0.05 * lam;
         ctx.beginPath();
         ctx.moveTo(P[k00], P[k00 + 1]); ctx.lineTo(P[k10], P[k10 + 1]); ctx.lineTo(P[k11], P[k11 + 1]); ctx.lineTo(P[k01], P[k01 + 1]);
         ctx.closePath();
-        ctx.fillStyle = rgba(mix(B, C, wash));
+        ctx.fillStyle = washOf(lam);
         ctx.fill();
-        const L = i % step === 0, R = (i + 1) % step === 0 || i === last;
-        const Bo = j % step === 0, T = (j + 1) % step === 0 || j === last;
-        if (!(L || R || Bo || T)) continue;
+        const e = edges[j * (N - 1) + i];
+        if (!e) continue;
         const zt = clamp(((V[k00 + 2] + V[k11 + 2]) / 2 - zmin) / (zmax - zmin), 0, 1);
-        const y = 0.4 * zt * zt;
-        ctx.strokeStyle = rgba(mix(C, WHITE, y), (m.meshAlpha ?? 0.7) * fog);
+        ctx.strokeStyle = ruleOf(zt, fog, meshAlpha);
         ctx.lineWidth = lw;
         ctx.beginPath();
-        if (L && hash(i, j * 2) > 0.04) { ctx.moveTo(P[k00], P[k00 + 1]); ctx.lineTo(P[k01], P[k01 + 1]); }
-        if (R && hash(i + 1, j * 2) > 0.04) { ctx.moveTo(P[k10], P[k10 + 1]); ctx.lineTo(P[k11], P[k11 + 1]); }
-        if (Bo && hash(i, j * 2 + 1) > 0.04) { ctx.moveTo(P[k00], P[k00 + 1]); ctx.lineTo(P[k10], P[k10 + 1]); }
-        if (T && hash(i, j * 2 + 3) > 0.04) { ctx.moveTo(P[k01], P[k01 + 1]); ctx.lineTo(P[k11], P[k11 + 1]); }
+        if (e & EDGE_L) { ctx.moveTo(P[k00], P[k00 + 1]); ctx.lineTo(P[k01], P[k01 + 1]); }
+        if (e & EDGE_R) { ctx.moveTo(P[k10], P[k10 + 1]); ctx.lineTo(P[k11], P[k11 + 1]); }
+        if (e & EDGE_B) { ctx.moveTo(P[k00], P[k00 + 1]); ctx.lineTo(P[k10], P[k10 + 1]); }
+        if (e & EDGE_T) { ctx.moveTo(P[k01], P[k01 + 1]); ctx.lineTo(P[k11], P[k11 + 1]); }
         ctx.stroke();
       } else if (it.type === 1) {
         const { a, b, o } = it;
@@ -506,7 +536,7 @@ export function createBoard(canvas, { reduced = false } = {}) {
     const [bw, bh] = sc.box ?? [180, 110];
     const pad = small ? 4 : 12;
     s = Math.min((W - pad * 2) / bw, (H - pad * 2) / bh);
-    ox = (W - bw * s) / 2; oy = (H - bh * s) / 2;
+    const ox = (W - bw * s) / 2, oy = (H - bh * s) / 2;
     ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -544,9 +574,16 @@ export function createBoard(canvas, { reduced = false } = {}) {
 
   /* ---------- one loop ---------- */
   let raf = 0, lastTs = 0;
-  const needsFrames = () => st.visible && !document.hidden && (st.dragging || Math.abs(st.vel) > 1e-4 || !st.paused);
+  const turning = () => st.dragging || Math.abs(st.vel) > 1e-4;
+  const needsFrames = () => st.visible && !st.suspended && !document.hidden && (turning() || !st.paused);
+  // a little under the frame interval, so a display's every other (or fourth) refresh qualifies
+  const MIN_FRAME_MS = 1000 / FPS - 4;
   function frame(ts) {
     raf = 0;
+    if (lastTs && !turning() && ts - lastTs < MIN_FRAME_MS) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
     const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
     lastTs = ts;
     if (!st.paused) st.t += dt;
@@ -605,13 +642,18 @@ export function createBoard(canvas, { reduced = false } = {}) {
   new ResizeObserver(resize).observe(canvas);
   new IntersectionObserver(([en]) => { st.visible = en.isIntersecting; kick(); }).observe(canvas);
   document.addEventListener('visibilitychange', () => { lastTs = 0; kick(); });
+  // back from the back/forward cache after a class was opened
+  addEventListener('pageshow', (e) => { if (e.persisted) board.suspend(false); });
+  addEventListener('pagehide', () => board.suspend(true));
   document.fonts?.ready.then(() => { if (!raf) render(); });
 
-  return {
+  const board = {
     /** put a scene on the board; a paused or reduced board shows its finished frame */
     show(scene, rgb, { at } = {}) {
       st.scene = scene;
       st.C = rgb;
+      washes.length = 0;
+      rules.clear();
       st.t = at ?? (st.paused ? scene.still ?? scene.dur * 0.8 : 0);
       st.dragYaw = 0; st.dragPitch = 0; st.vel = 0;
       canvas.classList.toggle('is-turnable', !!scene.mesh);
@@ -620,7 +662,16 @@ export function createBoard(canvas, { reduced = false } = {}) {
     },
     set onFrame(f) { st.onFrame = f; },
     setPaused(p) { st.paused = p; lastTs = 0; kick(); if (p && !raf) render(); },
+    /** stop the clock while the page is on its way to another one (its frame stays up); false starts it again */
+    suspend(on) {
+      if (st.suspended === on) return;
+      st.suspended = on;
+      lastTs = 0;
+      if (on) { cancelAnimationFrame(raf); raf = 0; } else kick();
+    },
     get paused() { return st.paused; },
+    get suspended() { return st.suspended; },
     get t() { return st.t; },
   };
+  return board;
 }

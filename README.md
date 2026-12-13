@@ -33,17 +33,23 @@ that a reverse proxy strips. Each `index.html` adds the trailing slash it needs,
 folder indexes itself instead of redirecting (a redirect would lose the stripped prefix).
 
 The service worker's scope is the hub's folder, so it covers every subject: installing the hub installs
-them all, and any page you have opened works offline afterwards. It is network-first; the cache is only
-the offline fallback.
+them all, and any page you have opened works offline afterwards. Pages are network-first, with the cache only
+as the offline fallback. Scripts, styles, fonts and images come from the cache while their top-level folder is
+unchanged: the worker checks each folder's `offline-files.txt` (its ETag) once per page load, so a deploy shows
+on the next load. On `localhost` they stay network-first, since `npm start` writes the lists only once.
 
 A class's details sheet on the hub (its size on the row) can also save the whole class for offline use,
-narration included (`hub/offline.js`): it downloads the hub, `lectern/`, `lab/` and the class's folder into a
-cache of their own that new service-worker versions keep. It reads what to download from `offline-files.txt`
+narration included (`hub/offline.js`): it downloads the hub, `lectern/`, `lab/`, the class's folder and any
+folders its `subjects.js` entry lists in `offline` (e.g. `offline: ['extra-folder/']`) into a cache of their own
+that new service-worker versions keep. It reads what to download from `offline-files.txt`
 lists (`<bytes> <version> <path>`) that `offline-files.mjs` writes at the root and in each top-level folder;
 `npm start` and the Docker build run it, and the lists are not committed. The private tutor generates the same
-lists. Saved classes stay current by themselves: every page tells the service worker when it loads online or the
-device comes back online (`resume.js`), and at most every 15 minutes the worker fetches the lists again and
-downloads only the files whose version changed (`hub/offline-sync.js`, shared by the hub and the worker).
+lists. Saved classes stay current by themselves: every page tells the service worker a few seconds after it has
+loaded online, or when the device comes back online (`resume.js`), and at most every 15 minutes the worker fetches
+the lists again and downloads only the files whose version changed, and deletes those no longer listed, in the
+background while no page is loading (`hub/offline-sync.js`, shared by the hub and the worker). The Downloads sheet
+turns that off for the device ("Keep saved classes up to date automatically"). A saved class says how much Update
+would download, or that it is up to date.
 
 `resume.js` (a classic script every page includes early in `<head>`: `resume.js` on the hub, `../resume.js` or
 `../../resume.js` below it) remembers the last lesson page and its scroll position in `localStorage`

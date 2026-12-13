@@ -10,9 +10,10 @@
  *   (sessionStorage `learn.session` marks a session as started, so going back to the hub later stays there).
  * - Arriving with sessionStorage `learn.resume.restore` = '1' (the launch jump above, or the hub's "Continue"
  *   card) puts the scroll position back once the page has rendered.
- * - Tells the service worker each time a page loads online and whenever the device comes back online
- *   ('learn:online'), so classes saved for offline use catch up with the server (sw.js decides whether a check
- *   is due).
+ * - Tells the service worker a few seconds after each page has loaded online, and whenever the device comes back
+ *   online ('learn:online'), so classes saved for offline use catch up with the server (sw.js decides whether a
+ *   check is due) without competing with the page's own loading; not when this device has turned that off in the
+ *   hub's Downloads sheet (localStorage `learn.offline.auto` = '0', hub/offline.js).
  *
  * The hub's root is derived from this script's own URL, so the site works at any root or path prefix.
  */
@@ -22,6 +23,8 @@
   var FLAG = 'learn.resume.restore';
   var SESSION = 'learn.session';
   var MAX_AGE = 30 * 24 * 3600 * 1000;
+  var SETTLE_MS = 3000;
+  var AUTO = 'learn.offline.auto';
 
   var script = document.currentScript;
   // No script URL, or a URL without its trailing slash (the page's inline script is about to add it).
@@ -36,9 +39,17 @@
 
   function online() {
     var worker = navigator.serviceWorker && navigator.serviceWorker.controller;
-    if (worker && navigator.onLine !== false) worker.postMessage('learn:online');
+    var auto = true;
+    try {
+      auto = localStorage.getItem(AUTO) !== '0';
+    } catch (e) {}
+    if (worker && auto && navigator.onLine !== false) worker.postMessage('learn:online');
   }
-  online();
+  function settled() {
+    setTimeout(online, SETTLE_MS);
+  }
+  if (document.readyState === 'complete') settled();
+  else addEventListener('load', settled);
   addEventListener('online', online);
 
   function read() {

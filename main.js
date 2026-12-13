@@ -164,7 +164,8 @@ function write(tex) {
 
 /* pointing at a class plays its next scene; letting go lets the tour carry on from where it was */
 function hold(i) {
-  if (holding && i === active) return;
+  // the press that focused the row is opening a class: the board stays as it is
+  if (board.suspended || (holding && i === active)) return;
   holding = true;
   if (i !== active) show(i);
 }
@@ -215,6 +216,21 @@ function setPaused(p) {
   document.documentElement.classList.toggle('is-paused', p);
 }
 pauseBtn.addEventListener('click', () => setPaused(!board.paused));
+
+/*
+ * Pressing a link to another page stops the board, so a phone spends the press and the wait for the next page on
+ * them rather than on chalk. A press that turns into a scroll (pointercancel), lands elsewhere, or a click that
+ * stays on this page (an anchor, a new tab) starts it again.
+ */
+const leavesPage = (e) => {
+  const a = e.target.closest?.('a[href]');
+  if (!a || a.target || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false;
+  const url = new URL(a.href);
+  return url.origin === location.origin && !(url.pathname === location.pathname && url.hash);
+};
+addEventListener('pointerdown', (e) => board.suspend(e.isPrimary && leavesPage(e)), true);
+addEventListener('pointercancel', () => board.suspend(false), true);
+addEventListener('click', (e) => board.suspend(!e.defaultPrevented && leavesPage(e)));
 
 /* ---------- start: calc3 first, or ?class=<slug>&scene=<i>&t=<s> to pin a scene or a frame of it ---------- */
 

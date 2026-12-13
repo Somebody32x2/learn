@@ -10,6 +10,6 @@
   },
   "scripts": {
     "start": "node offline-files.mjs && npx --yes serve -l 5173 .",
-    "test": "node --test \"dsa/*/tests/*.test.js\" \"physics2/tests/**/*.test.js\" \"lectern/tests/*.test.js\" \"ldm/tests/*.test.js\" \"lab/tests/*.test.js\""
+    "test": "node --test \"hub/tests/*.test.js\" \"dsa/*/tests/*.test.js\" \"physics2/tests/**/*.test.js\" \"lectern/tests/*.test.js\" \"ldm/tests/*.test.js\" \"lab/tests/*.test.js\""
   }
 }

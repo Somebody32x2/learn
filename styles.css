@@ -699,6 +699,23 @@ button {
 .sheet-offline .sheet-facts {
   margin-top: 0;
 }
+/* the Downloads sheet's setting: whether saved classes update by themselves */
+.sheet-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.sheet-check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--chalk-dim);
+  cursor: pointer;
+}
 .sheet-progress {
   display: block;
   width: 100%;

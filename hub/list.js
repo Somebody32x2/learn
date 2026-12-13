@@ -7,7 +7,7 @@
  *
  *   createSheet(dialog) → { open(s, from), downloads(subjects, from) }
  */
-import { colorOf, classUrl, lectureUrl, code, esc, sizeOf, solved, due, isLectern, loadCourse } from './classes.js';
+import { colorOf, classUrl, lectureUrl, code, esc, sizeOf, solved, due, loadCourse } from './classes.js';
 import { mountAll, mountOffline, savedOf, subscribe } from './offline.js';
 
 const chevron = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>';
@@ -118,7 +118,7 @@ export function createSheet(dialog) {
   async function open(s, from) {
     const mine = ++token;
     opener = from;
-    const course = isLectern(s) ? await loadCourse(s) : null;
+    const course = await loadCourse(s); // null unless a lectern course
     if (mine !== token) return;
     // a lectern course lists its lectures; its other topics (problem bank, lab tools) become links under the button
     const self = classUrl(s);
@@ -161,7 +161,7 @@ export function createSheet(dialog) {
         <h2 id="sheet-title">Downloads</h2>
         ${closeButton}
       </header>
-      <p class="sheet-blurb">A saved class opens with no connection, narration included, and brings itself up to date when the device is back online.</p>
+      <p class="sheet-blurb">A saved class opens with no connection, narration included. An update downloads only what has changed.</p>
       <div class="sheet-offline" data-all></div>
       <ul class="dl-list">${subjects
         .map(
