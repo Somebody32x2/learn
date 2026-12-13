@@ -10,7 +10,8 @@
  *     exit       { href, label }: the close link (the course home)
  *     topic      a topic or group id to start on (#/review/<id>), 'all' for a new deck over everything; null keeps
  *                the saved session
- *     panel      'topics' | 'stats' | 'guide': the side panel open at first (default: Topics on wide screens)
+ *     panel      'topics' | 'stats' | 'guide': the side panel open at first (default: Topics on wide screens,
+ *                unless it was hidden there: SIDE_PREF)
  *     interlude  lectern sites: { render: renderInterlude, ctx: { store, course, bridge } } (written items with a
  *                `beat` render as that interlude in practice mode)
  *     bridge     the tutor bridge (tutor/detect.js getBridge(), looked up when not given): every question's 'Check my
@@ -22,7 +23,7 @@
  * also goes to store.mark(item id, ok) (true sticks), as the lectures' practice does.
  *
  * Keys (outside text fields): 1–9 or a–f answer · Enter checks, then goes on · ← → move · m more like this ·
- * t topics · s performance · g guide · Escape closes the panel.
+ * t topics · s performance · g guide (the open panel's key hides it again) · Escape closes the panel.
  */
 import { el, svg } from '../core/dom.js';
 import { md } from '../core/md.js';
@@ -33,6 +34,7 @@ import { renderCard, textHtml } from './cards.js';
 import { getBridge } from '../tutor/detect.js';
 
 const SESSION = 'pv:session';
+const SIDE_PREF = 'lectern.practice.side'; // 'hidden' after the panel was closed on a wide screen (this device)
 const DRILL_SIZE = 20;
 const SEGMENTS_MAX = 60;
 
@@ -152,9 +154,9 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
   const sideBody = el('div', { class: 'pv-side-body' });
   const sideTabs = el('div', { class: 'pv-side-tabs', role: 'tablist' });
   const side = el('aside', { class: 'pv-side', 'aria-label': 'Practice panel' },
-    el('div', { class: 'pv-side-head' }, sideTabs, el('button', { type: 'button', class: 'pv-tool pv-side-close', 'aria-label': 'Close the panel', onclick: () => toggleSide(null) }, glyph('close'))),
+    el('div', { class: 'pv-side-head' }, sideTabs, el('button', { type: 'button', class: 'pv-tool pv-side-close', 'aria-label': 'Hide the panel', title: 'Hide the panel (Escape)', onclick: () => setSide(null) }, glyph('close'))),
     sideBody);
-  const scrim = el('div', { class: 'pv-scrim', onclick: () => toggleSide(null) });
+  const scrim = el('div', { class: 'pv-scrim', onclick: () => setSide(null) });
   const prevBtn = button('Previous', { variant: 'ghost', icon: 'prev', class: 'pv-prev', onclick: () => go(session.i - 1) });
   const nextBtn = button('Next', { variant: 'ghost', class: 'pv-next', onclick: () => next() });
   nextBtn.append(icon('next'));
@@ -172,20 +174,41 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
   document.documentElement.classList.add('pv-open');
 
   // ---------- side panel ----------
+  // Wide screens show the panel as a column beside the questions unless it was hidden there (per device); narrow
+  // ones open it as a drawer over them. Either closes with its X, Escape, or the open panel's button or key.
   const wide = matchMedia('(min-width: 1180px)');
-  let sideTab = panel && (panel !== 'guide' || sideBtns.guide) ? panel : wide.matches ? 'topics' : null;
+  const docked = () => {
+    try {
+      return localStorage.getItem(SIDE_PREF) !== 'hidden';
+    } catch {
+      return true;
+    }
+  };
+  let sideTab = null; // the panel open, or null
+  let lastTab = panel && (panel !== 'guide' || sideBtns.guide) ? panel : 'topics'; // what opening it again shows
   let pending = null; // the topics panel's choices until Start
 
-  function toggleSide(tab) {
-    if (tab && sideTab === tab && !wide.matches) tab = null;
-    if (!tab && wide.matches) tab = sideTab ?? 'topics';
+  /** Opens panel `tab` (null closes it). On a wide screen the choice is kept for next time unless `remember` is off. */
+  function setSide(tab, { remember = true } = {}) {
+    if (wide.matches && remember) {
+      try {
+        localStorage.setItem(SIDE_PREF, tab ? 'shown' : 'hidden');
+      } catch {
+        // storage full or off: the panel just shows again next time
+      }
+    }
+    const closing = sideTab && !tab;
     sideTab = tab;
+    if (tab) lastTab = tab;
     root.classList.toggle('is-side', Boolean(tab));
     for (const [k, b] of Object.entries(sideBtns)) b?.setAttribute('aria-pressed', String(k === tab));
     if (tab) paintSide();
+    if (closing && side.contains(document.activeElement)) main.focus({ preventScroll: true });
     if (tab && !wide.matches) requestAnimationFrame(() => side.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true }));
   }
-  const onWide = () => toggleSide(wide.matches ? sideTab ?? 'topics' : null);
+  /** A panel's button or key: opens that panel, or closes it when it is the one open. */
+  const toggleSide = (tab) => setSide(tab === sideTab ? null : tab);
+  const onWide = () => setSide(wide.matches && docked() ? lastTab : null, { remember: false });
   wide.addEventListener('change', onWide);
 
   function paintSide() {
@@ -193,10 +216,7 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
     const tabs = [['topics', 'Topics'], ['stats', 'Performance'], sideBtns.guide && ['guide', 'Guide']].filter(Boolean);
     sideTabs.replaceChildren(...tabs.map(([id, label]) => el('button', {
       type: 'button', role: 'tab', class: 'pv-side-tab', 'aria-selected': String(id === sideTab), tabindex: id === sideTab ? '0' : '-1',
-      onclick: () => {
-        sideTab = id;
-        toggleSide(id);
-      },
+      onclick: () => id !== sideTab && setSide(id),
     }, label)));
     const scroll = sideBody.scrollTop;
     sideBody.replaceChildren(sideTab === 'stats' ? statsPanel() : sideTab === 'guide' ? guidePanel() : topicsPanel());
@@ -423,7 +443,7 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
     leave();
     session = s;
     pending = null;
-    if (!wide.matches) toggleSide(null);
+    if (!wide.matches) setSide(null);
     show();
     if (sideTab) paintSide();
     tick();
@@ -456,7 +476,7 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
       session.deck.push(...refs);
       go(session.deck.length - refs.length);
     } else insertAfter(refs);
-    if (!wide.matches) toggleSide(null);
+    if (!wide.matches) setSide(null);
   }
 
   // ---------- exam ----------
@@ -612,9 +632,9 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || !root.isConnected) return;
     const t = e.target;
     if (e.key === 'Escape') {
-      if (sideTab && !wide.matches && !t.closest?.('.ink')) {
+      if (sideTab && !t.closest?.('.ink')) {
         e.preventDefault();
-        toggleSide(null);
+        setSide(null);
         sideBtns.topics.focus({ preventScroll: true });
       }
       return;
@@ -653,7 +673,7 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
 
   // the hub's study time (resume.js) counts this as practice while the view is open
   globalThis.learnStudy?.kind('practice');
-  toggleSide(sideTab);
+  setSide(panel ? lastTab : wide.matches && docked() ? lastTab : null, { remember: false });
   show();
   tick();
 

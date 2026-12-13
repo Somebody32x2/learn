@@ -269,10 +269,11 @@ html.pv-open, html.pv-open body { overflow: hidden; }
 .pv-keys { margin-left: 6px; font: 12px var(--mono); color: var(--chalk-faint); white-space: nowrap; }
 @media (pointer: coarse) { .pv-keys { display: none; } }
 
-/* wide: the panel is a column beside the questions */
+/* wide: the panel is a column beside the questions, until it is hidden (its X, Escape, or its button again) */
 @media (min-width: 1180px) {
   .pv-side { position: static; flex: none; width: 400px; transform: none; visibility: visible; transition: none; }
-  .pv-scrim, .pv-side-close { display: none; }
+  .pv:not(.is-side) .pv-side { display: none; }
+  .pv-scrim { display: none; }
 }
 @media (max-width: 900px) {
   .pv-keys { display: none; }
@@ -295,6 +296,6 @@ html.pv-open, html.pv-open body { overflow: hidden; }
   .pv-side, .pv.is-side .pv-side { transition: opacity 200ms var(--ease-out), visibility 0s; transform: none; opacity: 0; }
   .pv.is-side .pv-side { opacity: 1; }
 }
-@media (prefers-reduced-motion: reduce) and (min-width: 1180px) { .pv-side { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) and (min-width: 1180px) { .pv.is-side .pv-side { opacity: 1; } }
 /* private site: the tutor's launcher floats in the bottom-right corner; the foot leaves it room */
 html:has(.tutor-launcher) .pv-foot { padding-right: calc(max(16px, env(safe-area-inset-right, 0px)) + 60px); }
