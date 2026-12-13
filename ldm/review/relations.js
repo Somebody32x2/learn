@@ -11,6 +11,7 @@
  *   explain-props    how to read the properties off a digraph
  */
 import { REL } from '../model/final-review.js';
+import { relProps } from '../model/discrete.js';
 import { texSet, strSet, pairsTex, listAnd } from './_lib.js';
 
 const {
@@ -77,6 +78,53 @@ const LEVEL_ROWS = [...new Set(Object.values(LEVELS))].sort().map((k) => POSET.f
 const onlyIn = (x, y) => [...x].find((c) => !y.includes(c));
 const P_SET = (x) => (x === '' ? '\\varnothing' : `\\{${[...x].join(', ')}\\}`);
 
+// ---------------------------------------------------------------- generators: new relations for 'More like this'
+// The properties come from relProps (the model); tests decide each property again by brute force.
+
+/** A relation on {1, 2, 3, 4}: random pairs, then sometimes made symmetric, reflexive or transitive, so every property turns up. */
+export function randomRelation(r) {
+  const A = [1, 2, 3, 4];
+  for (;;) {
+    let R = A.flatMap((x) => A.filter(() => r() < 0.3).map((y) => [x, y]));
+    const has = (x, y) => R.some(([a, b]) => a === x && b === y);
+    const put = (x, y) => !has(x, y) && R.push([x, y]);
+    if (r() < 0.35) for (const [x, y] of [...R]) put(y, x);
+    if (r() < 0.3) for (const x of A) put(x, x);
+    else if (r() < 0.3) R = R.filter(([x, y]) => x !== y);
+    if (r() < 0.3) for (let grew = true; grew; ) {
+      grew = false;
+      for (const [x, y] of [...R]) for (const [y2, z] of [...R]) if (y === y2 && !has(x, z)) (put(x, z), (grew = true));
+    }
+    R.sort(([a, b], [c, d]) => a - c || b - d);
+    const p = relProps(A, R);
+    const n = holdIds(p).length;
+    if (R.length >= 3 && n >= 1 && n <= 3) return { A, R, p };
+  }
+}
+
+const generators = [
+  {
+    type: 'rel-props',
+    topic: 'rel-props',
+    title: 'New relation: which properties?',
+    generate(r) {
+      const { A, R, p } = randomRelation(r);
+      const asMatrix = r() < 0.5;
+      return {
+        kind: 'choice',
+        prompt: asMatrix
+          ? `The matrix (rows and columns in the order $1, 2, 3, 4$) gives a relation $R$ on $\\{1, 2, 3, 4\\}$:\n\n$$${matTex(A, R)}$$\n\nSelect **all** properties $R$ has.`
+          : `$R = ${pairsTex(R)}$ on $A = \\{1, 2, 3, 4\\}$. Select **all** properties $R$ has.`,
+        params: { A, R },
+        choices: propChoices(p),
+        answer: holdIds(p),
+        hints: ['Check each property against its definition; one counterexample is enough to rule a property out.'],
+        solution: PROPS.map((q) => `- ${reasons(p)[q.id]}`),
+      };
+    },
+  },
+];
+
 export default {
   id: 'relations',
   title: 'Relations',
@@ -90,6 +138,7 @@ export default {
     {
       id: 'q-pairs',
       kind: 'try',
+      type: 'rel-props',
       title: 'Quick: properties from a digraph',
       prompt: `The digraph shows a relation $R$ on $A = ${texSet(A4)}$: $R = ${pairsTex(R1)}$. Select **all** properties $R$ has.`,
       figure: (s) => s.graph({ x: 480, y: 320, nodes: R1_POS, edges: R1.map(([a, b]) => [String(a), String(b), '', a === b ? { loop: 'up' } : {}]), directed: true, nodeR: 44, size: 52 }),
@@ -105,6 +154,7 @@ export default {
     {
       id: 'q-matrix',
       kind: 'try',
+      type: 'rel-props',
       title: 'Quick: properties from a matrix',
       prompt: `The matrix (rows and columns in the order $${A4.join(', ')}$) gives a relation $R$ on $${texSet(A4)}$:\n\n$$${matTex(A4, R2)}$$\n\nSelect **all** properties $R$ has.`,
       answer: { type: 'multi', value: holdIds(R2P) },
@@ -356,4 +406,10 @@ export default {
       ],
     },
   ],
+  topics: [
+    { id: 'rel-props', title: 'Properties of relations', items: ['q-pairs', 'q-matrix', 'q-count-reflexive', 'q-sym-anti', 'wo-meet', 'explain-props'] },
+    { id: 'rel-equivalence', title: 'Equivalence relations and classes', items: ['q-rule', 'q-classes', 'q-both', 'wo-equivalence'] },
+    { id: 'rel-posets', title: 'Partial orders and Hasse diagrams', items: ['q-maximal', 'q-incomparable', 'q-hasse-edges', 'wo-poset'] },
+  ],
+  generators,
 };

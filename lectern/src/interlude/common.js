@@ -8,7 +8,6 @@
  *     destroy()               (releases the figure stage)
  *   }
  *   KINDS                                      { try|blanks|workout|explain: { label } }
- *   kindIcon(kind) → <svg>
  *   button(label, { variant: 'primary'|'ghost'|'quiet', icon, onclick, ...props }) → <button>
  *   feedbackLine() → { node, show(state, html, { animate }), clear() }   state: 'ok' | 'bad' | 'info' | 'warn'
  *   hintView(hints) → { node, count, show(n, { animate }) }
@@ -38,7 +37,7 @@
  *   viaKeyboard() → true when the latest user action came from the keyboard (skip animations then)
  *   pickRng(key) → seeded rng (deterministic shuffles)
  */
-import { el, svg, nextId, replay, haptic, reducedMotion } from '../core/dom.js';
+import { el, svg, nextId, replay, haptic } from '../core/dom.js';
 import { md } from '../core/md.js';
 import { Stage } from '../core/stage.js';
 import { rng } from '../core/hash.js';
@@ -123,7 +122,6 @@ export const KINDS = {
   workout: { label: 'Work it out' },
   explain: { label: 'Explain it back' },
 };
-export const kindIcon = (kind) => icon(kind);
 
 // ---------------------------------------------------------------- buttons
 
@@ -254,7 +252,7 @@ export function makeCard(beat, kind, { prompt = beat.prompt } = {}) {
   const titleId = nextId('ix-title');
   const node = el('section', { class: ['ix-card', `ix-${kind}`], 'aria-labelledby': titleId });
   const status = el('span', { class: 'ix-status', hidden: true });
-  const head = el('header', { class: 'ix-head' }, el('span', { class: 'ix-kind' }, kindIcon(kind), el('span', { text: meta.label })), status);
+  const head = el('header', { class: 'ix-head' }, el('span', { class: 'ix-kind' }, icon(kind), el('span', { text: meta.label })), status);
   const showTitle = beat.title && beat.title.trim().toLowerCase() !== meta.label.toLowerCase();
   const title = el('h3', { class: ['ix-title', !showTitle && 'ix-sr'], id: titleId, html: md(beat.title || meta.label, { inline: true }) });
   let fig = null;
@@ -288,8 +286,6 @@ export function makeCard(beat, kind, { prompt = beat.prompt } = {}) {
 }
 
 // ---------------------------------------------------------------- inputs
-
-const NUM_TYPES = new Set(['number', 'vector', 'matrix', 'basis', 'span', 'solution']);
 
 /** One numeric cell. `last`: Enter submits here (the keyboard shows "done"), elsewhere it moves on ("next"). */
 function numCell({ value = '', label, onInput, onEnter, last = true, expr = false, placeholder }) {
@@ -944,8 +940,6 @@ export function answerInput(spec, opts = {}) {
   }
 }
 
-export const isNumeric = (spec) => NUM_TYPES.has(spec?.type);
-
 /** True when the learner has not entered anything yet (so Check can ask for an answer instead of grading). */
 export function emptyValue(spec, value) {
   const blank = (x) => x === undefined || x === null || String(x).trim() === '';
@@ -1012,8 +1006,6 @@ export function revealValue(spec) {
       return exprRevealText(spec);
   }
 }
-
-export { md, reducedMotion };
 
 /** Markdown of the expected answer (the "Answer" line of the solution box). */
 export function answerMd(spec, choices = []) {

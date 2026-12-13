@@ -14,8 +14,8 @@
  *   explain-count    how to pick the counting tool
  */
 import { RC } from '../model/final-review.js';
-import { choose, perm } from '../model/discrete.js';
-import { big, texSet } from './_lib.js';
+import { choose, perm, binomTerm } from '../model/discrete.js';
+import { big, texSet, intAnswer } from './_lib.js';
 
 const { S_LEVELS, S_IN2, S_NOT2, S_CANDS, S_NEVER, S_ALL, P_LEVELS, P_NOT, T_COUNT2, C: K, TEAM, HOLES, SIX } = RC;
 
@@ -60,6 +60,130 @@ const P2 = newAt(P_LEVELS, 2);
 
 // wo-team
 const T = TEAM;
+
+// ---------------------------------------------------------------- generators: new counts for 'More like this'
+// Keys by the formulas the solutions use; tests count the same things by enumeration.
+
+const COUNT_KINDS = ['atLeast', 'orBoth', 'noRepeat', 'oneDigit'];
+const generators = [
+  {
+    type: 'count',
+    topic: 'rc-counting',
+    title: 'New counting problem',
+    generate(r) {
+      const kind = r.pick(COUNT_KINDS);
+      if (kind === 'atLeast') {
+        const n = r.int(6, 10);
+        const k = r.int(2, 4);
+        const below = Array.from({ length: k }, (_, i) => choose(n, i));
+        const value = 2 ** n - below.reduce((a, b) => a + b, 0);
+        return {
+          ...intAnswer(value),
+          prompt: `How many bit strings of length $${n}$ contain **at least ${k}** 1s?`,
+          params: { kind, n, k },
+          hints: [`Count everything, then subtract the strings with fewer than $${k}$ ones.`],
+          solution: [`All strings: $2^{${n}} = ${big(2 ** n)}$. Fewer than ${k} ones: $${below.map((_, i) => binom(n, i)).join(' + ')} = ${below.join(' + ')} = ${big(2 ** n - value)}$.`, `Answer: $${big(2 ** n)} - ${big(2 ** n - value)} = ${big(value)}$.`],
+        };
+      }
+      if (kind === 'orBoth') {
+        const n = r.int(7, 10);
+        const k = r.int(3, 5);
+        const value = choose(n, k) - choose(n - 2, k);
+        return {
+          ...intAnswer(value),
+          prompt: `How many $${k}$-element subsets of $\\{1, 2, \\ldots, ${n}\\}$ contain $1$ or $2$ (or both)?`,
+          params: { kind, n, k },
+          hints: ['Complement: count the subsets that avoid both $1$ and $2$.'],
+          solution: [`All $${k}$-subsets: $${binom(n, k)} = ${choose(n, k)}$. Those with neither $1$ nor $2$ choose from the other $${n - 2}$: $${binom(n - 2, k)} = ${choose(n - 2, k)}$.`, `Answer: $${choose(n, k)} - ${choose(n - 2, k)} = ${value}$.`],
+        };
+      }
+      if (kind === 'noRepeat') {
+        const m = r.int(5, 8);
+        const k = r.int(3, 4);
+        const value = perm(m, k);
+        return {
+          ...intAnswer(value),
+          prompt: `An alphabet has $${m}$ symbols. How many strings of length $${k}$ use **no symbol twice**?`,
+          params: { kind, m, k },
+          hints: ['Order matters and nothing repeats: fill the positions one at a time.'],
+          solution: [`Product rule: $${Array.from({ length: k }, (_, i) => m - i).join(' \\cdot ')} = ${value}$, which is $P(${m}, ${k})$.`],
+        };
+      }
+      const letters = r.int(3, 5);
+      const digits = r.int(2, 4);
+      const len = r.int(3, 4);
+      const value = (letters + digits) ** len - letters ** len;
+      return {
+        ...intAnswer(value),
+        prompt: `A code is $${len}$ characters long, each one of $${letters}$ letters or $${digits}$ digits. How many codes contain **at least one digit**?`,
+        params: { kind: 'oneDigit', letters, digits, len },
+        hints: ['Complement: subtract the codes made of letters only.'],
+        solution: [`All codes: $${letters + digits}^{${len}} = ${big((letters + digits) ** len)}$. Letters only: $${letters}^{${len}} = ${letters ** len}$.`, `Answer: $${big((letters + digits) ** len)} - ${letters ** len} = ${big(value)}$.`],
+      };
+    },
+  },
+  {
+    type: 'count-ie',
+    topic: 'rc-counting',
+    title: 'New inclusion–exclusion count',
+    generate(r) {
+      const [a, b, c] = r.shuffle([2, 3, 5, 7, 11]).slice(0, 3).sort((x, y) => x - y);
+      const N = 50 * r.int(2, 12);
+      const f = (d) => Math.floor(N / d);
+      const value = f(a) + f(b) + f(c) - f(a * b) - f(a * c) - f(b * c) + f(a * b * c);
+      return {
+        ...intAnswer(value),
+        prompt: `How many integers in $\\{1, 2, \\ldots, ${N}\\}$ are divisible by $${a}$, $${b}$ or $${c}$?`,
+        params: { a, b, c, N },
+        hints: ['Inclusion–exclusion: add the three single counts, subtract the pairs, add back the triple. The divisors are prime, so "both" means divisible by the product.'],
+        solution: [
+          `$\\lfloor ${N}/${a} \\rfloor + \\lfloor ${N}/${b} \\rfloor + \\lfloor ${N}/${c} \\rfloor = ${f(a)} + ${f(b)} + ${f(c)}$.`,
+          `Pairs: $\\lfloor ${N}/${a * b} \\rfloor + \\lfloor ${N}/${a * c} \\rfloor + \\lfloor ${N}/${b * c} \\rfloor = ${f(a * b)} + ${f(a * c)} + ${f(b * c)}$; triple: $\\lfloor ${N}/${a * b * c} \\rfloor = ${f(a * b * c)}$.`,
+          `Answer: $${f(a) + f(b) + f(c)} - ${f(a * b) + f(a * c) + f(b * c)} + ${f(a * b * c)} = ${value}$.`,
+        ],
+      };
+    },
+  },
+  {
+    type: 'binomial-coef',
+    topic: 'rc-binomial',
+    title: 'New binomial coefficient',
+    generate(r) {
+      const n = r.int(4, 7);
+      const a = r.pick([1, 2, 3, -1, -2]);
+      const b = r.pick([1, 2, 3, -1, -2, -3]);
+      const j = r.int(1, n - 1);
+      const value = binomTerm(n, a, b, j);
+      const pow = (v, e) => (e === 1 ? v : `${v}^{${e}}`);
+      const lin = (k, v) => (k === 1 ? v : k === -1 ? `-${v}` : `${k}${v}`);
+      const sum = `${lin(a, 'x')} ${b < 0 ? '-' : '+'} ${lin(Math.abs(b), 'y')}`;
+      return {
+        ...intAnswer(value),
+        prompt: `What is the coefficient of $${pow('x', n - j)} ${pow('y', j)}$ in $(${sum})^{${n}}$?`,
+        params: { n, a, b, j },
+        hints: ['The term with $y^{j}$ is $\\binom{n}{j} (ax)^{n-j} (by)^{j}$: keep the signs.'],
+        solution: [`$${binom(n, j)} \\cdot (${a})^{${n - j}} \\cdot (${b})^{${j}} = ${choose(n, j)} \\cdot ${a ** (n - j)} \\cdot ${b ** j} = ${big(value)}$.`],
+      };
+    },
+  },
+  {
+    type: 'pigeonhole',
+    topic: 'rc-pigeonhole',
+    title: 'New pigeonhole count',
+    generate(r) {
+      const [holes, who, what, unit] = r.pick([[12, 'people', 'were born in the same month', 'months'], [7, 'people', 'were born on the same day of the week', 'days of the week'], [4, 'cards drawn from a standard deck', 'have the same suit', 'suits'], [26, 'English words', 'start with the same letter', 'letters']]);
+      const k = r.int(3, 7);
+      const value = holes * (k - 1) + 1;
+      return {
+        ...intAnswer(value),
+        prompt: `What is the smallest number of ${who} that guarantees that at least $${k}$ of them ${what}?`,
+        params: { holes, k },
+        hints: [`Find the largest crowd with at most $${k - 1}$ per hole; add one.`],
+        solution: [`Holes: the $${holes}$ ${unit}. $${holes} \\cdot ${k - 1} = ${holes * (k - 1)}$ can be spread with exactly $${k - 1}$ in each, so that is not enough.`, `With $${value}$, some hole gets at least $\\lceil ${value}/${holes} \\rceil = ${k}$. Answer: $${value}$.`],
+      };
+    },
+  },
+];
 
 export default {
   id: 'counting',
@@ -160,6 +284,7 @@ export default {
     {
       id: 'q-at-least',
       kind: 'try',
+      type: 'count',
       title: 'Quick: at least three',
       prompt: `How many bit strings of length $${AL.n}$ contain **at least three** 1s?`,
       ...numChoices([
@@ -197,6 +322,7 @@ export default {
     {
       id: 'q-ie',
       kind: 'try',
+      type: 'count-ie',
       title: 'Quick: inclusion–exclusion for three sets',
       prompt: 'How many integers in $\\{1, 2, \\ldots, 1000\\}$ are divisible by $3$, $5$ or $7$?',
       ...numChoices([
@@ -216,6 +342,7 @@ export default {
     {
       id: 'q-coefficient',
       kind: 'try',
+      type: 'binomial-coef',
       title: 'Quick: a binomial coefficient',
       prompt: 'What is the coefficient of $x^5 y^3$ in $(2x - 3y)^8$?',
       ...numChoices([
@@ -234,6 +361,7 @@ export default {
     {
       id: 'q-months',
       kind: 'try',
+      type: 'pigeonhole',
       title: 'Quick: the generalized pigeonhole principle',
       prompt: 'What is the smallest number of people that guarantees that at least $5$ of them were born in the same month?',
       ...numChoices([
@@ -253,6 +381,7 @@ export default {
     {
       id: 'q-vowel',
       kind: 'try',
+      type: 'count',
       title: 'Quick: no repeated letters',
       prompt: 'How many $5$-letter strings over the $26$ lowercase letters have **no repeated letter** and **start with a vowel** (a, e, i, o, u)?',
       ...numChoices([
@@ -271,6 +400,7 @@ export default {
     {
       id: 'q-password',
       kind: 'try',
+      type: 'count',
       title: 'Quick: at least one digit',
       prompt: 'A password is $6$ characters, each a lowercase letter or a digit ($36$ symbols). How many passwords contain **at least one digit**?',
       ...numChoices([
@@ -286,6 +416,7 @@ export default {
     {
       id: 'q-contains',
       kind: 'try',
+      type: 'count',
       title: 'Quick: contains 1 or 2',
       prompt: 'How many $4$-element subsets of $\\{1, 2, \\ldots, 10\\}$ contain $1$ or $2$ (or both)?',
       ...numChoices([
@@ -304,6 +435,7 @@ export default {
     {
       id: 'q-sum21',
       kind: 'try',
+      type: 'pigeonhole',
       title: 'Quick: forcing a sum',
       prompt: 'How many numbers must you pick from $\\{1, 2, \\ldots, 20\\}$ to be **sure** that two of them add up to $21$?',
       ...numChoices([
@@ -518,4 +650,11 @@ export default {
       ],
     },
   ],
+  topics: [
+    { id: 'rc-recursion', title: 'Recursive sets and structural induction', items: ['q-levels', 'q-never', 'q-induction-step', 'q-trees', 'wo-pairs', 'wo-trees'] },
+    { id: 'rc-counting', title: 'Counting rules', items: ['q-at-least', 'q-chair', 'q-ie', 'q-vowel', 'q-password', 'q-contains', 'wo-team', 'explain-count'] },
+    { id: 'rc-binomial', title: 'Binomial theorem and combinatorial proofs', items: ['q-coefficient', 'q-pascal', 'q-binomial-sum', 'wo-identity'] },
+    { id: 'rc-pigeonhole', title: 'The pigeonhole principle', items: ['q-months', 'q-sum21', 'wo-pigeonhole'] },
+  ],
+  generators,
 };

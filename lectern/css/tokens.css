@@ -216,3 +216,64 @@
 /* Override KaTeX \texttt / \mathtt to use the code font too (not .mathrm: that is \mathrm and \operatorname) */
 .lx-stage .katex .mathtt,
 .lx-stage .katex .texttt { font-family: var(--code) !important; }
+
+/*
+ * The hub's graphite board: every token above remapped onto it. app.js puts the course menus on it (html[data-page]);
+ * `.lx-board` puts any element on it (the practice view, src/practice/view.js). --course-c is the class's chalk color.
+ */
+html:is([data-page='home'], [data-page='bank'], [data-page='review']), .lx-board {
+  color-scheme: dark;
+  --board: #1e1f20;
+  --raise: #26272a;
+  --chalk: #ecebe5;
+  --chalk-dim: #b9b7b0;
+  --chalk-faint: rgb(236 235 229 / 0.42);
+  --chalk-line: rgb(236 235 229 / 0.16);
+  --chalk-wash: rgb(236 235 229 / 0.045);
+  --c: var(--course-c, var(--chalk));
+  --top-h: calc(57px + env(safe-area-inset-top, 0px));
+
+  --bg: var(--board);
+  --surface: var(--raise);
+  --sunk: #2d2e31;
+  --ink: var(--chalk);
+  --ink-strong: #f7f6f1;
+  --muted: var(--chalk-dim);
+  --faint: #8f8d87;
+  --line: rgb(236 235 229 / 0.1);
+  --line-strong: var(--chalk-line);
+  --accent: var(--c);
+  --accent-bg: color-mix(in srgb, var(--c) 14%, transparent);
+  --btn: var(--chalk);
+  --btn-ink: #1b1b1c;
+  --btn-hover: #d6d4cd;
+  --ok: #8cc58f;
+  --ok-bg: rgba(140, 197, 143, 0.12);
+  --bad: #f08a86;
+  --bad-bg: rgba(240, 138, 134, 0.12);
+  --warn: #e2b553;
+  --warn-bg: rgba(226, 181, 83, 0.12);
+  --lx-stage: #232426;
+  --lx-ink: #ecebe7;
+  --lx-ink-bg: rgba(236, 235, 231, 0.07);
+  --lx-muted: #8e8c87;
+  --lx-faint: #4a4946;
+  --lx-line: #333436;
+  --lx-blue: #7cc0ef;   --lx-blue-bg: rgba(124, 192, 239, 0.14);
+  --lx-red: #f08a86;    --lx-red-bg: rgba(240, 138, 134, 0.14);
+  --lx-green: #8cc58f;  --lx-green-bg: rgba(140, 197, 143, 0.14);
+  --lx-yellow: #e9bd5c; --lx-yellow-bg: rgba(233, 189, 92, 0.14);
+  --lx-purple: #b9a6ec; --lx-purple-bg: rgba(185, 166, 236, 0.14);
+  --lx-teal: #79c7bb;   --lx-teal-bg: rgba(121, 199, 187, 0.14);
+  --lx-orange: #eda877; --lx-orange-bg: rgba(237, 168, 119, 0.14);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --hl-keyword: #c4b5fd;
+  --hl-type: #5eead4;
+  --hl-string: #fbbf24;
+  --hl-escape: #f472b6;
+  --hl-number: #7dd3fc;
+  --hl-comment: #6b7280;
+  --hl-preproc: #d8b4fe;
+  --hl-function: #93c5fd;
+  --hl-punct: #9ca3af;
+}

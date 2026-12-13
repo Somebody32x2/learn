@@ -35,9 +35,10 @@ import { el, frame, reducedMotion, replay } from '../core/dom.js';
 import { Stage } from '../core/stage.js';
 import { inlineMath } from '../core/mobject.js';
 import { renderInterlude } from '../interlude/index.js';
-import { bankItems } from '../pages/bank.js';
+import { bankItems } from '../pages/bank-items.js';
 import { Narrator, captionText } from './narrator.js';
-import { Controls, icon, KIND_LABEL, lockHint, isInterlude } from './controls.js';
+import { Controls, KIND_LABEL, lockHint, isInterlude } from './controls.js';
+import { icon } from './icons.js';
 import { tutorThread, tutorIcon } from '../tutor/thread.js';
 import { micButton, insertText } from '../tutor/voice.js';
 import { imageAttach } from '../tutor/attach.js';
@@ -310,6 +311,7 @@ export class LecturePlayer {
       v.stage.clock.kill();
       v.stage.resize.disconnect();
     }
+    if (v.interlude) globalThis.learnStudy?.kind('lesson');
     try {
       v.interlude?.destroy?.();
     } catch (err) {
@@ -411,6 +413,8 @@ export class LecturePlayer {
     const gate = el('div', { class: ['lx-gate', lock && 'locked'] }, note, el('div', { class: 'lx-gate-actions' }, skip, cont));
     const node = el('div', { class: 'lx-view lx-view-interlude' }, rendered?.node ?? el('p', { class: 'lx-error', text: 'This exercise could not be shown.' }), gate);
     this.mountView({ node, interlude: rendered, beat, cont, note, gate, shownAt: performance.now() });
+    // the hub's study time (resume.js) counts answering it as practice, until it is passed or left
+    if (rendered) globalThis.learnStudy?.kind('practice');
     if (!rendered) this.markReady();
     rendered?.ready?.then(() => epoch === this.epoch && this.markReady(), () => {});
     return node;
@@ -429,6 +433,7 @@ export class LecturePlayer {
   markReady() {
     if (this.ready || !this.view?.cont) return;
     this.ready = true;
+    globalThis.learnStudy?.kind('lesson');
     const { cont, gate, note, shownAt } = this.view;
     const wasLocked = cont.disabled || gate.classList.contains('locked');
     cont.disabled = false;

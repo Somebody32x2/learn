@@ -14,8 +14,8 @@
  *   explain-iso       how to show two graphs are or are not isomorphic
  */
 import { GR } from '../model/final-review.js';
-import { degree } from '../model/discrete.js';
-import { texSet } from './_lib.js';
+import { degree, degreeSequence, components } from '../model/discrete.js';
+import { texSet, intAnswer } from './_lib.js';
 
 const {
   HS_SEQ, HS_EDGES, SEQS, SEQ_OK, SEQ_REAL, REG, MAT_G, MAT, MAT_EDGES, MAT_DEG2, LIST_G, LIST, LIST_COMPS, CLAIMS,
@@ -93,6 +93,61 @@ const KK_CUT = KK_KAPPA.cut.map(vx).join(', ');
 const E2_ODD = E2.V.filter((v) => degree(E2.E, v) % 2 === 1);
 const K23_SIDES = [['x', 'y'], ['1', '2', '3']];
 
+// ---------------------------------------------------------------- generators: new graphs for 'More like this'
+// Keys from the model (degreeSequence, components); tests re-derive them independently.
+
+/** A simple graph on n named vertices, each pair an edge with probability `density`. */
+export function randomGraph(r, names, density) {
+  const E = [];
+  names.forEach((u, i) => names.slice(i + 1).forEach((v) => r() < density && E.push([u, v])));
+  return { V: names, E };
+}
+
+const generators = [
+  {
+    type: 'handshake',
+    topic: 'gr-basics',
+    title: 'New degree sequence: count the edges',
+    generate(r) {
+      for (;;) {
+        const n = r.int(5, 8);
+        const { V, E } = randomGraph(r, Array.from({ length: n }, (_, i) => `v${i + 1}`), 0.3 + 0.4 * r());
+        if (E.length < 3) continue;
+        const seq = degreeSequence(V, E);
+        const sum = seq.reduce((a, b) => a + b, 0);
+        return {
+          ...intAnswer(sum / 2),
+          prompt: `A graph has degree sequence $${seqTex(seq)}$. How many edges does it have?`,
+          params: { seq },
+          hints: ['Handshake theorem: $\\sum_v \\deg v = 2|E|$.'],
+          solution: [`$\\sum \\deg v = ${seq.join(' + ')} = ${sum}$. Each edge is counted once at each end: $|E| = ${sum / 2}$.`],
+        };
+      }
+    },
+  },
+  {
+    type: 'components',
+    topic: 'gr-basics',
+    title: 'New adjacency list: count the components',
+    generate(r) {
+      for (;;) {
+        const names = r.shuffle(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']).slice(0, r.int(6, 8)).sort();
+        const { V, E } = randomGraph(r, names, 0.22);
+        const comps = components(V, E);
+        if (comps.length < 2 || comps.length > 4 || E.length < 3) continue;
+        const nbrs = (u) => V.filter((v) => E.some(([a, b]) => (a === u && b === v) || (a === v && b === u)));
+        return {
+          ...intAnswer(comps.length),
+          prompt: `A graph is given by its adjacency list:\n\n${V.map((u) => `- $${u}$: ${nbrs(u).length ? nbrs(u).map((v) => `$${v}$`).join(', ') : '(none)'}`).join('\n')}\n\nHow many connected components does it have?`,
+          params: { V, E },
+          hints: ['Start at a vertex, follow every edge you can reach, and mark what you visit; repeat from an unmarked vertex.'],
+          solution: [`The components: ${comps.map((c) => `$${texSet(c)}$`).join(', ')}: ${comps.length} in all${comps.some((c) => c.length === 1) ? ' (an isolated vertex is a component of its own)' : ''}.`],
+        };
+      }
+    },
+  },
+];
+
 export default {
   id: 'graphs',
   title: 'Graphs',
@@ -105,6 +160,7 @@ export default {
     {
       id: 'q-handshake',
       kind: 'try',
+      type: 'handshake',
       title: 'Quick: the handshake theorem',
       prompt: `A graph has degree sequence $${seqTex(HS_SEQ)}$. How many edges does it have?`,
       answer: { type: 'choice', value: 'c' },
@@ -154,6 +210,7 @@ export default {
     {
       id: 'q-list',
       kind: 'try',
+      type: 'components',
       title: 'Quick: components from an adjacency list',
       prompt: `A graph is given by its adjacency list:\n\n${listMd(LIST)}\n\nHow many connected components does it have?`,
       answer: { type: 'choice', value: String(LIST_COMPS.length) },
@@ -251,6 +308,7 @@ export default {
     {
       id: 'q-regular',
       kind: 'try',
+      type: 'handshake',
       title: 'Quick: a regular graph',
       prompt: `A graph has $${REG.edges}$ edges and every vertex has degree $${REG.deg}$. How many vertices does it have?`,
       answer: { type: 'choice', value: 'a' },
@@ -400,4 +458,11 @@ export default {
       ],
     },
   ],
+  topics: [
+    { id: 'gr-basics', title: 'Degrees and representations', items: ['q-handshake', 'q-sequence', 'q-matrix', 'q-list', 'q-special', 'q-regular'] },
+    { id: 'gr-iso', title: 'Isomorphism and graph invariants', items: ['q-invariants', 'q-property', 'wo-iso', 'explain-iso'] },
+    { id: 'gr-paths', title: 'Euler and Hamilton', items: ['q-euler', 'wo-euler', 'wo-hamilton'] },
+    { id: 'gr-connectivity', title: 'Connectivity', items: ['q-connectivity', 'wo-connectivity'] },
+  ],
+  generators,
 };

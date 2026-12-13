@@ -406,3 +406,176 @@ test('CUM: sets, functions, sums, postage and the inverse', () => {
   assert.ok(range(12, 120).every(rep) && !rep(11));
   for (const x of [-9, -1, 0, 0.25, 2, 7.5]) assert.ok(Math.abs(CUM.G(CUM.F(x)) - x) < 1e-9);
 });
+
+// ---------------------------------------------------------------- the practice view's generators ('More like this')
+// Each generator's key comes from the model; here every one is re-derived by brute force over many seeds.
+
+const { rng } = await import('../../lectern/src/core/hash.js');
+const { validateItem, normalizeItem, gradeChoice, gradeAnswer } = await import('../../lectern/src/practice/bank.js');
+const SECTIONS = Object.fromEntries(await Promise.all(['counting', 'relations', 'graphs', 'automata', 'cumulative'].map(async (id) => [id, (await import(`../review/${id}.js`)).default])));
+const SEEDS = 300;
+const gen = (section, type) => SECTIONS[section].generators.find((g) => g.type === type);
+/** Every item of a generator for SEEDS seeds, normalized as the bank does, with its raw params. */
+function* items(section, type) {
+  const g = gen(section, type);
+  assert.ok(g, `${section} has a ${type} generator`);
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const raw = g.generate(rng(`test|${type}|${seed}`));
+    const item = normalizeItem({ ...raw, id: `~${type}/${seed}`, topic: g.topic, type });
+    assert.deepEqual(validateItem(item), [], `${type} seed ${seed}`);
+    yield { item, p: raw.params, seed };
+  }
+}
+/** An answer item's key: its own accepted answer passes and is the brute-force value. */
+const answerIs = (item, value, where) => {
+  assert.equal(Number(item.accept), value, where);
+  assert.ok(gradeAnswer(item, String(value)).ok, `${where}: ${value} accepted`);
+  assert.ok(!gradeAnswer(item, String(value + 1)).ok, `${where}: ${value + 1} rejected`);
+};
+/** Every word of length k over xs (repetition allowed). */
+function* words(xs, k) {
+  if (k === 0) return yield [];
+  for (const x of xs) for (const w of words(xs, k - 1)) yield [x, ...w];
+}
+const variety = (values, min, what) => assert.ok(new Set(values).size >= min, `${what}: only ${new Set(values).size} different answers`);
+
+test('practice generators: every review item is in exactly one topic', () => {
+  for (const [id, mod] of Object.entries(SECTIONS)) {
+    const listed = mod.topics.flatMap((t) => t.items);
+    assert.deepEqual([...listed].sort(), mod.items.map((b) => b.id).sort(), `${id}: topics list every item once`);
+  }
+});
+
+test('practice generators: DFA traces by a separate simulation', () => {
+  const seen = [];
+  for (const { item, p } of items('automata', 'dfa-trace')) {
+    let q = p.M.start;
+    for (const c of p.x) q = p.M.delta[q][c][0];
+    const ok = p.M.finals.includes(q);
+    const right = item.choices.find((c) => c.id === item.answer);
+    assert.equal(right.label, `ends in $${q.replace(/^q(\d)$/, 'q_{$1}')}$, ${ok ? 'accepted' : 'rejected'}`);
+    assert.equal(item.choices.filter((c) => gradeChoice(item, c.id).ok).length, 1);
+    seen.push(`${q}${ok}`);
+  }
+  variety(seen, 5, 'dfa-trace');
+});
+
+test('practice generators: NFA acceptance by enumerating every path', () => {
+  const paths = (M, x) => {
+    let ends = [M.start];
+    for (const c of x) ends = ends.flatMap((q) => M.delta[q][c]);
+    return ends.some((q) => M.finals.includes(q));
+  };
+  for (const { item, p, seed } of items('automata', 'nfa-accept')) {
+    const want = p.xs.filter((x) => paths(p.M, x));
+    assert.deepEqual([...item.answer].sort(), [...want].sort(), `seed ${seed}`);
+    assert.ok(want.length > 0 && want.length < p.xs.length);
+  }
+});
+
+test('practice generators: subset construction sizes by a bitmask search', () => {
+  const sizes = [];
+  for (const { item, p, seed } of items('automata', 'subset-size')) {
+    const bit = (q) => 1 << p.M.states.indexOf(q);
+    const move = (mask, c) => p.M.states.reduce((m, q) => (mask & bit(q) ? p.M.delta[q][c].reduce((a, t) => a | bit(t), m) : m), 0);
+    const seen = new Set([bit(p.M.start)]);
+    const todo = [bit(p.M.start)];
+    while (todo.length) {
+      const m = todo.pop();
+      for (const c of p.M.alphabet) {
+        const n = move(m, c);
+        if (!seen.has(n)) (seen.add(n), todo.push(n));
+      }
+    }
+    answerIs(item, seen.size, `seed ${seed}`);
+    sizes.push(seen.size);
+  }
+  variety(sizes, 3, 'subset-size');
+});
+
+test('practice generators: relation properties by their definitions', () => {
+  const props = [];
+  for (const { item, p, seed } of items('relations', 'rel-props')) {
+    const r = (x, y) => p.R.some(([a, b]) => a === x && b === y);
+    const all = (f) => p.A.every((x) => p.A.every((y) => f(x, y)));
+    const has = {
+      refl: p.A.every((x) => r(x, x)),
+      irr: p.A.every((x) => !r(x, x)),
+      sym: all((x, y) => !r(x, y) || r(y, x)),
+      anti: all((x, y) => !(r(x, y) && r(y, x)) || x === y),
+      trans: all((x, y) => !r(x, y) || p.A.every((z) => !r(y, z) || r(x, z))),
+    };
+    const want = Object.keys(has).filter((k) => has[k]);
+    assert.deepEqual([...item.answer].sort(), want.sort(), `seed ${seed}`);
+    props.push(...want);
+  }
+  for (const k of ['refl', 'irr', 'sym', 'anti', 'trans']) assert.ok(props.includes(k), `rel-props: ${k} never holds`);
+});
+
+test('practice generators: counts by enumeration', () => {
+  const kinds = new Set();
+  for (const { item, p, seed } of items('counting', 'count')) {
+    kinds.add(p.kind);
+    let value = 0;
+    if (p.kind === 'atLeast') for (let m = 0; m < 2 ** p.n; m++) value += ones(m.toString(2)) >= p.k;
+    if (p.kind === 'orBoth') value = countSubsets(range(1, p.n), p.k, (s) => s.includes(1) || s.includes(2));
+    if (p.kind === 'noRepeat') for (const w of words(range(1, p.m), p.k)) value += new Set(w).size === p.k;
+    if (p.kind === 'oneDigit') for (const w of words(range(1, p.letters + p.digits), p.len)) value += w.some((c) => c > p.letters);
+    answerIs(item, value, `count ${p.kind} seed ${seed}`);
+  }
+  assert.equal(kinds.size, 4, 'every kind of count turns up');
+  for (const { item, p, seed } of items('counting', 'count-ie')) answerIs(item, range(1, p.N).filter((x) => x % p.a === 0 || x % p.b === 0 || x % p.c === 0).length, `count-ie seed ${seed}`);
+  for (const { item, p, seed } of items('counting', 'pigeonhole')) {
+    let n = 1;
+    while (Math.ceil(n / p.holes) < p.k) n++;
+    answerIs(item, n, `pigeonhole seed ${seed}`);
+  }
+  for (const { item, p, seed } of items('counting', 'binomial-coef')) {
+    // expand (ax + by)^n: coefficients by the power of y
+    let poly = [1];
+    for (let i = 0; i < p.n; i++) poly = [...poly, 0].map((c, j) => c * p.a + (j > 0 ? poly[j - 1] * p.b : 0));
+    answerIs(item, poly[p.j], `binomial-coef seed ${seed}`);
+  }
+});
+
+test('practice generators: graph edges and components', () => {
+  for (const { item, p, seed } of items('graphs', 'handshake')) answerIs(item, p.seq.reduce((a, b) => a + b, 0) / 2, `handshake seed ${seed}`);
+  for (const { item, p, seed } of items('graphs', 'components')) {
+    const up = Object.fromEntries(p.V.map((v) => [v, v]));
+    const find = (v) => (up[v] === v ? v : (up[v] = find(up[v])));
+    for (const [a, b] of p.E) up[find(a)] = find(b);
+    answerIs(item, new Set(p.V.map(find)).size, `components seed ${seed}`);
+    for (const [a, b] of p.E) assert.ok(item.prompt.includes(`- $${a}$:`) && item.prompt.includes(`$${b}$`), 'the list shows every edge');
+  }
+});
+
+test('practice generators: truth-table counts by a separate evaluator', () => {
+  // precedence as in the course: ~, then &, then |, then ->, then <-> (right-assoc for ->)
+  const evalSrc = (src, env) => {
+    const toks = src.match(/<->|->|[~&|()]|[pqr]/g);
+    let i = 0;
+    const atom = () => {
+      const t = toks[i++];
+      if (t === '~') return !atom();
+      if (t === '(') {
+        const v = iff();
+        i++;
+        return v;
+      }
+      return env[t];
+    };
+    const and = () => { let v = atom(); while (toks[i] === '&') (i++, (v = atom() && v)); return v; };
+    const or = () => { let v = and(); while (toks[i] === '|') (i++, (v = and() || v)); return v; };
+    const imp = () => { const v = or(); if (toks[i] !== '->') return v; i++; const w = imp(); return !v || w; };
+    const iff = () => { let v = imp(); while (toks[i] === '<->') (i++, (v = v === imp())); return v; };
+    return iff();
+  };
+  const counts = [];
+  for (const { item, p, seed } of items('cumulative', 'truth-rows')) {
+    let n = 0;
+    for (const P of [false, true]) for (const Q of [false, true]) for (const R of [false, true]) n += evalSrc(p.src, { p: P, q: Q, r: R });
+    answerIs(item, n, `truth-rows seed ${seed} (${p.src})`);
+    counts.push(n);
+  }
+  variety(counts, 5, 'truth-rows');
+});

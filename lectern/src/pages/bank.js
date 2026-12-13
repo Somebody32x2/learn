@@ -3,8 +3,8 @@
  * checkpoints still open, grouped by lecture in course order.
  *
  *   renderBank(root, { course, store, bridge }) → { destroy() }
- *   bankItems(store, course?) → [{ kind, storeKey, key, lecture, beat, entry }]   the shared definition of
- *     "in the bank" (banked workouts; checkpoints deferred or mid-talk), used by home and the end card too
+ *
+ * What is "in the bank" is bankItems() in pages/bank-items.js (the course home and the end card count the same list).
  *
  * Each item opens inline: the lecture module is loaded through its course entry's `load()`, the beat is found by
  * id and rendered with renderInterlude (ctx.inBank = true). A solved workout or passed checkpoint leaves the bank
@@ -17,6 +17,8 @@ import { md } from '../core/md.js';
 import { inlineMath } from '../core/mobject.js';
 import { renderInterlude } from '../interlude/index.js';
 import { icon, button, KINDS } from '../interlude/common.js';
+import { bankItems } from './bank-items.js';
+import { courseCode } from './menu.js';
 
 function ago(ms) {
   if (!ms) return '';
@@ -36,25 +38,6 @@ const plain = (text, max = 160) => {
   if ((cut.match(/\$/g) ?? []).length % 2) cut = cut.slice(0, cut.lastIndexOf('$'));
   return `${cut.trimEnd()}…`;
 };
-
-/**
- * Everything waiting in the bank, the one definition every count uses (course home, end card, this page):
- * workouts with status 'banked', and explain-back checkpoints the learner deferred ('remind me later') or left
- * mid-conversation ('talking'), unless passed. With `course`, items of lectures not in it are dropped.
- *   bankItems(store, course?) → [{ kind: 'workout'|'explain', storeKey, key, lecture, beat, entry }]
- */
-export function bankItems(store, course = null) {
-  const known = course ? new Set((course.units ?? []).flatMap((u) => (u.lectures ?? []).map((l) => l.id))) : null;
-  const out = [];
-  for (const [k, v] of store.entries('wo:')) if (v.status === 'banked') out.push({ kind: 'workout', storeKey: k, key: k.slice(3), entry: v });
-  for (const [k, v] of store.entries('cp:')) if (v.status !== 'passed' && (v.later === true || v.status === 'talking')) out.push({ kind: 'explain', storeKey: k, key: k.slice(3), entry: v });
-  return out
-    .map((it) => {
-      const slash = it.key.indexOf('/');
-      return { ...it, lecture: it.key.slice(0, slash), beat: it.key.slice(slash + 1) };
-    })
-    .filter((it) => !known || known.has(it.lecture));
-}
 
 export function renderBank(root, { course, store, bridge = null }) {
   const lectures = new Map();
@@ -77,8 +60,6 @@ export function renderBank(root, { course, store, bridge = null }) {
   const rendered = new Map(); // store key → { destroy }
   const page = el('section', { class: 'ix-bank', 'aria-labelledby': 'ix-bank-title' });
   root.replaceChildren(page);
-
-  const collect = () => bankItems(store, course);
 
   let countNode = null;
   /** Refreshes the count; `empty` false while an item is still collapsing (its animation must finish first). */
@@ -109,12 +90,12 @@ export function renderBank(root, { course, store, bridge = null }) {
     countNode = el('span', { class: 'ix-bank-count' });
     page.replaceChildren(
       el('header', { class: 'ix-bank-head' },
-        el('p', { class: 'lx-code', text: String(course.course ?? '').split(' \u00b7 ')[0] }),
+        el('p', { class: 'lx-code', text: courseCode(course) }),
         el('h1', { id: 'ix-bank-title', class: 'ix-bank-title', text: 'Problem bank' }),
         countNode),
       el('p', { class: 'ix-bank-lead', text: 'Problems you set aside and checkpoints you postponed, by lecture. Solve one and it leaves the bank.' }),
     );
-    const items = collect();
+    const items = bankItems(store, course);
     if (!items.length) return showEmpty();
 
     const groups = new Map();
@@ -268,8 +249,11 @@ export function renderBank(root, { course, store, bridge = null }) {
     if (!page.isConnected) return off();
     if (!page.querySelector('.ix-bank-item.is-open')) render();
   });
+  // the hub's study time (resume.js) counts the problem bank as practice
+  globalThis.learnStudy?.kind('practice');
   return {
     destroy() {
+      globalThis.learnStudy?.kind('lesson');
       off();
       for (const r of rendered.values()) r.destroy?.();
       rendered.clear();

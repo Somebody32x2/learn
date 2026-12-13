@@ -13,8 +13,8 @@
  *   explain-methods choosing a proof method
  */
 import { CUM } from '../model/final-review.js';
-import { tex, tableTex, envTex } from '../lectures/_logic-lib.js';
-import { texSet } from './_lib.js';
+import { tex, tableTex, envTex, parse, countTrue } from '../lectures/_logic-lib.js';
+import { texSet, intAnswer } from './_lib.js';
 
 const { EQ_TARGET, EQ_CANDS, EQ_VARS, EQ_ANSWER, EQ_ROW, ARGS, ARG_ROW, ARG_VALID, NEG_ANSWER, SET_ROW, SET_TRUE, PP, FUN_KIND, FUN_BIJ, POST_BASE } = CUM;
 
@@ -48,6 +48,45 @@ const FUN_WHY = {
 };
 const kind = (k) => `${FUN_KIND[k].inj ? 'one-to-one' : 'not one-to-one'}, ${FUN_KIND[k].surj ? 'onto' : 'not onto'}`;
 
+// ---------------------------------------------------------------- generators: new formulas for 'More like this'
+// The count comes from the truth-table model (countTrue); tests evaluate the formula again on their own.
+
+const VARS3 = ['p', 'q', 'r'];
+/** A formula in p, q, r: two or three binary connectives, some negations, every variable used. */
+export function randomFormula(rand) {
+  const ops = ['&', '|', '->', '<->'];
+  const leaf = () => `${rand() < 0.3 ? '~' : ''}${rand.pick(VARS3)}`;
+  const node = (d) => {
+    if (d === 0) return leaf();
+    const s = `(${node(rand() < 0.4 ? 0 : d - 1)} ${rand.pick(ops)} ${node(d - 1)})`;
+    return rand() < 0.15 ? `~${s}` : s;
+  };
+  for (;;) {
+    const src = node(2).replace(/^\((.*)\)$/, '$1');
+    if (VARS3.every((v) => src.includes(v))) return src;
+  }
+}
+
+const generators = [
+  {
+    type: 'truth-rows',
+    topic: 'cu-logic',
+    title: 'New truth table',
+    generate(r) {
+      const src = randomFormula(r);
+      const f = parse(src);
+      const n = countTrue(f, VARS3);
+      return {
+        ...intAnswer(n),
+        prompt: `In how many of the $8$ rows of its truth table is $${tex(f)}$ true?`,
+        params: { src },
+        hints: ['Make the table: the 8 assignments of $p, q, r$, a helper column for each connective, then the whole formula.'],
+        solution: [tableTex(VARS3, [[tex(f), f]]), `True in ${n} of the 8 rows${n === 8 ? ': a tautology' : n === 0 ? ': a contradiction' : ''}.`],
+      };
+    },
+  },
+];
+
 export default {
   id: 'cumulative',
   title: 'Logic, proofs, sets and functions',
@@ -60,6 +99,7 @@ export default {
     {
       id: 'q-equivalent',
       kind: 'try',
+      type: 'truth-rows',
       title: 'Quick: an equivalent form',
       prompt: `Which proposition is logically equivalent to $${tex(EQ_TARGET)}$?`,
       answer: { type: 'choice', value: EQ_ANSWER },
@@ -303,4 +343,10 @@ export default {
       ],
     },
   ],
+  topics: [
+    { id: 'cu-logic', title: 'Logic and arguments', items: ['q-equivalent', 'q-negation', 'q-argument', 'q-contrapositive'] },
+    { id: 'cu-sets', title: 'Sets and functions', items: ['q-sets', 'q-powerset', 'q-function', 'q-uncountable', 'wo-bijection'] },
+    { id: 'cu-proofs', title: 'Proofs and induction', items: ['q-induction', 'wo-induction', 'wo-strong', 'wo-proofs', 'explain-methods'] },
+  ],
+  generators,
 };

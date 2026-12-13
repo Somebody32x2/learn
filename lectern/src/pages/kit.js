@@ -15,7 +15,8 @@ import demos from '../viz/demos.js';
 import samples from '../interlude/samples.js';
 import { renderInterlude } from '../interlude/index.js';
 import { captionText } from '../player/narrator.js';
-import { icon, KIND_LABEL } from '../player/controls.js';
+import { KIND_LABEL } from '../player/controls.js';
+import { icon } from '../player/icons.js';
 
 /** The Store API kept in memory (kit samples only). */
 class MemoryStore {

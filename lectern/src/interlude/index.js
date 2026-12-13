@@ -9,8 +9,6 @@
  * (course / lecture may be objects or id strings; key and id are derived when missing).
  * `ready` resolves when the learner may continue; `destroy()` (optional to call) stops tutor watchers and
  * releases the figure stage when the interlude leaves the page.
- *
- *   INTERLUDE_KINDS   the kinds this module renders
  */
 import { el } from '../core/dom.js';
 import { renderTry } from './try.js';
@@ -21,7 +19,6 @@ import { renderLab } from './lab.js';
 import { makeCard } from './common.js';
 
 const RENDERERS = { try: renderTry, blanks: renderBlanks, workout: renderWorkout, explain: renderExplain, lab: renderLab };
-export const INTERLUDE_KINDS = Object.keys(RENDERERS);
 
 export function renderInterlude(beat, ctx = {}) {
   const lecture = typeof ctx.lecture === 'string' ? ctx.lecture : ctx.lecture?.id ?? 'lecture';

@@ -14,15 +14,14 @@
  *   allLectures(course) → [{ ...entry, unit, unitIndex, number }]   every lecture in course order
  *
  * Progress per lecture: progressOf() in pages/menu.js (`pos:<lecture>` from the player and the practice entries).
- * Bank counts come from `bankItems(store, course)` in pages/bank.js, the same list the bank page shows.
+ * Bank counts come from `bankItems(store, course)` in pages/bank-items.js, the same list the bank page shows.
  */
 import { el, reducedMotion } from '../core/dom.js';
 import { inlineMath } from '../core/mobject.js';
 import { md } from '../core/md.js';
-import { icon } from '../player/controls.js';
-import { bankItems } from './bank.js';
-import { progressOf, ring, hours, firstSentence, classMark, labTools, courseTabs } from './menu.js';
-import { reviewTitle } from './review-deck.js';
+import { icon } from '../player/icons.js';
+import { bankItems } from './bank-items.js';
+import { progressOf, ring, hours, firstSentence, classMark, labTools, courseTabs, reviewTitle, courseCode, plural } from './menu.js';
 
 export function allLectures(course) {
   let number = 0;
@@ -36,9 +35,6 @@ function unitLabels(units) {
   let supp = 0;
   return units.map((u) => (u.supplementary ? `S${++supp}` : String(++main)));
 }
-
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const code = (course) => String(course.course ?? '').split(' \u00b7 ')[0];
 
 /** The lecture a learner should open next: the latest one touched and not finished, else the first not done. */
 function nextUp(lectures, progress) {
@@ -174,7 +170,7 @@ export function renderHome(root, { course, store, bridge, shell }) {
 
     const header = el('header', { class: 'lx-course' },
       el('div', { class: 'lx-course-text' },
-        el('p', { class: 'lx-code', text: code(course) }),
+        el('p', { class: 'lx-code', text: courseCode(course) }),
         el('h1', { html: inlineMath(course.title) }),
         course.blurb && el('p', { class: 'lx-blurb', html: inlineMath(firstSentence(course.blurb)) }),
         start,

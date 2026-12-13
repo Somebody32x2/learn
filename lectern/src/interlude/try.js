@@ -19,6 +19,7 @@ import { el } from '../core/dom.js';
 import { md } from '../core/md.js';
 import { makeCard, button, hintView, solutionView, choiceList, answerInput, emptyValue, answerMd, deferred, ids, setLabel } from './common.js';
 import { paperSlot } from './paper.js';
+import { materialHtml } from './material.js';
 
 export function renderTry(beat, ctx) {
   const I = ids(ctx, beat);
@@ -96,7 +97,7 @@ export function renderTry(beat, ctx) {
       },
       onSubmit: () => doCheck(),
     });
-    paper = paperSlot({ key: `${I.course}:q:${I.key}`, label: 'Scratch paper', prompt: card.prompt.innerHTML, openLabel: 'Scratch paper' });
+    paper = paperSlot({ key: `${I.course}:q:${I.key}`, label: 'Scratch paper', prompt: card.prompt.innerHTML, material: () => materialHtml({ title: card.title.innerHTML, prompt: card.prompt, figure: card.figure?.node }), openLabel: 'Scratch paper' });
     card.body.append(input.node, paper.toggle, paper.box);
   }
 

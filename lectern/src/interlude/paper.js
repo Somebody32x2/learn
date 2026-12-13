@@ -4,9 +4,11 @@
  * with grading and help), scratch paper on a quick question, and the sketch pad behind "Draw" wherever the tutor
  * takes images (src/tutor/attach.js). This module adds where the pages are kept.
  *
- *   const pad = paperPad({ key, label, prompt, onFull, history })
+ *   const pad = paperPad({ key, label, prompt, material, onFull, history })
  *       key: the card's paper (kept, see below); null: a sketch, not kept
  *       label: the paper's accessible name; prompt: HTML shown above the pages in full screen (the problem)
+ *       material: HTML printed at the top of the first page, under the ink (the library's `material`: the question,
+ *         its figure, its options; never erased, not sent as images). Class `ix-mat` styles it (interlude.css)
  *       onFull, history: as the library's pad (desk/ leaves full screen its own way)
  *   pad.node, pad.hasInk, pad.version, pad.images({ max }), pad.onChange(fn), pad.setFull(on), pad.clear(),
  *   pad.destroy()
@@ -16,7 +18,9 @@
  *   clearPaper(key)                    forgets it
  *   penDevice()                        a stylus has drawn on this device (paper opens by itself there)
  *
- *   const slot = paperSlot({ key, label, prompt, openLabel, auto })   a card's paper behind a toggle
+ *   const slot = paperSlot({ key, label, prompt, material, openLabel, auto })   a card's paper behind a toggle
+ *                         (material: as paperPad's, or a function giving it, read when the paper first opens; it goes
+ *                         on the desk too, so the tablet's paper shows it)
  *   slot.toggle           'Work on paper' / 'Hide the paper' (quiet button); opening it on the laptop in private mode
  *                         also puts the paper on the desk, so the tablet shows it (desk/, the tutor's _tutor/desk)
  *   slot.box              holds the pad once opened; opened at once when `auto`, or when the paper has ink
@@ -117,10 +121,10 @@ function docUrl(key) {
  * and shows it live, so a problem opened on the laptop is written on the tablet. Only from a device without a stylus
  * (the laptop), only in private mode.
  */
-function toDesk({ key, label, prompt }) {
+function toDesk({ key, label, prompt, material = null }) {
   const root = tutorRoot();
   if (root === null || penDevice()) return;
-  const desk = { paper: docId(key), key, label, prompt, href: location.href, title: document.title, at: Date.now() };
+  const desk = { paper: docId(key), key, label, prompt, ...(material ? { material } : {}), href: location.href, title: document.title, at: Date.now() };
   fetch(new URL(`${root}_tutor/desk`, location.href).href, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -148,9 +152,9 @@ export async function clearPaper(key) {
 
 // ---------------------------------------------------------------- the pad
 
-export function paperPad({ key = null, label = 'Paper', prompt = null, onFull = null, history = true } = {}) {
+export function paperPad({ key = null, label = 'Paper', prompt = null, material = null, onFull = null, history = true } = {}) {
   injectStyles();
-  const pad = createPad({ label, header: prompt, prefsKey: PREFS_KEY, onFull, history });
+  const pad = createPad({ label, header: prompt, material, prefsKey: PREFS_KEY, onFull, history });
   let link = null;
   let saveTimer = 0;
   let record = null;
@@ -216,15 +220,17 @@ export function paperPad({ key = null, label = 'Paper', prompt = null, onFull = 
   };
 }
 
-export function paperSlot({ key, label = 'Your paper', prompt = null, openLabel = 'Work on paper', auto = false }) {
+export function paperSlot({ key, label = 'Your paper', prompt = null, material = null, openLabel = 'Work on paper', auto = false }) {
   let pad = null;
   let gone = false;
+  let mat;
+  const materialNow = () => (mat ??= (typeof material === 'function' ? material() : material) ?? null);
   // on the desk since it was last opened: opening it (or, when it opened by itself, first touching it) puts it there
   let onDesk = false;
   const desk = () => {
     if (onDesk) return;
     onDesk = true;
-    toDesk({ key, label, prompt });
+    toDesk({ key, label, prompt, material: materialNow() });
   };
   const box = el('div', { class: 'ix-paperbox', hidden: true, onpointerdown: desk });
   const toggle = button(openLabel, {
@@ -241,7 +247,7 @@ export function paperSlot({ key, label = 'Your paper', prompt = null, openLabel 
   });
   function set(open, live = false) {
     if (open && !pad) {
-      pad = paperPad({ key, label, prompt });
+      pad = paperPad({ key, label, prompt, material: materialNow() });
       box.append(pad.node);
     }
     box.hidden = !open;
@@ -249,7 +255,8 @@ export function paperSlot({ key, label = 'Your paper', prompt = null, openLabel 
     setLabel(toggle, open ? 'Hide the paper' : openLabel);
     if (open && live) revealIn(box);
   }
-  if (auto) set(true);
+  // a frame or two later: the card (and its figure, which the material copies) is laid out by then
+  if (auto) requestAnimationFrame(() => requestAnimationFrame(() => !gone && box.hidden && !pad && set(true)));
   else {
     hasPaper(key).then((has) => {
       if (has && !gone && box.hidden) set(true);

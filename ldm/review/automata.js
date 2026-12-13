@@ -18,10 +18,11 @@
  *   explain-nfa        DFA versus NFA, and what the subset construction does
  */
 import { AUT } from '../model/final-review.js';
-import { accepts, runDFA } from '../model/automata.js';
+import { accepts, runDFA, dfa, machine, reach, acceptingPath, reachableStates } from '../model/automata.js';
+import { subsetConstruction } from '../model/subset.js';
 import { parse as parseRe, tex as reTex } from '../model/regex.js';
 import { BLANK } from '../model/discrete.js';
-import { tt, texSet, sub, autEdges, deltaTable, nfaTable, runTex, tmTable, confTex } from './_lib.js';
+import { tt, texSet, sub, autEdges, deltaTable, nfaTable, runTex, tmTable, confTex, intAnswer } from './_lib.js';
 
 const {
   NO11, NO11_X, NO11_RUN, NO11_DESCS, NO11_ANSWER, AAB, AAB_DESCS, AAB_ANSWER, READ, WRITE, N1, N1_STRINGS, N1_ACC, N1_SUB, N1_SWAP_W,
@@ -102,6 +103,121 @@ const subsetTable = () => {
 };
 const TM_PAL_SYMS = ['a', 'b', BLANK];
 
+// ---------------------------------------------------------------- generators: new machines for 'More like this'
+// Every key comes from the model (runDFA, accepts, reach, subsetConstruction); tests re-derive them by brute force.
+
+const B2 = ['0', '1'];
+const GEN_POS = { q0: [-250, 90], q1: [0, -80], q2: [250, 90] };
+const NFA_POS = { a: [-250, 90], b: [0, -80], c: [250, 90] };
+const bits = (r, n) => Array.from({ length: n }, () => r.pick(B2)).join('');
+
+/** A DFA on q0, q1, q2 over {0, 1}: every state reachable, some but not all accepting. */
+export function randomDFA(r) {
+  for (;;) {
+    const states = ['q0', 'q1', 'q2'];
+    const table = Object.fromEntries(states.map((q) => [q, { 0: r.pick(states), 1: r.pick(states) }]));
+    const finals = states.filter(() => r() < 0.45);
+    if (!finals.length || finals.length === states.length) continue;
+    const M = dfa(states, B2, 'q0', finals, table);
+    if (reachableStates(M).length === states.length) return M;
+  }
+}
+
+/** An NFA on a, b, c over {0, 1}, start a, accepting c: each move a set of 0–2 states, every state reachable. */
+export function randomNFA(r) {
+  for (;;) {
+    const states = ['a', 'b', 'c'];
+    const delta = Object.fromEntries(states.map((q) => [q, Object.fromEntries(B2.map((x) => [x, states.filter(() => r() < 0.35)]))]));
+    const M = machine({ states, alphabet: B2, start: 'a', finals: ['c'], delta });
+    if (reachableStates(M).length === states.length && states.some((q) => B2.some((x) => M.delta[q][x].length > 1))) return M;
+  }
+}
+
+const setsTex = (M, x) => reach(M, x).map((t, i) => (i === 0 ? texSet(t) : `\\xrightarrow{${x[i - 1]}} ${texSet(t)}`)).join(' ');
+
+const generators = [
+  {
+    type: 'dfa-trace',
+    topic: 'au-dfa',
+    title: 'New DFA to trace',
+    generate(r) {
+      const M = randomDFA(r);
+      const x = bits(r, r.int(6, 8));
+      const run = runDFA(M, x);
+      const end = run.at(-1);
+      const ok = accepts(M, x);
+      const acc = (q) => M.finals.includes(q);
+      const rows = [{ state: end, ok, right: true }, ...M.states.filter((q) => q !== end).map((q) => ({ state: q, ok: acc(q) })), { state: end, ok: !ok }];
+      return {
+        kind: 'choice',
+        prompt: `Run this DFA (start $q_0$; double circles and $*$ mark the accepting states) on $${tt(x)}$. Which state does it end in, and is the string accepted?\n\n$$${deltaTable(M)}$$`,
+        stage: (s) => fig(s, M, GEN_POS),
+        params: { M, x },
+        choices: rows.map((c, i) => ({
+          id: String(i),
+          label: `ends in $${sub(c.state)}$, ${c.ok ? 'accepted' : 'rejected'}`,
+          why: c.right
+            ? `Right: the run is $${runTex(run, x)}$, and $${sub(end)}$ is ${ok ? '' : 'not '}accepting.`
+            : c.state === end
+              ? `The run does end in $${sub(end)}$, but $${sub(end)}$ is ${ok ? '' : 'not '}accepting.`
+              : `The run ends in $${sub(end)}$, not $${sub(c.state)}$.`,
+        })),
+        answer: '0',
+        hints: ['Write the state under each symbol, one arrow per symbol, starting in $q_0$.'],
+        solution: [`$${runTex(run, x)}$.`, `The last state is $${sub(end)}$, ${ok ? 'accepting' : 'not accepting'}: $${tt(x)}$ is ${ok ? 'accepted' : 'rejected'}.`],
+      };
+    },
+  },
+  {
+    type: 'nfa-accept',
+    topic: 'au-nfa',
+    title: 'New NFA: which strings does it accept?',
+    generate(r) {
+      for (;;) {
+        const M = randomNFA(r);
+        const xs = [...new Set(Array.from({ length: 12 }, () => bits(r, r.int(2, 5))))].slice(0, 5);
+        const yes = xs.filter((x) => accepts(M, x));
+        if (xs.length < 4 || !yes.length || yes.length === xs.length) continue;
+        return {
+          kind: 'choice',
+          prompt: `Select **all** strings this NFA accepts (start $a$, accepting $c$; the table lists each move as a set).\n\n$$${nfaTable(M)}$$`,
+          stage: (s) => fig(s, M, NFA_POS),
+          params: { M, xs },
+          choices: xs.map((x) => {
+            const path = acceptingPath(M, x);
+            return { id: x, label: `$${tt(x)}$`, why: path ? `Accepted: the path $${runTex(path, x)}$ ends in $c$.` : `Rejected: the reachable sets are $${setsTex(M, x)}$, and the last has no $c$.` };
+          }),
+          answer: yes,
+          hints: ['Track the set of states you could be in after each symbol, starting from $\\{a\\}$.'],
+          solution: ['Track the reachable sets; a string is accepted when the last set contains $c$.', ...xs.map((x) => `- $${tt(x)}$: $${setsTex(M, x)}$: ${yes.includes(x) ? 'accepted' : 'rejected'}.`)],
+        };
+      }
+    },
+  },
+  {
+    type: 'subset-size',
+    topic: 'au-nfa',
+    title: 'New subset construction',
+    generate(r) {
+      const M = randomNFA(r);
+      const { D, sets, T } = subsetConstruction(M);
+      const lab = (t) => texSet(sets[t]);
+      return {
+        ...intAnswer(T.length),
+        prompt: `Apply the subset construction to this NFA (start $a$, accepting $c$), keeping only the sets reachable from $\\{a\\}$ (count $\\varnothing$ if it appears). How many states does the DFA have?\n\n$$${nfaTable(M)}$$`,
+        stage: (s) => fig(s, M, NFA_POS),
+        params: { M },
+        hints: ['Start with $\\{a\\}$; for each new set and each symbol, take the union of the moves.'],
+        solution: [
+          'From $\\{a\\}$, the move of each new set on $0$ and on $1$:',
+          ...T.map((t) => `- $${lab(t)} \\xrightarrow{0} ${lab(D.delta[t]['0'][0])}$, $\\xrightarrow{1} ${lab(D.delta[t]['1'][0])}$`),
+          `No new sets appear: ${T.length} states.`,
+        ],
+      };
+    },
+  },
+];
+
 export default {
   id: 'automata',
   title: 'Automata and Turing machines',
@@ -114,6 +230,7 @@ export default {
     {
       id: 'q-trace',
       kind: 'try',
+      type: 'dfa-trace',
       title: 'Quick: trace a DFA',
       prompt: `Run the DFA in the figure (input alphabet $\\{0, 1\\}$) on $${tt(NO11_X)}$. Which state does it end in, and is the string accepted?`,
       figure: (s) => fig(s, NO11, NO11_POS),
@@ -154,6 +271,7 @@ export default {
     {
       id: 'q-table',
       kind: 'try',
+      type: 'dfa-trace',
       title: 'Quick: a DFA given by its table',
       prompt: `A DFA over $\\{a, b\\}$ has this transition table ($\\to$ marks the start state, $*$ the accepting state):\n\n$$${deltaTable(AAB)}$$\n\nWhich language does it recognize?`,
       answer: { type: 'choice', value: AAB_ANSWER },
@@ -225,6 +343,7 @@ export default {
     {
       id: 'q-nfa',
       kind: 'try',
+      type: 'nfa-accept',
       title: 'Quick: does the NFA accept?',
       prompt: 'Select **all** strings the NFA in the figure accepts.',
       figure: (s) => fig(s, N1, N1_POS, N1_OPTS),
@@ -248,6 +367,7 @@ export default {
     {
       id: 'q-subset',
       kind: 'try',
+      type: 'subset-size',
       title: 'Quick: size of the subset construction',
       prompt: 'Apply the subset construction to the same NFA, keeping only the subsets reachable from $\\{a\\}$. How many states does the DFA have?',
       figure: (s) => fig(s, N1, N1_POS, N1_OPTS),
@@ -540,4 +660,11 @@ export default {
       ],
     },
   ],
+  topics: [
+    { id: 'au-dfa', title: 'Finite automata (DFAs)', items: ['q-trace', 'q-language', 'q-table', 'wo-design', 'wo-complement'] },
+    { id: 'au-regex', title: 'Regular expressions and Kleene closure', items: ['q-read-1', 'q-read-2', 'q-write-1', 'q-write-2', 'q-kleene-empty', 'q-kleene-member', 'wo-regex-read', 'wo-regex-write'] },
+    { id: 'au-nfa', title: 'NFAs and the subset construction', items: ['q-nfa', 'q-subset', 'q-swap', 'wo-nfa', 'wo-subset', 'explain-nfa'] },
+    { id: 'au-tm', title: 'Turing machines', items: ['q-tm-step', 'q-tm-run', 'wo-tm'] },
+  ],
+  generators,
 };

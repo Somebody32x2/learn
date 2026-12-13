@@ -19,6 +19,8 @@ import { check, exprRevealText } from '../src/core/answer.js';
 import { rng } from '../src/core/hash.js';
 import { texNum } from '../src/core/calc.js';
 import { spoken } from '../tts/speech.mjs';
+import { loadCourseBank } from '../src/practice/beats.js';
+import { validateItem, generateItem } from '../src/practice/bank.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SUBJECTS = ['matrix', 'foundations', 'calc3', 'os', 'systems-lectures', 'ldm'];
@@ -318,6 +320,22 @@ for (const slug of SUBJECTS) {
         }
       });
     }
+    // the practice view's bank: every item valid, every beat type a generator, every generator's items valid
+    await t.test('review as a practice bank', async () => {
+      const bank = await loadCourseBank(course);
+      assert.ok(bank.items.length > 0, 'the bank has no items');
+      for (const item of bank.items) {
+        assert.deepEqual(validateItem(item, bank), [], `${slug}: ${item.id}`);
+        if (item.type !== undefined) assert.ok(bank.genByType.has(item.type), `${slug}: ${item.id} names type ${item.type}, which no generator makes`);
+      }
+      for (const g of bank.generators) {
+        for (let seed = 1; seed <= 150; seed++) {
+          const item = generateItem(bank, g.type, seed);
+          assert.deepEqual(validateItem(item, bank), [], `${slug}: generator ${g.type}, seed ${seed}`);
+          assert.equal(item.topic, g.topic);
+        }
+      }
+    });
   });
 }
 

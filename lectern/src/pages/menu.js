@@ -11,12 +11,17 @@
  *   labTools(course) → Promise<{ href, count } | null>   the hub lab's tools for this course or its hub entry
  *   courseTabs(course, current) → <nav> | null          'Lectures' / 'Final review' tabs (current: 'home' |
  *                                                       'review'), null for a course without `review`
- *   ensureChalk()                                        adds the chalk-grain SVG filter (#lx-chalk) once
+ *   reviewTitle(course) → string                        'Final review' unless the course names it (`review.title`)
+ *   courseCode(course) → 'CSE 2400'                     the course code, `course.course` before its ' · '
+ *   plural(n, one, many) → '1 lecture' | '3 lectures'
  *
  * The course's chalk color is `course.color` (CONTRACT.md); app.js puts it on the root as --course-c.
  */
 import { el } from '../core/dom.js';
-import { reviewTitle } from './review-deck.js';
+
+export const reviewTitle = (course) => course.review?.title ?? 'Final review';
+export const courseCode = (course) => String(course.course ?? '').split(' \u00b7 ')[0];
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** { status, frac, pos, solved } for one lecture: `pos:<id>` from the player, solved practice entries. */
 export function progressOf(store, entry) {
@@ -66,7 +71,7 @@ export function courseTabs(course, current) {
     tab('#/review', reviewTitle(course), `${sections} ${sections === 1 ? 'section' : 'sections'}`, current === 'review'));
 }
 
-export function ensureChalk() {
+function ensureChalk() {
   if (document.getElementById('lx-chalk')) return;
   document.body.insertAdjacentHTML(
     'beforeend',

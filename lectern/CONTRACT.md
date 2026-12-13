@@ -36,7 +36,8 @@ lectern/
                          viz-calc3d.md, scene-player.md
   vendor/katex/          KaTeX 0.16 (MIT)
   vendor/fonts/          JetBrains Mono (SIL OFL), vendored for offline code rendering
-  css/                   tokens.css (variables, stage base), stage.css, stage-logic.css, app.css, interlude.css
+  css/                   tokens.css (variables, the board, stage base), stage.css, stage-logic.css, app.css, interlude.css,
+                         practice.css
   src/core/              dom.js (el, svg, helpers), tween.js (Clock, ease), stage.js (Stage, C, FILL, extend),
                          mobject.js (Mob, Tex, Text, Group, katexHtml, inlineMath), frac.js, linalg.js, answer.js,
                          expr.js (safe expression reader), calc.js (numeric calculus for answer keys),
@@ -46,14 +47,17 @@ lectern/
                          curves, solids, fields in 3D), logic.js, sets.js, graph.js (graphs, automata, tapes);
                          index.js registers them all; demos*.js feed #/kit
   src/interlude/         index.js (renderInterlude), try.js, blanks.js, workout.js, explain.js, lab.js, common.js,
-                         samples.js, paper.js (pages to write on by hand, on vendor/ink)
-  src/player/            player.js (LecturePlayer), narrator.js, controls.js
-  src/pages/             home.js, bank.js, review.js (the course menus), review-deck.js (the review's deck, pure),
-                         menu.js (their shared pieces), kit.js, audit.js
+                         samples.js, paper.js (pages to write on by hand, on vendor/ink), material.js (a problem printed on its paper)
+  src/player/            player.js (LecturePlayer), narrator.js, controls.js, icons.js
+  src/pages/             home.js, bank.js (the course menus), review.js (the final review: the practice view),
+                         bank-items.js (bankItems), menu.js (their shared pieces), kit.js, audit.js
+  src/practice/          bank.js (banks, decks, grading; pure), stats.js (records, performance; pure), beats.js (a
+                         course's review as a bank), view.js (the practice view), cards.js, tutor.js (paper and tutor
+                         under each card), index.js (for other sites)
   src/progress/store.js  Store
   src/tutor/             detect.js (getBridge()), thread.js (inline tutor conversations), voice.js (mic, read aloud),
                          attach.js (images for the tutor), links.js (slide links in replies)
-  src/app.js             boot(course): shell and router
+  src/app.js             boot(course): shell and router (the home up front, every other page on demand)
   src/scene-player.js    Player for the tutor's show_scene
   tests/*.test.js        node:test (pure modules and structural checks of every lecture)
   tts/                   narration generator (Fish Audio, Gemini): gen.mjs, voices.mjs, speech.mjs, cues.mjs, align.py, daily.sh (not deployed)
@@ -147,18 +151,92 @@ a supplementary unit is for.
 string (inline math allowed) or `{ title, url?, detail? }` (title linked when `url` is given, opening in a new tab;
 `detail` underneath). Use it for textbooks, the course syllabus and attribution. Courses without it show nothing.
 
-**Review:** optional `course.review` is the course's final review, a page of its own (`#/review`, the "Final review"
-tab beside "Lectures" on the course home, and the last entry of its unit index), never mixed into the lecture list.
-Each section is a module `<subject>/review/<id>.js` (that path: the tutor reads it as the items' source) whose
-default export is `{ id, title, guide?, items: [...] }`: `guide` is markdown (a string or paragraphs: what the exam
-asks, templates, a recap), `items` are interlude beats (`try`, `blanks`, `workout`, `explain`) without `say`. By
-default the page mixes every section's items in a random order with each item's options shuffled ('Reshuffle' draws
-another; the seed is kept as `rv:order` { seed }, so reloads and other devices see the same order); picking a
-section (`#/review/<id>`) shows its guide and its items in authored order. One item at a time, Previous / Next; the
-item each mode was at is kept as `rv:at` { all | <section>: item key }. Items store under `review/<section>/<item>`
-(`q:` / `wo:` / `cp:` keys in the synced attempts area, ids `review.<section>.<item>`), the same in both modes, so
-item ids are stable forever within a section. Keep choices' `why` free of letters ("option B"): the letters follow
-the shown order.
+**Review:** optional `course.review` is the course's final review: the "Final review" tab beside "Lectures" on the
+course home (and the last entry of its unit index) opens it in the practice view (`#/review`, full screen; below),
+never mixed into the lecture list. `review: { title?, note?, exam?, sections: [{ id, title, summary?, load }] }`. Each
+section is a module `<subject>/review/<id>.js` (that path: the tutor reads it as the items' source) whose default
+export is `{ id, title, guide?, items: [...], topics?, generators? }`:
+- `guide`: markdown (a string or paragraphs: what the exam asks, templates, a recap), shown in the view's Guide.
+- `items`: interlude beats (`try`, `blanks`, `workout`, `explain`) without `say`. A `try` with a choice / multi answer
+  becomes a choice item, a typed `try` a short-answer item (checked by core/answer.js), the rest written items that
+  render as the interlude itself (tutor grading, explain-back, Work on paper). Ids are `review.<section>.<beat>` (the
+  progress ids) and answers keep their interlude keys (`q:` / `wo:` / `cp:review/<section>/<beat>`), so item ids are
+  stable forever within a section. Keep choices' `why` free of letters ("option B"): the letters follow the shown order.
+  An optional `type` on a beat names a generator, so "More like this" on it makes new ones.
+- `topics`: `[{ id, title, items: [beat id] }]` splits the section into topics (every item in exactly one; the section
+  is the topics' group). Without it the section is one topic.
+- `generators`: `[{ type, topic, title, generate(rand) → item }]` (practice bank items, below; `stage(s)` draws a
+  compact Stage figure). Every key a generator returns must come from the subject's model and be re-derived over many
+  seeds in the subject's tests.
+- `exam`: `{ size, pass?, minutes?, title?, note? }` turns on exam mode (below).
+`lectern/src/practice/beats.js` (`loadCourseBank`) turns all this into a practice bank; tests/lectures.test.js checks
+every item and 150 seeds of every generator.
+
+## Practice banks and the practice view (src/practice/)
+
+A full-screen frame for doing many questions, one at a time, used by every class's final review: lectern courses
+(above) and other sites, which import it from `<root>/lectern/src/practice/` (DSA: `dsa/review/`; Systems on the
+private site). Framework-agnostic: a bank is plain data plus functions; the view needs only a host element and a Store.
+
+```js
+import { makeBank, openPractice, Store } from '<root>/lectern/src/practice/index.js';
+const bank = makeBank({
+  id: 'dsa-review',                       // namespace of paper keys and seeds
+  title: 'Final review', subtitle: 'CSE 2407', courseTitle: 'Data Structures and Algorithms', source: 'dsa/review/…',
+  format: 'html',                         // 'md' (lectern Markdown + $math$, default) or 'html' (trusted HTML)
+  groups: [{ id, title, guide? }],        // optional: topics by group; a group's guide shows in Guide
+  topics: [{ id, title, group? }],
+  items: [item],                          // fixed items, authored order
+  generators: [{ type, topic, title, generate(rand) → item }],   // rand: core/hash.js rng (int, pick, shuffle)
+  exam: { size: 30, pass: 24, minutes: 50, title: 'Exam', note: '…' },   // optional; kinds?, deck?(rand, items) → [ref]
+  guide: '…',                             // optional, shown in Guide
+  paperKey: (item) => '…',                // optional: a card's paper (default `<id>:wo:practice/<item id>`)
+  prepare: (item) => item,                // optional: e.g. turn a site's figure spec into figure(host)
+});
+const view = await openPractice(host, { bank, store: new Store('review'), exit: { href: '../', label: 'DSA' }, topic? });
+```
+
+Items share `{ id, topic, kind, title?, prompt, figure?(host) → { destroy() }?, hints?, solution?, revisit?: { href,
+label }, type? }` (`type`: the generator type "More like this" uses; a generated item gets it, its topic and the id
+`~<type>/<seed>` itself, and comes back from that ref after a reload):
+- `choice`: `choices: [{ id?, label, why }]` (or strings; ids default to their index), `answer`: a choice id or index,
+  or an array of them for "select all that apply". Every option's `why` is shown after answering. Options are shuffled
+  per deck (`keepOrder: true` keeps them).
+- `answer`: short answer, `check(text) → boolean | { ok, why? }`, `key` (the answer as shown, Markdown/HTML),
+  `accept?` (a typed answer the check must take: validated), `placeholder?`, `inputmode?`.
+- `written`: `parts?: [{ label, prompt, solution }]`, `solution`, `rubric: [text]`, `pitfalls?`. A self-graded
+  problem: Show the model solution, tick the rubric (all ticked: right), or Not yet.
+`validateItem(item, bank)` lists what is wrong with one (tests run it over every fixed item and many seeds).
+
+The view (practice/view.js, practice.css; on the graphite board, `.lx-board` in tokens.css, full screen with safe
+areas): a top bar (close, title and scope, score, Topics / Performance / Guide), a strip of the deck (a bar past 60),
+one card at a time, and a foot (Previous, More like this / 5 more, Next). Keys outside text fields: 1–9 or a–i
+answer, Enter checks then goes on, ← → move, m more like this, t / s / g the panels, Escape closes a panel.
+- **Topics**: practice or exam mode, shuffled (seeded, Reshuffle) or authored order, any subset of topics (a group's
+  box ticks all of its topics), Start; "New questions": +1 / +5 of any generator, inserted after the current card.
+- **Practice mode**: instant feedback (every option explained, solution, revisit link). **Exam mode** (when the bank
+  has `exam`): `size` items of `kinds` (default choice) drawn at random, or the refs `exam.deck(rand, items)` returns
+  (`items`: the fixed items of the chosen topics; generated refs `~<type>/<seed>` allowed, e.g. a mock exam's plan),
+  a timer when `minutes`, answers changeable until Finish; then the
+  score, the pass line (`pass` of `size`, scaled to the deck), a table by topic, and the missed ones with explanations.
+- **Performance**: answers, accuracy, streak, today, time; per topic attempts, accuracy, a trend of the last 10 and
+  time, weakest first (smoothed accuracy), then the untried; "Drill my weak topics" draws 20 weighted by the smoothed
+  error rate of each topic and item (practice/stats.js). Clear practice history resets the records.
+- **Every card**: Work on paper (interlude/paper.js; the card's own pages, a generated card's keyed by its seed), with
+  the question, its figure and its options printed at the top of the first page (interlude/material.js, the ink
+  library's `material`) and, in private mode, put on the desk for the tablet. With the tutor bridge (private mode;
+  looked up when not given): **Check my working** (the tutor grades the handwritten pages and the answer against the
+  key, says where the reasoning goes wrong, a VERDICT on every reply; on a written problem not yet graded the verdict
+  grades it) and **Talk it through** (a conversation about the question; before an answer the tutor keeps the key to
+  itself). Both are lecture-card threads (bridge kinds `practice` / `practice-chat`, prompts in lectern-tutor/prompts.js),
+  one per card at a time, resumed after a reload. No tutor during an exam.
+
+Storage (the given Store's synced attempts area, so it follows the learner across devices): `pv:session` { mode,
+topics, order, seed, deck: [ref], i, answers, exam, drill } (the deck in progress, resumed on reload); `pr:<item id>`
+and `pr:~<type>` { n, right, ms, hist: [[at, 0|1]] } (records; a generator type shares one); `pw:<item id>` a written
+problem's rubric ticks; `pt:<item id>` its tutor conversation. A fixed item's result also goes to `store.mark(id, ok)`
+(true sticks), and records read that as a first attempt when an item has none, so progress from the old review pages
+counts.
 
 ## A lecture (`<subject>/lectures/<id>.js`, default export)
 
@@ -281,7 +359,7 @@ store.prefs(); store.setPrefs(patch)
 
 Writes re-read and merge areas changed elsewhere first (true wins, newest `at` wins). Drafts never write `status`.
 
-`bankItems(store, course?)` (pages/bank.js) is the one definition of "in the bank": workouts with status `banked`
+`bankItems(store, course?)` (pages/bank-items.js) is the one definition of "in the bank": workouts with status `banked`
 and checkpoints not passed that are `later` or `talking`; with `course`, unknown lectures are dropped. Home, the end
 card and `#/bank` all count with it.
 
@@ -361,7 +439,8 @@ a workout's, and the Ask box, also have **Draw**: a sketch pad (not kept) whose 
 Paper (`src/interlude/paper.js` over the shared ink library in `vendor/ink/`, a copy of
 github.com/Somebody32x2/ink's `src/`: change it there and copy it over; public and private): squared pages to write
 on with a stylus (S Pen, Apple Pencil),
-a finger or a mouse. A workout has **Work on paper** (open by itself on a device where a stylus has drawn, or when
+a finger or a mouse, with the problem (its title, prompt and figure; interlude/material.js) printed at the top of the
+first page, under the ink and never erased. A workout has **Work on paper** (open by itself on a device where a stylus has drawn, or when
 the card has kept pages); a try card with a typed answer has **Scratch paper**. The stylus always draws and its side
 button (or eraser end, or the right mouse button) erases whole strokes while held; a finger draws until a stylus has
 been seen, then scrolls, and touches while the stylus is near are the palm (the hand button switches fingers to
@@ -388,8 +467,8 @@ tab; anything else shows as plain text.
 
 `boot(course)` (src/app.js) routes on the hash:
 `#/` home (`#/u/<n>`: scrolled to unit n) · `#/l/<lecture>` (resumes) · `#/l/<lecture>/<beat>` (also `/end`) · `#/l/<lecture>/<beat>/<step>`
-(step from 1: that step shown, paused; the tutor's slide links) · `#/bank` · `#/review[/<section>]` (the final review,
-when the course has one) · `#/kit` (every viz demo and interlude sample, in-memory store) · `#/audit[/<lecture>]` (dev
+(step from 1: that step shown, paused; the tutor's slide links) · `#/bank` · `#/review[/<topic or section>]` (the final
+review in the practice view, when the course has one; a topic starts a deck on it) · `#/kit` (every viz demo and interlude sample, in-memory store) · `#/audit[/<lecture>]` (dev
 layout audit, not linked; report in `window.__audit`).
 
 - Lecture page: `<article class="page">` → `<figure class="lx-figure">` with `h2.fig-title`, `.lx-screen` (stage,

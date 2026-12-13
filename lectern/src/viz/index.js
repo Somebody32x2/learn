@@ -1,4 +1,7 @@
-/** Registers every stage component (s.matrix, s.plane, s.venn, …). Lectures and the player import this once. */
+/**
+ * Registers every stage component (s.matrix, s.plane, s.venn, …). app.js loads it with every page but the home
+ * (they all lay out a Stage); scene-player.js imports it.
+ */
 import './shapes.js';
 import './matrix.js';
 import './plane.js';

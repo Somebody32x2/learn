@@ -14,6 +14,18 @@ export const sub = (q) => q.replace(/^([a-z])(\d+)$/, '$1_{$2}');
 export const strSet = (x) => texSet([...x]);
 export const pairsTex = (R, f = (v) => v) => `\\{${R.map(([x, y]) => `(${f(x)}, ${f(y)})`).join(', ')}\\}`;
 export const listAnd = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+/** A generated practice item's typed whole-number answer (practice bank kind 'answer'): commas and spaces ignored. */
+export const intAnswer = (n) => ({
+  kind: 'answer',
+  check: (text) => {
+    const t = String(text).replace(/[\s,]/g, '').replace(/^\u2212/, '-');
+    return /^-?\d+$/.test(t) && Number(t) === n;
+  },
+  key: `$${big(n)}$`,
+  accept: String(n),
+  inputmode: n < 0 ? 'text' : 'numeric',
+  placeholder: 'a whole number',
+});
 
 // ---------------------------------------------------------------- automata
 
