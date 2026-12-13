@@ -205,8 +205,15 @@ label }, type? }` (`type`: the generator type "More like this" uses; a generated
   per deck (`keepOrder: true` keeps them).
 - `answer`: short answer, `check(text) → boolean | { ok, why? }`, `key` (the answer as shown, Markdown/HTML),
   `accept?` (a typed answer the check must take: validated), `placeholder?`, `inputmode?`.
-- `written`: `parts?: [{ label, prompt, solution }]`, `solution`, `rubric: [text]`, `pitfalls?`. A self-graded
-  problem: Show the model solution, tick the rubric (all ticked: right), or Not yet.
+- `written`: `parts?: [{ label, prompt, solution, kind? }]`, `solution`, `rubric: [text]`, `pitfalls?`. A part with
+  `kind: 'choice'` or `'answer'` carries that kind's own fields (choices / answer, or check / key / accept /
+  placeholder / inputmode; validated the same way, `gradePart(part, value)`) and is a small question inside the card:
+  its input or options (selected, then Check: never on a tap), its own feedback, "Show answer" after a wrong try, its
+  solution once right or shown. A part without `kind` is written on paper. The problem is right when every checkable
+  part was right at its first try ("3 of 5 parts right") and, when it has parts on paper (or no parts at all), the
+  self-grade says so: Show the model solution, tick the rubric (all ticked: right), or Not yet. The rubric is for the
+  parts on paper only. A partly answered problem counts as not yet when you move on. The tutor gets each part's
+  entries. Exam mode collects the entries and marks them at the end.
 `validateItem(item, bank)` lists what is wrong with one (tests run it over every fixed item and many seeds).
 
 The view (practice/view.js, practice.css; on the graphite board, `.lx-board` in tokens.css, full screen with safe
@@ -224,9 +231,12 @@ answer, Enter checks then goes on, ← → move, m more like this, t / s / g the
   time, weakest first (smoothed accuracy), then the untried; "Drill my weak topics" draws 20 weighted by the smoothed
   error rate of each topic and item (practice/stats.js). Clear practice history resets the records.
 - **Every card**: Work on paper (interlude/paper.js; the card's own pages, a generated card's keyed by its seed), with
-  the question, its figure and its options printed at the top of the first page (interlude/material.js, the ink
-  library's `material`, the left 62 % of the page, leaving room to write beside it) and, in private mode, put on the
-  tablet's desk as soon as the card is shown (Work on paper or not), so the tablet always shows the problem on screen. With the tutor bridge (private mode;
+  the question, its figure and its options printed at the top of the first page (interlude/material.js, rendered
+  once into the page's picture: paper.js materialPicture, the left 62 % of the page, leaving room to write beside it) and, in private mode, put on the
+  tablet's desk as soon as the card is shown (Work on paper or not), so the tablet always shows the problem on screen.
+  The desk can answer it too (desk/: the header's answer controls, then an explicit Submit, sent back through the
+  desk value: interlude/paper.js putOnDesk `ask` / `onSubmit`): the card on the laptop acts as if answered there
+  and its result (feedback, the tutor's reply to Check my working) goes back to the desk. With the tutor bridge (private mode;
   looked up when not given): **Check my working** (the tutor grades the handwritten pages and the answer against the
   key, says where the reasoning goes wrong, a VERDICT on every reply; on a written problem not yet graded the verdict
   grades it) and **Talk it through** (a conversation about the question; before an answer the tutor keeps the key to

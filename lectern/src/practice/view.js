@@ -424,6 +424,7 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
         mode,
         entry: session.answers[ref] ?? null,
         onAnswer: (entry, o) => onAnswer(ref, entry, o),
+        onNext: () => next(),
         state: { get: () => store.get(`pw:${item.id}`), put: (patch) => store.put(`pw:${item.id}`, patch) },
         interlude,
         store,

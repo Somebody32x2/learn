@@ -21,9 +21,13 @@
  *   hasPaper(key) → Promise<boolean>   the card's paper has ink (here, or on the tutor in private mode)
  *   clearPaper(key)                    forgets it
  *   penDevice()                        a stylus has drawn on this device (paper opens by itself there)
- *   putOnDesk({ key, label, prompt, material })   private mode, from a device without a stylus: this paper is the
- *                                      one the tablet shows now (desk/); the problem's picture is rendered here and
- *                                      put in the paper's document first, so the tablet draws it from there
+ *   putOnDesk({ key, label, prompt, material, ask, reply, onSubmit, live }) → Promise<{ update(reply), close() } | null>
+ *                                      private mode, from a device without a stylus: this paper is the one the
+ *                                      tablet shows now (desk/); the problem's picture is rendered here and put in
+ *                                      the paper's document first, so the tablet draws it from there. With `ask` (the
+ *                                      card's answer slots, practice/tutor.js) the desk answers it too: the tablet's
+ *                                      submits come to onSubmit(submit), and update(reply) shows the card's state
+ *                                      there. live() false (the card went meanwhile): nothing is put on the desk
  *   materialPicture(html) → Promise<{ src, w, h } | null>   the problem as a page picture (once per HTML here):
  *                                      laid out MATERIAL_W px wide in the print theme (`ix-mat-print`), MATERIAL_UNITS
  *                                      of the page (62 %), 2× pixels
@@ -169,16 +173,86 @@ async function pictureInDoc(key, bg) {
   } catch {}
 }
 
-export async function putOnDesk({ key, label, prompt, material = null }) {
+export async function putOnDesk({ key, label, prompt, material = null, ask = null, reply = null, onSubmit = null, live = () => true }) {
   const root = tutorRoot();
-  if (root === null || penDevice()) return;
+  if (root === null || penDevice()) return null;
   if (material) await pictureInDoc(key, await materialPicture(material));
-  const desk = { paper: docId(key), key, label, prompt, ...(material ? { material } : {}), href: location.href, title: document.title, at: Date.now() };
-  fetch(new URL(`${root}_tutor/desk`, location.href).href, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ desk }),
-  }).catch(() => {});
+  if (!live()) return null;
+  const endpoint = new URL(`${root}_tutor/desk`, location.href).href;
+  const desk = {
+    paper: docId(key), key, label, prompt, ...(material ? { material } : {}), href: location.href, title: document.title, at: Date.now(),
+    ...(ask ? { ask: { ...ask, id: uid() }, reply: reply ?? {} } : {}),
+  };
+  const me = { endpoint, desk, onSubmit, done: [], closed: false };
+  deskOwner = me;
+  postDesk(me);
+  if (ask && onSubmit) followDesk(endpoint);
+  return {
+    /** The answer's state now (the card's feedback, the tutor's reply): the desk shows it. */
+    update(next) {
+      if (me.closed || deskOwner !== me) return;
+      me.desk = { ...me.desk, reply: next ?? {} };
+      postDesk(me);
+    },
+    close() {
+      me.closed = true;
+      if (deskOwner === me) deskOwner = null;
+    },
+  };
+}
+
+// The desk's answers (desk/ on the tablet): the desk value carries the card's `ask` (its answer slots) and `reply`
+// (its state); the tablet posts the same value back with `submits: [{ id, ask, slot | action, value }]` (every one
+// not yet acknowledged, in order: the desk is one value, so a reply posted meanwhile may overwrite them), the laptop
+// (following the desk while a card of its own is on it) hands each to the card once, and its next reply lists their
+// ids in `reply.done`, which tells the tablet they arrived (it sends them again otherwise).
+let deskOwner = null; // { endpoint, desk, onSubmit, done, closed }
+let deskPosts = Promise.resolve();
+let deskFollowing = false;
+
+/** Posts the owner's desk value (in order: one at a time). */
+function postDesk(me) {
+  deskPosts = deskPosts.then(() => {
+    if (me.closed || deskOwner !== me) return;
+    const desk = me.desk.ask ? { ...me.desk, reply: { ...me.desk.reply, done: me.done.slice(-24) } } : me.desk;
+    return fetch(me.endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ desk }) }).catch(() => {});
+  });
+}
+
+/** Follows the desk while this page has a card on it, for the tablet's submits. */
+async function followDesk(endpoint) {
+  if (deskFollowing) return;
+  deskFollowing = true;
+  let version = -1;
+  try {
+    while (deskOwner?.onSubmit) {
+      try {
+        const res = await fetch(version < 0 ? endpoint : `${endpoint}?since=${version}`, { cache: 'no-store' });
+        if (res.status === 204) continue;
+        if (!res.ok) throw new Error(String(res.status));
+        const body = await res.json();
+        version = body.version;
+        const me = deskOwner;
+        const d = body.desk;
+        if (!me || !Array.isArray(d?.submits) || d.paper !== me.desk.paper || d.at !== me.desk.at) continue;
+        const fresh = d.submits.filter((sub) => sub && typeof sub.id === 'string' && sub.ask === me.desk.ask?.id && !me.done.includes(sub.id));
+        if (!fresh.length) continue;
+        for (const sub of fresh) {
+          me.done.push(sub.id);
+          try {
+            await me.onSubmit(sub);
+          } catch (err) {
+            console.error('lectern: the desk\u2019s answer did not go through', err);
+          }
+        }
+        postDesk(me);
+      } catch {
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    }
+  } finally {
+    deskFollowing = false;
+  }
 }
 
 export async function hasPaper(key) {

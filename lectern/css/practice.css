@@ -123,6 +123,15 @@ html.pv-open, html.pv-open body { overflow: hidden; }
 .pv-parts { display: grid; gap: 12px; }
 .pv-part-q { font-size: 1rem; line-height: 1.55; color: var(--ink-strong); }
 .pv-part-sol { margin-top: 8px; padding: 10px 14px; border-left: 2px solid var(--ok); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--bg); font-size: 0.97rem; line-height: 1.55; }
+/* a part that is a small question of its own (cards.js checkable parts): its input or options, Check, feedback */
+.pv-part-ask { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.pv-part-ask:last-child { padding-bottom: 0; border-bottom: 0; }
+.pv-part-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pv-part-in { flex: 0 1 240px; min-width: 0; }
+.pv-part-choices { flex: 1 1 100%; }
+.pv-part-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.pv-part-ask .ix-feedback:empty { display: none; }
+.pv-part-ask .pv-part-sol { margin-top: 0; }
 .pv-pitfalls ul { margin: 6px 0 0; font-size: 0.9375rem; line-height: 1.5; }
 .pv-paper:empty { display: none; }
 .pv-cardtools:has(> .pv-paper:empty):has(> .ix-tutor-slot[hidden]) { display: none; }

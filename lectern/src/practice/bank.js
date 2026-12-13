@@ -15,6 +15,8 @@
  *   presented(item, seed) → item          its choices in a seeded order (ids, answer and `why` unchanged)
  *   gradeChoice(item, value) → { ok }     value: a choice id, or ids for a select-all item
  *   gradeAnswer(item, text) → { ok, why? } through the item's own check
+ *   gradePart(part, value) → { ok, why? } a written item's checkable part (kind 'choice' / 'answer', the fields a
+ *                                         standalone item of that kind has): value a choice id (ids) or the text
  *   likeThis(bank, item, deck, at, n, seed) → [ref]   'more like this': n new items of the item's type when it has a
  *                                         generator, else up to n of its topic's fixed items not yet answered here
  */
@@ -27,23 +29,30 @@ const GEN = /^~([^/]+)\/(\d+)$/;
 const nonEmpty = (x) => typeof x === 'string' && x.trim().length > 0;
 const texts = (x) => [x].flat().filter((t) => t !== undefined && t !== null && t !== '');
 
+/** A choice item's (or part's) choices as { id, label, why } and its `answer` as an id or ids. */
+function normalizeChoices(x, raw) {
+  x.choices = (raw.choices ?? []).map((c, i) => {
+    const ch = typeof c === 'string' ? { label: c } : { ...c };
+    return { ...ch, id: ch.id === undefined ? String(i) : String(ch.id) };
+  });
+  const asId = (a) => (typeof a === 'number' ? x.choices[a]?.id : String(a));
+  x.answer = Array.isArray(raw.answer) ? raw.answer.map(asId) : asId(raw.answer);
+  x.multi = Array.isArray(x.answer);
+}
+
 /** One item in its normal form: choices as { id, label, why }, `answer` as an id or ids (choice), arrays for texts. */
 export function normalizeItem(raw) {
   const item = { ...raw };
-  if (item.kind === 'choice') {
-    item.choices = (raw.choices ?? []).map((c, i) => {
-      const ch = typeof c === 'string' ? { label: c } : { ...c };
-      return { ...ch, id: ch.id === undefined ? String(i) : String(ch.id) };
-    });
-    const asId = (a) => (typeof a === 'number' ? item.choices[a]?.id : String(a));
-    item.answer = Array.isArray(raw.answer) ? raw.answer.map(asId) : asId(raw.answer);
-    item.multi = Array.isArray(item.answer);
-  }
+  if (item.kind === 'choice') normalizeChoices(item, raw);
   if (item.kind === 'written') {
     item.hints = texts(raw.hints);
     item.rubric = texts(raw.rubric);
     item.pitfalls = texts(raw.pitfalls);
-    item.parts = (raw.parts ?? []).map((p) => ({ ...p }));
+    item.parts = (raw.parts ?? []).map((p) => {
+      const part = { ...p };
+      if (part.kind === 'choice') normalizeChoices(part, p);
+      return part;
+    });
   }
   item.solution = texts(raw.solution);
   return item;
@@ -59,26 +68,37 @@ export function validateItem(item, bank = null) {
   if (!nonEmpty(item.prompt)) bad('prompt missing');
   if (bank && !bank.topicById.has(item.topic)) bad(`unknown topic ${item.topic}`);
   if (item.figure !== undefined && typeof item.figure !== 'function') bad('figure must be a function (host) → { destroy }?');
-  if (item.kind === 'choice') {
-    const ids = item.choices.map((c) => c.id);
-    if (item.choices.length < 2) bad('a choice item needs at least two choices');
-    if (new Set(ids).size !== ids.length) bad('choice ids repeat');
-    const labels = item.choices.map((c) => String(c.label ?? ''));
-    if (labels.some((l) => !l.trim())) bad('a choice has no label');
-    if (new Set(labels).size !== labels.length) bad('two choices read the same');
-    const want = [item.answer].flat();
-    if (!want.length || want.some((a) => !ids.includes(a))) bad(`answer ${JSON.stringify(item.answer)} is not a choice id`);
-    if (item.multi && new Set(want).size !== want.length) bad('answer repeats a choice');
-  }
-  if (item.kind === 'answer') {
-    if (typeof item.check !== 'function') bad('an answer item needs check(text)');
-    if (!nonEmpty(String(item.key ?? ''))) bad('an answer item needs key (the expected answer, as shown)');
-    if (item.accept !== undefined && typeof item.check === 'function' && !gradeAnswer(item, item.accept).ok) bad(`check rejects its own answer ${JSON.stringify(item.accept)}`);
-  }
+  if (item.kind === 'choice' || item.kind === 'answer') checkForm(item, bad);
   if (item.kind === 'written' && !item.beat) {
-    if (!item.solution.length && !item.parts.some((p) => nonEmpty(p.solution))) bad('a written item needs a solution (or parts with solutions)');
+    if (!item.solution.length && !item.parts.some((p) => nonEmpty(p.solution) || p.kind)) bad('a written item needs a solution (or parts with solutions or answers)');
+    item.parts.forEach((p, i) => {
+      if (!nonEmpty(p.prompt)) bad(`part ${i + 1}: prompt missing`);
+      if (p.kind === undefined) return;
+      if (p.kind !== 'choice' && p.kind !== 'answer') bad(`part ${i + 1}: kind must be choice or answer (or left out: written on paper)`);
+      else checkForm(p, (msg) => bad(`part ${i + 1}: ${msg}`));
+    });
   }
   return out;
+}
+
+/** What is wrong with a choice or answer item's (or part's) own fields. */
+function checkForm(x, bad) {
+  if (x.kind === 'choice') {
+    const ids = x.choices.map((c) => c.id);
+    if (x.choices.length < 2) bad('a choice item needs at least two choices');
+    if (new Set(ids).size !== ids.length) bad('choice ids repeat');
+    const labels = x.choices.map((c) => String(c.label ?? ''));
+    if (labels.some((l) => !l.trim())) bad('a choice has no label');
+    if (new Set(labels).size !== labels.length) bad('two choices read the same');
+    const want = [x.answer].flat();
+    if (!want.length || want.some((a) => !ids.includes(a))) bad(`answer ${JSON.stringify(x.answer)} is not a choice id`);
+    if (x.multi && new Set(want).size !== want.length) bad('answer repeats a choice');
+  }
+  if (x.kind === 'answer') {
+    if (typeof x.check !== 'function') bad('an answer item needs check(text)');
+    if (!nonEmpty(String(x.key ?? ''))) bad('an answer item needs key (the expected answer, as shown)');
+    if (x.accept !== undefined && typeof x.check === 'function' && !gradeAnswer(x, x.accept).ok) bad(`check rejects its own answer ${JSON.stringify(x.accept)}`);
+  }
 }
 
 /**
@@ -216,6 +236,12 @@ export function gradeAnswer(item, text) {
     res = false;
   }
   return typeof res === 'object' && res !== null ? { ok: Boolean(res.ok), why: res.why ?? null } : { ok: Boolean(res), why: null };
+}
+
+export function gradePart(part, value) {
+  if (part.kind === 'choice') return gradeChoice(part, value);
+  if (part.kind === 'answer') return gradeAnswer(part, value);
+  return { ok: false, why: null };
 }
 
 export function likeThis(bank, item, deck, at, n = 1, seed = 1) {

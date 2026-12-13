@@ -6,7 +6,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBank, validateItem, resolve, generateItem, pool, deckOf, examDeck, drillDeck, presented, gradeChoice, gradeAnswer, likeThis, genRef } from '../src/practice/bank.js';
+import { makeBank, validateItem, resolve, generateItem, pool, deckOf, examDeck, drillDeck, presented, gradeChoice, gradeAnswer, gradePart, likeThis, genRef, normalizeItem } from '../src/practice/bank.js';
 import { addResult, summarize, recordKey, HIST } from '../src/practice/stats.js';
 import { tutorContext } from '../src/practice/tutor.js';
 
@@ -199,4 +199,38 @@ test('practice tutor: the context names the question, the options as shown, the 
   assert.match(h.prompt, /Run a < b/);
   assert.match(h.prompt, /x\ny/);
   assert.equal(h.reference.answer, '3');
+});
+
+test('practice bank: a written problem\u2019s parts may be small questions of their own, validated and graded like items', () => {
+  const raw = {
+    id: 'cache', topic: 't3', kind: 'written', prompt: 'A cache.', solution: ['See the parts.'], rubric: [],
+    parts: [
+      { label: '(a)', prompt: 'Number of sets:', kind: 'answer', key: '16', accept: '16', check: (t) => t.trim() === '16', solution: '1024 / 64.' },
+      { label: '(b)', prompt: 'Associativity?', kind: 'choice', choices: ['direct-mapped', '2-way', '4-way'], answer: 1 },
+      { label: '(c)', prompt: 'Explain why.', solution: 'Because.' },
+    ],
+  };
+  const item = normalizeItem(raw);
+  assert.deepEqual(validateItem(item), []);
+  assert.equal(item.parts[1].answer, '1', 'a choice part\u2019s answer becomes its choice id');
+  assert.deepEqual(item.parts[1].choices.map((c) => c.id), ['0', '1', '2']);
+  assert.equal(gradePart(item.parts[0], ' 16 ').ok, true);
+  assert.equal(gradePart(item.parts[0], '8').ok, false);
+  assert.equal(gradePart(item.parts[1], '1').ok, true);
+  assert.equal(gradePart(item.parts[1], '2').ok, false);
+  assert.equal(gradePart(item.parts[2], 'anything').ok, false, 'a part on paper is never auto-graded');
+  // a checkable part is held to its kind's rules
+  const broken = normalizeItem({ ...raw, parts: [{ prompt: 'x', kind: 'answer', key: '1', accept: '2', check: (t) => t === '1' }, { prompt: 'y', kind: 'choice', choices: ['only one'], answer: 0 }, { prompt: 'z', kind: 'essay' }] });
+  const problems = validateItem(broken).join('\n');
+  assert.match(problems, /part 1: check rejects its own answer/);
+  assert.match(problems, /part 2: a choice item needs at least two choices/);
+  assert.match(problems, /part 3: kind must be choice or answer/);
+});
+
+test('practice tutor: a written problem\u2019s context carries what was entered in each part', () => {
+  const bank = makeBank(def());
+  const item = normalizeItem({ id: 'w2', topic: 't3', kind: 'written', prompt: 'A cache.', solution: ['S.'], parts: [{ label: '(a)', prompt: 'Sets:', kind: 'answer', key: '16', check: (t) => t === '16' }] });
+  const ctx = tutorContext({ item, bank, answer: { answered: true, right: false, text: '(a) 8 (not right)' } });
+  assert.equal(ctx.answer, '(a) 8 (not right)');
+  assert.match(ctx.prompt, /Sets:/);
 });

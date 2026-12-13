@@ -9,7 +9,7 @@
  *       prefsKey: localStorage key for this device's choices (default 'ink.prefs'): { pen, finger, color, penW,
  *         hlColor, hlW, sheet } (penW / hlW: sizes in units; older prefs' size / hlSize indices are still read)
  *       buttonKey: localStorage key for this device's side button choices, shared by every pad that names it
- *         (default 'ink.button'): { double: 'colors' | 'tools' | 'off', colors, tools } (buttonPrefs)
+ *         (default 'ink.button'): { double: 'colors' | 'tools' | 'off', colors, tools, triple } (buttonPrefs)
  *       onFull(on): full screen was entered or left
  *       history: full screen adds a history entry, so Back leaves it (default true; false when the host routes Back)
  *       sheet: 'grid' | 'lines' | 'dots' | 'plain': the pad's own paper, kept by the host with the document (a change
@@ -25,7 +25,9 @@
  *         Escape closes it) and Done at its end. In place both are the same.
  *       shapes: a stroke held still at its end becomes the shape it was drawn as (default true; shapes.js); false
  *         keeps only the straight line, made from any stroke held still (the snap before shapes)
- *   pad.node              toolbar + pages + 'Add a page' (inject the styles once with injectStyles(), styles.js)
+ *   pad.node              toolbar + pages + 'Add a page' (and, in full screen, 'Wider on the left / right': the
+ *                         pages grow sideways by WIDEN units, an undoable change; x / w of the model, synced; the view
+ *                         keeps its place and pans across) (inject the styles once with injectStyles(), styles.js)
  *   pad.pages             the live pages (read; change them only through the pad)
  *   pad.hasInk            any stroke on any page
  *   pad.version           bumped on every change
@@ -61,11 +63,14 @@
  *     (back to 100 %), + / − / 0 keys; a finger pans and flings; two fingers tapped together undo, three redo;
  *   - squared, lined, dotted or plain paper (a menu); whether a finger draws or scrolls; clear everything;
  *   - ⋯ (once a stylus has been seen): what a double click of the side button does: cycle colors, cycle tools (the
- *     chosen ones fold out under it, at least two) or nothing.
+ *     chosen ones fold out under it, at least two) or nothing; and whether a triple click switches it between colors
+ *     and tools (off by default).
  * The size, paper and ⋯ buttons open a small popover next to them; a tap outside, Escape or a choice closes it.
  * Anywhere: a stylus always draws; its side button (or eraser end, or the right mouse button) erases while held. Two
  * quick presses of the side button (DOUBLE_MS from press to press, no writing between) are a double click: the next
  * color or tool of the device's cycle, named for a moment above the pen; what the first press erased comes back.
+ * With the triple click on, a double waits DOUBLE_MS after its second press for a third: three quick presses switch
+ * the double click to the other cycle (colors ↔ tools, kept) and move on once in it ("Tools · Highlighter").
  * A finger draws until a stylus has been seen on the device, then it scrolls (the hand button switches it); while
  * the stylus is near, touches are the palm and are ignored. Hold the pen still at the end of a stroke (HOLD_MS) and
  * it snaps to the shape it was drawn as: a straight line, a circle, an ellipse, a rectangle, a triangle or another
@@ -88,7 +93,7 @@
  * choices; nextInCycle(list, current).
  */
 import {
-  WIDTH, GROW_H, parse, readBg, MAX_H, SIZES, HL_SIZES, HL_ALPHA, PALETTE, uid, blankPage, addPoint, strokeBox, hitStroke,
+  WIDTH, GROW_H, parse, readBg, readExtent, spanOf, WIDEN, MAX_W, MAX_H, SIZES, HL_SIZES, HL_ALPHA, PALETTE, uid, blankPage, addPoint, strokeBox, hitStroke,
   traceStroke, imagePlan, unionBox, inLasso, moved, byLayer, printColor, toSVG, widthAt,
 } from './model.js';
 import { apply as applyOps } from './ops.js';
@@ -140,6 +145,8 @@ const PATHS = {
   slash: 'M4 4l16 16',
   chevron: 'M7 10l5 5 5-5',
   plus: 'M12 5v14M5 12h14',
+  wideLeft: 'M19.5 4.5v15M10 8l-4 4 4 4M6 12h10',
+  wideRight: 'M4.5 4.5v15M14 8l4 4-4 4M18 12H8',
   minus: 'M5 12h14',
   cross: 'M7 7l10 10M17 7L7 17',
   grid: 'M4.5 4.5h15v15h-15zM4.5 9.5h15M4.5 14.5h15M9.5 4.5v15M14.5 4.5v15',
@@ -147,6 +154,7 @@ const PATHS = {
   dots: 'M4.5 4.5h15v15h-15zM9.5 9.5h.01M14.5 9.5h.01M9.5 14.5h.01M14.5 14.5h.01',
   plain: 'M4.5 4.5h15v15h-15z',
   more: 'M6 10.9a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2zM12 10.9a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2zM18 10.9a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z',
+  swap: 'M5 9h13.5M15 5.5L18.5 9 15 12.5M19 15H5.5M9 11.5L5.5 15 9 18.5',
 };
 const icon = (name) => svg('svg', { class: 'ink-ico', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, svg('path', { d: PATHS[name] }));
 
@@ -192,8 +200,9 @@ const BUTTON_DEFAULTS = { double: 'colors', colors: [0, 1, 2], tools: ['pen', 'e
 
 /**
  * This device's side button choices from what was stored (anything: missing, old, garbage):
- * { double: 'colors' | 'tools' | 'off', colors: palette indices, tools: TOOLS }, each list in toolbar order, without
- * repeats, at least two long (else the default list).
+ * { double: 'colors' | 'tools' | 'off', colors: palette indices, tools: TOOLS, triple: boolean }, each list in
+ * toolbar order, without repeats, at least two long (else the default list); triple (off unless stored true): a
+ * triple click switches the double click between colors and tools.
  */
 export function buttonPrefs(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
@@ -206,6 +215,7 @@ export function buttonPrefs(raw) {
     double: ['colors', 'tools', 'off'].includes(r.double) ? r.double : BUTTON_DEFAULTS.double,
     colors: pick(r.colors, PALETTE.map((_, i) => i), BUTTON_DEFAULTS.colors),
     tools: pick(r.tools, TOOLS, BUTTON_DEFAULTS.tools),
+    triple: r.triple === true,
   };
 }
 
@@ -234,31 +244,51 @@ export function readPen(e, touching = false) {
 }
 
 /**
- * Presses of the side button from readPen's samples, for holding it and double clicking it:
- *   const w = buttonWatch({ gap, flicker })
- *   w.feed({ t, held, contact }) → 'press' | 'double' | 'release' | null
+ * Presses of the side button from readPen's samples, for holding it and double (or triple) clicking it:
+ *   const w = buttonWatch({ gap, flicker, triple })
+ *   w.feed({ t, held, contact }) → 'press' | 'double' | 'second' | 'triple' | 'release' | null
  *     press    the button went down (a press before it, if any, is over)
  *     double   the same, starting at most `gap` ms after the last press started, with no contact between (a third
  *              quick press starts over: a press)
  *     release  the button is up: `flicker` ms of samples without it, or the tip drawing
+ *   With w.triple (an option, or set any time; a function is asked at each click's first press, and a click keeps
+ *   what it was then) the second quick press is
+ *   'second' instead of 'double': a double waiting `gap` ms for a third. A third press within `gap` of the second,
+ *   with no contact between, is 'triple'; otherwise w.settle(t) gives the 'double' once t is past w.due.
+ *   w.settle(t, force) → 'double' | null   the waiting double, at or after w.due (force: now, say when the tip
+ *              touches or the pen leaves); call it before each feed and when w.due comes
+ *   w.due      when the waiting double is decided (Infinity when none waits)
  *   w.down     the button is held
- *   w.reset()  forgets the button (the pen left the paper)
+ *   w.reset()  forgets the button (the pen left the paper; settle first)
  * Samples without the button that are followed by one with it within `flicker` ms are the report flickering: the
- * press goes on. Times are ms on one clock (event timeStamps).
+ * press goes on. A held button is one press however long it lasts: presses count from where they start. Times are
+ * ms on one clock (event timeStamps).
  */
-export function buttonWatch({ gap = DOUBLE_MS, flicker = FLICKER_MS } = {}) {
+export function buttonWatch({ gap = DOUBLE_MS, flicker = FLICKER_MS, triple = false } = {}) {
   let down = false;
   let upAt = -Infinity; // the first sample without the button since it was last seen held
   let pressAt = -Infinity; // when the last press started (a double's second press clears it)
+  let secondAt = -Infinity; // when a double waiting for a third press started its second press
   let touched = false; // the tip drew since the last press
+  let tripleOn = triple; // for the click begun by the last press
   return {
+    triple,
     get down() {
       return down;
+    },
+    get due() {
+      return secondAt === -Infinity ? Infinity : secondAt + gap;
+    },
+    settle(t, force = false) {
+      if (secondAt === -Infinity || (!force && t < secondAt + gap)) return null;
+      secondAt = -Infinity;
+      return 'double';
     },
     reset() {
       down = false;
       upAt = -Infinity;
       pressAt = -Infinity;
+      secondAt = -Infinity;
     },
     feed({ t, held, contact }) {
       if (contact) touched = true;
@@ -270,10 +300,22 @@ export function buttonWatch({ gap = DOUBLE_MS, flicker = FLICKER_MS } = {}) {
         }
         down = true;
         upAt = -Infinity;
-        const double = !touched && t - pressAt <= gap;
-        pressAt = double ? -Infinity : t;
+        const quick = !touched;
         touched = false;
-        return double ? 'double' : 'press';
+        if (secondAt !== -Infinity && quick && t - secondAt <= gap) {
+          secondAt = -Infinity;
+          return 'triple';
+        }
+        secondAt = -Infinity;
+        if (quick && t - pressAt <= gap) {
+          pressAt = -Infinity;
+          if (!tripleOn) return 'double';
+          secondAt = t;
+          return 'second';
+        }
+        pressAt = t;
+        tripleOn = typeof this.triple === 'function' ? this.triple() : this.triple;
+        return 'press';
       }
       if (!down) return null;
       if (upAt === -Infinity) upAt = t;
@@ -288,10 +330,11 @@ export function buttonWatch({ gap = DOUBLE_MS, flicker = FLICKER_MS } = {}) {
 /**
  * A point on screen (client px) in page units. `rect` is where the page's canvas shows now (getBoundingClientRect:
  * it already holds the zoom, the scroll, a pinch's transform and the border), `h` the page's height in units: the
- * canvas is stretched over that box, so this is exactly where ink drawn at the result appears.
+ * canvas is stretched over that box, so this is exactly where ink drawn at the result appears. A widened page's
+ * canvas spans [left, left + span] units across (model.js spanOf).
  */
-export function toUnits(x, y, rect, h) {
-  return [((x - rect.left) * WIDTH) / rect.width, ((y - rect.top) * h) / rect.height];
+export function toUnits(x, y, rect, h, span = WIDTH, left = 0) {
+  return [left + ((x - rect.left) * span) / rect.width, ((y - rect.top) * h) / rect.height];
 }
 
 // ---------------------------------------------------------------- the pad
@@ -355,6 +398,8 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
   let zoom = 1; // full screen only
   let fullZoom = 1; // kept between visits to full screen
   let scale = 0; // css px per unit
+  let left = 0; // the pages' extent across (model.js spanOf): the canvases span [left, right] units
+  let right = WIDTH;
   let edge = 0; // a page's top and bottom borders, px
   let penAt = -Infinity; // last time the stylus was near the paper
   /**
@@ -434,9 +479,12 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
   const toolChecks = TOOLS.map((t) => checkItem('tools', t, TOOL_NAMES[t], icon(t === 'hl' ? 'highlighter' : t)));
   const colorFold = el('div', { class: 'ink-fold', role: 'group', 'aria-label': 'Colors in the cycle' }, colorChecks);
   const toolFold = el('div', { class: 'ink-fold', role: 'group', 'aria-label': 'Tools in the cycle' }, toolChecks);
+  const tripleItem = el('button', { type: 'button', class: 'ink-btn ink-popitem ink-check ink-triple', role: 'menuitemcheckbox', 'aria-checked': 'false',
+    onclick: () => setButton({ triple: !buttonPrefs(readButton()).triple }) }, icon('swap'), el('span', { text: 'Triple click: colors \u2194 tools' }));
   const morePop = el('div', { class: 'ink-popover ink-menu', role: 'menu', 'aria-label': 'Pen button', onkeydown: menuKeys },
     el('div', { class: 'ink-menu-head', role: 'presentation', text: 'Double click' }),
-    doubleItems[0], colorFold, doubleItems[1], toolFold, doubleItems[2]);
+    doubleItems[0], colorFold, doubleItems[1], toolFold, doubleItems[2],
+    el('div', { class: 'ink-menu-rule', role: 'separator' }), tripleItem);
   function setButton(patch) {
     writeButton({ ...buttonPrefs(readButton()), ...patch });
     paintButton();
@@ -465,6 +513,9 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
       b.disabled = on && list.length <= 2; // the last two stay
       b.title = b.disabled ? 'At least two stay in the cycle' : '';
     }
+    tripleItem.setAttribute('aria-checked', String(bp.triple));
+    tripleItem.disabled = bp.double === 'off'; // it switches the double click's cycle: none to switch
+    tripleItem.title = tripleItem.disabled ? 'The double click is off' : 'Three quick presses: the double click cycles the other one, and moves on once';
     moreBtn.title = `Pen button: double click ${bp.double === 'off' ? 'does nothing' : bp.double === 'colors' ? 'cycles colors' : 'cycles tools'}`;
     moreBtn.setAttribute('aria-label', moreBtn.title);
   }
@@ -514,7 +565,8 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
   };
   const sizeAnchor = popover(sizeBtn, sizePop, () => sizeRange);
   const sheetAnchor = popover(sheetBtn, sheetPop, () => sheetItems[SHEET_ORDER.indexOf(sheetOf())]);
-  const moreAnchor = popover(moreBtn, morePop, () => morePop.querySelector('[aria-checked="true"]'));
+  // opened: the choices as stored now (another pad, or a triple click, may have changed them)
+  const moreAnchor = popover(moreBtn, morePop, () => (paintButton(), morePop.querySelector('[aria-checked="true"]')));
   paintButton();
 
   const prompt = (cls) => el('div', { class: cls, html: typeof header === 'string' ? header : null }, typeof header === 'string' ? null : header);
@@ -594,7 +646,9 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
   const liveG = live.getContext('2d', { desynchronized: true }) ?? live.getContext('2d');
   const sheets = el('div', { class: 'ink-sheets' });
   const addBtn = el('button', { type: 'button', class: 'ink-btn ink-quiet ink-add', onclick: () => addPage() }, icon('plus'), el('span', { text: 'Add a page' }));
-  const scroller = el('div', { class: 'ink-scroll' }, sheets, addBtn, flashNode);
+  const widenBtn = (side) => el('button', { type: 'button', class: `ink-btn ink-quiet ink-widen ink-fullonly is-${side}`, title: `More paper on the ${side}`, onclick: () => widen(side) }, icon(side === 'left' ? 'wideLeft' : 'wideRight'), el('span', { text: `Wider on the ${side}` }));
+  const addRow = el('div', { class: 'ink-addrow' }, widenBtn('left'), addBtn, widenBtn('right'));
+  const scroller = el('div', { class: 'ink-scroll' }, sheets, addRow, flashNode);
   const node = el('section', { class: ['ink', compact && 'ink-compact'], 'aria-label': label, tabindex: '-1' }, head, bar, scroller);
   const marker = document.createComment('paper');
 
@@ -747,7 +801,7 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
   function sizePage(pg) {
     const v = views.get(pg);
     if (!v || !scale) return;
-    const cssW = WIDTH * scale;
+    const cssW = (right - left) * scale;
     const cssH = pg.h * scale;
     v.node.style.height = `${cssH + edge}px`; // border-box: the canvas gets cssH
     paintBg(v);
@@ -772,32 +826,41 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
       return;
     }
     if (v.bgImg.getAttribute('src') !== bg.src) v.bgImg.src = bg.src;
+    v.bgImg.style.left = `${-left * scale}px`;
     v.bgImg.style.width = `${bg.w * scale}px`;
     v.bgImg.style.height = `${bg.h * scale}px`;
   }
 
-  /** In full screen the pages fill the screen's width at 100 %, times the zoom. */
+  /** In full screen WIDTH units fill the screen's width at 100 %, times the zoom; a widened page pans across. */
   function applyWidth() {
     if (!full) {
       sheets.style.width = '';
+      addRow.style.width = '';
       return;
     }
     const cs = getComputedStyle(scroller);
     const inner = scroller.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    sheets.style.width = `${Math.max(200, inner) * zoom}px`;
+    sheets.style.width = `${(Math.max(200, inner) * zoom * (right - left)) / WIDTH}px`;
+    // the row under the pages stays on screen as they pan across (sticky, as wide as the view)
+    addRow.style.width = `${Math.max(200, inner)}px`;
   }
 
   /** The scale comes from a page's inside (its canvas), borders aside, so ink, input and selection agree. */
   function layout() {
+    const was = left;
+    [left, right] = spanOf(pages);
     applyWidth();
     const first = views.get(pages[0])?.node;
     const width = first ? first.clientWidth : sheets.clientWidth;
     if (!width) return;
     edge = first ? first.offsetHeight - first.clientHeight : 0;
-    const next = width / WIDTH;
-    const changed = Math.abs(next - scale) > 1e-4;
+    const next = width / (right - left);
+    const changed = Math.abs(next - scale) > 1e-4 || was !== left;
     scale = next;
+    // widened on the left (here or on another device): what was in view stays in view
+    if (full && was !== left) scroller.scrollLeft += (was - left) * scale;
     node.style.setProperty('--ink-unit', `${scale}px`);
+    node.style.setProperty('--ink-ox', `${-left * scale}px`);
     for (const pg of pages) {
       if (changed) dirty.add(pg);
       sizePage(pg);
@@ -824,6 +887,7 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
     const s = scale * ratio;
+    g.setTransform(1, 0, 0, 1, -left * s, 0);
     const skip = active && (active.kind === 'move' || active.kind === 'scale') && active.page === pg ? new Set(sel.strokes) : null;
     for (const stroke of byLayer(pg.strokes)) if (!skip?.has(stroke)) traceStroke(g, stroke, { scale: s, color: colorOf(stroke.c) });
   }
@@ -853,7 +917,7 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
       y1 = y0 + (y1 - y0) * active.s;
     }
     Object.assign(selBox.style, {
-      left: `${(x0 - SEL_PAD) * scale}px`,
+      left: `${(x0 - SEL_PAD - left) * scale}px`,
       top: `${(y0 - SEL_PAD) * scale}px`,
       width: `${(x1 - x0 + 2 * SEL_PAD) * scale}px`,
       height: `${(y1 - y0 + 2 * SEL_PAD) * scale}px`,
@@ -894,7 +958,7 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
     if (!sel) return;
     const page = sel.page;
     const [, , x1, y1] = sel.box;
-    const dx = x1 + 24 < WIDTH ? 24 : -24;
+    const dx = x1 + 24 < right ? 24 : -24;
     const dy = y1 + 24 < page.h ? 24 : -24;
     const copies = sel.strokes.map((s) => ({ id: uid(), c: s.c, w: s.w, ...(s.k === 1 ? { k: 1 } : {}), p: moved(s, { dx, dy }).p }));
     const op = { t: 'add', page, strokes: copies };
@@ -1047,18 +1111,30 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
   // WebView without such an app (Obsidian) reports it only as moves at buttons 1 with no pressure and no contact,
   // touching or hovering alike; with hoverButton such moves erase while the button is held (the eraser shows on),
   // which is as close to "erase while held" as the page can see.
-  const watch = buttonWatch();
+  // the triple click waits for a third press only where it can do something
+  const watch = buttonWatch({
+    triple: () => {
+      const bp = buttonPrefs(readButton());
+      return bp.triple && bp.double !== 'off';
+    },
+  });
   /** the button's hold: { before: the tool to go back to, quiet: a double's second press (it does nothing more) } */
   let hold = null;
   /** the erase made with the button's last press, if it let go soon enough to be half a double: { op } */
   let buttonErase = null;
   let pressAt = -Infinity;
+  // with the triple click on, a double waits DOUBLE_MS after its second press for a third (watch.settle)
+  let settleTimer = 0;
+  const settle = (t, force) => {
+    if (watch.settle(t, force)) doubleClick();
+  };
   const noteButton = (e) => {
     const s = readPen(e, !!active && active.id === e.pointerId && !active.air);
     if (!s) return;
+    settle(e.timeStamp, s.contact); // the tip writing: a waiting double is a double
     const ev = watch.feed({ t: e.timeStamp, ...s });
     if (ev === 'release') letGo();
-    else if (ev === 'press' || ev === 'double') {
+    else if (ev) {
       if (hold) letGo();
       if (ev === 'press') {
         pressAt = e.timeStamp;
@@ -1066,12 +1142,15 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
         hold = { before: tool, quiet: false };
         if (hoverButton) setTool('eraser');
       } else {
-        // the first press was half of this: what it erased comes back, and this press erases nothing
+        // the first press was half of a click: what it erased comes back, and this press (and a third) erases nothing
         if (buttonErase) takeBack(buttonErase.op);
         buttonErase = null;
         if (active?.button) cancelActive();
         hold = { before: tool, quiet: true };
-        doubleClick();
+        clearTimeout(settleTimer);
+        if (ev === 'double') doubleClick();
+        else if (ev === 'triple') tripleClick();
+        else settleTimer = setTimeout(() => settle(0, true), DOUBLE_MS);
       }
     }
     if (hoverButton && s.held && hold && !hold.quiet && !(active && !active.air)) airMove(e);
@@ -1107,24 +1186,35 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
     apply(op, true);
     changed();
   }
-  /** Two quick presses: the next color or tool of this device's cycle, and a word of it near the pen. */
-  function doubleClick() {
+  /**
+   * Two quick presses: the next color or tool of this device's cycle (`mode`: the one chosen), and a word of it near
+   * the pen (`named`: the cycle's name before it, after a triple click).
+   */
+  function doubleClick(mode = buttonPrefs(readButton()).double, named = false) {
     const bp = buttonPrefs(readButton());
-    if (bp.double === 'colors') {
+    if (mode === 'colors') {
       if (tool !== 'pen' && tool !== 'hl') setTool('pen');
       const c = nextInCycle(bp.colors, colorIndex());
       setColor(c);
-      flash(PALETTE[c].name, { color: c });
-    } else if (bp.double === 'tools') {
+      flash(named ? `Colors \u00b7 ${PALETTE[c].name}` : PALETTE[c].name, { color: c });
+    } else if (mode === 'tools') {
       const list = bp.tools.filter((t) => full || t === 'pen' || t === 'eraser');
       if (!list.length) return;
       const t = nextInCycle(list, tool);
       setTool(t);
-      flash(TOOL_NAMES[t], { icon: t === 'hl' ? 'highlighter' : t });
+      flash(named ? `Tools \u00b7 ${TOOL_NAMES[t]}` : TOOL_NAMES[t], { icon: t === 'hl' ? 'highlighter' : t });
     }
   }
+  /** Three quick presses (the triple click on): the double click cycles the other of colors and tools, from now on. */
+  function tripleClick() {
+    const bp = buttonPrefs(readButton());
+    if (!bp.triple || bp.double === 'off') return;
+    const mode = bp.double === 'colors' ? 'tools' : 'colors';
+    setButton({ double: mode });
+    doubleClick(mode, true);
+  }
   // where the canvas shows now, not at pointerdown: the paper may scroll or zoom under a stroke
-  const unitsAt = (ev, v, rect = v.canvas.getBoundingClientRect()) => toUnits(ev.clientX, ev.clientY, rect, v.page.h);
+  const unitsAt = (ev, v, rect = v.canvas.getBoundingClientRect()) => toUnits(ev.clientX, ev.clientY, rect, v.page.h, right - left, left);
 
   function onDown(e) {
     if (destroyed || e.target.closest(CONTROLS)) return;
@@ -1297,7 +1387,7 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
       draftSoon();
     } else if (a.kind === 'move') {
       const [x0, y0, x1, y1] = sel.box;
-      a.dx = clamp(a.at[0] - a.start[0], -x0, WIDTH - x1);
+      a.dx = clamp(a.at[0] - a.start[0], left - x0, right - x1);
       a.dy = clamp(a.at[1] - a.start[1], -y0, MAX_H - y1);
       placeSelection();
     } else if (a.kind === 'scale') {
@@ -1305,7 +1395,7 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
       const w = Math.max(1, x1 - x0);
       const h = Math.max(1, y1 - y0);
       const s = Math.max((a.at[0] - x0) / w, (a.at[1] - y0) / h);
-      a.s = clamp(s, 0.2, Math.min((WIDTH - x0) / w, (MAX_H - y0) / h, 5));
+      a.s = clamp(s, 0.2, Math.min((right - x0) / w, (MAX_H - y0) / h, 5));
       placeSelection();
     }
   }
@@ -1368,6 +1458,7 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
   /** The pen left the paper: the button's hold ends with it (it may come back without the button). */
   function onLeave(e) {
     if (e.pointerType !== 'pen' || (active && !active.air)) return;
+    settle(0, true);
     watch.reset();
     if (hold) letGo();
   }
@@ -1472,7 +1563,7 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
   function drawStrokeOn(pg, stroke) {
     const v = views.get(pg);
     if (!v || dirty.has(pg)) return;
-    v.g.setTransform(1, 0, 0, 1, 0, 0);
+    v.g.setTransform(1, 0, 0, 1, -left * scale * v.ratio, 0);
     traceStroke(v.g, stroke, { scale: scale * v.ratio, color: colorOf(stroke.c) });
   }
 
@@ -1493,6 +1584,7 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
     if (!a) return;
     clearLive();
     const s = scale * a.view.ratio;
+    liveG.setTransform(1, 0, 0, 1, -left * s, 0);
     const accent = getComputedStyle(node).getPropertyValue('--ink-accent').trim() || '#1f6c9f';
     if (a.kind === 'erase') {
       liveG.strokeStyle = colorOf(0);
@@ -1587,6 +1679,15 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
         else pages.splice(op.index, 1);
         renderPages();
         break;
+      case 'extent':
+        op.pages.forEach((pg, i) => {
+          delete pg.x;
+          delete pg.w;
+          Object.assign(pg, back ? op.before[i] : op.after[i]);
+          dirty.add(pg);
+        });
+        renderPages();
+        break;
     }
   }
 
@@ -1615,13 +1716,36 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
     clearSelection();
     // the first page's picture stays: it is the problem, not the writing
     const bg = pages[0]?.bg;
-    const op = { t: 'clear', before: pages, after: [bg ? { ...blankPage(roomFor(bg.h, materialRoom)), bg } : blankPage()] };
+    const op = { t: 'clear', before: pages, after: [{ ...(bg ? { ...blankPage(roomFor(bg.h, materialRoom)), bg } : blankPage()), ...across() }] };
     apply(op, false);
     record(op);
   }
 
+  /** The pages' extent across as a page's x / w: what a new page gets, so every page stays as wide. */
+  const across = () => {
+    const [l, r] = spanOf(pages);
+    return readExtent({ x: l, w: r - l });
+  };
+
+  /** The pages grow sideways by WIDEN units on one side (all of them, so they stay as wide); undoable. */
+  function widen(side) {
+    if (active) return;
+    const [l, r] = spanOf(pages);
+    if (r - l + WIDEN > MAX_W) {
+      flash('As wide as a page gets');
+      return;
+    }
+    const after = readExtent({ x: side === 'left' ? l - WIDEN : l, w: r - l + WIDEN });
+    const op = { t: 'extent', pages: pages.slice(), before: pages.map((pg) => readExtent(pg)), after: pages.map(() => after) };
+    clearSelection();
+    apply(op, false);
+    record(op);
+    // the new paper comes into view (widening on the left already kept the old view where it was)
+    requestAnimationFrame(() => scroller.scrollTo({ left: side === 'left' ? 0 : scroller.scrollWidth, behavior: 'smooth' }));
+  }
+
   function addPage() {
-    const op = { t: 'addPage', index: pages.length, page: blankPage() };
+    const op = { t: 'addPage', index: pages.length, page: { ...blankPage(), ...across() } };
     apply(op, false);
     record(op);
     requestAnimationFrame(() => views.get(op.page)?.node.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
@@ -1730,6 +1854,11 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
   };
   const TOOL_KEYS = { p: 'pen', h: 'hl', e: 'eraser', l: 'lasso' };
   const onKey = (e) => {
+    // typing in a field of the header (a host's answer box): the letters and digits are the field's, not shortcuts
+    if (e.target.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) {
+      if (full) e.stopPropagation();
+      return;
+    }
     const wasFull = full;
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key;
@@ -1895,6 +2024,7 @@ export function createPad({ pages: initial = null, label = 'Paper', header = nul
       clearTimeout(nearTimer);
       clearTimeout(draftTimer);
       clearTimeout(flashTimer);
+      clearTimeout(settleTimer);
       active?.hold?.stop();
       watcher.disconnect();
       scheme.removeEventListener('change', onScheme);

@@ -13,9 +13,13 @@
  * question at a time, kept under `pt:<item id>` { chat: { kind, thread, since, turns, log }, verdict, verdictFor } in
  * the synced attempts area, so a reload or another device resumes it.
  *
- *   practiceTools({ item, bank, store, bridge, mode, desk, titleHtml, promptNode, figureNode, shownChoices, choiceHtml, answer,
- *     onVerdict })
- *     → { node, actions: [buttons], destroy() }
+ *   practiceTools({ item, bank, store, bridge, mode, desk, deskAnswer, onNext, titleHtml, promptNode, figureNode,
+ *     shownChoices, choiceHtml, answer, onVerdict })
+ *     → { node, actions: [buttons], deskChanged(), destroy() }
+ *   deskAnswer: the card's answers from the desk (practice/cards.js): { ask() → { slots, exam, paper }, reply() →
+ *     its state, submit({ slot, value, show }) }. The desk (desk/) then shows the slots in its header with a Submit
+ *     each, plus Check my working (the same request as here: the laptop opens the paper if it isn't, and sends its
+ *     pages) and Next (onNext); the card's state and the tutor's reply go back after every change (deskChanged).
  *   mode 'exam' hides the tutor (paper only); answer() → { answered, right, text } as the card has it now.
  *   tutorContext(…) → the context prompts.js gets (pure apart from text extraction; exported for tests)
  */
@@ -70,7 +74,7 @@ export function tutorContext({ item, bank, shownChoices = item.choices ?? [], an
   };
 }
 
-export function practiceTools({ item, bank, store, bridge = null, mode = 'practice', desk = true, titleHtml = '', promptNode, figureNode = null, shownChoices = item.choices ?? [], choiceHtml = [], answer = () => ({ answered: false }), onVerdict = null }) {
+export function practiceTools({ item, bank, store, bridge = null, mode = 'practice', desk = true, deskAnswer = null, onNext = null, titleHtml = '', promptNode, figureNode = null, shownChoices = item.choices ?? [], choiceHtml = [], answer = () => ({ answered: false }), onVerdict = null }) {
   const key = `pt:${item.id}`;
   const saved = () => store.get(key) ?? {};
   const paperBox = el('div', { class: 'pv-paper pv-pad' });
@@ -109,10 +113,52 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
   const paperToggle = button('Work on paper', { variant: 'quiet', icon: 'pen', class: 'pv-paper-btn', onclick: () => openPaper(false) });
   // the question on screen is the one on the tablet's desk (private mode), printed on its paper, before any stroke
   const label = `Paper for ${plain(bank, item.title) || FORM[item.kind]}`;
+  let deskLink = null;
+  let deskTimer = 0;
+  let tutorStatus = '';
   if (desk) {
-    PAPER().then(({ putOnDesk }) => requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (!gone) putOnDesk({ key: bank.paperKey(item), label, prompt: portableHtml(promptNode), material: material() });
+    PAPER().then(({ putOnDesk }) => requestAnimationFrame(() => requestAnimationFrame(async () => {
+      if (gone) return;
+      const answers = deskAnswer && {
+        ask: { ...deskAnswer.ask(), check: Boolean(tutorOn), next: Boolean(onNext) },
+        reply: deskReply(),
+        onSubmit: fromDesk,
+      };
+      const link = await putOnDesk({ key: bank.paperKey(item), label, prompt: portableHtml(promptNode), material: material(), ...answers, live: () => !gone });
+      if (gone) link?.close();
+      else deskLink = link;
     }))).catch(() => {});
+  }
+
+  /** The card's state for the desk, with the tutor's newest reply to Check my working. */
+  function deskReply() {
+    const r = deskAnswer?.reply() ?? {};
+    const v = chat?.kind === 'practice' ? chat.thread.view : null;
+    const last = v?.messages?.filter((m) => m.role === 'tutor' && m.text).at(-1);
+    return { ...r, tutor: v ? { status: v.status, verdict: v.verdict ?? null, label: VERDICT[v.verdict]?.label ?? '', text: last?.text ?? '' } : null };
+  }
+  function deskChanged() {
+    if (!deskLink || deskTimer) return;
+    deskTimer = setTimeout(() => {
+      deskTimer = 0;
+      if (!gone) deskLink?.update(deskReply());
+    }, 120);
+  }
+  /** A submit from the desk: as if done here. */
+  async function fromDesk(sub) {
+    if (gone) return;
+    if (sub.action === 'next') return onNext?.();
+    if (sub.action === 'check') {
+      if (!tutorOn) return;
+      // the pages written on the tablet go with it: the paper opens here if it isn't open
+      if (!slot) await openPaper(true);
+      for (let i = 0; i < 40 && !slot?.pad && !gone; i++) await new Promise((r) => setTimeout(r, 50));
+      await slot?.pad?.ready;
+      if (!gone) await start('practice');
+      return;
+    }
+    deskAnswer?.submit(sub);
+    deskChanged();
   }
   // pages kept on the device (or the tutor) open by themselves, once the card (and its figure) is laid out
   PAPER().then(({ hasPaper }) => hasPaper(bank.paperKey(item))).then((has) => has && !gone && !slot && requestAnimationFrame(() => requestAnimationFrame(() => !gone && !slot && openPaper(true)))).catch(() => {});
@@ -170,6 +216,11 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
   function view(kind, v) {
     if (kind !== 'practice') return;
     setBusy(['sending', 'waiting', 'writing', 'busy'].includes(v.status));
+    // the desk hears of the tutor at each change of status (not every streamed word): checking, the reply when done
+    if (v.status !== tutorStatus) {
+      tutorStatus = v.status;
+      deskChanged();
+    }
     if (!v.verdict || !VERDICT[v.verdict] || saved().verdictFor === v.verdictAt) return;
     store.put(key, { verdict: v.verdict, verdictFor: v.verdictAt });
     onVerdict?.(v.verdict, { live: performance.now() - builtAt > 600 });
@@ -211,8 +262,11 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
   return {
     node: el('div', { class: 'pv-cardtools' }, paperBox, tutorSlot),
     actions: [paperToggle, checkBtn, talkBtn].filter(Boolean),
+    deskChanged,
     destroy() {
       gone = true;
+      clearTimeout(deskTimer);
+      deskLink?.close();
       chat?.thread.destroy();
       slot?.destroy();
     },
