@@ -335,28 +335,32 @@ export function cutBands(boxes, y0, y1, maxH) {
     bands.push([top, cut]);
     top = cut;
   }
-  bands.push([top, y1]);
+  // after a cut, a last band with nothing in it (only the margin under the last line) isn't worth an image
+  if (!bands.length || boxes.some((b) => b[3] > top && b[1] < y1)) bands.push([top, y1]);
   return bands;
 }
 
 /**
- * imagePlan(pages, { maxEdge, maxImages, scale, minScale, margin }) → { scale, tiles: [{ page, x, y, w, h }], dropped }
+ * imagePlan(pages, { maxEdge, maxImages, scale, minScale, margin, extra }) → { scale, tiles: [{ page, x, y, w, h }], dropped }
  * Crops each page with ink to its ink (plus a margin) and cuts tall ones into tiles of at most maxEdge px a side,
  * preferably between lines of writing; lowers the scale (not below minScale) until the tiles fit in maxImages, then
- * drops the last ones (`dropped`: how many). Defaults suit a vision model (1568 px, 6 images).
+ * drops the last ones (`dropped`: how many). Defaults suit a vision model (1568 px, 6 images). `extra`:
+ * [{ page: index, box: [x0, y0, x1, y1] }], more to show as if it were ink (a pad's material), never cut through.
  */
-export function imagePlan(pages, { maxEdge = 1568, maxImages = 6, scale = 1.4, minScale = 0.75, margin = 28 } = {}) {
+export function imagePlan(pages, { maxEdge = 1568, maxImages = 6, scale = 1.4, minScale = 0.75, margin = 28, extra = [] } = {}) {
   const inked = [];
   pages.forEach((page, index) => {
-    const b = inkBounds(page);
-    if (!b) return;
+    const more = extra.filter((x) => x.page === index).map((x) => x.box);
+    const all = [inkBounds(page), ...more].filter(Boolean);
+    if (!all.length) return;
+    const b = all.reduce((u, x) => [Math.min(u[0], x[0]), Math.min(u[1], x[1]), Math.max(u[2], x[2]), Math.max(u[3], x[3])]);
     inked.push({
       index,
       x0: Math.max(0, b[0] - margin),
       x1: Math.min(WIDTH, b[2] + margin),
       y0: Math.max(0, b[1] - margin),
       y1: Math.min(page.h ?? Infinity, b[3] + margin),
-      boxes: page.strokes.map(strokeBox),
+      boxes: [...page.strokes.map(strokeBox), ...more],
     });
   });
   if (!inked.length || maxImages < 1) return { scale, tiles: [], dropped: 0 };
@@ -369,6 +373,11 @@ export function imagePlan(pages, { maxEdge = 1568, maxImages = 6, scale = 1.4, m
     return tiles;
   };
   let s = Math.min(scale, maxEdge / Math.max(...inked.map((pg) => pg.x1 - pg.x0)));
+  // a page a little taller than one image (up to a fifth) is drawn a little smaller, not cut into a strip
+  for (const pg of inked) {
+    const h = pg.y1 - pg.y0;
+    if (h * s > maxEdge && h * s <= maxEdge * 1.2) s = Math.max(minScale, maxEdge / h);
+  }
   let tiles = plan(s);
   while (tiles.length > maxImages && s > minScale) {
     s = Math.max(minScale, s * 0.85);
