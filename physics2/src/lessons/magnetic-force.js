@@ -5,7 +5,8 @@ import { figure, callout, segmented } from '../ui/figure.js';
 import { checkpoint } from '../ui/quiz.js';
 import { equation, eq, slider, controlsRow, readouts } from '../ui/controls.js';
 import { lorentz, cyclotronRadius, cyclotronPeriod, wireForce, trajectory, E_CHARGE, AMU, M_PROTON } from '../model/magnetism.js';
-import { dirOf, dirName, DIR_WORDS, perpMark, flowDots, num } from './magnet-kit.js';
+import { dirOf, dirName, DIR_WORDS, perpMark, flowDots } from './magnet-kit.js';
+import { num } from './circuit-kit.js';
 
 const V3 = (deg) => [...dirOf(deg), 0];
 const B3 = (mode) => (mode === 'in' ? [0, 0, 1] : mode === 'out' ? [0, 0, -1] : [1, 0, 0]);
@@ -255,9 +256,6 @@ const quiz = [
 
 export default {
   id: 'magnetic-force',
-  title: 'Magnetic force',
-  group: 'Magnetism',
-  blurb: 'A magnetic field pushes sideways on moving charges and currents: circles, helices, and motors.',
   quiz,
   render(root) {
     root.append(

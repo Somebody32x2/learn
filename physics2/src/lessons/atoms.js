@@ -357,9 +357,6 @@ const quiz = [
 
 export default {
   id: 'atoms',
-  title: 'Atoms & matter waves',
-  group: 'Quantum & nuclear',
-  blurb: 'Why atoms emit sharp spectral lines, the Bohr model of hydrogen, and the wavelength of an electron.',
   quiz,
   render(root) {
     root.append(

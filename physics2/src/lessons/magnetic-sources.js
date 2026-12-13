@@ -6,7 +6,8 @@ import { checkpoint } from '../ui/quiz.js';
 import { equation, eq } from '../ui/controls.js';
 import { wireField, isolines } from '../model/fields.js';
 import { wireB, solenoidB, parallelForcePerLength, wireFlux, loopField, closedLine, cross, lorentz } from '../model/magnetism.js';
-import { perpMark, needle, clipToBox, flowDots, dirName, num } from './magnet-kit.js';
+import { perpMark, needle, clipToBox, flowDots, dirName } from './magnet-kit.js';
+import { num } from './circuit-kit.js';
 
 // ---------- figure 1: wires through the page (sandbox) ----------
 const SBOX = [640, 380];
@@ -210,9 +211,6 @@ const quiz = [
 
 export default {
   id: 'magnetic-sources',
-  title: 'Where magnetic fields come from',
-  group: 'Magnetism',
-  blurb: 'Currents make magnetic fields: circles around a wire, a dipole from a loop, a uniform field inside a solenoid.',
   quiz,
   render(root) {
     root.append(

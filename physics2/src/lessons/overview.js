@@ -257,9 +257,6 @@ const quiz = [
 
 export default {
   id: 'overview',
-  title: 'The big picture',
-  group: 'Start here',
-  blurb: 'A map of the whole semester: how charge, fields, circuits, magnetism, light and quanta connect.',
   quiz,
   render(root) {
     const pf = protonForces(1e-15);

@@ -307,9 +307,6 @@ const SEG_MEDIA = ['air', 'water', 'glass', 'diamond'].map((k) => ({ value: k, l
 
 export default {
   id: 'rays',
-  title: 'Reflection, refraction & lenses',
-  group: 'Light & optics',
-  blurb: "Light as rays: Snell's law, total internal reflection, and the thin-lens equation with its sign conventions.",
   quiz,
   render(root) {
     root.append(

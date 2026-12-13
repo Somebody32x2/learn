@@ -1,42 +1,13 @@
 /**
  * Small drawing helpers shared by the Magnetism chapters (magnetic-force, magnetic-sources, induction,
- * inductance). View code only: the physics comes from model/magnetism.js.
+ * inductance); polylines and number formatting come from circuit-kit.js. View code only: the physics comes
+ * from model/magnetism.js.
  */
-
-/** Points spaced `gap` apart along a polyline [[x, y], ...], shifted forward by `phase` px (any sign). */
-export function alongPolyline(pts, gap, phase) {
-  const segs = [];
-  let total = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const [ax, ay] = pts[i - 1];
-    const [bx, by] = pts[i];
-    const len = Math.hypot(bx - ax, by - ay);
-    segs.push({ ax, ay, bx, by, len, start: total });
-    total += len;
-  }
-  const out = [];
-  if (total <= 0) return out;
-  const off = ((phase % gap) + gap) % gap;
-  let g = 0;
-  for (let s = off; s < total; s += gap) {
-    while (g < segs.length - 1 && s > segs[g].start + segs[g].len) g++;
-    const q = segs[g];
-    const k = q.len ? (s - q.start) / q.len : 0;
-    out.push([q.ax + (q.bx - q.ax) * k, q.ay + (q.by - q.ay) * k]);
-  }
-  return out;
-}
+import { alongPolyline } from './circuit-kit.js';
 
 /** Teal dots drifting along a wire path: phase = distance travelled (px), so faster current = faster dots. */
 export function flowDots(d, pts, phase, o = {}) {
   for (const [x, y] of alongPolyline(pts, o.gap ?? 24, phase)) d.dot(x, y, { r: o.r ?? 3, cls: 'ph-I', opacity: o.opacity });
-}
-
-/** Number with up to `digits` significant figures, minus sign as \u2212. */
-export function num(v, digits = 3) {
-  if (!Number.isFinite(v)) return '\u2014';
-  if (Math.abs(v) < 1e-12) return '0';
-  return String(Number(v.toPrecision(digits))).replace('-', '\u2212');
 }
 
 /** Visual angle (degrees, counterclockwise on screen) -> screen unit vector [x, y] (y down). */

@@ -62,8 +62,8 @@ const plain = (say) => say.replace(/<[^>]+>/g, ' ').replace(/\b[A-Z]{3,}\b/g, (w
 const rerecord = existsSync(join(ROOT, 'tts', 'rerecord.json')) ? JSON.parse(readFileSync(join(ROOT, 'tts', 'rerecord.json'), 'utf8')).map((r) => r.clip) : [];
 
 async function loadChapters() {
-  // Chapter order, from the imports in src/lessons/index.js; a script is named after its lesson file.
-  const order = [...readFileSync(join(ROOT, 'src', 'lessons', 'index.js'), 'utf8').matchAll(/^import \w+ from '\.\/([\w-]+)\.js'/gm)].map((m) => m[1]);
+  // Chapter order, from the lesson imports in src/lessons/index.js; a script is named after its lesson file.
+  const order = [...readFileSync(join(ROOT, 'src', 'lessons', 'index.js'), 'utf8').matchAll(/import\('\.\/([\w-]+)\.js'\)/g)].map((m) => m[1]);
   const rank = (f) => (order.indexOf(f.replace(/\.js$/, '')) + 1 || 1e9);
   const files = readdirSync(SCRIPTS).filter((f) => f.endsWith('.js')).sort((a, b) => rank(a) - rank(b));
   const out = [];

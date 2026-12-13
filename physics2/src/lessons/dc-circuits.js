@@ -282,9 +282,6 @@ const quiz = [
 
 export default {
   id: 'dc-circuits',
-  title: 'DC circuits',
-  group: 'Circuits',
-  blurb: 'Series and parallel, Kirchhoff\u2019s two rules, and the bulb-brightness questions every exam asks.',
   quiz,
   render(root) {
     root.append(

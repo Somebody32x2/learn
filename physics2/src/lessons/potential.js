@@ -320,9 +320,6 @@ const quiz = [
 
 export default {
   id: 'potential',
-  title: 'Electric potential',
-  group: 'Electric fields',
-  blurb: 'Potential as a height map for charges: volts, equipotentials, E as the downhill slope, and energy conservation with qV.',
   quiz,
   render(root) {
     root.append(

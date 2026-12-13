@@ -222,9 +222,6 @@ const quiz = [
 
 export default {
   id: 'current',
-  title: 'Current & resistance',
-  group: 'Circuits',
-  blurb: 'What flows in a wire, how fast, what resists it, and where the energy goes.',
   quiz,
   render(root) {
     root.append(

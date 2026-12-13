@@ -331,9 +331,6 @@ const quiz = [
 
 export default {
   id: 'nuclear',
-  title: 'Nuclear physics',
-  group: 'Quantum & nuclear',
-  blurb: 'What holds the nucleus together, why fusion and fission both release energy, and how radioactive decay works.',
   quiz,
   render(root) {
     const rU = nuclearRadius(238) * 1e15;

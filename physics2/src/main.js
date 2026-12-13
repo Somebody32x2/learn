@@ -1,8 +1,7 @@
-import { h, icon } from './ui/dom.js';
+import { h, icon, p } from './ui/dom.js';
 import { Player } from './ui/player.js';
 import { figure } from './ui/figure.js';
 import { progress } from './ui/progress.js';
-import { mountNarration, stopNarration } from './ui/narrator.js';
 import { setChalk, setMenu, crumbs, topBar, head, unit, row, toc, pager, foot, chapterState, nextUp, lastVisited, plural, loadJSON } from './ui/menu.js';
 import { site } from './site.js';
 import { chapters, hero, legend } from './lessons/index.js';
@@ -35,11 +34,13 @@ app.append(
   main,
 );
 
-const quizIds = (ch) => (ch.quiz ?? []).map((q) => q.id);
+/** The narration player (ui/narrator.js), loaded with the first chapter page; the contents pages never need it. */
+let narrator = null;
+const loadNarrator = () => import('./ui/narrator.js').then((m) => (narrator = m));
 const num = (ch) => String(chapters.indexOf(ch) + 1).padStart(2, '0');
 const minutes = (items) => items.reduce((n, ch) => n + (listenMinutes[ch.id] ?? 0), 0);
 
-/** Sidebar groups (parts) in chapter order: [{ name, items: [chapters] }]. */
+/** Parts (every chapter's `group`) in chapter order: [{ name, items: [chapters] }]. */
 const groups = [];
 for (const ch of chapters) {
   let g = groups.find((x) => x.name === ch.group);
@@ -49,18 +50,18 @@ for (const ch of chapters) {
 /** URL slug of a group name: 'Light & optics' -> 'light-optics'. Its table of contents is #/toc/<slug>. */
 const slug = (name) => name.toLowerCase().replace(/&/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const tocHref = (g) => `#/toc/${slug(g.name)}`;
-const groupOf = (name) => groups.find((g) => g.name && g.name === name);
-const parts = groups.filter((g) => g.name);
+const partId = (g) => `p-${slug(g.name)}`;
+const groupOf = (name) => groups.find((g) => g.name === name);
 
 function renderNav(current) {
   nav.replaceChildren(
     h('a', { class: `nav-item${current === 'home' ? ' on' : ''}`, href: '#/' }, h('span', { class: 'nav-num' }), h('span', { text: 'Contents' })),
     ...groups.map((g) => {
-      const on = g.name && current === `toc:${slug(g.name)}`;
+      const on = current === `toc:${slug(g.name)}`;
       return h('div', { class: 'nav-group' },
-        g.name && h('a', { class: `nav-label${on ? ' on' : ''}`, href: tocHref(g), title: `${g.name}: contents`, 'aria-current': on ? 'page' : null, text: g.name }),
+        h('a', { class: `nav-label${on ? ' on' : ''}`, href: tocHref(g), title: `${g.name}: contents`, 'aria-current': on ? 'page' : null, text: g.name }),
         g.items.map((ch) => {
-          const ids = quizIds(ch);
+          const ids = ch.quizIds;
           const got = progress.correct(ids);
           return h('a', { class: `nav-item${current === ch.id ? ' on' : ''}`, href: `#/${ch.id}`, 'aria-current': current === ch.id ? 'page' : null },
             h('span', { class: 'nav-num', text: num(ch) }),
@@ -81,15 +82,18 @@ function renderNav(current) {
 /** Every chapter with its progress: checkpoint answers, and narration listened partway (narrator.js). */
 function states() {
   const listened = loadJSON(`${site.id}.tts.pos`);
-  return new Map(chapters.map((ch) => [ch, { ch, href: `#/${ch.id}`, st: chapterState(quizIds(ch), progress.data, listened[ch.id] > 0) }]));
+  return new Map(chapters.map((ch) => [ch, { ch, href: `#/${ch.id}`, st: chapterState(ch.quizIds, progress.data, listened[ch.id] > 0) }]));
 }
-const facts = (items, all) =>
-  [
+function facts(items, all) {
+  const min = minutes(items);
+  const solved = items.reduce((n, ch) => n + all.get(ch).st.got, 0);
+  return [
     [items.length, items.length === 1 ? 'chapter' : 'chapters'],
-    minutes(items) > 0 && (minutes(items) >= 90 ? [(minutes(items) / 60).toFixed(1), 'hours of narration'] : [minutes(items), 'minutes of narration']),
+    min > 0 && (min >= 90 ? [(min / 60).toFixed(1), 'hours of narration'] : [min, 'minutes of narration']),
     [items.reduce((n, ch) => n + all.get(ch).st.total, 0), 'checkpoint questions'],
-    items.some((ch) => all.get(ch).st.got) && [items.reduce((n, ch) => n + all.get(ch).st.got, 0), 'solved'],
+    solved > 0 && [solved, 'solved'],
   ].filter(Boolean);
+}
 const rowOf = (x, next) =>
   row({
     num: num(x.ch),
@@ -114,61 +118,67 @@ function renderHome() {
   document.title = `${site.title} \u00b7 Learn`;
   const all = states();
   const next = nextUp([...all.values()], lastVisited(`${site.id}/`));
-  let fig = null;
-  if (hero) {
-    const host = h('div');
-    const { frames, title, View, view } = hero();
-    fig = h('div', { class: 'm-figwrap' }, h('div', { class: 'm-fig' }, figure({ title }, host)));
-    new Player(host, { frames, View, view: { height: 380, ...view }, loop: true, autoplay: true, interval: 2800 });
-  }
+  const host = h('div');
+  const { frames, title, View, view } = hero();
+  const fig = h('div', { class: 'm-figwrap' }, h('div', { class: 'm-fig' }, figure({ title }, host)));
+  new Player(host, { frames, View, view, loop: true, autoplay: true, interval: 2800 });
   const done = (g) => g.items.every((ch) => all.get(ch).st.done || all.get(ch).st.total === 0) && g.items.some((ch) => all.get(ch).st.done);
   main.replaceChildren(
     h('div', { class: 'm-page' },
       topBar({ hub: '../', path: [{ label: site.title }], nav: [{ label: 'Lab tools', href: '../lab/#/c/physics2' }] }),
-      h('div', { class: `m-wrap m-layout${fig ? ' has-fig' : ''}` },
+      h('div', { class: 'm-wrap m-layout has-fig' },
         head({ mark: site.mark, code: site.code, title: site.title, blurb: site.blurb, action: { label: next.label, title: next.item.ch.title, href: next.item.href }, facts: facts(chapters, all) }),
         fig,
         toc({
-          units: groups.map((g, gi) =>
+          units: groups.map((g) =>
             unit({
-              id: g.name ? `p-${slug(g.name)}` : `p-${gi + 1}`,
-              title: g.name ?? site.title,
-              href: g.name ? tocHref(g) : null,
+              id: partId(g),
+              title: g.name,
+              href: tocHref(g),
               meta: [plural(g.items.length, 'chapter'), minutes(g.items) > 0 && ` \u00b7 ${minutes(g.items)} min`],
               rows: g.items.map((ch) => rowOf(all.get(ch), next)),
             }),
           ),
-          index: groups.map((g, gi) => ({ id: g.name ? `p-${slug(g.name)}` : `p-${gi + 1}`, label: g.name ?? site.title, n: g.items.length, done: done(g) })),
+          index: groups.map((g) => ({ id: partId(g), label: g.name, n: g.items.length, done: done(g) })),
           indexTitle: 'Parts',
         }),
-        legend?.length > 0 &&
-          h('section', { class: 'm-more', 'aria-labelledby': 'legend-title' },
-            h('h2', { class: 'm-section-title', id: 'legend-title', text: 'Reading the figures' }),
-            h('div', { class: 'm-legend' },
-              h('div', { class: 'legend' },
-                legend.map((l) => h('div', { class: 'legend-item' }, h('div', { class: 'legend-sym', html: l.sym }), h('div', { class: 'legend-text', html: l.text }))),
-              ),
+        h('section', { class: 'm-more', 'aria-labelledby': 'legend-title' },
+          h('h2', { class: 'm-section-title', id: 'legend-title', text: 'Reading the figures' }),
+          h('div', { class: 'm-legend' },
+            h('div', { class: 'legend' },
+              legend.map((l) => h('div', { class: 'legend-item' }, h('div', { class: 'legend-sym', html: l.sym }), h('div', { class: 'legend-text', html: l.text }))),
             ),
           ),
+        ),
       ),
       footer(),
     ),
   );
 }
 
-function renderChapter(ch) {
+/** #/<chapter id>: the header at once, the lesson (and the narration player) as soon as their modules arrive. */
+async function renderChapter(ch) {
   const i = chapters.indexOf(ch);
+  const visit = routed;
   document.title = `${ch.title} \u00b7 ${site.title}`;
   const article = h('article', { class: 'page' },
     h('header', { class: 'page-head' },
-      h('div', { class: 'eyebrow' }, `Chapter ${i + 1}`, groupOf(ch.group) && [' \u00b7 ', h('a', { href: tocHref(groupOf(ch.group)), text: ch.group })]),
+      h('div', { class: 'eyebrow' }, `Chapter ${i + 1} \u00b7 `, h('a', { href: tocHref(groupOf(ch.group)), text: ch.group })),
       h('h1', { text: ch.title }),
       h('p', { class: 'lede', text: ch.blurb }),
     ),
   );
   main.replaceChildren(article);
-  ch.render(article);
-  mountNarration(ch, article);
+  let lesson;
+  try {
+    [{ default: lesson }] = await Promise.all([ch.load(), loadNarrator()]);
+  } catch {
+    if (visit === routed) article.append(p('This chapter could not be loaded. Check the connection and reload the page.'));
+    return;
+  }
+  if (visit !== routed) return; // the reader moved on while it loaded
+  lesson.render(article);
+  narrator.mountNarration(ch, article);
   const prev = chapters[i - 1];
   const next = chapters[i + 1];
   article.append(
@@ -177,6 +187,7 @@ function renderChapter(ch) {
       next ? h('a', { class: 'pager-link next', href: `#/${next.id}` }, h('span', { class: 'eyebrow', text: 'Next' }), h('span', { text: next.title })) : h('a', { class: 'pager-link next', href: '../' }, h('span', { class: 'eyebrow', text: 'Done' }), h('span', { text: 'All classes' })),
     ),
   );
+  observeReveals();
 }
 
 /** #/toc/<slug>: one part on the board: its chapters with progress, where to start or continue, the parts around it. */
@@ -185,22 +196,22 @@ function renderToc(g) {
   const all = states();
   const items = g.items.map((ch) => all.get(ch));
   const next = nextUp(items, lastVisited(`${site.id}/`));
-  const at = parts.indexOf(g);
-  const prevG = parts[at - 1];
-  const nextG = parts[at + 1];
+  const at = groups.indexOf(g);
+  const prevG = groups[at - 1];
+  const nextG = groups[at + 1];
   main.replaceChildren(
     h('div', { class: 'm-page' },
       topBar({ hub: '../', path: [{ label: site.title, href: '#/' }, { label: g.name }], nav: [{ label: 'Lab tools', href: '../lab/#/c/physics2' }] }),
       h('div', { class: 'm-wrap m-layout' },
         head({
-          code: `${site.code} \u00b7 Part ${at + 1} of ${parts.length}`,
+          code: `${site.code} \u00b7 Part ${at + 1} of ${groups.length}`,
           title: g.name,
           action: { label: next.label, title: next.item.ch.title, href: next.item.href },
           ghost: { label: 'All chapters', href: '#/' },
           facts: facts(g.items, all),
         }),
         h('div', { class: 'm-toc' },
-          unit({ id: `p-${slug(g.name)}`, rows: items.map((x) => rowOf(x, next)) }),
+          unit({ id: partId(g), rows: items.map((x) => rowOf(x, next)) }),
           pager(
             prevG ? { href: tocHref(prevG), small: 'Previous part', label: prevG.name } : { href: '#/', small: 'Contents', label: site.title },
             nextG ? { href: tocHref(nextG), small: 'Next part', label: nextG.name } : { href: '../', small: 'Done', label: 'All classes' },
@@ -223,28 +234,47 @@ const observer = new IntersectionObserver(
   },
   { rootMargin: '0px 0px -8% 0px' },
 );
+/** Fade in every `.reveal` of the page as it scrolls into view. */
+const observeReveals = () => main.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
 
 /** The group whose table of contents the route shows (#/toc/<slug>), if any. */
 const tocGroup = () => {
   const m = /^#\/toc\/([^/?]+)/.exec(location.hash);
-  return m ? groups.find((g) => g.name && slug(g.name) === m[1]) : null;
+  return m ? groups.find((g) => slug(g.name) === m[1]) : null;
 };
 const currentId = () => chapters.find((c) => location.hash === `#/${c.id}`)?.id ?? (tocGroup() ? `toc:${slug(tocGroup().name)}` : 'home');
 
+let routed = 0; // counts route changes, so a chapter that finishes loading after the next one stays away
+/** Renders the page the hash names; a chapter's promise settles once its lesson is on the page. */
 function route() {
+  routed++;
   const ch = chapters.find((c) => location.hash === `#/${c.id}`);
   const g = tocGroup();
   document.body.classList.remove('nav-open');
-  stopNarration();
+  narrator?.stopNarration();
   setMenu(!ch);
-  if (ch) renderChapter(ch);
-  else if (g) renderToc(g);
-  else renderHome();
+  const rendered = ch ? renderChapter(ch) : g ? renderToc(g) : renderHome();
   renderNav(currentId());
   window.scrollTo(0, 0);
-  main.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+  observeReveals();
+  return rendered;
 }
 
 addEventListener('hashchange', route);
 addEventListener('progress', () => renderNav(currentId()));
-route();
+// Once the page has loaded and gone idle, fetch the other chapters one by one: opening one is then instant, and
+// the service worker has cached every chapter for offline use, as it did when the contents page imported them all.
+addEventListener('load', () => {
+  if (navigator.connection?.saveData) return;
+  (window.requestIdleCallback ?? setTimeout)(async () => {
+    try {
+      await loadNarrator();
+      for (const ch of chapters) await ch.load();
+    } catch {
+      /* offline: they load when opened */
+    }
+  });
+}, { once: true });
+// Opened on a chapter: hold DOMContentLoaded until its lesson is on the page, so the hub's resume.js (which
+// restores the scroll position from that event on) finds the page at its full height.
+await route();

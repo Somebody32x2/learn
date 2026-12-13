@@ -271,9 +271,6 @@ const quiz = [
 
 export default {
   id: 'equations',
-  title: 'Equation sheet in words',
-  group: 'Reference',
-  blurb: 'Every major equation of the course, what it relates, how it scales, its units, and where it is explained.',
   quiz,
   render(root) {
     root.append(

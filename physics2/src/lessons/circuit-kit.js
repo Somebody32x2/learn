@@ -1,13 +1,13 @@
 /**
- * Small drawing helpers shared by the Circuits chapters (capacitance, current, dc-circuits, rc).
+ * Small drawing helpers shared by the Circuits chapters (capacitance, current, dc-circuits, rc); the Magnetism
+ * chapters use its polylines and `num` too (magnet-kit.js).
  * View code only: the numbers come from model/circuits.js.
  */
 
-/** Points along a polyline [[x, y], ...] spaced `gap` apart, shifted forward by `phase` (px, any sign). */
+/** Points spaced `gap` apart along a polyline [[x, y], ...], shifted forward by `phase` px (any sign). */
 export function alongPolyline(pts, gap, phase) {
-  const out = [];
-  let total = 0;
   const segs = [];
+  let total = 0;
   for (let i = 1; i < pts.length; i++) {
     const [ax, ay] = pts[i - 1];
     const [bx, by] = pts[i];
@@ -15,12 +15,15 @@ export function alongPolyline(pts, gap, phase) {
     segs.push({ ax, ay, bx, by, len, start: total });
     total += len;
   }
+  const out = [];
   if (total <= 0) return out;
   const off = ((phase % gap) + gap) % gap;
+  let g = 0;
   for (let s = off; s < total; s += gap) {
-    const g = segs.find((q) => s >= q.start && s <= q.start + q.len) ?? segs[segs.length - 1];
-    const k = g.len ? (s - g.start) / g.len : 0;
-    out.push([g.ax + (g.bx - g.ax) * k, g.ay + (g.by - g.ay) * k]);
+    while (g < segs.length - 1 && s > segs[g].start + segs[g].len) g++;
+    const q = segs[g];
+    const k = q.len ? (s - q.start) / q.len : 0;
+    out.push([q.ax + (q.bx - q.ax) * k, q.ay + (q.by - q.ay) * k]);
   }
   return out;
 }

@@ -5,7 +5,8 @@ import { figure, callout, segmented } from '../ui/figure.js';
 import { checkpoint } from '../ui/quiz.js';
 import { equation, eq, slider, controlsRow, readouts } from '../ui/controls.js';
 import { lorentz, slidingBar, generator, transformer, inducedSense, dipoleFlux, dipoleFluxSlope, magnetCycle } from '../model/magnetism.js';
-import { perpMark, flowDots, arcArrow, num } from './magnet-kit.js';
+import { perpMark, flowDots, arcArrow } from './magnet-kit.js';
+import { num } from './circuit-kit.js';
 
 // ---------- figure 1: magnet and coil (live) ----------
 const MBOX = [640, 330];
@@ -238,9 +239,6 @@ const quiz = [
 
 export default {
   id: 'induction',
-  title: 'Induction',
-  group: 'Magnetism',
-  blurb: 'A changing magnetic flux makes an emf: Faraday and Lenz, generators, and transformers.',
   quiz,
   render(root) {
     root.append(

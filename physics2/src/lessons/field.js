@@ -339,9 +339,6 @@ const quiz = [
 
 export default {
   id: 'field',
-  title: 'The electric field',
-  group: 'Electric fields',
-  blurb: 'The field as the force per coulomb at every point: point charges, superposition, field lines and charges flying through uniform fields.',
   quiz,
   render(root) {
     root.append(

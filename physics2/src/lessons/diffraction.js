@@ -316,9 +316,6 @@ const quiz = [
 
 export default {
   id: 'diffraction',
-  title: 'Diffraction',
-  group: 'Light & optics',
-  blurb: 'Waves spread through openings; the single-slit pattern, gratings, and why every lens has a resolution limit.',
   quiz,
   render(root) {
     root.append(

@@ -39,20 +39,23 @@ src/main.js                 hash router: #/ contents (every part, progress, live
 src/site.js                 title, course code, chalk colour, blurb, mark
 src/ui/menu.js              contents page pieces (same module as dsa/shared/menu.js)
 src/lessons/listen.js       narration minutes per chapter for the contents (tests/menu.test.js checks them against audio/)
-src/lessons/index.js        chapter order, home hero figure, color legend
+src/lessons/index.js        chapter order with each chapter's title, group, blurb and quiz ids (the contents pages
+                            load no lesson; a lesson module loads when its chapter opens), home hero figure, legend
 src/lessons/<id>.js         one chapter per file: prose, equation cards, figures, checkpoint
 src/model/*.js              the physics, no DOM: fields, electric, circuits, magnetism, optics, quantum
 src/core/phys-view.js       PhysView: draws a frame { draw(d, p, t), p, box, live }, tweens numeric params
 src/core/draw.js            Draw: arrows, charges, field lines, circuit symbols, lenses, mini plots
 src/ui/                     Player (stepper), checkpoint quizzes, figure/callout, sliders, equation cards
-tests/*.test.js             node:test checks of the models (textbook values, limits, conservation laws)
+tests/*.test.js             node:test checks of the models (textbook values, limits, conservation laws), of the
+                            chapter list against the lessons, and of index.html's modulepreload list
 tts/                        narration scripts, writing guide (WRITING.md) and clip generator (not deployed); audio/ holds the clips
 ```
 
 ## Extending
 
-Add a chapter: write `src/lessons/<id>.js` exporting `{ id, title, group, blurb, quiz, render(root) }`,
-put its physics in `src/model/`, and list it in `src/lessons/index.js`. A figure is a list of frames
+Add a chapter: write `src/lessons/<id>.js` exporting `{ id, quiz, render(root) }`, put its physics in
+`src/model/`, and list it in `src/lessons/index.js` with its title, group, blurb, quiz ids and
+`load: () => import('./<id>.js')` (`tests/menu.test.js` checks the entry against the lesson). A figure is a list of frames
 for `PhysView`; frames sharing the same `draw` function glide between their numeric params, and
 `live: true` frames animate with a clock. Quiz answers come from the model, never from memory.
 

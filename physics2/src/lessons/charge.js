@@ -158,9 +158,6 @@ const quiz = [
 
 export default {
   id: 'charge',
-  title: "Charge & Coulomb's law",
-  group: 'Electric fields',
-  blurb: 'Two kinds of charge, and the inverse-square force between them. Where the whole course starts.',
   quiz,
   render(root) {
     root.append(

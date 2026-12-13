@@ -284,9 +284,6 @@ const quiz = [
 
 export default {
   id: 'gauss',
-  title: "Gauss's law",
-  group: 'Electric fields',
-  blurb: 'Flux counts how much field pokes through a surface; the net flux out of any closed surface is the charge inside over epsilon zero.',
   quiz,
   render(root) {
     root.append(

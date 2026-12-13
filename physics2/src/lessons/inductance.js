@@ -6,7 +6,8 @@ import { figure, callout } from '../ui/figure.js';
 import { checkpoint } from '../ui/quiz.js';
 import { equation, eq, slider, controlsRow, readouts } from '../ui/controls.js';
 import { inductorEnergy, rlTau, rlCurrent, lcOmega, lcState, springOmega } from '../model/magnetism.js';
-import { flowDots, coil, spring, num } from './magnet-kit.js';
+import { flowDots, coil, spring } from './magnet-kit.js';
+import { num } from './circuit-kit.js';
 
 // ---------- figure 1: the spring <-> LC analogy (stepped) ----------
 const ABOX = [640, 368];
@@ -324,9 +325,6 @@ const quiz = [
 
 export default {
   id: 'inductance',
-  title: 'Inductance & oscillations',
-  group: 'Magnetism',
-  blurb: 'Inductors resist changes in current: electrical inertia, RL rise times, and LC circuits that ring like springs.',
   quiz,
   render(root) {
     root.append(

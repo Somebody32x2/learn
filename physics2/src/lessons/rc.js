@@ -224,9 +224,6 @@ const quiz = [
 
 export default {
   id: 'rc',
-  title: 'RC circuits',
-  group: 'Circuits',
-  blurb: 'A resistor and a capacitor together: exponential charging, the time constant RC, and the t = 0 and long-time shortcuts.',
   quiz,
   render(root) {
     root.append(

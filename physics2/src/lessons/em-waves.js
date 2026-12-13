@@ -349,9 +349,6 @@ const quiz = [
 
 export default {
   id: 'em-waves',
-  title: 'Electromagnetic waves',
-  group: 'Light & optics',
-  blurb: "Maxwell's four equations predict waves of E and B that travel at c: light, radio and X-rays are all the same thing.",
   quiz,
   render(root) {
     const c = lightSpeed(MU0, EPS0);

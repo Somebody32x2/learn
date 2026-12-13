@@ -331,9 +331,6 @@ const quiz = [
 
 export default {
   id: 'capacitance',
-  title: 'Capacitors',
-  group: 'Circuits',
-  blurb: 'Two plates, equal and opposite charge: how much charge per volt, where the energy sits, and what dielectrics do.',
   quiz,
   render(root) {
     root.append(

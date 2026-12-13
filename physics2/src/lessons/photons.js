@@ -364,9 +364,6 @@ const quiz = [
 
 export default {
   id: 'photons',
-  title: 'Photons',
-  group: 'Quantum & nuclear',
-  blurb: 'Light comes in packets of energy hf: blackbody glow, the photoelectric effect, and why brighter is not the same as bluer.',
   quiz,
   render(root) {
     const sunPeak = Math.round(wienPeak(5800) * 1e9);

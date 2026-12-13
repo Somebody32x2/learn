@@ -320,9 +320,6 @@ const quiz = [
 
 export default {
   id: 'interference',
-  title: 'Interference',
-  group: 'Light & optics',
-  blurb: 'Two waves add crest by crest: path differences of whole wavelengths give bright fringes, half wavelengths give dark ones.',
   quiz,
   render(root) {
     root.append(
