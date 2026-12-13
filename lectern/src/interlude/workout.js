@@ -116,7 +116,7 @@ export function renderWorkout(beat, ctx) {
     const attach = imageAttach(bridge, { label: 'Add a photo', draw: false });
     if (attach) cleanups.push(() => attach.destroy());
     // work by hand: a stylus, a finger or a mouse
-    const paper = paperSlot({ key: `${I.course}:wo:${I.key}`, prompt: card.prompt.innerHTML, material: () => materialHtml({ title: card.title.innerHTML, prompt: card.prompt, figure: card.figure?.node }), auto: penDevice() });
+    const paper = paperSlot({ key: `${I.course}:wo:${I.key}`, prompt: card.prompt.innerHTML, material: () => materialHtml({ title: card.title.innerHTML, prompt: card.prompt, figure: card.figure?.node }), auto: penDevice(), desk: Boolean(ctx.inLecture || ctx.inReview) });
     cleanups.push(() => paper.destroy());
     /** The paper's pages ready for the tutor (at most `max`), and the paper's version they show. */
     let paperSent = -1;

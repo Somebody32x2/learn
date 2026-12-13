@@ -1,7 +1,8 @@
 /**
  * Paper and the tutor under every practice question (practice/cards.js). Every question gets Work on paper: its own
  * pages (paper.js; a generated question's pages belong to that instance, keyed by its seed), with the question, its
- * figure and its options printed at the top (material.js), on the desk for the tablet in private mode. In private
+ * figure and its options printed at the top (material.js). In private mode the question on screen (`desk`, default
+ * true) is put on the tablet's desk as soon as it is shown, its paper and material with it, Work on paper or not. In private
  * mode (the tutor bridge) it also gets:
  *   Check my working   the tutor grades the handwritten pages and the answer against the key (prompts.js
  *                      practiceGradeMessage: where the reasoning goes wrong, a VERDICT on every reply), then takes
@@ -12,7 +13,7 @@
  * question at a time, kept under `pt:<item id>` { chat: { kind, thread, since, turns, log }, verdict, verdictFor } in
  * the synced attempts area, so a reload or another device resumes it.
  *
- *   practiceTools({ item, bank, store, bridge, mode, titleHtml, promptNode, figureNode, shownChoices, choiceHtml, answer,
+ *   practiceTools({ item, bank, store, bridge, mode, desk, titleHtml, promptNode, figureNode, shownChoices, choiceHtml, answer,
  *     onVerdict })
  *     → { node, actions: [buttons], destroy() }
  *   mode 'exam' hides the tutor (paper only); answer() → { answered, right, text } as the card has it now.
@@ -69,7 +70,7 @@ export function tutorContext({ item, bank, shownChoices = item.choices ?? [], an
   };
 }
 
-export function practiceTools({ item, bank, store, bridge = null, mode = 'practice', titleHtml = '', promptNode, figureNode = null, shownChoices = item.choices ?? [], choiceHtml = [], answer = () => ({ answered: false }), onVerdict = null }) {
+export function practiceTools({ item, bank, store, bridge = null, mode = 'practice', desk = true, titleHtml = '', promptNode, figureNode = null, shownChoices = item.choices ?? [], choiceHtml = [], answer = () => ({ answered: false }), onVerdict = null }) {
   const key = `pt:${item.id}`;
   const saved = () => store.get(key) ?? {};
   const paperBox = el('div', { class: 'pv-paper pv-pad' });
@@ -95,7 +96,7 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
     try {
       const { paperSlot } = await PAPER();
       if (gone) return;
-      slot = paperSlot({ key: bank.paperKey(item), label: `Paper for ${plain(bank, item.title) || FORM[item.kind]}`, prompt: promptNode?.innerHTML ?? '', material: material(), auto: true });
+      slot = paperSlot({ key: bank.paperKey(item), label, prompt: promptNode?.innerHTML ?? '', material: material(), auto: true });
       paperBox.append(slot.box);
       paperToggle.replaceWith(slot.toggle);
       if (!auto) slot.toggle.focus({ preventScroll: true });
@@ -106,6 +107,13 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
     }
   }
   const paperToggle = button('Work on paper', { variant: 'quiet', icon: 'pen', class: 'pv-paper-btn', onclick: () => openPaper(false) });
+  // the question on screen is the one on the tablet's desk (private mode), printed on its paper, before any stroke
+  const label = `Paper for ${plain(bank, item.title) || FORM[item.kind]}`;
+  if (desk) {
+    PAPER().then(({ putOnDesk }) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!gone) putOnDesk({ key: bank.paperKey(item), label, prompt: promptNode?.innerHTML ?? '', material: material() });
+    }))).catch(() => {});
+  }
   // pages kept on the device (or the tutor) open by themselves, once the card (and its figure) is laid out
   PAPER().then(({ hasPaper }) => hasPaper(bank.paperKey(item))).then((has) => has && !gone && !slot && requestAnimationFrame(() => requestAnimationFrame(() => !gone && !slot && openPaper(true)))).catch(() => {});
 

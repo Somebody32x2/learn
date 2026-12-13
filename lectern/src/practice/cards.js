@@ -94,7 +94,7 @@ function revisitOf(item, bank) {
 
 /** Work on paper (and, in private mode, the tutor) under a card: practice/tutor.js. */
 function toolsFor(c, item, { bank, mode, store, bridge }, extra = {}) {
-  return practiceTools({ item, bank, store, bridge, mode: mode === 'review' ? 'practice' : mode, titleHtml: c.titleHtml, promptNode: c.prompt, figureNode: c.figure, ...extra });
+  return practiceTools({ item, bank, store, bridge, mode: mode === 'review' ? 'practice' : mode, desk: mode !== 'review', titleHtml: c.titleHtml, promptNode: c.prompt, figureNode: c.figure, ...extra });
 }
 
 // ---------------------------------------------------------------- choice

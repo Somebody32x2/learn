@@ -17,8 +17,11 @@
  *   hasPaper(key) → Promise<boolean>   the card's paper has ink (here, or on the tutor in private mode)
  *   clearPaper(key)                    forgets it
  *   penDevice()                        a stylus has drawn on this device (paper opens by itself there)
+ *   putOnDesk({ key, label, prompt, material })   private mode, from a device without a stylus: this paper is the
+ *                                      one the tablet shows now (desk/), its problem printed on it
  *
- *   const slot = paperSlot({ key, label, prompt, material, openLabel, auto })   a card's paper behind a toggle
+ *   const slot = paperSlot({ key, label, prompt, material, openLabel, auto, desk })   a card's paper behind a toggle
+ *                         (desk: the card is the one on screen: its paper goes on the desk at once, opened or not)
  *                         (material: as paperPad's, or a function giving it, read when the paper first opens; it goes
  *                         on the desk too, so the tablet's paper shows it)
  *   slot.toggle           'Work on paper' / 'Hide the paper' (quiet button); opening it on the laptop in private mode
@@ -44,6 +47,8 @@ import { parse, toJSON, uid } from '../../vendor/ink/model.js';
 import { liveLink } from '../../vendor/ink/sync.js';
 
 const PREFS_KEY = 'lectern.paper';
+export const MATERIAL_W = 560;
+export const MATERIAL_SHARE = 0.62;
 const SAVE_MS = 500;
 
 export const penDevice = () => penSeen(PREFS_KEY);
@@ -121,7 +126,7 @@ function docUrl(key) {
  * and shows it live, so a problem opened on the laptop is written on the tablet. Only from a device without a stylus
  * (the laptop), only in private mode.
  */
-function toDesk({ key, label, prompt, material = null }) {
+export function putOnDesk({ key, label, prompt, material = null }) {
   const root = tutorRoot();
   if (root === null || penDevice()) return;
   const desk = { paper: docId(key), key, label, prompt, ...(material ? { material } : {}), href: location.href, title: document.title, at: Date.now() };
@@ -154,7 +159,9 @@ export async function clearPaper(key) {
 
 export function paperPad({ key = null, label = 'Paper', prompt = null, material = null, onFull = null, history = true } = {}) {
   injectStyles();
-  const pad = createPad({ label, header: prompt, material, prefsKey: PREFS_KEY, onFull, history });
+  // the problem takes the left 62 % of the page, laid out 560 px wide: room to write beside and under it, the same on
+  // every device, so ink lines up with it on the laptop and the tablet
+  const pad = createPad({ label, header: prompt, material, materialWidth: MATERIAL_W, materialSize: MATERIAL_SHARE, prefsKey: PREFS_KEY, onFull, history });
   let link = null;
   let saveTimer = 0;
   let record = null;
@@ -220,7 +227,7 @@ export function paperPad({ key = null, label = 'Paper', prompt = null, material 
   };
 }
 
-export function paperSlot({ key, label = 'Your paper', prompt = null, material = null, openLabel = 'Work on paper', auto = false }) {
+export function paperSlot({ key, label = 'Your paper', prompt = null, material = null, openLabel = 'Work on paper', auto = false, desk: current = false }) {
   let pad = null;
   let gone = false;
   let mat;
@@ -230,7 +237,7 @@ export function paperSlot({ key, label = 'Your paper', prompt = null, material =
   const desk = () => {
     if (onDesk) return;
     onDesk = true;
-    toDesk({ key, label, prompt, material: materialNow() });
+    putOnDesk({ key, label, prompt, material: materialNow() });
   };
   const box = el('div', { class: 'ix-paperbox', hidden: true, onpointerdown: desk });
   const toggle = button(openLabel, {
@@ -255,6 +262,8 @@ export function paperSlot({ key, label = 'Your paper', prompt = null, material =
     setLabel(toggle, open ? 'Hide the paper' : openLabel);
     if (open && live) revealIn(box);
   }
+  // the card on screen now: its paper goes on the desk at once (a frame or two later, once the figure is laid out)
+  if (current) requestAnimationFrame(() => requestAnimationFrame(() => !gone && desk()));
   // a frame or two later: the card (and its figure, which the material copies) is laid out by then
   if (auto) requestAnimationFrame(() => requestAnimationFrame(() => !gone && box.hidden && !pad && set(true)));
   else {

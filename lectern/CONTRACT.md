@@ -224,7 +224,8 @@ answer, Enter checks then goes on, ← → move, m more like this, t / s / g the
   error rate of each topic and item (practice/stats.js). Clear practice history resets the records.
 - **Every card**: Work on paper (interlude/paper.js; the card's own pages, a generated card's keyed by its seed), with
   the question, its figure and its options printed at the top of the first page (interlude/material.js, the ink
-  library's `material`) and, in private mode, put on the desk for the tablet. With the tutor bridge (private mode;
+  library's `material`, the left 62 % of the page, leaving room to write beside it) and, in private mode, put on the
+  tablet's desk as soon as the card is shown (Work on paper or not), so the tablet always shows the problem on screen. With the tutor bridge (private mode;
   looked up when not given): **Check my working** (the tutor grades the handwritten pages and the answer against the
   key, says where the reasoning goes wrong, a VERDICT on every reply; on a written problem not yet graded the verdict
   grades it) and **Talk it through** (a conversation about the question; before an answer the tutor keeps the key to

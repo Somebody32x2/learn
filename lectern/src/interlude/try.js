@@ -97,7 +97,7 @@ export function renderTry(beat, ctx) {
       },
       onSubmit: () => doCheck(),
     });
-    paper = paperSlot({ key: `${I.course}:q:${I.key}`, label: 'Scratch paper', prompt: card.prompt.innerHTML, material: () => materialHtml({ title: card.title.innerHTML, prompt: card.prompt, figure: card.figure?.node }), openLabel: 'Scratch paper' });
+    paper = paperSlot({ key: `${I.course}:q:${I.key}`, label: 'Scratch paper', prompt: card.prompt.innerHTML, material: () => materialHtml({ title: card.title.innerHTML, prompt: card.prompt, figure: card.figure?.node }), openLabel: 'Scratch paper', desk: Boolean(ctx.inLecture || ctx.inReview) });
     card.body.append(input.node, paper.toggle, paper.box);
   }
 

@@ -14,8 +14,8 @@
  */
 import { el } from '../core/dom.js';
 
-/** The width a figure gets inside the material (the ink library lays the material out 640 px wide). */
-export const FIGURE_W = 560;
+/** The width a figure gets inside the material (paper.js lays the material out 560 px wide, padding inside). */
+export const FIGURE_W = 480;
 const STAGE_W = 960;
 const SVG_PROPS = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'color', 'visibility', 'display', 'paint-order', 'marker-end', 'marker-start'];
 
