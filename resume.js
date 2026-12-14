@@ -14,10 +14,13 @@
  *   online ('learn:online'), so classes saved for offline use catch up with the server (sw.js decides whether a
  *   check is due) without competing with the page's own loading; not when this device has turned that off in the
  *   hub's Downloads sheet (localStorage `learn.offline.auto` = '0', hub/offline.js).
- * - Study time on lesson pages: seconds of active study (the page visible, and an input or scroll within the last
- *   IDLE_MS, or media playing) per day, per top-level folder (the subject), and per kind: 'p' practice or 'l' lesson.
- *   A practice view says so while it is open: `window.learnStudy.kind('practice')`, and `kind('lesson')` when it
- *   closes (or sets `document.documentElement.dataset.studyKind` itself). Stored per week in localStorage
+ * - Study time on lesson pages: seconds of active study per day, per top-level folder (the subject), and per kind:
+ *   'p' practice or 'l' lesson. Active = the page visible and inputs (pointer, pen, keys, scrolling) less than
+ *   IDLE_MS apart; after IDLE_MS without one it times out and keeps only GRACE_MS of that wait. Playing narration
+ *   counts too, up to MEDIA_IDLE_MS after the last input. A practice view says so while it is open:
+ *   `window.learnStudy.kind('practice')`, and `kind('lesson')` when it closes (or sets
+ *   `document.documentElement.dataset.studyKind` itself); `kind('practice', 'ldm')` counts it for another class's
+ *   folder (the desk, for the paper's class). Stored per week in localStorage
  *   `learn.study.<that week's Monday, YYYY-MM-DD>.visited.v1` = { '<device>|<YYYY-MM-DD>|<folder>|<p or l>': seconds },
  *   each device adding only to its own entries (its id in `learn.device`). The private tutor syncs every
  *   `*.visited.v1` key by keeping the larger number of each entry, so the devices' entries add up without one
@@ -178,13 +181,19 @@
 
   /* ---------- study time ---------- */
 
+  // Time between two inputs less than IDLE_MS apart counts. When IDLE_MS pass with no input, the time since the
+  // last input stops counting and only its first GRACE_MS are kept (reading the last screen); the rest of it was
+  // the walk away. Playing narration counts without input, but no more than MEDIA_IDLE_MS after the last input.
   var IDLE_MS = 2 * 60 * 1000;
+  var GRACE_MS = 60 * 1000;
+  var MEDIA_IDLE_MS = 20 * 60 * 1000;
   var TICK_MS = 5000;
   var FLUSH_MS = 60 * 1000;
   var KEEP_WEEKS = 12;
   var STUDY = /^learn\.study\.(\d{4}-\d\d-\d\d)\.visited\.v1$/;
   var html = document.documentElement;
   var folder = file.split('/')[0];
+  var home = folder;
   var device = null;
   try {
     device = localStorage.getItem('learn.device');
@@ -207,8 +216,27 @@
   var media = []; // media elements started on this page; playing ones count as study
   var unsaved = {}; // week key -> { entry: seconds } not yet written
   var dirty = false;
+  var pending = []; // [week, entry, seconds] since the last input, oldest first: study once the next input comes
+  function credit(week, entry, seconds) {
+    if (!(seconds > 0)) return;
+    var bucket = (unsaved[week] = unsaved[week] || {});
+    bucket[entry] = (bucket[entry] || 0) + seconds;
+    dirty = true;
+  }
+  /** Credits the time waiting since the last input: all of it (`grace` false), or only its first GRACE_MS. */
+  function settle(grace) {
+    var left = grace ? GRACE_MS / 1000 : Infinity;
+    for (var i = 0; i < pending.length && left > 0; i++) {
+      var s = Math.min(pending[i][2], left);
+      credit(pending[i][0], pending[i][1], s);
+      left -= s;
+    }
+    pending = [];
+  }
   function input() {
-    lastInput = Date.now();
+    var now = Date.now();
+    if (now - lastInput > IDLE_MS) settle(true); // back after a timeout the last tick hasn't seen yet
+    lastInput = now;
   }
   var inputs = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchstart', 'input'];
   for (var k = 0; k < inputs.length; k++) addEventListener(inputs[k], input, { passive: true, capture: true });
@@ -232,18 +260,22 @@
     return false;
   }
 
-  /** Credits the time since the last tick, if it was spent studying, to the kind the page is in now. */
+  /** Counts the time since the last tick, if it may be study, for the kind the page is in now. */
   function tick() {
     var now = Date.now();
-    var spent = Math.min(now - lastTick, 2 * TICK_MS); // a frozen or sleeping page doesn't count its sleep
+    var since = lastTick;
+    var spent = Math.min(now - since, 2 * TICK_MS) / 1000; // a frozen or sleeping page doesn't count its sleep
     lastTick = now;
-    if (document.visibilityState !== 'visible' || (now - lastInput > IDLE_MS && !playing())) return;
+    var idle = now - lastInput;
+    if (document.visibilityState !== 'visible' || spent <= 0) return;
     var d = new Date(now);
     var week = 'learn.study.' + ymd(monday(d)) + '.visited.v1';
     var entry = device + '|' + ymd(d) + '|' + folder + '|' + (html.dataset.studyKind === 'practice' ? 'p' : 'l');
-    var bucket = (unsaved[week] = unsaved[week] || {});
-    bucket[entry] = (bucket[entry] || 0) + spent / 1000;
-    dirty = true;
+    if (lastInput >= since || (idle <= MEDIA_IDLE_MS && playing())) {
+      settle(false); // an input since the last tick, or listening: the wait before it was study too
+      credit(week, entry, spent);
+    } else if (idle <= IDLE_MS) pending.push([week, entry, spent]);
+    else settle(true); // timed out: keep the grace, drop the rest
   }
   /** Adds what this page has counted to the stored weeks (read again first: another tab may have added too). */
   function flush() {
@@ -260,20 +292,29 @@
   }
   setInterval(tick, TICK_MS);
   setInterval(flush, FLUSH_MS);
+  // leaving the page (another tab, the screen locked, closed): the time since the last input counts up to the grace
   document.addEventListener('visibilitychange', function () {
-    tick();
-    if (document.visibilityState === 'hidden') flush();
+    if (document.visibilityState === 'hidden') {
+      tick();
+      settle(true);
+      flush();
+    } else lastTick = Date.now();
   });
   addEventListener('pagehide', function () {
     tick();
+    settle(true);
     flush();
   });
 
   window.learnStudy = {
-    /** 'practice' while a practice view or question is open, 'lesson' (the default) otherwise. */
-    kind: function (kind) {
+    /**
+     * 'practice' while a practice view or question is open, 'lesson' (the default) otherwise. `course` (a top-level
+     * folder) counts the time for that class instead of this page's folder: the desk names the paper's class.
+     */
+    kind: function (kind, course) {
       tick();
       html.dataset.studyKind = kind === 'practice' ? 'practice' : 'lesson';
+      folder = course ? String(course).split('/')[0] : home;
     },
   };
 
