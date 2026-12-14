@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBank, pool } from '../src/practice/bank.js';
-import { addResult, seenItem, skipItem, revealItem, addParts, upgrade, statusOf, inQuick, historyNote, summarize, recordKey, cleared } from '../src/practice/stats.js';
+import { addResult, seenItem, skipItem, revealItem, addParts, sheetItem, sheetUse, upgrade, statusOf, inQuick, historyNote, summarize, recordKey, cleared } from '../src/practice/stats.js';
 import { newSession, restoreSession, hasProgress, mergeSession, deckState, setDraft } from '../src/practice/session.js';
 
 const mcq = (id, topic) => ({ id, topic, kind: 'choice', prompt: `${id}?`, choices: ['a', 'b', 'c'], answer: 1 });
@@ -101,6 +101,38 @@ test('history: written parts, quick decks, notes and the summary by status', () 
   assert.equal(t1.seen, 4);
   assert.deepEqual(s.total.marks, { right: 1, wrong: 1, skipped: 2, seen: 1, new: 2 });
   assert.equal(s.total.seen, 5);
+});
+
+test('sheets: looked up once per visit, pages counted, listed most needed first; a bad sheet set is refused', () => {
+  const page = (id) => ({ id, label: id, src: `${id}.webp`, width: 10, height: 13 });
+  const bank = makeBank({ ...def(), sheets: { title: 'Crib sheets', sets: [{ id: 's1', title: 'Sheet 1', pages: [page('front'), page('back')] }] } });
+  assert.equal(bank.sheets.title, 'Crib sheets');
+  const store = new Map();
+  const recordOf = (item) => store.get(recordKey(item)) ?? null;
+  const put = (item, fn) => store.set(recordKey(item), fn(recordOf(item)));
+  const [a, b] = bank.items;
+  put(a, (r) => addResult(r, false));
+  put(a, (r) => sheetItem(r, { visit: true }));
+  put(a, (r) => sheetItem(r, { page: 'back' }));
+  put(a, (r) => sheetItem(r, { visit: true, page: 'back' }));
+  put(b, (r) => sheetItem(r, { visit: true, page: 'front' }));
+  put({ generated: true, type: 'g' }, (r) => sheetItem(r, { visit: true }));
+  const ra = recordOf(a);
+  assert.equal(ra.sheet, 2);
+  assert.deepEqual(ra.sheets, { back: 2 });
+  assert.equal(ra.n, 1, 'the answer stays counted');
+  assert.match(historyNote(ra), /sheets looked at twice/);
+  const use = sheetUse(bank, recordOf);
+  assert.equal(use.questions, 3);
+  assert.equal(use.opens, 4);
+  assert.deepEqual(use.pages, { back: 2, front: 1 });
+  assert.equal(use.rows[0].title, a.title ?? a.id);
+  assert.equal(use.rows.find((r) => r.title === 'New')?.n, 1, 'a generator type counts as one question');
+  assert.deepEqual(cleared().sheets, null, 'Clear practice history clears it too');
+  assert.equal(cleared().sheet, 0);
+  assert.throws(() => makeBank({ ...def(), sheets: { sets: [{ id: 's', title: 'S', pages: [page('x'), page('x')] }] } }), /repeat/);
+  assert.throws(() => makeBank({ ...def(), sheets: { sets: [{ id: 's', title: 'S', pages: [{ id: 'y', label: 'y', src: 'y.webp' }] }] } }), /width and height/);
+  assert.equal(makeBank(def()).sheets, null);
 });
 
 test('session: a saved deck comes back as it was left, older sessions included', () => {

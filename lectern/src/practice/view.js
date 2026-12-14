@@ -26,13 +26,14 @@
  * rubric ticks and open solution (`pw:<item id>`) belong to the deck they were made in.
  *
  * Keys (outside text fields): 1–9 or a–f answer · Enter checks, then goes on · ← → move · m more like this ·
- * t topics · s performance · g guide (the open panel's key hides it again) · Escape closes the panel.
+ * t topics · s performance · g guide · h the bank's sheets (the open panel's key hides it again) · Escape closes the
+ * panel.
  */
 import { el, svg } from '../core/dom.js';
 import { md } from '../core/md.js';
 import { button, icon, viaKeyboard } from '../interlude/common.js';
 import { resolve, pool, examDeck, presented, likeThis, genRef, generatorsOf } from './bank.js';
-import { recordKey, upgrade, addResult, seenItem, skipItem, revealItem, addParts, statusOf, inQuick, historyNote, summarize, cleared, QUICK } from './stats.js';
+import { recordKey, upgrade, addResult, seenItem, skipItem, revealItem, addParts, sheetItem, sheetUse, statusOf, inQuick, historyNote, summarize, cleared, QUICK } from './stats.js';
 import { SESSION, PREV, DRILL_SIZE, newSession, restoreSession, hasProgress, mergeSession, deckState, setDraft } from './session.js';
 import { renderCard, textHtml } from './cards.js';
 import { getBridge } from '../tutor/detect.js';
@@ -56,6 +57,8 @@ const ICONS = {
   guide: 'M5 4.5h10.5L19 8v11.5H5zM9 10h6M9 13.5h6M9 17h3',
   more: 'M12 5v14M5 12h14',
   flag: 'M6 20.5V4.5M6 5h11l-2 4 2 4H6',
+  sheets: 'M8 3.5h8l3 3v12H8zM5 7v13.5h11M11 9h5M11 12h5M11 15h3',
+  minus: 'M6 12h12',
 };
 const glyph = (name, cls = 'ix-icon') => svg('svg', { class: cls, viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, svg('path', { d: ICONS[name] }));
 
@@ -141,6 +144,9 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
     guide: bank.guide || bank.groups.some((g) => g.guide)
       ? el('button', { type: 'button', class: 'pv-tool', 'aria-label': 'Guide (g)', title: 'Guide (g)', onclick: () => toggleSide('guide') }, glyph('guide'), el('span', { text: 'Guide' }))
       : null,
+    sheets: bank.sheets
+      ? el('button', { type: 'button', class: 'pv-tool', 'aria-label': `${bank.sheets.title} (h)`, title: `${bank.sheets.title} (h)`, onclick: () => toggleSide('sheets') }, glyph('sheets'), el('span', { text: bank.sheets.title }))
+      : null,
   };
   const top = el('header', { class: 'pv-top' },
     el('a', { class: 'pv-exit', href: exit.href, 'aria-label': `Close: back to ${exit.label}` }, glyph('back'), el('span', { text: exit.label })),
@@ -201,7 +207,7 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
     }
   };
   let sideTab = null; // the panel open, or null
-  let lastTab = panel && (panel !== 'guide' || sideBtns.guide) ? panel : 'topics'; // what opening it again shows
+  let lastTab = panel && sideBtns[panel] ? panel : 'topics'; // what opening it again shows
   let pending = null; // the topics panel's choices until Start
 
   /** Opens panel `tab` (null closes it). On a wide screen the choice is kept for next time unless `remember` is off. */
@@ -214,6 +220,8 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
       }
     }
     const closing = sideTab && !tab;
+    // the learner opening the sheets (not the docked panel coming back by itself) looks something up
+    if (tab === 'sheets' && remember && sideTab !== 'sheets') lookedUp();
     sideTab = tab;
     if (tab) lastTab = tab;
     root.classList.toggle('is-side', Boolean(tab));
@@ -229,15 +237,18 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
 
   function paintSide() {
     if (!sideTab) return;
-    const tabs = [['topics', 'Topics'], ['stats', 'Performance'], sideBtns.guide && ['guide', 'Guide']].filter(Boolean);
+    const tabs = [['topics', 'Topics'], ['stats', 'Performance'], sideBtns.guide && ['guide', 'Guide'], sideBtns.sheets && ['sheets', 'Sheets']].filter(Boolean);
     sideTabs.replaceChildren(...tabs.map(([id, label]) => el('button', {
       type: 'button', role: 'tab', class: 'pv-side-tab', 'aria-selected': String(id === sideTab), tabindex: id === sideTab ? '0' : '-1',
       onclick: () => id !== sideTab && setSide(id),
     }, label)));
+    sideTabs.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const scroll = sideBody.scrollTop;
-    sideBody.replaceChildren(sideTab === 'stats' ? statsPanel() : sideTab === 'guide' ? guidePanel() : topicsPanel());
+    sideBody.replaceChildren(sideTab === 'stats' ? statsPanel() : sideTab === 'guide' ? guidePanel() : sideTab === 'sheets' ? sheetsPanel() : topicsPanel());
     sideBody.scrollTop = scroll;
   }
+  // panels that show the same thing on every question: not repainted as the questions change
+  const fixedPanel = () => sideTab === 'guide' || sideTab === 'sheets';
 
   function seg(options, value, onPick, label) {
     return el('div', { class: 'pv-seg', role: 'radiogroup', 'aria-label': label },
@@ -356,6 +367,17 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
         el('span', { class: 'pv-meter' }, el('span', { style: { width: `${Math.round(100 * r.acc)}%` } })),
         trend(r.trend)),
       el('div', { class: 'pv-stat-sub', text: `${counts(r)}${r.ms ? ` · ${spent(r.ms)}` : ''}${bank.groups.length && r.group ? ` · ${bank.groupById.get(r.group)?.title.replace(/\$/g, '') ?? ''}` : ''}` }));
+    const use = bank.sheets ? sheetUse(bank, recordOf) : null;
+    const pageLabel = new Map(bank.sheets?.sets.flatMap((set) => set.pages.map((p) => [p.id, `${set.title}, ${p.label}`])) ?? []);
+    const sheetsSec = use && el('section', { class: 'pv-sec' },
+      el('h2', { class: 'pv-sec-title', text: bank.sheets.title }),
+      el('p', { class: 'pv-note', text: use.questions ? `Looked at on ${plural(use.questions, 'question', 'questions')} (${plural(use.opens, 'time', 'times')}): what to know cold, or to put on the final's sheets.` : `Not looked at yet. Each question you open the ${bank.sheets.title.toLowerCase()} on is noted here.` }),
+      use.questions > 0 && el('ol', { class: 'pv-stats pv-sheet-use' }, use.rows.slice(0, 12).map((r) => el('li', { class: 'pv-stat' },
+        el('div', { class: 'pv-stat-head' },
+          el('span', { class: 'pv-stat-title', html: textHtml(bank, r.title, true) }),
+          el('span', { class: 'pv-stat-n', text: `${r.n}×` })),
+        el('div', { class: 'pv-stat-sub', text: [bank.topicById.get(r.topic)?.title.replace(/\$/g, ''), ...Object.keys(r.pages).map((p) => pageLabel.get(p)).filter(Boolean)].filter(Boolean).join(' · ') })))),
+      Object.keys(use.pages).length > 0 && el('p', { class: 'pv-note', text: `Pages opened large: ${Object.entries(use.pages).sort((a, b) => b[1] - a[1]).map(([p, n]) => `${pageLabel.get(p) ?? p} ${n}×`).join(', ')}.` }));
     // questions by how they stand: seen of all, then skipped / wrong / right (wrong includes revealed answers)
     const counts = (r) => [`${r.seen} of ${r.items} seen`, r.marks.skipped && `${r.marks.skipped} skipped`, r.marks.wrong && `${r.marks.wrong} wrong`, r.marks.right && `${r.marks.right} right`].filter(Boolean).join(' · ');
     const tried = s.weakest.filter((r) => r.n);
@@ -376,6 +398,7 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
         el('ol', { class: 'pv-stats' }, tried.map(row)),
         untried.length > 0 && el('h3', { class: 'pv-sec-sub', text: 'Not tried yet' }),
         untried.length > 0 && el('ol', { class: 'pv-stats is-untried' }, untried.map(row))),
+      sheetsSec,
       (s.total.n > 0 || s.total.seen > 0) && el('div', { class: 'pv-sec' }, button('Clear practice history', { variant: 'quiet', onclick: clearHistory })));
   }
 
@@ -386,6 +409,153 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
       bank.groups.filter((g) => g.guide).map((g) => el('details', { class: 'pv-guide-group', open: session.topics?.some((t) => bank.topicById.get(t).group === g.id) || null },
         el('summary', { html: textHtml(bank, g.title, true) }),
         el('div', { class: 'ix-md pv-md', html: html(g.guide) }))));
+  }
+
+  // ---------- reference sheets ----------
+  let looked = { showing: null, visit: false, pages: new Set() }; // what this showing of the question has noted
+
+  /** The sheets looked at while the question is shown (a page opened large: `page`): its record notes it once each. */
+  function lookedUp(page = null) {
+    const ref = session.deck[session.i];
+    const item = ref && resolve(bank, ref);
+    if (!item) return;
+    const showing = `${session.i}:${ref}`;
+    if (looked.showing !== showing) looked = { showing, visit: false, pages: new Set() };
+    const visit = !looked.visit;
+    const newPage = page && !looked.pages.has(page) ? page : null;
+    if (!visit && !newPage) return;
+    looked.visit = true;
+    if (newPage) looked.pages.add(newPage);
+    store.put(recordKey(item), sheetItem(recordOf(item), { visit, page: newPage }));
+  }
+
+  function sheetsPanel() {
+    const s = bank.sheets;
+    const node = el('div', { class: 'pv-panel pv-sheets' },
+      s.note && el('p', { class: 'pv-note', text: s.note }),
+      s.sets.map((set) => el('section', { class: 'pv-sec' },
+        el('h2', { class: 'pv-sec-title', text: set.title }),
+        el('div', { class: 'pv-sheet-pages' }, set.pages.map((p, i) => el('button', {
+          type: 'button', class: 'pv-sheet-page', 'aria-label': `${set.title}, ${p.label}: open large`,
+          onclick: () => openSheet(set, i),
+        }, el('img', { src: p.src, alt: '', width: p.width, height: p.height, loading: 'lazy', decoding: 'async', draggable: 'false' }), el('span', { text: p.label })))))));
+    // reading the docked panel (scrolling it, touching it) on a question counts as looking it up too
+    for (const type of ['pointerdown', 'wheel']) node.addEventListener(type, () => lookedUp(), { passive: true });
+    return node;
+  }
+
+  /** A sheet page full screen: pinch, Ctrl + wheel or the buttons zoom; ← → turn pages of its set; Escape closes. */
+  function openSheet(set, index) {
+    let i = index;
+    let zoom = 1; // 1: the page's width fits the screen
+    const img = el('img', { class: 'pv-sv-img', alt: '', draggable: 'false' });
+    const label = el('span', { class: 'pv-sv-label' });
+    const zoomLabel = el('span', { class: 'pv-sv-zoom' });
+    const scroller = el('div', { class: 'pv-sv-scroll' }, img);
+    const prevP = button('', { variant: 'ghost', icon: 'prev', 'aria-label': 'Previous page', onclick: () => turn(-1) });
+    const nextP = button('', { variant: 'ghost', icon: 'next', 'aria-label': 'Next page', onclick: () => turn(1) });
+    const tool = (name, aria, fn) => el('button', { type: 'button', class: 'pv-tool', 'aria-label': aria, title: aria, onclick: fn }, glyph(name));
+    const view = el('div', { class: 'pv-sv', role: 'dialog', 'aria-modal': 'true', 'aria-label': set.title },
+      el('header', { class: 'pv-sv-top' },
+        el('span', { class: 'pv-sv-title' }, el('b', { text: set.title }), label),
+        el('span', { class: 'pv-sv-tools' }, prevP, nextP, tool('minus', 'Zoom out (−)', () => zoomTo(zoom / 1.4)), zoomLabel, tool('more', 'Zoom in (+)', () => zoomTo(zoom * 1.4)), tool('close', 'Close (Escape)', close))),
+      scroller);
+    const fitWidth = () => scroller.clientWidth - 2;
+    /** Zoom to `z`, keeping the point (cx, cy) of the scroller (its centre by default) where it is. */
+    function zoomTo(z, cx = scroller.clientWidth / 2, cy = scroller.clientHeight / 2) {
+      const next = Math.min(5, Math.max(1, z));
+      const k = next / zoom;
+      const x = scroller.scrollLeft + cx;
+      const y = scroller.scrollTop + cy;
+      zoom = next;
+      img.style.width = `${Math.round(fitWidth() * zoom)}px`;
+      scroller.scrollLeft = x * k - cx;
+      scroller.scrollTop = y * k - cy;
+      zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
+    }
+    function paint() {
+      const p = set.pages[i];
+      img.src = p.src;
+      img.width = p.width;
+      img.height = p.height;
+      label.textContent = ` · ${p.label}`;
+      prevP.disabled = i === 0;
+      nextP.disabled = i === set.pages.length - 1;
+      zoom = 1;
+      img.style.width = `${fitWidth()}px`;
+      scroller.scrollTo(0, 0);
+      zoomLabel.textContent = '100%';
+      lookedUp(p.id);
+    }
+    function turn(d) {
+      if (i + d < 0 || i + d >= set.pages.length) return;
+      i += d;
+      paint();
+    }
+    // a finger or the pen drags the page around, two fingers pinch (touch-action: none, practice.css: the browser
+    // neither scrolls nor zooms the whole page here); a mouse uses the scrollbars and the wheel
+    const touches = new Map();
+    let pinch = null;
+    scroller.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return;
+      scroller.setPointerCapture?.(e.pointerId);
+      touches.set(e.pointerId, [e.clientX, e.clientY]);
+      if (touches.size === 2) {
+        const [a, b] = [...touches.values()];
+        pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: zoom };
+      }
+    });
+    scroller.addEventListener('pointermove', (e) => {
+      const was = touches.get(e.pointerId);
+      if (!was) return;
+      touches.set(e.pointerId, [e.clientX, e.clientY]);
+      if (touches.size === 1 && !pinch) {
+        scroller.scrollLeft -= e.clientX - was[0];
+        scroller.scrollTop -= e.clientY - was[1];
+        return;
+      }
+      if (!pinch || touches.size !== 2) return;
+      const [a, b] = [...touches.values()];
+      const r = scroller.getBoundingClientRect();
+      zoomTo(pinch.z * (Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d), (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top);
+    });
+    const lift = (e) => {
+      touches.delete(e.pointerId);
+      if (touches.size < 2) pinch = null;
+    };
+    scroller.addEventListener('pointerup', lift);
+    scroller.addEventListener('pointercancel', lift);
+    scroller.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const r = scroller.getBoundingClientRect();
+      zoomTo(zoom * Math.exp(-e.deltaY / 300), e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+    // a double tap or double click zooms in there, or back out to the page's width
+    scroller.addEventListener('dblclick', (e) => {
+      const r = scroller.getBoundingClientRect();
+      zoomTo(zoom > 1.2 ? 1 : 2.5, e.clientX - r.left, e.clientY - r.top);
+    });
+    const onKey = (e) => {
+      const act = { Escape: close, ArrowLeft: () => turn(-1), ArrowRight: () => turn(1), '+': () => zoomTo(zoom * 1.4), '=': () => zoomTo(zoom * 1.4), '-': () => zoomTo(zoom / 1.4) }[e.key];
+      if (!act) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      act();
+    };
+    const onResize = () => zoomTo(zoom);
+    const opener = document.activeElement;
+    function close() {
+      removeEventListener('keydown', onKey, true);
+      removeEventListener('resize', onResize);
+      view.remove();
+      opener?.focus?.({ preventScroll: true });
+    }
+    addEventListener('keydown', onKey, true);
+    addEventListener('resize', onResize);
+    root.append(view);
+    paint();
+    view.querySelector('.pv-sv-tools .pv-tool:last-child')?.focus({ preventScroll: true });
   }
 
   function clearHistory() {
@@ -439,7 +609,7 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
     paintStrip();
     paintFoot();
     // marks, counts and quick decks follow the history (an exam's answers count at the end)
-    if (sideTab && sideTab !== 'guide' && session.mode === 'practice') paintSide();
+    if (sideTab && !fixedPanel() && session.mode === 'practice') paintSide();
   }
 
   /**
@@ -541,7 +711,7 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
     paintStrip();
     paintFoot();
     save();
-    if (sideTab && sideTab !== 'guide') paintSide();
+    if (sideTab && !fixedPanel()) paintSide();
   }
 
   function go(i) {
@@ -779,7 +949,7 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
       next();
       return;
     }
-    const act = { ArrowRight: next, ArrowLeft: () => go(session.i - 1), m: () => more(1), t: () => toggleSide('topics'), s: () => toggleSide('stats'), g: () => sideBtns.guide && toggleSide('guide') }[key];
+    const act = { ArrowRight: next, ArrowLeft: () => go(session.i - 1), m: () => more(1), t: () => toggleSide('topics'), s: () => toggleSide('stats'), g: () => sideBtns.guide && toggleSide('guide'), h: () => sideBtns.sheets && toggleSide('sheets') }[key];
     if (act && !e.shiftKey) {
       e.preventDefault();
       act();
@@ -814,7 +984,7 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
     if (sideTab) paintSide();
     return true;
   }
-  const off = store.onChange?.(() => root.isConnected && !adopt() && sideTab && paintSide());
+  const off = store.onChange?.(() => root.isConnected && !adopt() && sideTab && !fixedPanel() && paintSide());
 
   // the hub's study time (resume.js) counts this as practice while the view is open
   globalThis.learnStudy?.kind('practice');

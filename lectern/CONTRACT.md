@@ -193,6 +193,10 @@ const bank = makeBank({
   guide: '…',                             // optional, shown in Guide
   paperKey: (item) => '…',                // optional: a card's paper (default `<id>:wo:practice/<item id>`)
   prepare: (item) => item,                // optional: e.g. turn a site's figure spec into figure(host)
+  sheets: { title: 'Crib sheets', note?, sets: [{ id, title, pages: [{ id, label, src, width, height }] }] },
+                                          // optional: reference sheets in a side panel of their own (key h); a page
+                                          // opens full screen (pinch, Ctrl + wheel, ← →); every question they are
+                                          // looked at on is recorded (stats.js sheetItem) and listed in Performance
 });
 const view = await openPractice(host, { bank, store: new Store('review'), exit: { href: '../', label: 'DSA' }, topic? });
 ```

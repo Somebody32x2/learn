@@ -14,6 +14,8 @@
  *     ls          when it was last shown (ms)
  *     parts       a written problem's checkable parts by index (null: a part on paper):
  *                 { n: tries, right: right at the first try, shown, st: 'right' | 'wrong' | 'revealed' | 'skipped' }
+ *     sheet       visits on which the bank's reference sheets (crib sheets) were looked at; sheets: { page id: times
+ *                 that page was opened large }
  * Records written before this history (only n, right, ms, hist; or the course's store.correct) read through
  * upgrade(), so nothing already practised is lost; they are rewritten in the new form the next time they change.
  *
@@ -21,6 +23,8 @@
  *   upgrade(rec, legacy?) → rec | null         a stored record in the current form (legacy: store.correct(id))
  *   addResult(rec, ok, { ms, at, revealed })   one more answer (ms: time spent on it, capped at MAX_MS)
  *   seenItem(rec, at) / skipItem(rec, at) / revealItem(rec) / addParts(rec, entryParts, partDefs)
+ *   sheetItem(rec, { visit, page })            the sheets looked at: once per visit (`visit`), a page opened large
+ *   sheetUse(bank, recordOf) → { questions, opens, pages: { page id: n }, rows: [{ title, topic, n, pages }] }
  *   statusOf(rec) → STATUS                      inQuick(kind, rec): QUICK deck membership
  *   historyNote(rec) → string                   'Last answer wrong · seen 3 times' (empty for a new question)
  *   errorWeight(topicTotals, rec) → number      the drill's weight: smoothed error rate of the topic × of the item
@@ -43,7 +47,7 @@ export const QUICK = ['wrong', 'skipped', 'new'];
 
 export const recordKey = (item) => (item.generated ? `pr:~${item.type}` : `pr:${item.id}`);
 
-const BLANK = Object.freeze({ n: 0, right: 0, ms: 0, hist: [], seen: 0, skip: 0, shown: 0, first: null, last: null, st: 'new', ls: 0 });
+const BLANK = Object.freeze({ n: 0, right: 0, ms: 0, hist: [], seen: 0, skip: 0, shown: 0, first: null, last: null, st: 'new', ls: 0, sheet: 0, sheets: null });
 /** A cleared record (Clear practice history): every field reset, so the store's shallow merge keeps none. */
 export const cleared = () => ({ ...BLANK, parts: null });
 
@@ -115,6 +119,25 @@ export function revealItem(rec) {
   return { ...prev, shown: prev.shown + 1, st: prev.st === 'right' ? 'right' : 'revealed' };
 }
 
+/** The reference sheets looked at on this question: `visit` once per visit, `page` each page opened large. */
+export function sheetItem(rec, { visit = false, page = null } = {}) {
+  const prev = base(rec);
+  const sheets = page ? { ...(prev.sheets ?? {}), [page]: (prev.sheets?.[page] ?? 0) + 1 } : prev.sheets ?? null;
+  return { ...prev, sheet: (prev.sheet ?? 0) + (visit ? 1 : 0), sheets };
+}
+
+/** Where the sheets were needed: every question (a generator type counts as one) looked up, most often first. */
+export function sheetUse(bank, recordOf) {
+  const rows = [];
+  const add = (title, topic, rec) => rec?.sheet > 0 && rows.push({ title, topic, n: rec.sheet, pages: rec.sheets ?? {} });
+  for (const item of bank.items) add(item.title ?? item.id, item.topic, recordOf(item));
+  for (const g of bank.generators) add(g.title, g.topic, recordOf({ generated: true, type: g.type, topic: g.topic }));
+  rows.sort((a, b) => b.n - a.n);
+  const pages = {};
+  for (const r of rows) for (const [p, n] of Object.entries(r.pages)) pages[p] = (pages[p] ?? 0) + n;
+  return { questions: rows.length, opens: rows.reduce((s, r) => s + r.n, 0), pages, rows };
+}
+
 /** A written problem's checkable parts, from its session entry's parts ({ v, ok, first, tried, shown }). */
 export function addParts(rec, entryParts, partDefs) {
   if (!Array.isArray(entryParts) || !partDefs?.some((p) => p.kind)) return rec;
@@ -158,6 +181,7 @@ export function historyNote(rec) {
   const parts = (r.parts ?? []).filter(Boolean);
   if (parts.length && parts.some((p) => p.st !== 'skipped')) out.push(`${parts.filter((p) => p.st === 'right').length} of ${parts.length} parts right`);
   if (r.seen) out.push(`seen ${times(r.seen)}`);
+  if (r.sheet) out.push(`sheets looked at ${times(r.sheet)}`);
   return out.join(' · ');
 }
 

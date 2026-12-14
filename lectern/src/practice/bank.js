@@ -106,8 +106,21 @@ function checkForm(x, bad) {
  *   { id, title, courseTitle?, source? (the bank's module, for the tutor), format?: 'md' | 'html', groups?: [{ id, title, guide? }], topics: [{ id, title, group?, blurb? }],
  *     items: [item], generators?: [{ type, topic, title, generate(rand) → item fields }], exam?: { size, pass?,
  *     minutes?, title?, note?, kinds?, deck?(rand, items) → [ref] }, guide?, note?, paperKey?(item), revisitLabel?,
- *     prepare?(item) → item }
+ *     prepare?(item) → item, sheets?: { title, note?, sets: [{ id, title, pages: [{ id, label, src, width, height }] }] } }
+ *   sheets: reference sheets the learner may look at (crib sheets); the view's Sheets panel, which records on which
+ *   questions they were looked at (stats.js sheetItem)
  */
+function sheetsOf(def) {
+  const s = def.sheets;
+  if (!s) return null;
+  const sets = (s.sets ?? []).filter((set) => set.pages?.length);
+  const ids = sets.flatMap((set) => set.pages.map((p) => p.id));
+  if (!sets.length) throw new Error(`practice bank ${def.id}: sheets without pages`);
+  if (new Set(ids).size !== ids.length) throw new Error(`practice bank ${def.id}: sheet page ids repeat`);
+  for (const p of sets.flatMap((set) => set.pages)) if (!nonEmpty(p.src) || !(p.width > 0) || !(p.height > 0)) throw new Error(`practice bank ${def.id}: sheet page ${p.id} needs src, width and height`);
+  return { title: s.title ?? 'Sheets', note: s.note ?? '', sets };
+}
+
 export function makeBank(def) {
   if (!def || !nonEmpty(def.id)) throw new Error('practice bank: id missing');
   const groups = (def.groups ?? []).map((g) => ({ ...g, guide: g.guide ?? null }));
@@ -139,6 +152,7 @@ export function makeBank(def) {
     paperKey: def.paperKey ?? ((item) => `${def.id}:wo:practice/${item.id}`),
     prepare: def.prepare ?? ((item) => item),
     revisitLabel: def.revisitLabel ?? 'Revisit',
+    sheets: sheetsOf(def),
     items: [],
     byId: new Map(),
     cache: new Map(),

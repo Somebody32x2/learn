@@ -263,6 +263,7 @@ async function followDesk(endpoint) {
         }
         const fresh = (Array.isArray(d.submits) ? d.submits : []).filter((sub) => sub && typeof sub.id === 'string' && sub.desk === me.desk.id && !me.done.includes(sub.id));
         if (!fresh.length) continue;
+        globalThis.learnStudy?.input(); // typing and tapping on the desk is study on this page (resume.js)
         for (const sub of fresh) {
           me.done.push(sub.id);
           try {
@@ -371,6 +372,8 @@ export function paperPad({ key = null, label = 'Paper', prompt = null, material 
     const url = docUrl(key);
     if (url) {
       // private mode: live through the tutor; the device record is the link's cache
+      // ink arriving from another device (the tablet writing this paper on the desk) is study here (resume.js)
+      pad.onChange(({ remote }) => remote && globalThis.learnStudy?.input());
       link = liveLink(pad, {
         url,
         cache: {
