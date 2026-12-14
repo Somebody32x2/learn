@@ -14,6 +14,7 @@
  *         true }), as the practice view's tutor does. `wait` (ms): how long to wait for another device's picture
  *         before rendering one here (the desk: the laptop sends it)
  *       onFull, history: as the library's pad (desk/ leaves full screen its own way)
+ *       fullHost: as the library's pad (full screen fills that element instead of the window)
  *   pad.node, pad.hasInk, pad.version, pad.images({ max }), pad.onChange(fn), pad.setFull(on), pad.clear(),
  *   pad.destroy()
  *       as the library's pad; pad.ready resolves once the kept pages are shown
@@ -27,7 +28,16 @@
  *                                      the paper's document first, so the tablet draws it from there. With `ask` (the
  *                                      card's answer slots, practice/tutor.js) the desk answers it too: the tablet's
  *                                      submits come to onSubmit(submit), and update(reply) shows the card's state
- *                                      there. live() false (the card went meanwhile): nothing is put on the desk
+ *                                      there; a typed answer comes as it is typed ({ draft: slot, value }). The
+ *                                      page's Next (desk-next.js, the practice view) shows there on any paper.
+ *                                      live() false (the card went meanwhile): nothing is put on the desk. Never from
+ *                                      the Learn app (the tablet itself), nor while this page is the desk (deskHere)
+ *   const here = deskHere(host)        this page is the desk (the practice view on a tablet): every paper put on the
+ *                                      desk (putOnDesk, a paperSlot with `desk`) shows here instead, in full screen
+ *                                      filling `host` (its header hidden: the page has its own), never on the tutor's;
+ *                                      a paperSlot of that paper uses this pad (slot.pad) and shows none of its own;
+ *                                      hasPaper says yes to every paper (it is open here). here.pad, here.key: the
+ *                                      paper shown; here.clear(): none for now; here.close(): back to the tutor's desk
  *   materialPicture(html) → Promise<{ src, w, h } | null>   the problem as a page picture (once per HTML here):
  *                                      laid out MATERIAL_W px wide in the print theme (`ix-mat-print`), MATERIAL_UNITS
  *                                      of the page (62 %), 2× pixels
@@ -58,6 +68,7 @@ import { renderMaterial } from '../../vendor/ink/material.js';
 import { injectStyles } from '../../vendor/ink/styles.js';
 import { parse, toJSON, uid } from '../../vendor/ink/model.js';
 import { liveLink } from '../../vendor/ink/sync.js';
+import { deskNext } from './desk-next.js';
 
 const PREFS_KEY = 'lectern.paper';
 export const MATERIAL_W = 560;
@@ -174,19 +185,24 @@ async function pictureInDoc(key, bg) {
 }
 
 export async function putOnDesk({ key, label, prompt, material = null, ask = null, reply = null, onSubmit = null, live = () => true }) {
+  if (here) {
+    if (live()) showHere({ key, label, material });
+    return null;
+  }
   const root = tutorRoot();
-  if (root === null || penDevice()) return null;
+  if (root === null || penDevice() || /LearnApp\//.test(navigator.userAgent)) return null;
   if (material) await pictureInDoc(key, await materialPicture(material));
   if (!live()) return null;
   const endpoint = new URL(`${root}_tutor/desk`, location.href).href;
   const desk = {
-    paper: docId(key), key, label, prompt, ...(material ? { material } : {}), href: location.href, title: document.title, at: Date.now(),
-    ...(ask ? { ask: { ...ask, id: uid() }, reply: reply ?? {} } : {}),
+    id: uid(), paper: docId(key), key, label, prompt, ...(material ? { material } : {}), href: location.href, title: document.title, at: Date.now(),
+    next: Boolean(deskNext()),
+    ...(ask ? { ask, reply: reply ?? {} } : {}),
   };
-  const me = { endpoint, desk, onSubmit, done: [], closed: false };
+  const me = { endpoint, desk, onSubmit: ask ? onSubmit : null, done: [], closed: false };
   deskOwner = me;
   postDesk(me);
-  if (ask && onSubmit) followDesk(endpoint);
+  if (following(me)) followDesk(endpoint);
   return {
     /** The answer's state now (the card's feedback, the tutor's reply): the desk shows it. */
     update(next) {
@@ -201,20 +217,25 @@ export async function putOnDesk({ key, label, prompt, material = null, ask = nul
   };
 }
 
-// The desk's answers (desk/ on the tablet): the desk value carries the card's `ask` (its answer slots) and `reply`
-// (its state); the tablet posts the same value back with `submits: [{ id, ask, slot | action, value }]` (every one
-// not yet acknowledged, in order: the desk is one value, so a reply posted meanwhile may overwrite them), the laptop
-// (following the desk while a card of its own is on it) hands each to the card once, and its next reply lists their
-// ids in `reply.done`, which tells the tablet they arrived (it sends them again otherwise).
+// The desk's answers (desk/ on the tablet): the desk value (one `id` each time a paper is put there) carries the
+// card's `ask` (its answer slots), `reply` (its state) and `next` (a Next button); the tablet posts the same value
+// back with `submits: [{ id, desk, slot | draft | action, value }]` (every one not yet acknowledged, in order: the
+// desk is one value, so a reply posted meanwhile may overwrite them), the laptop (following the desk while a card of
+// its own is on it) hands each to the card once (Next to the page's), and its next post lists their ids in
+// `reply.done`, which tells the tablet they arrived (it sends them again otherwise). A tablet's post of an older
+// value (it hadn't seen the new problem yet) is replaced by this page's again.
 let deskOwner = null; // { endpoint, desk, onSubmit, done, closed }
 let deskPosts = Promise.resolve();
 let deskFollowing = false;
+
+/** The page has something to hear from the desk: its card's answers, or its Next. */
+const following = (me) => Boolean(me && !me.closed && (me.onSubmit || me.desk.next));
 
 /** Posts the owner's desk value (in order: one at a time). */
 function postDesk(me) {
   deskPosts = deskPosts.then(() => {
     if (me.closed || deskOwner !== me) return;
-    const desk = me.desk.ask ? { ...me.desk, reply: { ...me.desk.reply, done: me.done.slice(-24) } } : me.desk;
+    const desk = following(me) ? { ...me.desk, reply: { ...me.desk.reply, done: me.done.slice(-24) } } : me.desk;
     return fetch(me.endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ desk }) }).catch(() => {});
   });
 }
@@ -225,7 +246,7 @@ async function followDesk(endpoint) {
   deskFollowing = true;
   let version = -1;
   try {
-    while (deskOwner?.onSubmit) {
+    while (following(deskOwner)) {
       try {
         const res = await fetch(version < 0 ? endpoint : `${endpoint}?since=${version}`, { cache: 'no-store' });
         if (res.status === 204) continue;
@@ -234,13 +255,20 @@ async function followDesk(endpoint) {
         version = body.version;
         const me = deskOwner;
         const d = body.desk;
-        if (!me || !Array.isArray(d?.submits) || d.paper !== me.desk.paper || d.at !== me.desk.at) continue;
-        const fresh = d.submits.filter((sub) => sub && typeof sub.id === 'string' && sub.ask === me.desk.ask?.id && !me.done.includes(sub.id));
+        if (!me || !d) continue;
+        if (d.id !== me.desk.id) {
+          // an older value came back over this one (a tablet still on the last problem): this page's problem again
+          if ((d.at ?? 0) <= me.desk.at) postDesk(me);
+          continue;
+        }
+        const fresh = (Array.isArray(d.submits) ? d.submits : []).filter((sub) => sub && typeof sub.id === 'string' && sub.desk === me.desk.id && !me.done.includes(sub.id));
         if (!fresh.length) continue;
         for (const sub of fresh) {
           me.done.push(sub.id);
           try {
-            await me.onSubmit(sub);
+            if (sub.action === 'next') {
+              if (me.desk.next) await deskNext()?.();
+            } else await me.onSubmit?.(sub);
           } catch (err) {
             console.error('lectern: the desk\u2019s answer did not go through', err);
           }
@@ -255,7 +283,56 @@ async function followDesk(endpoint) {
   }
 }
 
+// ---------------------------------------------------------------- this page as the desk
+
+let here = null; // { host, key, pad }
+
+export function deskHere(host) {
+  const me = { host, key: null, pad: null };
+  here = me;
+  return {
+    get key() {
+      return me.key;
+    },
+    get pad() {
+      return me.pad;
+    },
+    clear: () => dropHere(me),
+    close() {
+      dropHere(me);
+      if (here === me) here = null;
+    },
+  };
+}
+
+function dropHere(me) {
+  const pad = me.pad;
+  me.pad = null;
+  me.key = null;
+  pad?.destroy();
+}
+
+/** The paper `key` in full screen in the host (the one already there stays). */
+function showHere({ key, label, material }) {
+  const me = here;
+  if (me.key === key && me.pad) return;
+  dropHere(me);
+  const pad = paperPad({
+    key,
+    label,
+    material,
+    history: false,
+    fullHost: me.host,
+    // Escape leaves full screen: the paper is the page here, so it goes straight back
+    onFull: (on) => !on && me.pad === pad && queueMicrotask(() => me.pad === pad && pad.setFull(true)),
+  });
+  me.key = key;
+  me.pad = pad;
+  pad.setFull(true);
+}
+
 export async function hasPaper(key) {
+  if (here) return true;
   if (inkOf(upgrade(await loadRecord(key))?.doc)) return true;
   const url = docUrl(key);
   if (!url) return false;
@@ -275,9 +352,9 @@ export async function clearPaper(key) {
 
 // ---------------------------------------------------------------- the pad
 
-export function paperPad({ key = null, label = 'Paper', prompt = null, material = null, wait = 0, onFull = null, history = true } = {}) {
+export function paperPad({ key = null, label = 'Paper', prompt = null, material = null, wait = 0, onFull = null, history = true, fullHost = null } = {}) {
   injectStyles();
-  const pad = createPad({ label, header: prompt, room: ROOM, prefsKey: PREFS_KEY, onFull, history });
+  const pad = createPad({ label, header: prompt, room: ROOM, prefsKey: PREFS_KEY, onFull, history, fullHost });
   let gone = false;
   let link = null;
   let saveTimer = 0;
@@ -380,8 +457,10 @@ export function paperSlot({ key, label = 'Your paper', prompt = null, material =
       else onDesk = false;
     },
   });
+  // this page is the desk: the paper is the one shown there (it shows none of its own)
+  const padNow = () => pad ?? (here?.key === key ? here.pad : null);
   function set(open, live = false) {
-    if (open && !pad) {
+    if (open && !pad && !here) {
       pad = paperPad({ key, label, prompt, material: materialNow() });
       box.append(pad.node);
     }
@@ -403,10 +482,11 @@ export function paperSlot({ key, label = 'Your paper', prompt = null, material =
     toggle,
     box,
     get pad() {
-      return pad;
+      return padNow();
     },
     clear() {
-      if (pad) pad.clear();
+      const p = padNow();
+      if (p) p.clear();
       else clearPaper(key);
     },
     destroy() {

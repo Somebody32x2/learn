@@ -85,6 +85,11 @@ html.pv-open, html.pv-open body { overflow: hidden; }
 .pv-seg-dot.is-answered::before { background: color-mix(in srgb, var(--c) 50%, transparent); }
 .pv-seg-dot.is-ok::before { background: var(--c); }
 .pv-seg-dot.is-bad::before { background: var(--bad); }
+.pv-seg-dot.is-skipped::before { background: var(--chalk-dim); }
+/* not touched in this deck: how it stood before, faintly */
+.pv-seg-dot.was-ok::before { background: color-mix(in srgb, var(--c) 35%, var(--chalk-line)); }
+.pv-seg-dot.was-bad::before { background: color-mix(in srgb, var(--bad) 45%, var(--chalk-line)); }
+.pv-seg-dot.was-skipped::before { background: color-mix(in srgb, var(--chalk-dim) 40%, var(--chalk-line)); }
 .pv-seg-dot.is-current::before { transform: scaleY(1.75); box-shadow: 0 0 0 1px var(--chalk); }
 .pv-seg-dot:focus-visible { outline-offset: -2px; }
 .pv-strip.is-bar { padding-block: 8px; }
@@ -98,7 +103,8 @@ html.pv-open, html.pv-open body { overflow: hidden; }
 .pv-col { max-width: 780px; margin: 0 auto; padding: 18px var(--pv-xr) 48px var(--pv-x); }
 .pv-where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 2px 0 12px; font-size: 13.5px; color: var(--chalk-dim); }
 .pv-where b { font: 500 13px var(--mono); color: var(--chalk); font-variant-numeric: tabular-nums; }
-.pv-where-topic::before { content: '\00b7'; margin-right: 10px; color: var(--chalk-faint); }
+.pv-where-topic::before, .pv-where-hist::before { content: '\00b7'; margin-right: 10px; color: var(--chalk-faint); }
+.pv-where-hist { color: var(--chalk-faint); }
 .pv-new { padding: 1px 8px; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); border-radius: 999px; font: 500 11px/1.6 var(--mono); color: var(--c); }
 
 /* ---------- cards (interlude.css look) ---------- */
@@ -226,11 +232,19 @@ html.pv-open, html.pv-open body { overflow: hidden; }
 .pv-topic { padding-left: 32px; font-size: 14.5px; line-height: 1.35; color: var(--chalk-dim); }
 .pv-topic:has(.ix-check:checked) { color: var(--chalk); }
 .pv-topic-title { flex: 1; min-width: 0; }
+/* one mark per question of the topic: right, wrong, skipped, seen, not seen */
+.pv-marks { display: flex; gap: 2px; max-width: 240px; margin: 5px 0 2px; }
+.pv-marks i { flex: 1; height: 3px; border-radius: 2px; background: var(--chalk-line); }
+.pv-marks i.is-ok { background: var(--c); }
+.pv-marks i.is-bad { background: var(--bad); }
+.pv-marks i.is-skipped { background: var(--chalk-dim); }
+.pv-marks i.is-seen { background: var(--chalk-faint); }
 .pv-topic-meta { flex: none; font: 500 12px var(--mono); color: var(--chalk-faint); white-space: nowrap; }
 .pv-topic-meta b { font-weight: 500; color: var(--chalk-dim); }
 .pv-start { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 0 10px; }
 .pv-start .pv-note { flex-basis: 100%; margin: 0; }
 .pv-side .pv-start { position: sticky; bottom: calc(-24px - env(safe-area-inset-bottom, 0px)); z-index: 1; margin: 0 -2px; padding-inline: 2px; background: var(--raise); }
+.pv-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .pv-gens { display: grid; gap: 2px; margin: 10px 0 0; padding: 0; list-style: none; }
 .pv-gen { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
 .pv-gen-title { display: grid; min-width: 0; font-size: 14.5px; color: var(--chalk); }
@@ -278,12 +292,68 @@ html.pv-open, html.pv-open body { overflow: hidden; }
 .pv-keys { margin-left: 6px; font: 12px var(--mono); color: var(--chalk-faint); white-space: nowrap; }
 @media (pointer: coarse) { .pv-keys { display: none; } }
 
-/* wide: the panel is a column beside the questions, until it is hidden (its X, Escape, or its button again) */
+/* wide: the panel is a column beside the questions, until it is hidden (its X, Escape, or its button again); never on
+   a tablet (a drawer over the paper there) */
 @media (min-width: 1180px) {
-  .pv-side { position: static; flex: none; width: 400px; transform: none; visibility: visible; transition: none; }
-  .pv:not(.is-side) .pv-side { display: none; }
-  .pv-scrim { display: none; }
+  .pv:not(.is-desk) .pv-side { position: static; flex: none; width: 400px; transform: none; visibility: visible; transition: none; }
+  .pv:not(.is-side):not(.is-desk) .pv-side { display: none; }
+  .pv:not(.is-desk) .pv-scrim { display: none; }
 }
+
+/* ---------- a tablet: the desk's layout (src/practice/tablet.js, css/desk-head.css) ----------
+   the question in the desk's header (its top line holds the view's buttons), the paper filling the rest */
+.pv.is-desk > .pv-top, .pv.is-desk > .pv-foot { display: none; }
+.pv.is-desk > .pv-strip { padding-top: env(safe-area-inset-top, 0px); }
+.pv.is-desk .pv-main { display: flex; flex-direction: column; overflow: hidden; }
+.pv-dk { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* the header: short by default, scrolled inside; the grip on its lower edge sets its height while it is open */
+.pv-dk-head { position: relative; flex: none; padding-bottom: 14px; border-bottom: 1px solid var(--chalk-line); }
+.pv-dk-box { max-height: min(20vh, 180px); overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--pv-xr) 0 var(--pv-x); }
+.pv-dk-box.dk-sized:has(.dk-head.is-open) { height: var(--dk-h); max-height: none; }
+.pv-dk-box:has(.dk-head.is-closed) { overflow: hidden; }
+.pv-dk-head:has(.dk-head.is-closed) .dk-grip { display: none; }
+/* the results: the header is its top line, the results scroll under it */
+.pv.is-desk-results .pv-dk-head { padding-bottom: 0; }
+.pv.is-desk-results .pv-dk-box, .pv.is-desk-results .pv-dk-box.dk-sized { height: auto; max-height: none; }
+.pv.is-desk-results :is(.dk-grip, .dk-chevron) { display: none; }
+/* the top line stays while the question scrolls under it */
+.pv-dk .dk-top { position: sticky; top: 0; z-index: 1; gap: 4px; padding: 8px 0 6px; background: var(--board); }
+.pv-dk .dk-top > :is(.pv-exit, .pv-status, .pv-tools, .pv-finish, .pv-prev, .pv-next) { flex: none; }
+.pv-dk .dk-top .pv-exit { margin: 0; padding: 0; min-width: 44px; justify-content: center; }
+.pv-dk .dk-top :is(.pv-exit, .pv-tool, .pv-prev) > span { display: none; }
+.pv-dk .dk-top :is(.pv-tool, .pv-prev) { min-width: 44px; padding: 0; }
+.pv-dk .dk-top .pv-status { margin: 0 6px; }
+.pv-dk .dk-toggle { margin-left: 0; }
+/* portrait: Finish is its icon, and the exam's timer stands for its count (the strip shows what is answered) */
+@media (max-width: 899px) {
+  .pv-dk .dk-top .pv-finish { min-width: 44px; padding: 0; }
+  .pv-dk .dk-top .pv-finish > span, .pv-dk .dk-top .pv-status:has(.pv-timer) > :not(.pv-timer) { display: none; }
+}
+.pv-dk .dk-from .pv-where { display: inline; margin: 0; font: inherit; color: inherit; }
+.pv-dk .dk-from .pv-where b { font: inherit; color: var(--chalk); }
+.pv-dk .dk-from .pv-where > * + * { margin-left: 8px; }
+.pv-dk .dk-from .pv-where-topic::before { margin-right: 8px; }
+/* the card: flat in the header, its question on the left, how it is answered on the right (stacked in portrait) */
+.pv-dk-box .pv-card-host { padding-bottom: 6px; }
+.pv-dk-box .ix-card { padding: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
+.pv-dk-box .ix-card > .dk-prompt, .pv-dk-box .ix-card > .dk-answers { display: grid; gap: 10px; align-content: start; }
+.pv-dk-box .ix-card :is(.ix-title, .ix-prompt, .ix-body, .ix-actions, .ix-feedback, .ix-extra, .pv-pad) { margin: 0; }
+.pv-dk-box .ix-card > .dk-prompt .ix-title { font-size: 1.125rem; }
+.pv-dk-box .ix-card > .dk-prompt .ix-prompt { font-size: 1rem; }
+/* printed on the paper below; the card's kind and state line are the header's top line */
+.pv-dk-box .ix-card > .dk-prompt > :is(.ix-head, .pv-figure, .ix-figure) { display: none; }
+/* the paper is the page here: its toggles and in-card boxes have nothing to do */
+.pv-dk .pv-card-host :is(.ix-paperbox, .ix-worktoggle, .pv-paper-btn, .pv-paper) { display: none; }
+.pv-dk-more { display: flex; flex-wrap: wrap; gap: 8px; }
+.pv-dk-more:not(:has(> :not([hidden]))) { display: none; }
+/* the paper (paper.js deskHere): the pad's full screen fills this box; its own header is the one above */
+.pv-dk-stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pv-dk-paper { position: relative; flex: 1; min-height: 0; isolation: isolate; }
+.pv-dk-paper > .ink.is-full { position: absolute; inset: 0; z-index: 0; padding-top: 0; }
+.pv-dk-paper > .ink.is-full > .ink-head { display: none; }
+.pv-dk-stage > .pv-col { display: none; }
+.pv.is-desk-results .pv-dk-paper { display: none; }
+.pv.is-desk-results .pv-dk-stage > .pv-col { display: block; flex: 1; width: 100%; overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: 900px) {
   .pv-keys { display: none; }
 }

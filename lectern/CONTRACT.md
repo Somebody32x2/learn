@@ -221,14 +221,26 @@ areas): a top bar (close, title and scope, score, Topics / Performance / Guide),
 one card at a time, and a foot (Previous, More like this / 5 more, Next). Keys outside text fields: 1–9 or a–i
 answer, Enter checks then goes on, ← → move, m more like this, t / s / g the panels, Escape closes a panel.
 - **Topics**: practice or exam mode, shuffled (seeded, Reshuffle) or authored order, any subset of topics (a group's
-  box ticks all of its topics), Start; "New questions": +1 / +5 of any generator, inserted after the current card.
+  box ticks all of its topics, each topic shows one mark per question: right, wrong, skipped, seen, not seen), Start;
+  "Quick decks" from the ticked topics: Retry what I got wrong (newest answer wrong, revealed included), Skipped,
+  Not seen yet; "Previous deck": back to the deck the current one replaced; "New questions": +1 / +5 of any
+  generator, inserted after the current card.
+- **History and restore**: every question shown, left without an answer (skipped), answered (first try and newest
+  result), or revealed is recorded, a written problem's checkable parts too (practice/stats.js). The strip marks the
+  deck's questions (right, wrong, skipped here; how an untouched one stood before, faintly) and the line above a card
+  says how it went before ("Skipped last time · seen twice"). The deck (order, position, topics, mode, answers, typed
+  drafts, revealed answers, written parts, the exam's timer) is saved on every change and comes back as it was after a
+  reload, on another device, or when a newer copy arrives while the view is open (merged: practice/session.js).
+  Nothing replaces it but Start, Reshuffle, a quick deck, a drill or a topic link, and the replaced deck stays one
+  step back (Previous deck); leaving an exam in progress asks first.
 - **Practice mode**: instant feedback (every option explained, solution, revisit link). **Exam mode** (when the bank
   has `exam`): `size` items of `kinds` (default choice) drawn at random, or the refs `exam.deck(rand, items)` returns
   (`items`: the fixed items of the chosen topics; generated refs `~<type>/<seed>` allowed, e.g. a mock exam's plan),
   a timer when `minutes`, answers changeable until Finish; then the
   score, the pass line (`pass` of `size`, scaled to the deck), a table by topic, and the missed ones with explanations.
-- **Performance**: answers, accuracy, streak, today, time; per topic attempts, accuracy, a trend of the last 10 and
-  time, weakest first (smoothed accuracy), then the untried; "Drill my weak topics" draws 20 weighted by the smoothed
+- **Performance**: answers, accuracy, streak, today, time, questions seen / skipped / wrong / right; per topic attempts,
+  accuracy, a trend of the last 10, those counts and time,
+  weakest first (smoothed accuracy), then the untried; "Drill my weak topics" draws 20 weighted by the smoothed
   error rate of each topic and item (practice/stats.js). Clear practice history resets the records.
 - **Every card**: Work on paper (interlude/paper.js; the card's own pages, a generated card's keyed by its seed), with
   the question, its figure and its options printed at the top of the first page (interlude/material.js, rendered
@@ -236,19 +248,36 @@ answer, Enter checks then goes on, ← → move, m more like this, t / s / g the
   tablet's desk as soon as the card is shown (Work on paper or not), so the tablet always shows the problem on screen.
   The desk can answer it too (desk/: the header's answer controls, then an explicit Submit, sent back through the
   desk value: interlude/paper.js putOnDesk `ask` / `onSubmit`): the card on the laptop acts as if answered there
-  and its result (feedback, the tutor's reply to Check my working) goes back to the desk. With the tutor bridge (private mode;
+  and its result (feedback, the tutor's reply to Check my working) goes back to the desk. Typed answers show on the
+  other side as they are typed (never checked until a Submit or Check), and the desk's top line has the view's Next
+  on every question (interlude/desk-next.js). With the tutor bridge (private mode;
   looked up when not given): **Check my working** (the tutor grades the handwritten pages and the answer against the
   key, says where the reasoning goes wrong, a VERDICT on every reply; on a written problem not yet graded the verdict
-  grades it) and **Talk it through** (a conversation about the question; before an answer the tutor keeps the key to
-  itself). Both are lecture-card threads (bridge kinds `practice` / `practice-chat`, prompts in lectern-tutor/prompts.js),
-  one per card at a time, resumed after a reload. No tutor during an exam.
+  grades it; an optional note goes with it) and **Ask a question** (the learner's own question or a quick one: the
+  tutor answers just that, a next step or a hint, briefly, and keeps the key to itself until they have answered). Both
+  open a composer first (the paper's pages and the question attached, each removable; nothing sent before Send), on
+  the desk too. Both are lecture-card threads (bridge kinds `practice` / `practice-chat`, prompts in
+  lectern-tutor/prompts.js), one per card at a time, resumed after a reload; Ask again goes on in its thread. No tutor
+  during an exam.
+- **On a tablet** (the Learn app, or a touch-only device whose screen is at least 600 px on its short side, while the
+  view is at least 700 px wide; practice/tablet.js) the view is laid out as the desk: the card in the desk's header
+  (interlude/desk-head.js: short by default, folds to its top line, a grip to resize it, both kept per device), its
+  question on the left and how it is answered on the right (stacked in portrait), its paper filling the rest of the
+  screen with the question printed. The top line has the close link, where the question is and how it went, the
+  score or the exam's timer, Topics / Performance / Guide (a drawer, closed at first), Finish, Previous and Next;
+  More like this is under the answers; a choice is selected by a tap and answered with Check; the results show under
+  the top line. The page is the desk there (paper.js deskHere): its papers are never put on the tutor's desk, and
+  the tutor's state shim never sends the tablet to `desk/` from the view (it knows the view's addresses, `#/review…`,
+  Systems' `#/final…`, DSA's `review/`, so a fresh load stays too; and `data-desk-hold` on <html> while it is open).
 
 Storage (the given Store's synced attempts area, so it follows the learner across devices): `pv:session` { mode,
-topics, order, seed, deck: [ref], i, answers, exam, drill } (the deck in progress, resumed on reload); `pr:<item id>`
-and `pr:~<type>` { n, right, ms, hist: [[at, 0|1]] } (records; a generator type shares one); `pw:<item id>` a written
-problem's rubric ticks; `pt:<item id>` its tutor conversation. A fixed item's result also goes to `store.mark(id, ok)`
-(true sticks), and records read that as a first attempt when an item has none, so progress from the old review pages
-counts.
+topics, order, seed, deck: [ref], i, answers, exam, drill, quick, skips, drafts, counted } (the deck in progress,
+practice/session.js); `pv:prev` the deck it replaced, same shape; `pr:<item id>` and `pr:~<type>` { n, right, ms,
+hist: [[at, 0|1]], seen, skip, shown, first, last, st, ls, parts? } (records, practice/stats.js; a generator type
+shares one and counts only answers; records from before seen/skipped read through `upgrade`); `pw:<item id>` a
+written problem's rubric ticks and open solution, for the deck (`deck`: its seed) they were made in; `pt:<item id>` its
+tutor conversation. A fixed item's result also goes to `store.mark(id, ok)` (true sticks), and records read that as a
+first attempt when an item has none, so progress from the old review pages counts.
 
 ## A lecture (`<subject>/lectures/<id>.js`, default export)
 
@@ -469,7 +498,8 @@ More pages; a page grows as you near its bottom. Pages are kept per card on the 
 `paper/<course>/wo|q/<key>`, synced live between devices (the device copy is the sync cache, so paper drawn offline
 goes up later); cleared by **New numbers**. In private mode, opening a card's paper on a device without a stylus
 (the laptop) also puts it on the tutor's desk (`_tutor/desk`): the tablet's pages switch to `desk/` (the tutor's
-state shim), which shows that paper in full screen with the problem above it, live both ways. In private mode a workout's
+state shim), which shows that paper in full screen with the problem above it, live both ways (never from the Learn
+app, nor from the practice view on a tablet, which shows its paper itself). In private mode a workout's
 pages with ink go to the tutor first among the images of grading and help (cropped to the ink, tall pages cut
 between lines, PNG on white; the context's `paper` says how many, prompts.js tells the tutor they are handwritten),
 and again with any follow-up after they changed. Ink on the paper is enough to ask for grading.

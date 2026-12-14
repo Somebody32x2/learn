@@ -3,19 +3,24 @@
  *
  *   renderCard(item, opts) → { node, answered, pick(i), enter(), focus(), destroy() }
  *     opts = { bank, mode: 'practice' | 'exam' | 'review', entry, onAnswer(entry, { final, record }), state, interlude }
- *       entry: this item's answer in the session ({ v, ok, shown }) or null; onAnswer reports a new one (final:
- *       false for a written problem whose solution is open but not yet graded: the view counts it when you move on;
+ *       entry: this item's answer in the session ({ v, ok, shown }; a short answer's later try: last, lastOk) or
+ *       null; onAnswer reports a new one (final: false for a written problem whose solution is open but not yet
+ *       graded: the view counts it when you move on;
  *       record: false when only the entry changes, not the result, e.g. a short answer shown after a wrong try)
  *       state: { get(), put(patch) } where a written problem keeps its rubric checks and open solution
  *       interlude: { render: renderInterlude, ctx } on lectern sites: a written item carrying `beat` is rendered as
  *       that interlude in practice mode (tutor grading, explain-back, Work on paper)
  *       store, bridge: for every card's Work on paper and, with the bridge (private mode), the tutor (practice/tutor.js)
- *       onNext: the view's Next (the desk's Next button)
+ *       desk: the card's paper goes on the desk (default: unless reviewing); the practice view on a tablet, which is
+ *       the desk itself, puts every card's there (practice/tablet.js)
+ *       confirm: a single choice is selected by a tap and answered with Check, as a select-all one (the tablet)
  *     pick(i): the i-th choice (keys 1–9, a–i); enter(): Check (select-all, short answer) → true when it acted
  *
  * Each card also answers from the tablet's desk (practice/tutor.js, desk/): it describes its answer slots (ask), its
  * state (reply) and takes a slot's value as if entered here (submit: a choice slot's value is the picked indices in
- * the order shown, an answer slot's the text), then tells the tools (deskChanged) so the desk shows the result.
+ * the order shown, an answer slot's the text), then tells the tools (deskChanged) so the desk shows the result. Text
+ * typed on either side shows on the other as it is typed (here: every input tells the tools; there: a `draft`, put
+ * in the input as if typed, never checked).
  *
  * practice: a choice answers at once (a select-all one on Check) and then shows every option's `why`, the solution
  * and the revisit link; a short answer is checked, can be tried again, or shown. exam: choices are only selected
@@ -98,8 +103,16 @@ function revisitOf(item, bank) {
 }
 
 /** Work on paper (and, in private mode, the tutor) under a card: practice/tutor.js. */
-function toolsFor(c, item, { bank, mode, store, bridge, onNext = null }, extra = {}) {
-  return practiceTools({ item, bank, store, bridge, mode: mode === 'review' ? 'practice' : mode, desk: mode !== 'review', onNext, titleHtml: c.titleHtml, promptNode: c.prompt, figureNode: c.figure, ...extra });
+function toolsFor(c, item, { bank, mode, store, bridge, desk }, extra = {}) {
+  return practiceTools({ item, bank, store, bridge, mode: mode === 'review' ? 'practice' : mode, desk: desk ?? mode !== 'review', titleHtml: c.titleHtml, promptNode: c.prompt, figureNode: c.figure, ...extra });
+}
+
+/** What was typed on the desk into an input here, as if typed here (its input handler runs); unchanged: nothing. */
+function typeInto(input, value) {
+  const v = String(value ?? '');
+  if (input.disabled || input.value === v) return;
+  input.value = v;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 /** A feedback line's state for the desk: { tone, html } (none: tone null). */
@@ -125,6 +138,8 @@ const pickedIds = (choices, value) => [value].flat().map(Number).filter((i) => N
 
 function choiceCard(item, opts) {
   const { bank, mode, entry, onAnswer } = opts;
+  // answered with Check (a tap only selects): select-all, and on the tablet every choice
+  const confirm = Boolean(item.multi || opts.confirm);
   const c = shell(item, bank, item.multi ? 'Select all that apply' : KIND_LABEL.choice);
   const list = el('div', { class: ['ix-choices', 'pv-pad', item.multi && 'is-multi'], role: 'group', 'aria-label': 'Choices' });
   const fb = feedbackLine();
@@ -137,12 +152,12 @@ function choiceCard(item, opts) {
     const b = el('button', { type: 'button', class: 'ix-choice', dataset: { id: ch.id } },
       el('span', { class: 'ix-letter', 'aria-hidden': 'true', text: LETTERS[i] }),
       el('span', { class: 'ix-choice-label', html: textHtml(bank, ch.label, true) }));
-    if (item.multi || mode === 'exam') b.setAttribute('aria-pressed', 'false');
+    if (confirm || mode === 'exam') b.setAttribute('aria-pressed', 'false');
     b.addEventListener('click', () => choose(i));
     list.append(b);
     return b;
   });
-  const checkBtn = item.multi && mode === 'practice' ? button('Check', { variant: 'primary', icon: 'check', onclick: () => submit() }) : null;
+  const checkBtn = confirm && mode === 'practice' ? button('Check', { variant: 'primary', icon: 'check', onclick: () => submit() }) : null;
   const letterOf = (id) => LETTERS[item.choices.findIndex((x) => x.id === id)];
   const labels = buttons.map((b) => b.querySelector('.ix-choice-label').innerHTML);
   const tools = toolsFor(c, item, opts, {
@@ -192,7 +207,7 @@ function choiceCard(item, opts) {
     } else picked = new Set([ch.id]);
     sync();
     if (mode === 'exam') onAnswer({ v: item.multi ? [...picked] : ch.id, ok: gradeChoice(item, item.multi ? [...picked] : ch.id).ok }, { final: true });
-    else if (mode === 'practice' && !item.multi) submit();
+    else if (mode === 'practice' && !confirm) submit();
     tools.deskChanged();
   }
 
@@ -249,7 +264,7 @@ function choiceCard(item, opts) {
       return locked || (mode === 'exam' && picked.size > 0);
     },
     pick: (i) => (locked ? false : (choose(i), true)),
-    enter: () => (item.multi && mode === 'practice' ? submit() : false),
+    enter: () => (confirm && mode === 'practice' ? submit() : false),
     focus: () => (list.querySelector('.ix-choice:not(:disabled)') ?? c.node).focus({ preventScroll: true }),
     destroy() {
       tools.destroy();
@@ -287,8 +302,9 @@ function answerCard(item, opts) {
         more: moreHtml(after),
         status: mode === 'exam' && input.value.trim() ? 'Answer saved' : '',
       }),
-      submit: ({ value, show }) => {
+      submit: ({ value, show, draft }) => {
         if (shown) return;
+        if (draft !== undefined) return typeInto(input, value);
         if (show) {
           if (!showBtn.hidden) reveal(true);
           return;
@@ -307,6 +323,7 @@ function answerCard(item, opts) {
   input.addEventListener('input', () => {
     input.classList.remove('is-right', 'is-wrong');
     if (mode === 'exam') onAnswer({ v: input.value, ok: gradeAnswer(item, input.value).ok }, { final: true });
+    tools.deskChanged();
   });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && mode === 'practice') {
@@ -330,7 +347,7 @@ function answerCard(item, opts) {
     if (!tried) {
       tried = true;
       onAnswer({ v: input.value, ok: res.ok }, { final: true });
-    }
+    } else onAnswer({ last: input.value, lastOk: res.ok }, { record: false }); // a later try: kept, not counted
     if (res.ok) reveal(false);
     else showBtn.hidden = false;
     tools.deskChanged();
@@ -343,15 +360,20 @@ function answerCard(item, opts) {
     checkBtn.remove();
     showBtn.remove();
     hints.btn?.remove();
-    if (asked) onAnswer({ v: input.value, ok: false, shown: true }, { record: false });
+    if (asked) onAnswer({ ...(tried ? {} : { v: input.value }), ok: false, shown: true }, { record: false });
     after.replaceChildren(...[solutionOf(item, bank, { answer: item.key }), revisitOf(item, bank)].filter(Boolean));
     tools.deskChanged();
   }
 
   if (mode === 'review' || (mode === 'practice' && entry)) {
-    if (entry?.v) verdict({ ok: entry.ok, why: null }, false);
+    // the newest try as it was left (the first one is what counted)
+    if (mode === 'practice' && entry?.last !== undefined) {
+      input.value = entry.last;
+      lastOk = Boolean(entry.lastOk);
+      verdict({ ok: lastOk, why: null }, false);
+    } else if (entry?.v) verdict({ ok: entry.ok, why: null }, false);
     else if (mode === 'review') fb.show('info', '<p>Not answered.</p>', { animate: false });
-    if (shown || entry?.ok || mode === 'review') reveal(false);
+    if (shown || entry?.ok || entry?.lastOk || mode === 'review') reveal(false);
     else showBtn.hidden = false;
   }
   return {
@@ -424,7 +446,7 @@ function writtenCard(item, opts) {
         more: '',
         status: statusText(),
       }),
-      submit: ({ slot, value, show }) => views[Number(slot)]?.fromDesk?.(value, show),
+      submit: ({ slot, value, show, draft }) => (draft !== undefined ? views[Number(draft)]?.typed?.(value) : views[Number(slot)]?.fromDesk?.(value, show)),
     },
   });
   c.node.append(hints.node, after, fb.node, tools.node, actions);
@@ -465,6 +487,7 @@ function writtenCard(item, opts) {
           x.v = input.value;
           examEntry();
         }
+        tools.deskChanged();
       });
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && mode === 'practice') {
@@ -608,7 +631,9 @@ function writtenCard(item, opts) {
         html: st.html,
       };
     }
-    return { node, paint, showAnswer, fromDesk, deskState, reveal: () => !x.tried && !x.shown && mode === 'practice' && showAnswer(false) };
+    /** What is being typed on the desk (a draft): in the input as if typed here, not checked. */
+    const typed = (value) => input && mode !== 'review' && !locked() && typeInto(input, value);
+    return { node, paint, showAnswer, fromDesk, typed, deskState, reveal: () => !x.tried && !x.shown && mode === 'practice' && showAnswer(false) };
   }
 
   // ---- the problem as a whole

@@ -1,5 +1,5 @@
 /* ---------- the tutor's conversation (private mode only: src/tutor/thread.js, the workout's tutor slot, the Ask box,
-   the practice view's Check my working / Talk it through) ----------
+   the practice view's Check my working / Ask a question) ----------
    Its own sheet so every host of a thread gets it: lectern's pages link it before interlude.css, the practice view
    (practice/view.js) adds it on other sites. A conversation: the learner's turns as quiet sunk boxes on the right,
    the tutor's as text with a rule on the left (like a professor's margin note), a status line with Stop, a reply box. */
@@ -119,6 +119,21 @@
 .ix-card > .ix-tutor-slot { margin: 14px 18px 0; padding: 10px 14px 14px; display: grid; gap: 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
 .ix-tutor-slot > .ix-tutor-head { justify-content: space-between; }
 .ix-btn.ix-tutor-close { margin: -4px -8px -4px 0; border-color: transparent; }
+
+/* the practice view's composer (practice/tutor.js): Check my working / Ask a question open it, nothing is sent before
+   the learner sends it. What goes with the message (the paper's pages, the question) waits as thumbnails above the box,
+   each with its remove button; what was taken off can be put back. Ask offers quick questions above the box. */
+.pv-ask { display: grid; gap: 10px; min-width: 0; font-family: var(--sans); }
+.pv-ask > .ix-tutor-head { justify-content: space-between; }
+.pv-ask-lede { margin: 0; font-size: 0.875rem; line-height: 1.45; color: var(--muted); }
+.pv-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.ix-btn.pv-quick-btn { min-height: 40px; padding: 0 12px; border: 1px solid var(--line); font-size: 0.875rem; }
+.tt-thumb.pv-att-q { width: auto; padding: 0 34px 0 12px; font-size: 0.8125rem; font-weight: 500; color: var(--ink-strong); }
+.pv-atts:empty { display: none; }
+.pv-atts-back { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.pv-atts-back[hidden] { display: none; }
+.pv-atts-back .ix-btn { min-height: 36px; padding: 0 8px; font-size: 0.8125rem; }
+.ix-btn.pv-ask-send { flex: none; }
 @media (max-width: 520px) {
   .ix-card > .ix-tutor-slot { margin-left: 14px; margin-right: 14px; padding: 8px 12px 12px; }
   .tt-msg.is-learner { max-width: 92%; }

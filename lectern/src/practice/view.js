@@ -15,12 +15,15 @@
  *     interlude  lectern sites: { render: renderInterlude, ctx: { store, course, bridge } } (written items with a
  *                `beat` render as that interlude in practice mode)
  *     bridge     the tutor bridge (tutor/detect.js getBridge(), looked up when not given): every question's 'Check my
- *                working' and 'Talk it through' (practice/tutor.js); null (public): Work on paper only
+ *                working' and 'Ask a question' (practice/tutor.js); null (public): Work on paper only
  *
- * The session (`pv:session`): { mode: 'practice' | 'exam', topics: [id] | null, order: 'shuffle' | 'authored',
- * seed, deck: [ref], i, answers: { ref: { v, ok, shown?, rec?, ms? } }, exam: { started, ends, done } | null,
- * drill? }. i === deck.length is the end (results). Records per item: stats.js (`pr:` keys); a fixed item's result
- * also goes to store.mark(item id, ok) (true sticks), as the lectures' practice does.
+ * The session (`pv:session`, practice/session.js): the deck, its order, position, topics and mode, every answer, the
+ * questions skipped, typed drafts and the exam's timer, saved on every change and restored as it was after a reload
+ * or on another device (a newer copy another device saves while this one is open is merged in). Starting another
+ * deck keeps the one it replaces in `pv:prev` (Topics: Back to the previous deck). Records per question: stats.js
+ * (`pr:` keys: seen, skipped, right / wrong and the first try, revealed, last seen, written parts); a fixed item's
+ * result also goes to store.mark(item id, ok) (true sticks), as the lectures' practice does. A written problem's
+ * rubric ticks and open solution (`pw:<item id>`) belong to the deck they were made in.
  *
  * Keys (outside text fields): 1–9 or a–f answer · Enter checks, then goes on · ← → move · m more like this ·
  * t topics · s performance · g guide (the open panel's key hides it again) · Escape closes the panel.
@@ -28,15 +31,22 @@
 import { el, svg } from '../core/dom.js';
 import { md } from '../core/md.js';
 import { button, icon, viaKeyboard } from '../interlude/common.js';
-import { resolve, pool, deckOf, examDeck, drillDeck, presented, likeThis, genRef, generatorsOf } from './bank.js';
-import { recordKey, addResult, summarize } from './stats.js';
+import { resolve, pool, examDeck, presented, likeThis, genRef, generatorsOf } from './bank.js';
+import { recordKey, upgrade, addResult, seenItem, skipItem, revealItem, addParts, statusOf, inQuick, historyNote, summarize, cleared, QUICK } from './stats.js';
+import { SESSION, PREV, DRILL_SIZE, newSession, restoreSession, hasProgress, mergeSession, deckState, setDraft } from './session.js';
 import { renderCard, textHtml } from './cards.js';
 import { getBridge } from '../tutor/detect.js';
+import { setDeskNext } from '../interlude/desk-next.js';
+import { tabletLayout } from './tablet.js';
 
-const SESSION = 'pv:session';
 const SIDE_PREF = 'lectern.practice.side'; // 'hidden' after the panel was closed on a wide screen (this device)
-const DRILL_SIZE = 20;
 const SEGMENTS_MAX = 60;
+// the quick decks (stats.js QUICK): their buttons in Topics, and the deck's name in the top bar
+const QUICK_BUTTON = { wrong: 'Retry what I got wrong', skipped: 'Skipped', new: 'Not seen yet' };
+const QUICK_NAME = { wrong: 'Retry wrong', skipped: 'Skipped', new: 'Not seen yet' };
+// a question's status (stats.js STATUS) as a mark: right, wrong (revealed too), skipped, seen; none for new
+const MARK = { right: 'ok', wrong: 'bad', revealed: 'bad', skipped: 'skipped', seen: 'seen', new: null };
+const MARK_TEXT = { ok: 'right', bad: 'wrong', skipped: 'skipped', seen: 'seen, not answered' };
 
 const ICONS = {
   close: 'M6 6l12 12M18 6L6 18',
@@ -53,7 +63,7 @@ const glyph = (name, cls = 'ix-icon') => svg('svg', { class: cls, viewBox: '0 0 
 
 // in cascade order (lectern's pages link tutor.css before interlude.css): a missing sheet goes in before the next
 // one the page already has, so the order holds wherever a host linked some of them itself
-const SHEETS = ['tokens.css', 'tutor.css', 'interlude.css', 'practice.css'];
+const SHEETS = ['tokens.css', 'tutor.css', 'interlude.css', 'desk-head.css', 'practice.css'];
 function ensureStyles() {
   const links = new Map([...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => [l.href, l]));
   const hrefs = SHEETS.map((name) => new URL(`../../css/${name}`, import.meta.url).href);
@@ -88,13 +98,8 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
   const [, found] = await Promise.all([ensureStyles(), given === undefined ? getBridge().catch(() => null) : given]);
   const bridge = found ?? null;
   const kb = { onKey: null };
-  const recordOf = (item) => {
-    const rec = store.get(recordKey(item));
-    if (rec?.n) return rec;
-    if (item.generated) return null;
-    const legacy = store.correct(item.id);
-    return legacy === undefined ? null : { n: 1, right: legacy ? 1 : 0, ms: 0, hist: [] };
-  };
+  // older records and the course's own results (store.correct) read in the current form (stats.js upgrade)
+  const recordOf = (item) => upgrade(store.get(recordKey(item)), item.generated ? undefined : store.correct(item.id));
 
   // ---------- session ----------
   const topicsFor = (id) => {
@@ -105,37 +110,25 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
   };
   const sameTopics = (a, b) => (a ?? []).slice().sort().join() === (b ?? []).slice().sort().join();
 
-  function fresh({ mode = 'practice', topics = null, order = 'shuffle', deck = null, drill = false } = {}) {
-    const seed = newSeed();
-    const items = pool(bank, topics);
-    const exam = mode === 'exam' && bank.exam;
-    return {
-      v: 1,
-      mode: exam ? 'exam' : 'practice',
-      topics,
-      order,
-      seed,
-      drill,
-      deck: deck ?? (exam ? examDeck(bank, items, seed) : drill ? drillDeck(bank, items, recordOf, { seed, size: DRILL_SIZE }) : deckOf(bank, items, { order, seed })),
-      i: 0,
-      answers: {},
-      exam: exam ? { started: Date.now(), ends: bank.exam.minutes ? Date.now() + bank.exam.minutes * 60000 : null, done: false } : null,
-    };
-  }
+  const fresh = (opts = {}) => newSession(bank, opts, recordOf);
+  /** Keeps a deck being replaced, when anything was done in it, as the previous deck. */
+  const stash = (s) => hasProgress(s) && store.put(PREV, { ...s });
+  const answeredIn = (s) => s.deck.filter((ref) => s.answers[ref]).length;
+  const scopeOf = (s) => (!s.topics ? 'All topics' : s.topics.length === 1 ? bank.topicById.get(s.topics[0]).title.replace(/\$/g, '') : `${s.topics.length} topics`);
+  const kindOf = (s) => (s.mode === 'exam' ? bank.exam.title : s.quick ? QUICK_NAME[s.quick] : s.drill ? 'Drill' : 'Practice');
 
-  function valid(s) {
-    if (!s || s.v !== 1 || !Array.isArray(s.deck) || !s.deck.length || typeof s.answers !== 'object' || s.answers === null) return false;
-    if (s.mode === 'exam' && (!bank.exam || !s.exam)) return false;
-    if (s.topics && !s.topics.every((t) => bank.topicById.has(t))) return false;
-    return s.deck.every((ref) => resolve(bank, ref));
-  }
-
-  let session = store.get(SESSION);
+  // the saved deck as it was left; a topic or 'all' asked for by the address starts a new one (the old one is kept)
+  let session = restoreSession(bank, store.get(SESSION));
   const wanted = topicsFor(topic);
-  const everything = topic === 'all';
-  if (!valid(session) || everything || (wanted && !sameTopics(session.topics, wanted))) session = fresh({ topics: wanted });
-  session.i = Math.max(0, Math.min(session.deck.length, session.i | 0));
-  const save = () => store.put(SESSION, { ...session });
+  if (!session) session = fresh({ topics: wanted });
+  else if (topic === 'all' || (wanted && !sameTopics(session.topics, wanted))) {
+    stash(session);
+    session = fresh({ topics: wanted });
+  }
+  let savedAt = 0; // `at` of the session as this view last saved it: a newer one came from another device
+  const save = () => {
+    savedAt = store.put(SESSION, { ...session }).at;
+  };
   save();
 
   // ---------- frame ----------
@@ -180,11 +173,26 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
   root.append(top, strip, el('div', { class: 'pv-body' }, main, scrim, side), foot);
   host.replaceChildren(root);
   document.documentElement.classList.add('pv-open');
+  // on a tablet: the desk's layout (the question in a header, its paper filling the screen): practice/tablet.js
+  const tablet = tabletLayout(root, {
+    onSwitch: () => {
+      show();
+      onWide();
+    },
+  });
 
   // ---------- side panel ----------
   // Wide screens show the panel as a column beside the questions unless it was hidden there (per device); narrow
   // ones open it as a drawer over them. Either closes with its X, Escape, or the open panel's button or key.
-  const wide = matchMedia('(min-width: 1180px)');
+  const wideQuery = matchMedia('(min-width: 1180px)');
+  // never docked in the tablet's layout: there the panel is a drawer over the paper
+  const wide = {
+    get matches() {
+      return wideQuery.matches && !tablet.active;
+    },
+    addEventListener: (type, fn) => wideQuery.addEventListener(type, fn),
+    removeEventListener: (type, fn) => wideQuery.removeEventListener(type, fn),
+  };
   const docked = () => {
     try {
       return localStorage.getItem(SIDE_PREF) !== 'hidden';
@@ -258,9 +266,18 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
       box.addEventListener('change', () => setTopics([t.id], box.checked));
       const gens = bank.generators.filter((g) => g.topic === t.id).length;
       return el('label', { class: 'pv-topic' }, box,
-        el('span', { class: 'pv-topic-title', html: textHtml(bank, t.title, true) }),
+        el('span', { class: 'pv-topic-title' }, el('span', { html: textHtml(bank, t.title, true) }), marks(t.id, r)),
         el('span', { class: 'pv-topic-meta' }, `${r.items}${gens ? ' + new' : ''}`, r.n ? el('b', { text: ` · ${pct(r.acc)}` }) : ''));
     };
+    // one mark per question of the topic, in authored order: right, wrong, skipped, seen, not seen
+    const marks = (id, r) => r.items > 0 && el('span', {
+      class: 'pv-marks',
+      role: 'img',
+      'aria-label': `${r.marks.right} right, ${r.marks.wrong} wrong, ${r.marks.skipped} skipped, ${r.marks.new} not seen`,
+    }, bank.items.filter((x) => x.topic === id).map((x) => {
+      const m = MARK[statusOf(recordOf(x))];
+      return el('i', { class: [m && `is-${m}`] });
+    }));
     const grouped = bank.groups.length
       ? bank.groups.map((g) => {
         const ids = bank.topics.filter((t) => t.group === g.id).map((t) => t.id);
@@ -284,6 +301,9 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
     });
     start.prepend(pending.mode === 'exam' ? glyph('flag') : icon('next'));
     const gens = generatorsOf(bank, allOn ? null : [...pending.topics]);
+    const chosen = pool(bank, [...pending.topics]);
+    const quick = QUICK.map((k) => ({ k, items: chosen.filter((x) => inQuick(k, recordOf(x))) }));
+    const prev = restoreSession(bank, store.get(PREV));
     return el('div', { class: 'pv-panel' },
       bank.exam && el('section', { class: 'pv-sec' },
         el('h2', { class: 'pv-sec-title', text: 'Mode' }),
@@ -301,7 +321,19 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
           button(allOn ? 'None' : 'All topics', { variant: 'quiet', onclick: () => setTopics(bank.topics.map((t) => t.id), !allOn) })),
         grouped, loose),
       el('div', { class: 'pv-start' }, start,
-        session.mode === 'practice' && session.order !== 'authored' && !session.drill && button('Reshuffle', { variant: 'ghost', icon: 'dice', onclick: () => begin(fresh({ topics: session.topics, order: 'shuffle' })) })),
+        session.mode === 'practice' && session.order !== 'authored' && !session.drill && !session.quick && button('Reshuffle', { variant: 'ghost', icon: 'dice', onclick: () => begin(fresh({ topics: session.topics, order: 'shuffle' })) })),
+      pending.mode === 'practice' && el('section', { class: 'pv-sec' },
+        el('h2', { class: 'pv-sec-title', text: 'Quick decks' }),
+        el('p', { class: 'pv-note', text: `From the topics ticked above, ${pending.order === 'authored' ? 'in order' : 'shuffled'}.` }),
+        el('div', { class: 'pv-quick' }, quick.map(({ k, items }) => button(`${QUICK_BUTTON[k]} · ${items.length}`, {
+          variant: 'ghost',
+          disabled: !items.length,
+          onclick: () => begin(fresh({ topics: allOn ? null : [...pending.topics], order: pending.order, items, quick: k })),
+        })))),
+      prev && prev.seed !== session.seed && el('section', { class: 'pv-sec' },
+        el('h2', { class: 'pv-sec-title', text: 'Previous deck' }),
+        el('p', { class: 'pv-note', text: `${kindOf(prev)} · ${scopeOf(prev)} · ${answeredIn(prev)} of ${plural(prev.deck.length, 'question', 'questions')} answered${prev.mode === 'exam' && !prev.exam.done && prev.exam.ends ? ` · ${clock(prev.exam.ends - Date.now())} left` : ''}` }),
+        el('div', { class: 'pv-quick' }, button('Back to the previous deck', { variant: 'ghost', icon: 'prev', onclick: () => begin(prev) }))),
       gens.length > 0 && el('section', { class: 'pv-sec' },
         el('h2', { class: 'pv-sec-title', text: 'New questions' }),
         el('p', { class: 'pv-note', text: 'Made fresh each time and checked by the model. They join the deck right after this question.' }),
@@ -323,7 +355,9 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
       r.n > 0 && el('div', { class: 'pv-stat-line' },
         el('span', { class: 'pv-meter' }, el('span', { style: { width: `${Math.round(100 * r.acc)}%` } })),
         trend(r.trend)),
-      el('div', { class: 'pv-stat-sub', text: `${r.seen} of ${r.items} tried${r.ms ? ` · ${spent(r.ms)}` : ''}${bank.groups.length && r.group ? ` · ${bank.groupById.get(r.group)?.title.replace(/\$/g, '') ?? ''}` : ''}` }));
+      el('div', { class: 'pv-stat-sub', text: `${counts(r)}${r.ms ? ` · ${spent(r.ms)}` : ''}${bank.groups.length && r.group ? ` · ${bank.groupById.get(r.group)?.title.replace(/\$/g, '') ?? ''}` : ''}` }));
+    // questions by how they stand: seen of all, then skipped / wrong / right (wrong includes revealed answers)
+    const counts = (r) => [`${r.seen} of ${r.items} seen`, r.marks.skipped && `${r.marks.skipped} skipped`, r.marks.wrong && `${r.marks.wrong} wrong`, r.marks.right && `${r.marks.right} right`].filter(Boolean).join(' · ');
     const tried = s.weakest.filter((r) => r.n);
     const untried = s.weakest.filter((r) => !r.n);
     return el('div', { class: 'pv-panel' },
@@ -333,6 +367,7 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
         fact(String(s.streak), 'in a row'),
         fact(String(s.today.n), 'today'),
         fact(s.total.ms ? spent(s.total.ms) : '0 min', 'spent')),
+      el('p', { class: 'pv-note', text: `Questions: ${counts(s.total)}.` }),
       el('div', { class: 'pv-start' },
         button('Drill my weak topics', { variant: 'primary', icon: 'spark', onclick: () => begin(fresh({ topics: session.topics, drill: true })) }),
         el('p', { class: 'pv-note', text: `${DRILL_SIZE} questions picked by error rate: the topics and questions you miss most come up most.` })),
@@ -341,7 +376,7 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
         el('ol', { class: 'pv-stats' }, tried.map(row)),
         untried.length > 0 && el('h3', { class: 'pv-sec-sub', text: 'Not tried yet' }),
         untried.length > 0 && el('ol', { class: 'pv-stats is-untried' }, untried.map(row))),
-      s.total.n > 0 && el('div', { class: 'pv-sec' }, button('Clear practice history', { variant: 'quiet', onclick: clearHistory })));
+      (s.total.n > 0 || s.total.seen > 0) && el('div', { class: 'pv-sec' }, button('Clear practice history', { variant: 'quiet', onclick: clearHistory })));
   }
 
   function guidePanel() {
@@ -354,8 +389,8 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
   }
 
   function clearHistory() {
-    if (!confirm('Clear your practice history (attempts, accuracy, streaks) for this review? Questions you got right stay counted on the course pages.')) return;
-    for (const [key] of store.entries('pr:')) store.put(key, { n: 0, right: 0, ms: 0, hist: [] });
+    if (!confirm('Clear your practice history (attempts, accuracy, streaks, what you have seen and skipped) for this review? Questions you got right stay counted on the course pages.')) return;
+    for (const [key] of store.entries('pr:')) store.put(key, cleared());
     paintSide();
   }
 
@@ -369,35 +404,93 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
     return item && (session.order === 'authored' && session.mode === 'practice' && !item.generated ? item : presented(item, session.seed));
   };
 
+  /** Counts an entry in the item's record once: its result, whether its answer was revealed, its parts. */
   function record(ref, entry, ms) {
     const item = resolve(bank, ref);
     if (!item || entry.rec) return;
-    store.put(recordKey(item), addResult(recordOf(item), entry.ok, { ms }));
+    const revealed = !entry.ok && (Boolean(entry.shown) || entry.v === 'shown' || (entry.parts ?? []).some((p) => p?.shown));
+    let rec = addResult(recordOf(item), entry.ok, { ms, revealed });
+    if (item.kind === 'written') rec = addParts(rec, entry.parts, item.parts);
+    store.put(recordKey(item), rec);
     if (!item.generated) store.mark(item.id, entry.ok);
     entry.rec = true;
+  }
+
+  /** A fixed item's record changed by `fn` (seen, skipped): generated ones share their type's record, kept for answers. */
+  function touch(ref, fn) {
+    const item = resolve(bank, ref);
+    if (item && !item.generated) store.put(recordKey(item), fn(recordOf(item)));
   }
 
   function onAnswer(ref, entry, { final = true, record: counts = true } = {}) {
     const prev = session.answers[ref] ?? {};
     const merged = { ...prev, ...entry, rec: prev.rec ?? false, pending: counts ? !final : prev.pending ?? false };
     session.answers[ref] = merged;
+    delete session.skips[ref];
     if (session.mode === 'practice' && final && counts) record(ref, merged, performance.now() - shownAt);
+    // an answer shown after it was counted (a short answer's Show answer after a wrong try)
+    if (session.mode === 'practice' && merged.shown && !prev.shown) {
+      const item = resolve(bank, ref);
+      if (!merged.rec) record(ref, merged, performance.now() - shownAt);
+      else if (item) store.put(recordKey(item), revealItem(recordOf(item)));
+    }
     save();
     paintTop();
     paintStrip();
     paintFoot();
-    if (sideTab === 'stats') paintSide();
+    // marks, counts and quick decks follow the history (an exam's answers count at the end)
+    if (sideTab && sideTab !== 'guide' && session.mode === 'practice') paintSide();
   }
 
-  /** Leaving an item: a written problem shown but not graded counts as not yet; exam time is added up. */
-  function leave() {
+  /**
+   * Leaving an item for another (`moving`; closing the view is not leaving it: the session comes back to it): one
+   * not answered counts as skipped (practice), a written problem shown but not graded as not yet; exam time adds up.
+   */
+  function leave(moving = true) {
     const ref = session.deck[session.i];
-    const entry = ref && session.answers[ref];
-    if (!entry) return;
+    if (!ref) return;
+    const entry = session.answers[ref];
+    if (!entry) {
+      if (moving && session.mode === 'practice') {
+        session.skips[ref] = 1;
+        touch(ref, (rec) => skipItem(rec));
+      }
+      return;
+    }
     if (session.mode === 'exam') entry.ms = (entry.ms ?? 0) + (performance.now() - shownAt);
-    if (entry.pending && !entry.rec) {
+    if (moving && entry.pending && !entry.rec) {
       entry.pending = false;
       record(ref, entry, performance.now() - shownAt);
+    }
+  }
+
+  /** A written problem's rubric ticks and open solution, kept for the deck they were made in (`deck`: its seed). */
+  function paperState(item, ref) {
+    const key = `pw:${item.id}`;
+    // kept before decks were noted: it belongs to this deck when the deck has the problem's answer
+    const mine = (s) => s && (s.deck === session.seed || (s.deck === undefined && session.answers[ref]));
+    return {
+      get: () => {
+        const s = store.get(key);
+        return mine(s) ? s : null;
+      },
+      put: (patch) => store.put(key, mine(store.get(key)) ? { ...patch, deck: session.seed } : { open: false, rubric: [], ...patch, deck: session.seed }),
+    };
+  }
+
+  /** The card's answer inputs (short answers, a written problem's typed parts), whose drafts the session keeps. */
+  const answerInputs = () => (card ? [...card.node.querySelectorAll('input.pv-in')] : []);
+
+  /** Typed but unchecked answers back in their inputs, as if typed (the card's own handlers run). */
+  function restoreDrafts(ref) {
+    const drafts = session.drafts[ref];
+    if (!drafts) return;
+    const inputs = answerInputs();
+    for (const [k, text] of Object.entries(drafts)) {
+      const input = inputs[Number(k)];
+      if (!input || input.disabled || input.readOnly || input.value === text) continue;
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
     }
   }
 
@@ -413,10 +506,19 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
       const ref = session.deck[i];
       const item = itemAt(i);
       const t = bank.topicById.get(item.topic);
+      // what happened with it before (not during an exam, not once answered here: the card shows that)
+      const note = !item.generated && session.mode === 'practice' && !session.answers[ref] ? historyNote(recordOf(item)) : '';
+      // seen once per showing (a reload or another device showing the same one again does not count)
+      const showing = `${i}:${ref}`;
+      if (session.counted !== showing) {
+        session.counted = showing;
+        touch(ref, (rec) => seenItem(rec));
+      }
       where.replaceChildren(...[
         el('span', {}, el('b', { text: String(i + 1) }), ` of ${session.deck.length}`),
         el('span', { class: 'pv-where-topic', html: textHtml(bank, t.title, true) }),
         item.generated && el('span', { class: 'pv-new', text: 'new' }),
+        note && el('span', { class: 'pv-where-hist', text: note }),
       ].filter(Boolean));
       const mode = session.mode === 'exam' ? (session.exam.done ? 'review' : 'exam') : 'practice';
       card = renderCard(item, {
@@ -424,19 +526,22 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
         mode,
         entry: session.answers[ref] ?? null,
         onAnswer: (entry, o) => onAnswer(ref, entry, o),
-        onNext: () => next(),
-        state: { get: () => store.get(`pw:${item.id}`), put: (patch) => store.put(`pw:${item.id}`, patch) },
+        state: paperState(item, ref),
         interlude,
         store,
         bridge,
+        ...tablet.cardOpts(),
       });
+      if (mode !== 'review') restoreDrafts(ref);
       cardHost.replaceChildren(card.node);
       if (viaKeyboard()) card.focus();
     }
+    tablet.shown(card);
     paintTop();
     paintStrip();
     paintFoot();
     save();
+    if (sideTab && sideTab !== 'guide') paintSide();
   }
 
   function go(i) {
@@ -448,8 +553,12 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
   }
   const next = () => go(session.i + 1);
 
+  /** Starts deck `s` (always a deliberate choice); the one it replaces becomes the previous deck. */
   function begin(s) {
+    if (session.mode === 'exam' && !session.exam.done && hasProgress(session)
+      && !confirm(`Leave the ${bank.exam.title.toLowerCase()} in progress? Its answers are kept${session.exam.ends ? ' and its timer keeps running' : ''}: Topics, Back to the previous deck, returns to it.`)) return;
     leave();
+    stash(session);
     session = s;
     pending = null;
     if (!wide.matches) setSide(null);
@@ -497,6 +606,7 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
     for (const ref of session.deck) {
       const entry = session.answers[ref];
       if (entry) record(ref, entry, entry.ms ?? 0);
+      else touch(ref, (rec) => skipItem(rec));
     }
     session.exam.done = true;
     session.exam.finished = Date.now();
@@ -573,9 +683,7 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
   // ---------- painting ----------
   function paintTop() {
     const exam = session.mode === 'exam';
-    const t = session.topics;
-    const scope = !t ? 'All topics' : t.length === 1 ? bank.topicById.get(t[0]).title.replace(/\$/g, '') : `${t.length} topics`;
-    eyebrow.textContent = [bank.subtitle, exam ? bank.exam.title : session.drill ? 'Drill' : 'Practice', scope].filter(Boolean).join(' · ');
+    eyebrow.textContent = [bank.subtitle, kindOf(session), scopeOf(session)].filter(Boolean).join(' · ');
     const answered = session.deck.filter((ref) => session.answers[ref]).length;
     const right = session.deck.filter((ref) => session.answers[ref]?.ok).length;
     if (exam && !session.exam.done) {
@@ -589,12 +697,11 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
     }
   }
 
-  function segState(ref) {
-    const e = session.answers[ref];
-    if (!e) return 'new';
-    if (session.mode === 'exam' && !session.exam.done) return 'answered';
-    if (e.pending) return 'answered';
-    return e.ok ? 'ok' : 'bad';
+  /** How a question not touched in this deck stood before (practice): its mark, or null. */
+  function before(ref) {
+    if (session.mode !== 'practice') return null;
+    const item = resolve(bank, ref);
+    return item && !item.generated ? MARK[statusOf(recordOf(item))] : null;
   }
 
   function paintStrip() {
@@ -608,13 +715,17 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
       return;
     }
     strip.className = 'pv-strip';
-    strip.replaceChildren(...session.deck.map((ref, k) => el('button', {
-      type: 'button',
-      class: ['pv-seg-dot', `is-${segState(ref)}`, k === session.i && 'is-current'],
-      'aria-label': `Question ${k + 1}: ${{ new: 'not answered', answered: 'answered', ok: 'right', bad: 'not right' }[segState(ref)]}`,
-      'aria-current': k === session.i ? 'step' : null,
-      onclick: () => go(k),
-    })));
+    strip.replaceChildren(...session.deck.map((ref, k) => {
+      const st = deckState(session, ref);
+      const was = st === 'new' ? before(ref) : null;
+      return el('button', {
+        type: 'button',
+        class: ['pv-seg-dot', `is-${st}`, was && was !== 'seen' && `was-${was}`, k === session.i && 'is-current'],
+        'aria-label': `Question ${k + 1}: ${{ new: 'not answered', answered: 'answered', ok: 'right', bad: 'not right', skipped: 'skipped' }[st]}${was ? `; before: ${MARK_TEXT[was]}` : ''}`,
+        'aria-current': k === session.i ? 'step' : null,
+        onclick: () => go(k),
+      });
+    }));
   }
 
   function paintFoot() {
@@ -634,6 +745,7 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
     moreBtn.disabled = more5Btn.disabled = !canMore;
     const item = !atEnd && itemAt(i);
     keysHint.textContent = !item ? '' : item.kind === 'choice' && !card?.answered ? `1–${item.choices.length} answer · ← → move` : '↵ next · ← → move';
+    tablet.paint(card);
   }
 
   // ---------- keys ----------
@@ -678,10 +790,37 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
   // a click inside the card (a hint, a solution) can change what Next means
   const onCardClick = () => requestAnimationFrame(() => root.isConnected && paintFoot());
   cardHost.addEventListener('click', onCardClick);
-  const off = store.onChange?.(() => root.isConnected && sideTab && paintSide());
+  // what is typed in an answer input stays with the session until it is checked (restoreDrafts); an exam's typed
+  // answers are its entries already
+  const onDraft = (e) => {
+    const k = answerInputs().indexOf(e.target);
+    if (k < 0 || session.mode === 'exam' || session.i >= session.deck.length) return;
+    setDraft(session, session.deck[session.i], k, e.target.value);
+    save();
+  };
+  cardHost.addEventListener('input', onDraft);
+
+  /** A newer session saved by another device (or tab): taken over, with what only this one had merged in. */
+  function adopt() {
+    const raw = store.get(SESSION);
+    if (!raw || (raw.at ?? 0) <= savedAt) return false;
+    savedAt = raw.at;
+    const remote = restoreSession(bank, raw);
+    if (!remote) return false;
+    session = mergeSession(session, remote);
+    pending = null;
+    show();
+    tick();
+    if (sideTab) paintSide();
+    return true;
+  }
+  const off = store.onChange?.(() => root.isConnected && !adopt() && sideTab && paintSide());
 
   // the hub's study time (resume.js) counts this as practice while the view is open
   globalThis.learnStudy?.kind('practice');
+  // the tablet's desk shows Next on every question's paper while the view is open
+  setDeskNext(() => next());
+  await tablet.ready();
   setSide(panel ? lastTab : wide.matches && docked() ? lastTab : null, { remember: false });
   show();
   tick();
@@ -689,11 +828,14 @@ export async function openPractice(host, { bank, store, exit = { href: '../', la
   return {
     destroy() {
       globalThis.learnStudy?.kind('lesson');
-      leave();
+      setDeskNext(null);
+      leave(false);
       save();
       clearInterval(tick.h);
       removeEventListener('keydown', kb.onKey);
+      cardHost.removeEventListener('input', onDraft);
       wide.removeEventListener('change', onWide);
+      tablet.destroy();
       off?.();
       card?.destroy();
       reviewCards.forEach((c) => c.destroy());

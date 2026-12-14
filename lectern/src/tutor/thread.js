@@ -7,6 +7,8 @@
  *   t.start({ spoken, images })  sends the first message (bridge.conversation(…).start()); spoken: it was dictated;
  *                               images: prepared images to go with it (attach.js)
  *   t.view                      the latest view from the bridge (null before the first)
+ *   t.send(text)                a follow-up as if typed in the reply box (the tablet's desk asks through this); false
+ *                               when it is not the learner's turn
  *   t.setReplyOpen(on)          shows / hides the reply box (hidden after a pass, for instance)
  *   t.focus()                   focuses the reply box
  *   t.destroy()                 stops listening (a send in flight still reports its mark through onSave)
@@ -22,6 +24,7 @@
  *   messages (log: [{ role, text, error, verdict? }], capped), to restore it after a reload.
  * paper: the card's own paper (the workout's), { pending() → it changed since last sent, take(max) → Promise<images> }:
  *   a reply goes out with the paper's pages first whenever it changed (the reply says so, and may then be empty).
+ * aside() → text: a line added to the next reply (the practice view: "I've answered it now"), '' for none.
  *
  * Images (when the bridge has `images`, src/tutor/attach.js): an attach button in the reply box, and pasting or
  * dropping an image on it; the thumbnails wait above the box and go out with the next reply (which may then be
@@ -86,7 +89,7 @@ export function streamSafe(text) {
 const MATH = /\$|\\\(|\\\[/;
 const plain = (text) => String(text ?? '').replace(/\$\$?([^$]*)\$\$?/g, '$1').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
 
-export function tutorThread({ bridge, kind, context, saved = null, lead = null, badge = null, placeholder = 'Reply to the tutor…', paper = null, onView, onSave }) {
+export function tutorThread({ bridge, kind, context, saved = null, lead = null, badge = null, placeholder = 'Reply to the tutor…', paper = null, aside = null, onView, onSave }) {
   const log = el('ol', { class: 'tt-log', 'aria-label': 'Conversation with the tutor' });
   const announcer = el('div', { class: 'ix-sr', 'aria-live': 'polite' });
   const statusText = el('span', { class: 'tt-status-text' });
@@ -348,12 +351,16 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
 
   async function submit() {
     const text = input.value.trim();
-    const fresh = !!paper?.pending();
-    if ((!text && !attach?.count && !fresh) || input.disabled || submitting) return;
+    if ((!text && !attach?.count && !paper?.pending()) || input.disabled || submitting) return;
     const wasSpoken = spoken && !!text;
     spoken = false;
     input.value = '';
     autosize();
+    await reply(text, wasSpoken);
+  }
+
+  async function reply(text, wasSpoken = false) {
+    const fresh = !!paper?.pending();
     // a new message: the reading of the last reply gives way
     halt();
     voice?.unlock();
@@ -364,7 +371,7 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
       const images = [...drawn, ...(attach ? await attach.take() : [])].slice(0, max);
       if (!text && !images.length) return;
       const note = drawn.length ? `(My work on paper as it is now: ${drawn.length === 1 ? 'the first image' : `the first ${drawn.length} images`}.)` : '';
-      conv?.reply([text, note].filter(Boolean).join('\n\n'), { spoken: wasSpoken, images });
+      conv?.reply([text, note, aside?.() ?? ''].filter(Boolean).join('\n\n'), { spoken: wasSpoken, images });
     } finally {
       submitting = false;
     }
@@ -417,6 +424,11 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
       lead = text;
       dirty.add('lead');
       schedule();
+    },
+    send(text) {
+      if (input.disabled || submitting || !String(text ?? '').trim()) return false;
+      reply(String(text).trim());
+      return true;
     },
     setReplyOpen(on) {
       replyOpen = on;

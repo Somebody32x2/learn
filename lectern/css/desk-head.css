@@ -1,0 +1,43 @@
+/*
+ * The desk's header (src/interlude/desk-head.js), in lectern's tokens: the tablet's Desk page (desk/) and the practice
+ * view on a tablet (src/practice/tablet.js). A top line (the toggle: chevron, where the problem is from, its state; the
+ * host's buttons around it) over the body (the problem, and beside it in landscape its answers). The host limits the
+ * header's height and places the grip (deskGrip) on its lower edge.
+ */
+.dk-grip {
+  position: absolute; left: 0; right: 0; bottom: -6px; z-index: 2; height: 20px; display: flex; align-items: center;
+  justify-content: center; cursor: ns-resize; touch-action: none; -webkit-tap-highlight-color: transparent;
+}
+.dk-grip::before { content: ''; width: 40px; height: 4px; border-radius: 2px; background: var(--line-strong); transition: background 150ms ease; }
+.dk-grip:hover::before, .dk-grip.is-drag::before { background: var(--muted); }
+.dk-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.dk-head { display: grid; gap: 8px; min-width: 0; }
+/* the top line: the toggle, and the host's buttons (the desk's Next) at its end (shown open or folded) */
+.dk-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dk-toggle {
+  flex: 1 1 auto;
+  display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; margin: -6px 0 -6px -8px; padding: 0 8px;
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.dk-toggle:hover { background: var(--sunk); }
+.dk-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dk-chevron { flex: none; width: 18px; height: 18px; color: var(--muted); transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+.dk-head.is-open .dk-chevron { transform: rotate(90deg); }
+.dk-from { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 0.75rem var(--mono); color: var(--muted); }
+.dk-sum { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; font: 500 0.8125rem var(--sans); color: var(--ink-strong); }
+.dk-sum.is-ok { color: var(--ok); }
+.dk-sum.is-bad { color: var(--bad); }
+.dk-body, .dk-cols { display: grid; gap: 12px 20px; min-width: 0; }
+.dk-body[hidden] { display: none; }
+.dk-prompt { min-width: 0; overflow-wrap: anywhere; }
+.dk-prompt > :first-child { margin-top: 0; }
+.dk-prompt > :last-child { margin-bottom: 0; }
+/* landscape: the answers in a column of the header beside the problem (`.dk-cols`: a body's child laid out so) */
+@media (min-width: 900px) {
+  :is(.dk-body, .dk-cols):has(> .dk-answers:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(280px, 38%); align-items: start; }
+  .dk-answers { padding-left: 20px; border-left: 1px solid var(--line); }
+}
+.dk-answers { display: grid; gap: 14px; min-width: 0; }
+.dk-answers[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .dk-chevron { transition: none; } }
