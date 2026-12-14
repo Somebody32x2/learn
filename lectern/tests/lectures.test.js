@@ -23,7 +23,7 @@ import { loadCourseBank } from '../src/practice/beats.js';
 import { validateItem, generateItem } from '../src/practice/bank.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const SUBJECTS = ['matrix', 'foundations', 'calc3', 'os', 'systems-lectures', 'ldm'];
+const SUBJECTS = ['matrix', 'foundations', 'calc3', 'os', 'systems-lectures', 'ldm', 'physics2'];
 const KINDS = ['try', 'blanks', 'workout', 'explain', 'lab'];
 const SPEC_TYPES = ['number', 'vector', 'matrix', 'basis', 'span', 'solution', 'text', 'choice', 'multi', 'set', 'proof', 'expr', 'point', 'points', 'equation', 'line'];
 

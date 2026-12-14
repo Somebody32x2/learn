@@ -9,11 +9,14 @@
  *   node lectern/tts/gen.mjs --max 100       at most 100 Fish clips this run
  *   node lectern/tts/gen.mjs --all           also lectures not marked ready (voices.mjs `ready`)
  *   node lectern/tts/gen.mjs --redo eigen    delete the clips (every voice) whose say matches /eigen/i, then record
- *   node lectern/tts/gen.mjs --recut         cut every saved Gemini recording again (after a change to cues.mjs)
+ *   node lectern/tts/gen.mjs --recut         cut every saved Gemini recording again (after a change to cues.mjs),
+ *                                            and the clips cut from a `reuse` folder's recordings
  *   node lectern/tts/gen.mjs --rename-voice gemini-charon=gemini-charon-2
  *                                            give a voice's clips the names of another slug (after a --recut that
  *                                            changed published clips: clips are served immutable, so a re-cut clip
  *                                            needs a new name or browsers keep the old one)
+ *   node lectern/tts/gen.mjs --reuse-report  per lecture of the courses with `reuse`, ready or not: how many lines
+ *                                            each Gemini voice could cut from the old recordings; writes nothing
  *
  * Every `say` of a scene step and of an interlude beat is one clip `<course>/audio/<clipKey(voice, say)>.mp3`
  * (lectern/src/core/hash.js; the browser computes the same name). Existing clips are never made again.
@@ -22,7 +25,9 @@
  * lines of one lecture per request (up to GROUP_CHARS), cut into one clip per line by aligning the script with the
  * words Vosk hears (align.py, cues.mjs). The raw audio of every request is kept in .work/ first, so nothing is ever
  * paid for twice. A recording that can't be cut (or reads a tag aloud) is set aside as <hash>.failed.wav, and the
- * next run records its lines again as two halves, each a request of its own.
+ * next run records its lines again as two halves, each a request of its own. A course with `reuse` (voices.mjs)
+ * first cuts each missing line out of the hub folder's old Gemini recordings when one of them, in the lecture's
+ * Gemini voice, says the line's words in a row (reuse.mjs; the hub is LEARN_HUB, default ~/Coding/learn).
  *
  * After each lecture, `<course>/audio/index.json` is rewritten: { lectures: { <id>: voice }, clips: { key: seconds } }
  * with each lecture's voice from pickVoice (voices.mjs) and the clips of those voices. Then clips nobody needs
@@ -36,12 +41,13 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { clipKey } from '../src/core/hash.js';
 import { spoken } from './speech.mjs';
 import { cues, spokenTags } from './cues.mjs';
-import { COURSES, ENCODING, FISH_MODEL, GEMINI_MODEL, GEMINI_STYLE, VOICES, pickVoice } from './voices.mjs';
+import { COURSES, ENCODING, FISH_MODEL, GEMINI_MODEL, GEMINI_STYLE, VOICES, pickVoice, upgradeOf, upgradesOf } from './voices.mjs';
+import { cutTexts, matchLine, reusableCounts, sectionsOf, words } from './reuse.mjs';
 import { DICTIONARY } from './pronounce.mjs';
 
 const TTS = dirname(fileURLToPath(import.meta.url));
@@ -52,6 +58,7 @@ const GROUP_CHARS = 1500; // Gemini: about 1.5 minutes of speech per request
 const GROUP_LINES = 12;
 const ALIGN_PY = process.env.TTS_PY ?? join(TTS, '.venv', 'bin', 'python');
 const ALIGN_MODEL = process.env.VOSK_MODEL ?? join(TTS, 'models', 'vosk-model-small-en-us-0.15');
+const HUB = process.env.LEARN_HUB ?? join(homedir(), 'Coding', 'learn');
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? Number(args[args.indexOf(name) + 1]) : fallback);
@@ -62,6 +69,7 @@ let geminiLeft = opt('--gemini', 0);
 const redoArg = args.includes('--redo') ? args[args.indexOf('--redo') + 1] : null;
 const redo = redoArg ? new RegExp(redoArg, 'i') : null;
 const recut = args.includes('--recut');
+const reuseReport = args.includes('--reuse-report');
 const renameArg = args.includes('--rename-voice') ? args[args.indexOf('--rename-voice') + 1] : null;
 const only = args.filter((a, i) => !a.startsWith('--') && !['--max', '--gemini', '--redo', '--rename-voice'].includes(args[i - 1]));
 
@@ -122,7 +130,7 @@ async function loadCourse(slug) {
     }
   }
   const cfg = COURSES[slug];
-  for (const v of [cfg.voice, cfg.upgrade].filter(Boolean)) if (!VOICES[v]) throw new Error(`${slug}: unknown voice ${v}`);
+  for (const v of [cfg.voice, ...upgradesOf(cfg)].filter(Boolean)) if (!VOICES[v]) throw new Error(`${slug}: unknown voice ${v}`);
   return { slug, cfg, audio, lectures, failed, index, ids: entries.map((e) => e.id), durations: index.clips };
 }
 
@@ -138,7 +146,7 @@ function readIndex(audio) {
 
 const mp3Of = (c, voice, say) => join(c.audio, `${clipKey(voice, say)}.mp3`);
 const recorded = (c, voice, l) => l.lines.filter((x) => existsSync(mp3Of(c, voice, x.say))).length;
-const chosen = (c, l) => pickVoice([c.cfg.upgrade, c.cfg.voice, l.previous], (v) => recorded(c, v, l), l.lines.length);
+const chosen = (c, l) => pickVoice([upgradeOf(c.cfg, l.id), c.cfg.voice, l.previous], (v) => recorded(c, v, l), l.lines.length);
 
 /** Rewrites index.json from the clips on disk, then deletes the clips no lecture needs. */
 async function writeIndex(c) {
@@ -147,6 +155,7 @@ async function writeIndex(c) {
   const keep = new Set();
   for (const l of c.lectures) {
     const voice = chosen(c, l);
+    const upgrade = upgradeOf(c.cfg, l.id);
     if (!voice) continue;
     lectures[l.id] = voice;
     l.previous = voice;
@@ -154,7 +163,7 @@ async function writeIndex(c) {
       const k = clipKey(voice, say);
       if (existsSync(join(c.audio, `${k}.mp3`))) clips[k] = c.durations[k] ??= await duration(join(c.audio, `${k}.mp3`));
       // keep the lecture's voice and the recordings that may replace it
-      for (const v of [voice, c.cfg.upgrade, voice === c.cfg.upgrade ? null : c.cfg.voice]) if (v) keep.add(clipKey(v, say));
+      for (const v of [voice, upgrade, voice === upgrade ? null : c.cfg.voice]) if (v) keep.add(clipKey(v, say));
     }
   }
   // A lecture that failed to load this run keeps its earlier entry and clips (they are still valid, just unread).
@@ -326,8 +335,8 @@ function saved(voice, l) {
   return out;
 }
 
-/** Runs of consecutive missing lines, each up to GROUP_CHARS / GROUP_LINES. */
-function groups(c, voice, l) {
+/** Runs of consecutive missing lines, each up to GROUP_CHARS / GROUP_LINES; lines in `skip` count as recorded. */
+function groups(c, voice, l, skip = null) {
   const out = [];
   let cur = [];
   let chars = 0;
@@ -337,7 +346,7 @@ function groups(c, voice, l) {
     chars = 0;
   };
   for (const x of l.lines) {
-    if (existsSync(mp3Of(c, voice, x.say))) {
+    if (existsSync(mp3Of(c, voice, x.say)) || skip?.has(x.say)) {
       flush();
       continue;
     }
@@ -350,6 +359,86 @@ function groups(c, voice, l) {
   return out;
 }
 
+// ---------- reusing another site's recordings ----------
+
+const GEMINI_NAMES = [...new Set(Object.values(VOICES).filter((v) => v.engine === 'gemini').map((v) => v.voice))].sort();
+const sources = new Map();
+
+/**
+ * The old Gemini recordings of the hub folder `folder` (voices.mjs `reuse`): { dir, raw(src), sections }
+ * (reuse.mjs sectionsOf). `raw(src)`: the saved recording of a section, without extension (.wav, .words.json).
+ */
+function reuseSource(folder) {
+  if (!sources.has(folder)) {
+    const dir = join(HUB, folder);
+    const raw = (src) => join(dir, 'tts', '.raw', basename(src, '.mp3'));
+    let manifests = [];
+    try {
+      const audio = join(dir, 'audio');
+      manifests = readdirSync(audio).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(audio, f), 'utf8')));
+    } catch (e) {
+      console.warn(`reuse: cannot read ${join(dir, 'audio')} (${e.message}); nothing is reused`);
+    }
+    const sections = sectionsOf(manifests, (src) => existsSync(`${raw(src)}.words.json`)).filter((s) => existsSync(`${raw(s.src)}.wav`) || existsSync(join(dir, s.src)));
+    sources.set(folder, { dir, raw, sections });
+  }
+  return sources.get(folder);
+}
+
+/** How many of a lecture's lines each Gemini voice could cut from the course's `reuse` recordings. */
+function reuseCounts(c, l) {
+  const n = reusableCounts(reuseSource(c.cfg.reuse).sections, l.lines.map((x) => words(x.say)), GEMINI_NAMES);
+  return { n, text: `${GEMINI_NAMES.map((v) => `${v} ${n[v]}`).join(', ')} / ${l.lines.length} lines` };
+}
+
+/** The says of a lecture's lines missing in `voice` that its course's `reuse` recordings hold. */
+function reusable(c, l, voice) {
+  const { sections } = reuseSource(c.cfg.reuse);
+  return new Set(l.lines.filter((x) => !existsSync(mp3Of(c, voice, x.say)) && matchLine(sections, VOICES[voice].voice, words(x.say))).map((x) => x.say));
+}
+
+/**
+ * Cuts the lecture's lines missing in `voice` out of the course's `reuse` recordings in the same Gemini voice:
+ * at the line's words in the recording's Vosk words (cues.mjs, with the words before and after it as the lines
+ * around it), or at a whole block's start/end when the recording has no words. `again`: cut the lines that have
+ * a clip again instead (--recut). Returns how many clips were made.
+ */
+async function importReuse(c, l, voice, again = false) {
+  const { dir, raw, sections } = reuseSource(c.cfg.reuse);
+  const name = VOICES[voice].voice;
+  let todo = 0;
+  let n = 0;
+  for (const x of l.lines) {
+    const mp3 = mp3Of(c, voice, x.say);
+    if (existsSync(mp3) !== again) continue;
+    todo++;
+    const line = words(x.say);
+    const m = matchLine(sections, name, line);
+    if (!m) continue;
+    const base = raw(m.section.src);
+    const audio = existsSync(`${base}.wav`) ? `${base}.wav` : join(dir, m.section.src);
+    let span = [];
+    if (m.block) {
+      if (m.block.start != null) span = [m.block.start, m.block.end];
+    } else {
+      const text = spoken(x.say);
+      const heard = JSON.parse(readFileSync(`${base}.words.json`, 'utf8'));
+      const { texts, index } = cutTexts(m.section, m.at, line.length, text);
+      span = cues(await duration(audio), texts, heard)?.[index];
+      // an old recording that read markup aloud ("short pause") inside the line makes no clip
+      if (!span || spokenTags(heard.filter((h) => h.s >= span[0] && h.e <= span[1]), text).length) {
+        console.warn(`  ${c.slug}/${l.id} ${x.where}: found in ${m.section.src}, but it cannot be cut there`);
+        continue;
+      }
+    }
+    await toMp3(audio, mp3, ...span);
+    delete c.durations[clipKey(voice, x.say)];
+    n++;
+  }
+  if (todo) console.log(`reuse ${c.slug}/${l.id}: ${n} of ${todo} line(s) ${again ? 'cut again' : 'cut'} from ${c.cfg.reuse}'s ${name} recordings`);
+  return n;
+}
+
 // ---------- main ----------
 
 async function main() {
@@ -359,6 +448,26 @@ async function main() {
   for (const s of slugs) courses.push(await loadCourse(s));
   // `ready`: true (the whole course) or the ids of the lectures whose QA is done
   const recordable = (c, l) => all || c.cfg.ready === true || (Array.isArray(c.cfg.ready) && c.cfg.ready.includes(l.id));
+
+  if (reuseReport) {
+    const withReuse = courses.filter((c) => c.cfg.reuse);
+    if (!withReuse.length) console.log('--reuse-report: no course with `reuse` in voices.mjs has a course.js');
+    for (const c of withReuse) {
+      let best = 0;
+      let lines = 0;
+      for (const l of c.lectures) {
+        const { n, text } = reuseCounts(c, l);
+        const top = GEMINI_NAMES.reduce((a, b) => (n[b] > n[a] ? b : a));
+        const now = upgradeOf(c.cfg, l.id);
+        const note = n[top] && now && VOICES[now].voice !== top && n[top] > n[VOICES[now].voice] ? `; set to ${now}, a ${top} voice reuses more` : '';
+        console.log(`  ${c.slug}/${l.id}: ${n[top] ? `best ${top}` : 'nothing reusable'} (${text})${recordable(c, l) ? '' : ', not ready'}${note}`);
+        best += n[top];
+        lines += l.lines.length;
+      }
+      console.log(`${c.slug}: ${best}/${lines} lines reusable from ${c.cfg.reuse}, each lecture in its best voice`);
+    }
+    return;
+  }
 
   if (redo) {
     let n = 0;
@@ -390,8 +499,10 @@ async function main() {
     }
   }
 
-  // What is missing. Fish skips a lecture already playing its upgrade voice (Gemini records its new lines).
-  const fishTodo = (c, l) => (recordable(c, l) && chosen(c, l) !== c.cfg.upgrade ? l.lines.filter((x) => !existsSync(mp3Of(c, c.cfg.voice, x.say))) : []);
+  // What is missing. Fish skips a lecture already playing its upgrade voice (Gemini records its new lines), and a
+  // course without a Fish `voice`.
+  const fishTodo = (c, l) =>
+    c.cfg.voice && recordable(c, l) && chosen(c, l) !== upgradeOf(c.cfg, l.id) ? l.lines.filter((x) => !existsSync(mp3Of(c, c.cfg.voice, x.say))) : [];
   for (const c of courses) {
     let fishN = 0;
     let fishChars = 0;
@@ -399,19 +510,24 @@ async function main() {
     let kept = 0;
     for (const l of c.lectures) {
       const todo = fishTodo(c, l);
-      const runs = recordable(c, l) && c.cfg.upgrade ? groups(c, c.cfg.upgrade, l) : [];
+      const upgrade = upgradeOf(c.cfg, l.id);
+      // lines the reuse import will cut need no request
+      const runs = recordable(c, l) && upgrade ? groups(c, upgrade, l, c.cfg.reuse ? reusable(c, l, upgrade) : null) : [];
       // a run with its recording saved needs no request (it is cut, or set aside and split)
-      const waiting = runs.filter((g) => existsSync(`${geminiBase(c.cfg.upgrade, g)}.wav`)).length;
+      const waiting = runs.filter((g) => existsSync(`${geminiBase(upgrade, g)}.wav`)).length;
       fishN += todo.length;
       fishChars += todo.reduce((t, x) => t + spoken(x.say, { pauses: 'fish' }).length, 0);
       gem += runs.length - waiting;
       kept += waiting;
+      const fishText = c.cfg.voice ? `; Fish ${todo.length}/${l.lines.length} missing` : '';
       const gemini = runs.length ? `; Gemini ${runs.length - waiting} request(s)${waiting ? `, ${waiting} saved recording(s) to cut` : ''}` : '';
-      if (dry) console.log(`  ${c.slug}/${l.id}: ${chosen(c, l) ?? 'no recording'}; Fish ${todo.length}/${l.lines.length} missing${gemini}`);
+      const reuse = c.cfg.reuse && dry ? `; reusable from ${c.cfg.reuse}: ${reuseCounts(c, l).text}` : '';
+      if (dry) console.log(`  ${c.slug}/${l.id}: ${chosen(c, l) ?? 'no recording'}${fishText}${gemini}${reuse}`);
     }
     const ready = c.lectures.filter((l) => recordable(c, l)).length;
+    const fishText = c.cfg.voice ? `; Fish ${fishN} clip(s) to make (${fishChars} characters)` : '';
     const gemini = c.cfg.upgrade ? `; Gemini ${gem} request(s) to go${kept ? ` (and ${kept} saved recording(s) to cut)` : ''}` : '';
-    console.log(`${c.slug}: ${ready}/${c.lectures.length} lectures ready; Fish ${fishN} clip(s) to make (${fishChars} characters)${gemini}`);
+    console.log(`${c.slug}: ${ready}/${c.lectures.length} lectures ready${fishText}${gemini}`);
   }
   if (dry) return;
 
@@ -449,9 +565,15 @@ async function main() {
       for (const c of courses) {
         if (!c.cfg.upgrade) continue;
         let n = 0;
-        for (const l of c.lectures) for (const s of saved(c.cfg.upgrade, l)) if (await cut(c, c.cfg.upgrade, s.lines, s.base)) n += s.lines.length;
+        let r = 0;
+        for (const l of c.lectures) {
+          const upgrade = upgradeOf(c.cfg, l.id);
+          if (!upgrade) continue;
+          for (const s of saved(upgrade, l)) if (await cut(c, upgrade, s.lines, s.base)) n += s.lines.length;
+          if (c.cfg.reuse) r += await importReuse(c, l, upgrade, true);
+        }
         await writeIndex(c);
-        console.log(`--recut ${c.slug}: ${n} clip(s) cut again from saved recordings`);
+        console.log(`--recut ${c.slug}: ${n} clip(s) cut again from saved recordings${c.cfg.reuse ? `, ${r} from ${c.cfg.reuse}'s` : ''}`);
       }
     }
     for (const c of courses) {
@@ -471,12 +593,20 @@ async function main() {
           }
         };
         await Promise.all(Array.from({ length: FISH_JOBS }, worker));
-        // Gemini: while requests are left today
-        if (recordable(c, l) && c.cfg.upgrade && !failed) {
-          for (const g of groups(c, c.cfg.upgrade, l)) {
+        // Gemini: first what the course's `reuse` recordings hold, then requests while any are left today
+        const upgrade = upgradeOf(c.cfg, l.id);
+        if (recordable(c, l) && upgrade && !failed) {
+          if (c.cfg.reuse) {
+            try {
+              await importReuse(c, l, upgrade);
+            } catch (e) {
+              failed = new Error(`${c.slug}/${l.id} (reuse from ${c.cfg.reuse}): ${e.message}`);
+            }
+          }
+          for (const g of failed ? [] : groups(c, upgrade, l)) {
             let cut;
             try {
-              cut = await gemini(c, c.cfg.upgrade, g);
+              cut = await gemini(c, upgrade, g);
             } catch (e) {
               failed = new Error(`${c.slug}/${l.id} ${g[0].where} (Gemini): ${e.message}`);
               break;

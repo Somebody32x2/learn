@@ -6,13 +6,15 @@
  * its candidates whose clips are all recorded (`pickVoice`), in this order:
  *
  *   upgrade   Gemini TTS, recorded a few requests a day on the free tier (gen.mjs --gemini N); replaces the
- *             lecture's `voice` recording once the whole lecture is done
- *   voice     Fish Audio S3 Pro, recorded in one run
+ *             lecture's `voice` recording once the whole lecture is done. A slug, or per lecture an object
+ *             { '*': slug, '<lecture id>': slug, … } (`upgradeOf`)
+ *   voice     Fish Audio S3 Pro, recorded in one run (a course without one is never sent to Fish)
  *   previous  the voice index.json gives the lecture today (Kokoro, until a newer recording replaces it)
  *
  * `ready`: true when the course's lectures are final (QA and polish done), or the ids of the lectures that are.
  * Only ready lectures are recorded, so clips are not made for lines that are still changing. `private`: never
- * published to the public repo (daily.sh).
+ * published to the public repo (daily.sh). `reuse`: a folder of the hub repo whose old Gemini recordings
+ * (audio/<chapter>.json, tts/.raw/) gen.mjs cuts lines out of before recording them (reuse.mjs, README.md).
  */
 export const VOICES = {
   'fish-ethan': { engine: 'fish', id: '536d3a5e000945adb7038665781a4aca' }, // Fish Official "Ethan"
@@ -51,6 +53,19 @@ export const COURSES = {
   },
   'systems-lectures': { voice: 'fish-adrian', ready: ['threads', 'synchronization'], private: true }, // L19-L23 and the reviews stay Kokoro
   ldm: { voice: 'fish-storyteller', ready: true }, // Logic and Discrete Mathematics
+  // Physics II (WashU PHYS 1742), converted from the hub's physics2 site: Gemini only, each lecture in the voice
+  // that can reuse the most of physics2's recordings (gen.mjs --reuse-report). Last, so os and matrix get the
+  // daily Gemini quota first. Private: the hub serves physics2's own audio, so daily.sh must never copy this one.
+  physics2: {
+    // per lecture, the voice whose physics2 recordings it reuses most (gen.mjs --reuse-report, 2026-12-13)
+    upgrade: {
+      '*': 'gemini-achird',
+      ...Object.fromEntries(['overview', 'charge', 'potential', 'dc-circuits', 'inductance', 'em-waves', 'nuclear'].map((id) => [id, 'gemini-charon-2'])),
+    },
+    ready: true, // all 21 lectures: structural + key tests, layout audit, phone run and a visual pass (2026-12-13)
+    private: true,
+    reuse: 'physics2',
+  },
 };
 
 /** Fish model: `s3-pro-free` (fair-use free tier) or `s3-pro` (billed per UTF-8 byte). */
@@ -76,3 +91,12 @@ export function pickVoice(candidates, count, total) {
   for (const v of seen) if (count(v) > 0 && (!best || count(v) > count(best))) best = v;
   return best;
 }
+
+/** The Gemini voice of a lecture (`upgrade`: a slug, or { '*': slug, '<lecture id>': slug }); null when none. */
+export function upgradeOf(cfg, lectureId) {
+  const u = cfg.upgrade;
+  return u && typeof u === 'object' ? (u[lectureId] ?? u['*'] ?? null) : (u ?? null);
+}
+
+/** Every Gemini voice slug a course's `upgrade` names. */
+export const upgradesOf = (cfg) => (cfg.upgrade && typeof cfg.upgrade === 'object' ? Object.values(cfg.upgrade) : [cfg.upgrade]).filter(Boolean);

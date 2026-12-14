@@ -22,6 +22,7 @@ browser's speech. This folder is not deployed.
 | `calc3` | Fish "Ethan" | |
 | `systems-lectures` (private) | Fish "Adrian" | |
 | `ldm` | Fish "calm storyteller male" | |
+| `physics2` (private) | | Gemini, per lecture Achird or Charon |
 
 A lecture plays the first of these that has every one of its clips: the course's Gemini `upgrade`, its Fish
 `voice`, the voice `index.json` gave it before (Kokoro, the first recordings). So a lecture moves to Fish as soon
@@ -31,6 +32,38 @@ playing what it had. Clips no lecture can use any more (a replaced voice, an edi
 A lecture is recorded only once `ready` in `voices.mjs` covers it: `true` for the whole course, or a list of
 lecture ids. Add a lecture when its QA and polish are done, so clips are not made for lines that are still
 changing. Editing a `say` later re-records only that line.
+
+A course without a Fish `voice` (`physics2`) is never sent to Fish: its lectures play Gemini once they have
+clips, the browser's speech until then. `upgrade` is one slug for the course, or one per lecture:
+`{ '*': 'gemini-achird', '<lecture id>': 'gemini-charon-2', … }` (`upgradeOf`). Courses are recorded in the order
+of `COURSES`, so `physics2` comes last and `os` and `matrix` get the daily Gemini quota first.
+
+## Reusing physics2's recordings
+
+The physics2 site in the hub repo (`$LEARN_HUB/physics2`, `reuse: 'physics2'`) was narrated with the same Gemini
+model: one request per section of its script, alternating Achird and Charon by section. Its `audio/<chapter>.json`
+lists each recording's blocks (voice, text, start, end), and `tts/.raw/` keeps the raw `<hash>.wav` and the
+words Vosk heard in it (`<hash>.words.json`). Before recording a lecture's missing lines in Gemini, `gen.mjs` cuts
+every line it can out of these recordings, with no request:
+
+- **Matching** (`reuse.mjs`): a line matches when its spoken words (`$tex${words}` read as `words`; case,
+  punctuation and pause tags ignored; digits kept) occur as one contiguous run in the words of one recording, made
+  in the same Gemini voice as the lecture's. A line may span blocks of that recording, never two recordings; lines
+  under three words are not matched.
+- **Cutting**: the recording's words before and after the line are aligned with what Vosk heard, as if they were
+  the lines around it (`cues.mjs`), and the line's segment is encoded as its clip (from the raw `.wav`, else the
+  site's mp3). A recording without `words.json` gives only lines that are a whole block, cut at the block's
+  start and end. A segment where Vosk hears "pause" or "break" that the line doesn't say gives no clip.
+- The lines left are recorded as usual, and a `--recut` cuts the reused clips again too.
+
+**Choosing a lecture's voice.** Each lecture can reuse only the recordings in its own voice, so give it the voice
+that holds most of its lines: `node lectern/tts/gen.mjs --reuse-report` prints, for every lecture of a course with
+`reuse` (ready or not), how many lines each voice could cut and the best one; `--dry` shows the same counts next to
+each lecture's requests. Set it in `upgrade` (`{ '*': 'gemini-achird', charge: 'gemini-charon-2' }`) before the
+lecture is `ready`: a voice changed later makes all of the lecture's clips again (cut where it can, recorded else).
+
+`physics2` is `private`: `daily.sh` commits its `audio/` here and never copies it to the hub, whose `physics2/` is
+the old site with audio of its own.
 
 ## Engines
 
@@ -56,6 +89,7 @@ by a run that died is taken over.
 
 ```sh
 node lectern/tts/gen.mjs --dry               # per lecture: its voice, Fish clips missing, Gemini requests to go
+node lectern/tts/gen.mjs --reuse-report      # per lecture of physics2: lines each Gemini voice can reuse; writes nothing
 node lectern/tts/gen.mjs                     # every ready course: missing Fish clips, index.json, prune
 node lectern/tts/gen.mjs os --gemini 9       # also up to 9 Gemini requests
 node lectern/tts/gen.mjs --max 50            # at most 50 Fish clips

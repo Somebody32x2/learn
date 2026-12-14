@@ -1,9 +1,13 @@
-/** Which recording a lecture plays (lectern/tts/voices.mjs pickVoice): the order gen.mjs writes into index.json. */
+/**
+ * Which recording a lecture plays (lectern/tts/voices.mjs pickVoice): the order gen.mjs writes into index.json; how
+ * Gemini recordings are cut (cues.mjs); which lines can be cut from physics2's old recordings (reuse.mjs).
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickVoice } from '../tts/voices.mjs';
+import { COURSES, VOICES, pickVoice, upgradeOf } from '../tts/voices.mjs';
 import { cues, spokenTags } from '../tts/cues.mjs';
 import { spoken } from '../tts/speech.mjs';
+import { cutTexts, findRun, matchLine, reusableCounts, sectionsOf, words } from '../tts/reuse.mjs';
 
 const order = ['gemini', 'fish', 'kokoro']; // upgrade, voice, previous
 const counts = (c) => (v) => c[v] ?? 0;
@@ -75,4 +79,111 @@ test('Gemini cuts: a recording missing a line is not cut', () => {
   const lines = ['The first line says one thing.', 'The second line says another thing entirely.', 'And the third line ends it.'];
   const { heard, dur } = hear([lines[0], lines[2]]);
   assert.equal(cues(dur, lines, heard), null);
+});
+
+// ---------- reusing physics2's recordings (reuse.mjs, voices.mjs upgradeOf) ----------
+
+test('a per-lecture Gemini voice: a slug for the course, or an object with a default and overrides', () => {
+  assert.equal(upgradeOf({ upgrade: 'gemini-achird' }, 'any'), 'gemini-achird');
+  assert.equal(upgradeOf({ voice: 'fish-ethan' }, 'any'), null);
+  const cfg = { upgrade: { '*': 'gemini-achird', field: 'gemini-charon-2' } };
+  assert.equal(upgradeOf(cfg, 'field'), 'gemini-charon-2');
+  assert.equal(upgradeOf(cfg, 'charge'), 'gemini-achird');
+  assert.equal(upgradeOf({ upgrade: { field: 'gemini-charon-2' } }, 'charge'), null);
+});
+
+test('physics2 is Gemini only, private, reuses the hub folder, and comes last for the daily quota', () => {
+  const p = COURSES.physics2;
+  assert.equal(Object.keys(COURSES).at(-1), 'physics2');
+  assert.equal(p.voice, undefined);
+  assert.equal(p.private, true);
+  assert.equal(p.reuse, 'physics2');
+  for (const v of Object.values(p.upgrade)) assert.equal(VOICES[v]?.engine, 'gemini');
+});
+
+test('findRun: a line at the start, the end, the middle, or nowhere in a section', () => {
+  const sec = words('Charge comes in two kinds. Like charges repel; unlike charges attract.');
+  assert.equal(findRun(words('Charge comes in two kinds.'), sec), 0);
+  assert.equal(findRun(words('unlike charges attract'), sec), sec.length - 3);
+  assert.equal(findRun(words('two kinds, like charges'), sec), 3);
+  assert.equal(findRun(words('like charges attract'), sec), -1); // the words occur, but not in a row
+  assert.equal(findRun([], sec), -1);
+  assert.equal(findRun(sec.concat('more'), sec), -1);
+});
+
+test('matching compares spoken words: math by its words, pause tags, punctuation and case ignored', () => {
+  assert.deepEqual(words('$F = k\\frac{|q_1||q_2|}{r^2}${F equals k, times q one} <short pause> NOW, uranium-238.'), [
+    'f', 'equals', 'k', 'times', 'q', 'one', 'now', 'uranium', '238',
+  ]);
+  assert.deepEqual(words('It’s here.'), words("it's here"));
+});
+
+/** Two physics2 recordings: a Charon one with Vosk words, an Achird one without. */
+const manifests = [
+  {
+    chapter: 'charge',
+    blocks: [
+      { section: 0, voice: 'Charon', src: 'audio/aaa.mp3', start: 0, end: 4, text: 'Physics One was about forces in general.' },
+      { section: 0, voice: 'Charon', src: 'audio/aaa.mp3', start: 4, end: 9, text: 'And it all starts with charge. Charge comes in two kinds.' },
+      { section: 1, voice: 'Achird', src: 'audio/bbb.mp3', start: 0, end: 3, text: 'Back to r naught, and the force returns.' },
+      { section: 1, voice: 'Achird', src: 'audio/bbb.mp3', start: 3, end: 6, text: 'Now triple the left charge.' },
+      { section: 2, voice: 'Achird', src: null, text: 'A block never recorded is never reused.' },
+    ],
+  },
+  // the same recording listed by another chapter (identical request) adds no blocks
+  { chapter: 'field', blocks: [{ section: 4, voice: 'Charon', src: 'audio/aaa.mp3', text: 'Physics One was about forces in general.' }] },
+];
+const sections = sectionsOf(manifests, (src) => src === 'audio/aaa.mp3');
+
+test('sections: one per recording, its blocks as word ranges', () => {
+  assert.equal(sections.length, 2);
+  const [a, b] = sections;
+  assert.deepEqual([a.voice, a.timed, b.voice, b.timed], ['Charon', true, 'Achird', false]);
+  assert.deepEqual(a.blocks.map((x) => [x.from, x.to]), [[0, 7], [7, 18]]);
+});
+
+test('matchLine: a line spanning two blocks, at the start, a voice mismatch, untimed whole blocks only', () => {
+  const span = matchLine(sections, 'Charon', words('in general. And it all starts with charge.'));
+  assert.equal(span.section.src, 'audio/aaa.mp3');
+  assert.equal(span.at, 5);
+  assert.equal(span.block, null);
+  assert.equal(matchLine(sections, 'Charon', words('Physics One was about forces')).at, 0);
+  assert.equal(matchLine(sections, 'Achird', words('Physics One was about forces')), null); // recorded by Charon only
+  assert.equal(matchLine(sections, 'Charon', words('Now triple the left charge.')), null);
+  // no Vosk words: only a whole block, cut at its start and end
+  const whole = matchLine(sections, 'Achird', words('Now triple the left charge.'));
+  assert.deepEqual([whole.block.start, whole.block.end], [3, 6]);
+  assert.equal(matchLine(sections, 'Achird', words('triple the left charge')), null);
+  assert.equal(matchLine(sections, 'Achird', words('A block never recorded is never reused.')), null);
+  assert.equal(matchLine(sections, 'Charon', words('in general')), null); // too short to place
+  assert.equal(matchLine(sections, 'Charon', words('Charge comes in three kinds.')), null);
+});
+
+test('cutTexts: the words around the line become the lines before and after it', () => {
+  const [a] = sections;
+  assert.deepEqual(cutTexts(a, 0, 7, 'Physics One was about forces in general.'), {
+    texts: ['Physics One was about forces in general.', 'and it all starts with charge charge comes in two kinds'],
+    index: 0,
+  });
+  const end = cutTexts(a, 13, 5, 'Charge comes in two kinds.');
+  assert.deepEqual([end.texts.length, end.index, end.texts[1]], [2, 1, 'Charge comes in two kinds.']);
+  const mid = cutTexts(a, 5, 8, 'in general. And it all starts with charge.');
+  assert.deepEqual([mid.texts.length, mid.index], [3, 1]);
+});
+
+test('a line cut out of the middle of a recording starts and ends at its own words', () => {
+  const sec = ['Physics One was about forces in general.', 'And it all starts with charge. Charge comes in two kinds.'];
+  // heard with a pause after every sentence, as Gemini reads
+  const { heard, dur } = hear(sec.flatMap((t) => t.match(/[^.]+\./g)));
+  const [s] = sectionsOf([{ chapter: 'c', blocks: sec.map((text) => ({ section: 0, voice: 'Charon', src: 'audio/x.mp3', text })) }], () => true);
+  const say = 'And it all starts with charge.';
+  const m = matchLine([s], 'Charon', words(say));
+  const { texts, index } = cutTexts(s, m.at, words(say).length, spoken(say));
+  const [from, to] = cues(dur, texts, heard)[index];
+  assert.deepEqual(heard.filter((h) => h.s >= from && h.e <= to).map((h) => h.w), words(say));
+});
+
+test('reusableCounts: lines each voice could reuse', () => {
+  const lines = ['Physics One was about forces in general.', 'Now triple the left charge.', 'Something never said before.'].map(words);
+  assert.deepEqual(reusableCounts(sections, lines, ['Achird', 'Charon']), { Achird: 1, Charon: 1 });
 });
