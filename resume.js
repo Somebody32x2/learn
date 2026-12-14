@@ -20,7 +20,9 @@
  *   counts too, up to MEDIA_IDLE_MS after the last input. A practice view says so while it is open:
  *   `window.learnStudy.kind('practice')`, and `kind('lesson')` when it closes (or sets
  *   `document.documentElement.dataset.studyKind` itself); `kind('practice', 'ldm')` counts it for another class's
- *   folder (the desk, for the paper's class). Stored per week in localStorage
+ *   folder. `learnStudy.input()` counts activity elsewhere as input here, and `learnStudy.off(true)` stops a page
+ *   counting its own time: the desk's writing and answers are input on the laptop that put the problem there, and
+ *   the desk itself counts nothing, so the two devices never count the same minutes. Stored per week in localStorage
  *   `learn.study.<that week's Monday, YYYY-MM-DD>.visited.v1` = { '<device>|<YYYY-MM-DD>|<folder>|<p or l>': seconds },
  *   each device adding only to its own entries (its id in `learn.device`). The private tutor syncs every
  *   `*.visited.v1` key by keeping the larger number of each entry, so the devices' entries add up without one
@@ -217,6 +219,7 @@
   var unsaved = {}; // week key -> { entry: seconds } not yet written
   var dirty = false;
   var pending = []; // [week, entry, seconds] since the last input, oldest first: study once the next input comes
+  var off = false; // this page's time counts elsewhere (the desk: the laptop that put the problem there counts it)
   function credit(week, entry, seconds) {
     if (!(seconds > 0)) return;
     var bucket = (unsaved[week] = unsaved[week] || {});
@@ -267,7 +270,8 @@
     var spent = Math.min(now - since, 2 * TICK_MS) / 1000; // a frozen or sleeping page doesn't count its sleep
     lastTick = now;
     var idle = now - lastInput;
-    if (document.visibilityState !== 'visible' || spent <= 0) return;
+    if (off) pending = [];
+    if (off || document.visibilityState !== 'visible' || spent <= 0) return;
     var d = new Date(now);
     var week = 'learn.study.' + ymd(monday(d)) + '.visited.v1';
     var entry = device + '|' + ymd(d) + '|' + folder + '|' + (html.dataset.studyKind === 'practice' ? 'p' : 'l');
@@ -315,6 +319,13 @@
       tick();
       html.dataset.studyKind = kind === 'practice' ? 'practice' : 'lesson';
       folder = course ? String(course).split('/')[0] : home;
+    },
+    /** Activity somewhere else that is part of this page's study counts as input here (the tablet's desk writing). */
+    input: input,
+    /** true: this page's own time does not count (the desk, whose laptop counts it); false counts it again. */
+    off: function (on) {
+      tick();
+      off = Boolean(on);
     },
   };
 
