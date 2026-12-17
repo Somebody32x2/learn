@@ -788,7 +788,7 @@ function nativeCard(item, { bank, onAnswer, interlude, store }) {
   let tools = null;
   if (item.beat.kind !== 'workout') {
     const q = (sel) => view.node.querySelector(sel);
-    tools = practiceTools({ item, bank, store, bridge: null, titleHtml: q('.ix-title')?.innerHTML ?? '', promptNode: q('.ix-prompt'), figureNode: q('.ix-figure') });
+    tools = practiceTools({ item, bank, store, bridge: null, queue: false, titleHtml: q('.ix-title')?.innerHTML ?? '', promptNode: q('.ix-prompt'), figureNode: q('.ix-figure') });
     view.node.append(el('div', { class: 'pv-native-tools' }, tools.node, el('div', { class: 'ix-actions' }, tools.actions)));
   }
   return {

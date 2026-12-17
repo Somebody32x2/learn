@@ -5,7 +5,7 @@ import {
   RHO, resistance, driftSpeed, wireState, powerIV, powerI2R, powerV2R, realBattery, filamentCurrent,
   seriesR, parallelR, solveCircuit, bulbCircuit, ladder, LADDER, twoLoop, TWO_LOOP, rcSteadyState,
   tau, charging, discharging, chargedFraction, remainingFraction,
-} from '../src/model/circuits.js';
+} from '../model/circuits.js';
 
 const near = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 

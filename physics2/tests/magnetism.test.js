@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wireField } from '../src/model/fields.js';
+import { wireField } from '../model/fields.js';
 import {
   MU0, E_CHARGE, M_PROTON, cross, lorentz, cyclotronRadius, cyclotronPeriod, helixPitch, wireForce, loopTorque, trajectory,
   wireB, loopCenterB, solenoidB, parallelForcePerLength, wireFlux, loopField, closedLine,
   flux, slidingBar, generator, transformer, inducedSense, dipoleFlux, dipoleFluxSlope, magnetCycle,
   inductorEmf, inductorEnergy, solenoidInductance, rlTau, rlCurrent, lcOmega, springOmega, lcState,
-} from '../src/model/magnetism.js';
+} from '../model/magnetism.js';
 
 const near = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(a), Math.abs(b));
 const IN = [0, 0, 1]; // into the page (screen convention: x right, y down, z into the page)

@@ -21,16 +21,22 @@
  *                      Text placed on an SVG component (labels on a plane) is intended and not reported.
  *   error     an exception (or rejected Promise) from scene() or a step, or a step that waits off the stage clock
  * Each issue: { lecture, beat, step, kind, sub?, what, box, other?, otherBox?, size?, message? } (boxes in stage px).
+ *
+ * #/audit/review (a course with a `review`) audits the final review's figures instead: every fixed item's figure and
+ * those of the first REVIEW_SEEDS items of every generator, each as a beat without steps (beat = the item id).
  */
 import { el, frame } from '../core/dom.js';
 import { Stage, W, H } from '../core/stage.js';
 import { allLectures } from './home.js';
 import { isInterlude } from '../player/controls.js';
+import { loadCourseBank } from '../practice/beats.js';
+import { generateItem } from '../practice/bank.js';
 
 const EDGE_TOL = 2;
 const SAFE = 24;
 const MIN_PX = 28;
 const OVERLAP_TOL = 4;
+const REVIEW_SEEDS = 12;
 const MIN_OPACITY = 0.05;
 const KINDS = ['outside', 'margin', 'small', 'overlap', 'error'];
 const BLOCK_HTML = '.lx-defcard, .lx-scratch, .lx-stamp, .lx-tt, .lx-proof, .lx-impl, .lx-dg, .lx-matrix';
@@ -75,7 +81,17 @@ export function renderAudit(root, { course, lectureId = null, shell = null }) {
   const stage = new Stage(host, { label: 'Audit stage' });
   let cancelled = false;
 
-  const lectures = allLectures(course).filter((l) => !lectureId || l.id === lectureId);
+  const lectures = lectureId === 'review' && course.review
+    ? [{ id: 'review', title: 'Final review figures', load: reviewFigures }]
+    : allLectures(course).filter((l) => !lectureId || l.id === lectureId);
+
+  /** The review's figures as a pseudo-lecture: one step-less beat per item with a figure. */
+  async function reviewFigures() {
+    const bank = await loadCourseBank(course);
+    const items = [...bank.items];
+    for (const g of bank.generators) for (let seed = 1; seed <= REVIEW_SEEDS; seed++) items.push(generateItem(bank, g.type, seed));
+    return { beats: items.filter((it) => typeof it.stage === 'function').map((it) => ({ id: it.id, scene: (s) => (it.stage(s), {}) })) };
+  }
   const report = { course: course.slug, started: new Date().toISOString(), lectures: [], totals: Object.fromEntries(KINDS.map((k) => [k, 0])) };
 
   const run = async () => {

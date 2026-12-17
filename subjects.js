@@ -112,23 +112,15 @@ export const subjects = [
     short: 'Physics II',
     color: '#f29a8a', // coral
     blurb:
-      'A visual head start on the whole semester: every chapter animates the physics, says in plain words what each equation relates, and ends with a checkpoint. Fields you can drag, circuits that light up, rays you can trace.',
-    line: 'Fields, circuits, magnetism, optics and quantum, animated chapter by chapter.',
-    size: '21 chapters',
+      'The whole of Physics II as narrated, animated lectures: charge and fields, circuits, magnetism and induction, light and optics, photons, atoms and nuclei. Each lecture builds the picture first, works an exam-style example step by step, and stops for you to try it; practice problems with worked solutions follow the first units.',
+    line: 'Fields, circuits, magnetism, optics and quantum, lecture by lecture, with worked practice problems.',
+    size: '21 lectures \u00b7 10 h',
     topics: [
-      {
-        title: 'Start here: the big picture',
-        href: 'physics2/#/overview',
-        meta: '21 chapters',
-        blurb: 'How charges, fields, circuits, magnetism, light and the quantum fit into one story.',
-        storage: 'physics2', // the whole site shares one progress namespace, so the solved count lives on this row
-      },
-      // Each section row opens that section's table of contents (#/toc/<slug>, slug of the group name).
-      { title: 'Electric fields', href: 'physics2/#/toc/electric-fields', meta: '4 chapters', blurb: "Coulomb's law, field lines, Gauss's law, potential and voltage." },
-      { title: 'Circuits', href: 'physics2/#/toc/circuits', meta: '4 chapters', blurb: 'Capacitors, current and resistance, Kirchhoff, RC charging.' },
-      { title: 'Magnetism', href: 'physics2/#/toc/magnetism', meta: '4 chapters', blurb: 'F = qv \u00d7 B, fields of currents, Faraday and Lenz, LC oscillations.' },
-      { title: 'Light & optics', href: 'physics2/#/toc/light-optics', meta: '4 chapters', blurb: 'EM waves, Snell and lenses, interference, diffraction.' },
-      { title: 'Quantum & nuclear', href: 'physics2/#/toc/quantum-nuclear', meta: '3 chapters', blurb: 'Photons, Bohr atoms and matter waves, binding energy and decay.' },
+      { title: 'All lectures', href: 'physics2/', meta: 'PHYS 1742, start to finish', blurb: 'Charge and Coulomb\u2019s law, fields, Gauss, potential, capacitors, circuits, RC, magnetic forces and fields, induction, inductance, EM waves, optics, interference, diffraction, photons, atoms and nuclei, and an equation sheet in words.', storage: 'physics2' },
+      { title: 'Practice problems: electric fields', href: 'physics2/#/review/electric', meta: 'Ch. 1\u20134', blurb: 'Coulomb forces in 2-D, fields of charges, rings and rods, Gauss with spheres and conductors, potential and energy: every problem with hints and a step-by-step solution, and new numbers on demand.' },
+      { title: 'Practice problems: circuits', href: 'physics2/#/review/circuits', meta: 'Ch. 5\u20138', blurb: 'Capacitor networks and dielectrics, resistivity and internal resistance, Kirchhoff two-loop circuits and meters, RC switching: hints, step-by-step solutions, new numbers on demand.' },
+      { title: 'Final review', href: 'physics2/#/review', meta: 'every unit', blurb: 'Exam-style questions and worked problems for every unit, plus problems that chain units together. Work on paper, check each part, see the model solution.' },
+      { title: 'Problem bank', href: 'physics2/#/bank', meta: 'skipped problems', blurb: 'The work-it-out problems you skipped, ready when you are.' },
       { title: 'Calculators & explorers', href: 'lab/#/c/physics2', meta: 'lab \u00b7 3 tools', blurb: 'Point charges with field lines and equipotentials, RC/RL/RLC transients and resonance, an optics bench.' },
     ],
     // Line-art mark: a charge with field lines, and a light wave.

@@ -7,13 +7,13 @@ exactly where an answer went wrong. This repo is the hub page plus one folder pe
 |---|---|
 | `/` | the hub: a chalkboard that tours one scene from each class (`hub/`, scenes in `hub/scenes/`), then the class list (`subjects.js`); installable as one app (`manifest.webmanifest`, `sw.js`) |
 | [`dsa/`](dsa/) | Data Structures & Algorithms: analysis and recursion, trees and AVL rotations, the master theorem, priority queues and heaps, maps and hash tables, graphs, disjoint partitions and union-find, Dijkstra's algorithm, Huffman coding, dominance; extras beyond the syllabus |
-| [`physics2/`](physics2/) | Physics II: fields, circuits, magnetism, light and optics, early quantum physics, with narration |
+| [`physics2/`](physics2/) | Physics II: narrated, animated lectures on fields, circuits, magnetism, light and optics, photons, atoms and nuclei, with practice problem sets (step-by-step solutions) for the electric-field and circuit units and a final review |
 | [`matrix/`](matrix/) | Matrix Algebra: narrated, animated lectures following Lay, chapters 1–7, then block matrices and the Jordan canonical form, with practice after every idea |
 | [`foundations/`](foundations/) | Foundations of Higher Math: logic, proofs, sets, functions, relations, induction, counting, cardinality, narrated |
 | [`calc3/`](calc3/) | Calculus III: narrated lectures with live 3D surfaces, solids and vector fields, following the workbook chapters 1–5 |
 | [`os/`](os/) | Operating Systems: narrated lectures on the Linux kernel (system calls to interrupts) with syntax-highlighted code, following the WashU CSE 4202 schedule, plus supplementary classic OS topics from OSTEP |
 | [`ldm/`](ldm/) | Logic and Discrete Mathematics: narrated lectures following the WashU CSE 2400 schedule (logic, proofs, sets, functions, induction, counting, relations, graphs, finite automata and regular languages), plus supplementary units from recurrences to computability |
-| [`lectern/`](lectern/) | the lecture engine behind `matrix/`, `foundations/`, `calc3/`, `os/` and `ldm/` (see `lectern/CONTRACT.md`) |
+| [`lectern/`](lectern/) | the lecture engine behind `matrix/`, `foundations/`, `calc3/`, `os/`, `ldm/` and `physics2/` (see `lectern/CONTRACT.md`) |
 | [`lab/`](lab/) | the lab: calculators and explorers for every class (flux, integrals, surfaces, row reduction, truth tables…), built on `lectern/` |
 
 ## Run locally
@@ -21,7 +21,7 @@ exactly where an answer went wrong. This repo is the hub page plus one folder pe
 Static files, no build step, no dependencies (Node 22+ for the dev server and tests).
 
 ```sh
-npm start     # http://localhost:5173 (the hub; subjects at /dsa/ and /physics2/)
+npm start     # http://localhost:5173 (the hub; subjects at /dsa/, /physics2/, …)
 npm test      # every subject's model tests (node:test)
 ```
 
@@ -64,7 +64,7 @@ and this week's time under the "Continue" card, and each class's in its sheet (`
 
 ## Adding a subject
 
-1. Create `<slug>/` with its own `index.html` (copy the head of `physics2/index.html`: the trailing-slash
+1. Create `<slug>/` with its own `index.html` (copy the head of `dsa/index.html`: the trailing-slash
    script, `../resume.js`, the hub's `../manifest.webmanifest`, and the `../sw.js` registration with scope `../`).
 2. Give it a `package.json` with `"type": "module"` and its tests under `<slug>/tests/`, then add those
    tests to the root `package.json` `test` script.

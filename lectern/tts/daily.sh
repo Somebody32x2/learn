@@ -8,8 +8,8 @@
 #   lectern/tts/daily.sh          LECTERN (this repo) and LEARN_HUB (the public hub repo) default to ~/Coding/…
 #
 # Only audio/ folders are published; code and lectures still go out with a full publish (README.md, "Publishing").
-# Private courses (voices.mjs `private`: systems-lectures, physics2) are committed here only: never copied to the hub
-# (whose physics2/ is the old site, with audio of its own; gen.mjs reads its recordings from $LEARN_HUB to reuse them).
+# Private courses (voices.mjs `private`: systems-lectures) are committed here only: never copied to the hub. gen.mjs
+# cuts physics2 lines from the old chapter site's recordings in $LEARN_REUSE (README.md, "Reusing physics2's recordings").
 set -euo pipefail
 LECTERN=${LECTERN:-$HOME/Coding/learn-lectern}
 HUB=${LEARN_HUB:-$HOME/Coding/learn}
@@ -26,7 +26,7 @@ sync() {
 
 cd "$LECTERN"
 sync
-LEARN_HUB="$HUB" node lectern/tts/gen.mjs --gemini "$GEMINI" --max "$FISH" || status=$? # keep and publish what was made even if a request failed
+node lectern/tts/gen.mjs --gemini "$GEMINI" --max "$FISH" || status=$? # keep and publish what was made even if a request failed
 
 # "+slug" public, "-slug" private, from voices.mjs
 mapfile -t courses < <(node --input-type=module -e "const { COURSES } = await import('./lectern/tts/voices.mjs'); for (const [s, c] of Object.entries(COURSES)) console.log((c.private ? '-' : '+') + s)")

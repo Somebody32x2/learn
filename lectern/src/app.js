@@ -22,6 +22,11 @@
  *
  * Shell API handed to pages as `shell`: setTop({ back: { href, label }?, title?, trail?: [{ href?, label }],
  * actions?: Node[] }). `trail` (menu pages) replaces the title with a path, linked where it has an href.
+ *
+ * Queued tutor checks (tutor/queue.js): on the private site the top bar carries a small status link to the bank,
+ * before the page's own actions, while checks wait or have come back: "2 checks queued for the tutor", "Sending to
+ * the tutor…", "2 checks came back" (short forms on phones). With a live bridge, the queue runner starts in idle
+ * time (tutor/queue-mount.js startCourseQueue) and sends them one at a time.
  */
 import { el, sleep, reducedMotion } from './core/dom.js';
 import { inlineMath } from './core/mobject.js';
@@ -30,6 +35,43 @@ import { getBridge } from './tutor/detect.js';
 import { renderHome, allLectures } from './pages/home.js';
 import { reviewTitle } from './pages/menu.js';
 import { icon } from './player/icons.js';
+import { onQueue, queueEntries, summarize, canQueue } from './tutor/queue.js';
+
+/** The top bar's status of queued tutor checks: a link to the bank, hidden while there are none. */
+function queueStatus(store, runner) {
+  const link = el('a', { class: 'lx-queue', href: '#/bank', hidden: true });
+  const paint = () => {
+    const s = runner()?.status() ?? summarize(queueEntries(store), { now: Date.now() });
+    const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+    let long = '';
+    let short = '';
+    let tone = '';
+    if (s.sending) [long, short, tone] = ['Sending to the tutor\u2026', 'Sending\u2026', 'busy'];
+    else if (s.returned) [long, short, tone] = [`${n(s.returned, 'check', 'checks')} came back`, `${s.returned} back`, 'back'];
+    else if (s.queued) [long, short, tone] = [`${n(s.queued, 'check', 'checks')} queued for the tutor`, `${s.queued} queued`, 'queued'];
+    link.hidden = !tone;
+    if (!tone) return;
+    const extra = s.returned && s.queued && !s.sending ? `, ${s.queued} still queued` : '';
+    link.className = `lx-queue is-${tone}`;
+    link.setAttribute('aria-label', `${long}${extra}. Open the problem bank`);
+    link.title = `${long}${extra}: see them in the problem bank`;
+    link.replaceChildren(
+      tone === 'busy' ? el('span', { class: 'lx-queue-spin', 'aria-hidden': 'true' }) : el('span', { class: 'lx-queue-dot', 'aria-hidden': 'true' }),
+      el('span', { class: 'lx-queue-long', text: long }),
+      el('span', { class: 'lx-queue-short', text: short }),
+    );
+  };
+  let raf = 0;
+  const later = () => {
+    if (!raf) raf = requestAnimationFrame(() => ((raf = 0), paint()));
+  };
+  onQueue(later);
+  store.onChange(later);
+  // a claim lapses on its own (another page went away mid-send): look again now and then while something waits
+  setInterval(() => !link.hidden && paint(), 30 * 1000);
+  paint();
+  return link;
+}
 
 /** KaTeX is a deferred classic script, so it normally ran before this module; waits (≤ 5 s) when it is late. */
 async function katexReady() {
@@ -76,7 +118,10 @@ export async function boot(course) {
   // ---------- shell ----------
   const back = el('a', { class: 'lx-back', href: '../' });
   const title = el('span', { class: 'lx-top-title' });
-  const actions = el('div', { class: 'lx-top-actions' });
+  // the page's own actions, after the queued checks' status (private site only)
+  const pageActions = el('span', { class: 'lx-top-page' });
+  let runner = null;
+  const actions = el('div', { class: 'lx-top-actions' }, canQueue() ? queueStatus(store, () => runner) : null, pageActions);
   const top = el('header', { class: 'lx-top' }, el('div', { class: 'lx-top-inner' }, back, title, actions));
   const main = el('main', { class: 'lx-main', id: 'lx-main', tabindex: '-1' });
   app.replaceChildren(top, main);
@@ -93,7 +138,7 @@ export async function boot(course) {
           c.href ? el('a', { href: c.href, html: inlineMath(c.label) }) : el('span', { 'aria-current': 'page', html: inlineMath(c.label) }),
         ].filter(Boolean)));
       } else title.innerHTML = text ? inlineMath(text) : '';
-      actions.replaceChildren(...nodes);
+      pageActions.replaceChildren(...nodes);
     },
   };
 
@@ -221,4 +266,10 @@ export async function boot(course) {
   await route();
   // most visits go on to a lecture: fetch the player while the learner reads the page
   whenIdle(() => Promise.all([import('./player/player.js'), stageReady()]).catch(() => {}));
+  // tutor checks queued offline (here or on another device) go out one at a time, in the background
+  if (bridge) {
+    whenIdle(() => import('./tutor/queue-mount.js').then((m) => {
+      runner = m.startCourseQueue({ course, store, bridge });
+    }).catch((err) => console.error(err)));
+  }
 }

@@ -1,10 +1,10 @@
-import { wireResistance } from '../src/model/overview.js';
+import { wireResistance } from '../model/overview.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   K, EPS0, MU0, C, HC_EVNM, U_MEV, protonForces, electricArrowLength,
   SCALING, scaleFactor, coulombFactor, wireField, plateCapacitance, photonEnergy, EV,
-} from '../src/model/overview.js';
+} from '../model/overview.js';
 
 const close = (a, b, rel = 1e-3) => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${a} vs ${b}`);
 

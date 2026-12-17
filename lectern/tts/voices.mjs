@@ -8,8 +8,9 @@
  *   upgrade   Gemini TTS, recorded a few requests a day on the free tier (gen.mjs --gemini N); replaces the
  *             lecture's `voice` recording once the whole lecture is done. A slug, or per lecture an object
  *             { '*': slug, '<lecture id>': slug, … } (`upgradeOf`)
- *   voice     Fish Audio S3 Pro, recorded in one run (a course without one is never sent to Fish)
- *   previous  the voice index.json gives the lecture today (Kokoro, until a newer recording replaces it)
+ *   voice     Fish Audio S3 Pro, recorded in one run, or local Kokoro (recorded only with gen.mjs --kokoro, on a
+ *             machine with the Kokoro venv and model: the desktop, never the Pi's daily run)
+ *   previous  the voice index.json gives the lecture today (until a newer recording replaces it)
  *
  * `ready`: true when the course's lectures are final (QA and polish done), or the ids of the lectures that are.
  * Only ready lectures are recorded, so clips are not made for lines that are still changing. `private`: never
@@ -24,6 +25,8 @@ export const VOICES = {
   // old cuts. Bump it again after any --recut that changes published clips (gen.mjs --rename-voice).
   'gemini-charon-2': { engine: 'gemini', voice: 'Charon' },
   'gemini-achird': { engine: 'gemini', voice: 'Achird' },
+  // Kokoro-82M (kokoro_say.py), US male; matrix's first voice, DSA's male voice
+  'kokoro-michael': { engine: 'kokoro', voice: 'am_michael' },
 };
 
 export const COURSES = {
@@ -53,17 +56,17 @@ export const COURSES = {
   },
   'systems-lectures': { voice: 'fish-adrian', ready: ['threads', 'synchronization'], private: true }, // L19-L23 and the reviews stay Kokoro
   ldm: { voice: 'fish-storyteller', ready: true }, // Logic and Discrete Mathematics
-  // Physics II (WashU PHYS 1742), converted from the hub's physics2 site: Gemini only, each lecture in the voice
-  // that can reuse the most of physics2's recordings (gen.mjs --reuse-report). Last, so os and matrix get the
-  // daily Gemini quota first. Private: the hub serves physics2's own audio, so daily.sh must never copy this one.
+  // Physics II (WashU PHYS 1742), converted from the hub's old physics2 chapter site, which it replaced on 2026-12-17:
+  // Kokoro until Gemini has a lecture's every line, each lecture in the Gemini voice that can reuse the most of the
+  // old site's recordings (gen.mjs --reuse-report). Last, so os and matrix get the daily Gemini quota first.
   physics2: {
+    voice: 'kokoro-michael',
     // per lecture, the voice whose physics2 recordings it reuses most (gen.mjs --reuse-report, 2026-12-13)
     upgrade: {
       '*': 'gemini-achird',
       ...Object.fromEntries(['overview', 'charge', 'potential', 'dc-circuits', 'inductance', 'em-waves', 'nuclear'].map((id) => [id, 'gemini-charon-2'])),
     },
     ready: true, // all 21 lectures: structural + key tests, layout audit, phone run and a visual pass (2026-12-13)
-    private: true,
     reuse: 'physics2',
   },
 };
@@ -96,6 +99,30 @@ export function pickVoice(candidates, count, total) {
 export function upgradeOf(cfg, lectureId) {
   const u = cfg.upgrade;
   return u && typeof u === 'object' ? (u[lectureId] ?? u['*'] ?? null) : (u ?? null);
+}
+
+/**
+ * The voices whose clips of a lecture are kept when gen.mjs prunes: the one it plays (`playing`), its upgrade in
+ * progress, and the course's `voice` until the upgrade has every line (whether or not this machine can record it).
+ * `count(voice)` = clips of the lecture recorded in it.
+ */
+export function keptVoices(cfg, lectureId, playing, count, total) {
+  const upgrade = upgradeOf(cfg, lectureId);
+  const done = !!upgrade && count(upgrade) === total;
+  return [...new Set([playing, upgrade, done ? null : cfg.voice].filter(Boolean))];
+}
+
+/**
+ * Whether the course's `voice` records a lecture's missing lines. Fish (paid) skips a lecture already playing its
+ * upgrade: after an edit Gemini records the new line, and the lecture keeps Gemini with that step captioned
+ * meanwhile. Kokoro (free, local) fills every lecture its upgrade has not finished, even one playing the upgrade's
+ * partial clips (physics2's, cut from the `reuse` recordings).
+ */
+export function recordsVoice(cfg, lectureId, playing, count, total) {
+  if (!cfg.voice) return false;
+  const upgrade = upgradeOf(cfg, lectureId);
+  if (VOICES[cfg.voice].engine === 'kokoro') return !upgrade || count(upgrade) < total;
+  return !upgrade || playing !== upgrade;
 }
 
 /** Every Gemini voice slug a course's `upgrade` names. */

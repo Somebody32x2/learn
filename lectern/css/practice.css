@@ -140,7 +140,8 @@ html.pv-open, html.pv-open body { overflow: hidden; }
 .pv-part-ask .pv-part-sol { margin-top: 0; }
 .pv-pitfalls ul { margin: 6px 0 0; font-size: 0.9375rem; line-height: 1.5; }
 .pv-paper:empty { display: none; }
-.pv-cardtools:has(> .pv-paper:empty):has(> .ix-tutor-slot[hidden]) { display: none; }
+.pv-cardtools:has(> .pv-paper:empty):has(> .ix-tutor-slot[hidden]):has(> .ix-queue-slot[hidden]) { display: none; }
+.pv-card .ix-queue-slot.pv-pad { margin-top: 14px; }
 .pv-card .ix-tutor-slot.pv-pad { margin-top: 14px; }
 .pv-native-tools { margin-top: 10px; }
 .pv-native-tools > .ix-actions { margin: 8px 0 0; }
@@ -394,3 +395,5 @@ html.pv-open, html.pv-open body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) and (min-width: 1180px) { .pv.is-side .pv-side { opacity: 1; } }
 /* private site: the tutor's launcher floats in the bottom-right corner; the foot leaves it room */
 html:has(.tutor-launcher) .pv-foot { padding-right: calc(max(16px, env(safe-area-inset-right, 0px)) + 60px); }
+/* a practice question opened in the problem bank (pages/bank.js): the tools sit in the card's body, already inset */
+.ix-body > .pv-cardtools .pv-pad { margin-inline: 0; }

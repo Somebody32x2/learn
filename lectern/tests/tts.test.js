@@ -4,9 +4,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSES, VOICES, pickVoice, upgradeOf } from '../tts/voices.mjs';
+import { COURSES, VOICES, keptVoices, pickVoice, recordsVoice, upgradeOf } from '../tts/voices.mjs';
 import { cues, spokenTags } from '../tts/cues.mjs';
-import { spoken } from '../tts/speech.mjs';
+import { PAUSES, pieces, spoken } from '../tts/speech.mjs';
 import { cutTexts, findRun, matchLine, reusableCounts, sectionsOf, words } from '../tts/reuse.mjs';
 
 const order = ['gemini', 'fish', 'kokoro']; // upgrade, voice, previous
@@ -23,6 +23,56 @@ test('an edited line keeps the lecture in the voice with the most clips until it
   assert.equal(pickVoice(order, counts({ gemini: 29 }), 30), 'gemini');
   assert.equal(pickVoice(order, counts({}), 30), null);
   assert.equal(pickVoice([null, 'fish', null], counts({ fish: 3 }), 30), 'fish');
+});
+
+// ---------- the course's `voice` in Kokoro (physics2) ----------
+
+const kokoroCourse = { voice: 'kokoro-michael', upgrade: { '*': 'gemini-achird', charge: 'gemini-charon-2' } };
+const fishCourse = { voice: 'fish-ethan', upgrade: 'gemini-achird' };
+
+test('a Kokoro course plays Kokoro until Gemini has every line, then Gemini', () => {
+  const kokoroFirst = (c) => pickVoice([upgradeOf(kokoroCourse, 'field'), kokoroCourse.voice, null], counts(c), 30);
+  assert.equal(kokoroFirst({ 'gemini-achird': 12, 'kokoro-michael': 30 }), 'kokoro-michael');
+  assert.equal(kokoroFirst({ 'gemini-achird': 30, 'kokoro-michael': 30 }), 'gemini-achird');
+  // before Kokoro is complete the most clips win (here Gemini's, cut from physics2's old recordings)
+  assert.equal(kokoroFirst({ 'gemini-achird': 12, 'kokoro-michael': 4 }), 'gemini-achird');
+});
+
+test('Kokoro fills every lecture Gemini has not finished; Fish skips a lecture already playing Gemini', () => {
+  const rec = (cfg, id, c) => recordsVoice(cfg, id, pickVoice([upgradeOf(cfg, id), cfg.voice], counts(c), 30), counts(c), 30);
+  assert.equal(rec(kokoroCourse, 'field', { 'gemini-achird': 12 }), true); // plays Gemini's partial clips meanwhile
+  assert.equal(rec(kokoroCourse, 'field', { 'gemini-achird': 29, 'kokoro-michael': 30 }), true); // an edited line
+  assert.equal(rec(kokoroCourse, 'field', { 'gemini-achird': 30 }), false);
+  assert.equal(rec(kokoroCourse, 'charge', { 'gemini-achird': 30 }), true); // charge's upgrade is Charon
+  assert.equal(rec(fishCourse, 'x', { 'gemini-achird': 29 }), false); // Gemini records the edited line
+  assert.equal(rec(fishCourse, 'x', { 'gemini-achird': 12, 'fish-ethan': 30 }), true);
+  assert.equal(rec({ upgrade: 'gemini-achird' }, 'x', {}), false); // no course voice
+});
+
+test('pruning keeps the voice candidates of a lecture, whether or not this machine can record them', () => {
+  const kept = (cfg, id, c) => keptVoices(cfg, id, pickVoice([upgradeOf(cfg, id), cfg.voice], counts(c), 30), counts(c), 30).sort();
+  // the Pi cannot record Kokoro: its clips stay while Gemini is in progress, even if Gemini plays meanwhile
+  assert.deepEqual(kept(kokoroCourse, 'field', { 'gemini-achird': 12, 'kokoro-michael': 3 }), ['gemini-achird', 'kokoro-michael']);
+  assert.deepEqual(kept(kokoroCourse, 'field', { 'gemini-achird': 12 }), ['gemini-achird', 'kokoro-michael']);
+  assert.deepEqual(kept(kokoroCourse, 'charge', { 'gemini-charon-2': 30, 'kokoro-michael': 30 }), ['gemini-charon-2']);
+  // Gemini in progress after an edit: the Fish clips stay too
+  assert.deepEqual(kept(fishCourse, 'x', { 'gemini-achird': 29, 'fish-ethan': 30 }), ['fish-ethan', 'gemini-achird']);
+  assert.deepEqual(kept({ upgrade: 'gemini-achird' }, 'x', { 'gemini-achird': 5 }), ['gemini-achird']);
+});
+
+test('Kokoro pieces: pause tags become silences, math its words, long text chunks at sentence ends', () => {
+  assert.deepEqual(pieces('The field is $E = 3.5${E equals 3.5} newtons per coulomb. <short pause> Double it. <long pause>'), [
+    { text: 'The field is E equals 3.5 newtons per coulomb.', pause: PAUSES['short pause'] },
+    { text: 'Double it.', pause: 0 }, // a clip ends on its last word
+  ]);
+  assert.deepEqual(pieces('<pause> One. <pause> <short pause> Two.'), [
+    { text: 'One.', pause: PAUSES.pause + PAUSES['short pause'] },
+    { text: 'Two.', pause: 0 },
+  ]);
+  const long = pieces('First sentence here. Second one is 2.5 m long. Third!', { max: 30 });
+  assert.deepEqual(long.map((p) => p.text), ['First sentence here.', 'Second one is 2.5 m long.', 'Third!']);
+  assert.ok(pieces('word '.repeat(200)).every((p) => p.text.length <= 400));
+  assert.deepEqual(pieces(''), []);
 });
 
 test('Gemini is sent no pause tags, and a recording that reads one aloud is caught', () => {
@@ -92,11 +142,11 @@ test('a per-lecture Gemini voice: a slug for the course, or an object with a def
   assert.equal(upgradeOf({ upgrade: { field: 'gemini-charon-2' } }, 'charge'), null);
 });
 
-test('physics2 is Gemini only, private, reuses the hub folder, and comes last for the daily quota', () => {
+test('physics2 is Kokoro until Gemini, published, reuses the old site recordings, and comes last for the daily quota', () => {
   const p = COURSES.physics2;
   assert.equal(Object.keys(COURSES).at(-1), 'physics2');
-  assert.equal(p.voice, undefined);
-  assert.equal(p.private, true);
+  assert.equal(VOICES[p.voice]?.engine, 'kokoro');
+  assert.equal(p.private, undefined);
   assert.equal(p.reuse, 'physics2');
   for (const v of Object.values(p.upgrade)) assert.equal(VOICES[v]?.engine, 'gemini');
 });

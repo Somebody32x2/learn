@@ -5,8 +5,13 @@
  *   node lectern/tts/gen.mjs                 every ready course: missing Fish clips, then index.json (and prune)
  *   node lectern/tts/gen.mjs matrix os       only these courses
  *   node lectern/tts/gen.mjs --gemini 9      also up to 9 Gemini requests for courses with an `upgrade` voice
+ *   node lectern/tts/gen.mjs --kokoro        also the missing clips of courses whose `voice` is a Kokoro slug
+ *                                            (needs the Kokoro venv and model: the desktop; without the flag they
+ *                                            are left missing, so the Pi's daily run never tries)
+ *   node lectern/tts/gen.mjs --jobs 2        Kokoro worker processes (default 2, ~750 MB each); KOKORO_THREADS
+ *                                            onnxruntime threads per worker (default the cores split between them)
  *   node lectern/tts/gen.mjs --dry           per lecture: its voice, what is missing; records and writes nothing
- *   node lectern/tts/gen.mjs --max 100       at most 100 Fish clips this run
+ *   node lectern/tts/gen.mjs --max 100       at most 100 Fish (or Kokoro) clips this run
  *   node lectern/tts/gen.mjs --all           also lectures not marked ready (voices.mjs `ready`)
  *   node lectern/tts/gen.mjs --redo eigen    delete the clips (every voice) whose say matches /eigen/i, then record
  *   node lectern/tts/gen.mjs --recut         cut every saved Gemini recording again (after a change to cues.mjs),
@@ -21,32 +26,36 @@
  * Every `say` of a scene step and of an interlude beat is one clip `<course>/audio/<clipKey(voice, say)>.mp3`
  * (lectern/src/core/hash.js; the browser computes the same name). Existing clips are never made again.
  *
- * Fish Audio (S3 Pro): one request per clip. Gemini (free tier, 10 requests a day): a run of consecutive missing
+ * Fish Audio (S3 Pro): one request per clip. Kokoro (local, kokoro_say.py): one clip per job, --jobs persistent
+ * workers that load the model once. Gemini (free tier, 10 requests a day): a run of consecutive missing
  * lines of one lecture per request (up to GROUP_CHARS), cut into one clip per line by aligning the script with the
  * words Vosk hears (align.py, cues.mjs). The raw audio of every request is kept in .work/ first, so nothing is ever
  * paid for twice. A recording that can't be cut (or reads a tag aloud) is set aside as <hash>.failed.wav, and the
  * next run records its lines again as two halves, each a request of its own. A course with `reuse` (voices.mjs)
  * first cuts each missing line out of the hub folder's old Gemini recordings when one of them, in the lecture's
- * Gemini voice, says the line's words in a row (reuse.mjs; the hub is LEARN_HUB, default ~/Coding/learn).
+ * Gemini voice, says the line's words in a row (reuse.mjs). Those recordings live in a copy of the hub as it was
+ * before the course replaced the old site there: LEARN_REUSE, default ~/Coding/learn-chapters (README.md).
  *
  * After each lecture, `<course>/audio/index.json` is rewritten: { lectures: { <id>: voice }, clips: { key: seconds } }
  * with each lecture's voice from pickVoice (voices.mjs) and the clips of those voices. Then clips nobody needs
  * any more are deleted: those of replaced voices and of edited lines (a lecture's upgrade clips in progress stay).
  *
  * Needs ffmpeg, ffprobe; Fish: ~/.config/fish-audio.key; Gemini: ~/.config/gemini.key and Vosk (TTS_PY, a python
- * with vosk, and VOSK_MODEL; default lectern/tts/.venv and lectern/tts/models, README.md).
+ * with vosk, and VOSK_MODEL; default lectern/tts/.venv and lectern/tts/models, README.md); Kokoro: KOKORO_PY (a
+ * python with kokoro-onnx and soundfile) and KOKORO_MODEL, default the same .venv and models/kokoro-v1.0.int8.onnx.
  */
 import { createHash } from 'node:crypto';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { cpus, homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { clipKey } from '../src/core/hash.js';
-import { spoken } from './speech.mjs';
+import { pieces, spoken } from './speech.mjs';
 import { cues, spokenTags } from './cues.mjs';
-import { COURSES, ENCODING, FISH_MODEL, GEMINI_MODEL, GEMINI_STYLE, VOICES, pickVoice, upgradeOf, upgradesOf } from './voices.mjs';
+import { COURSES, ENCODING, FISH_MODEL, GEMINI_MODEL, GEMINI_STYLE, VOICES, keptVoices, pickVoice, recordsVoice, upgradeOf, upgradesOf } from './voices.mjs';
 import { cutTexts, matchLine, reusableCounts, sectionsOf, words } from './reuse.mjs';
 import { DICTIONARY } from './pronounce.mjs';
 
@@ -58,20 +67,25 @@ const GROUP_CHARS = 1500; // Gemini: about 1.5 minutes of speech per request
 const GROUP_LINES = 12;
 const ALIGN_PY = process.env.TTS_PY ?? join(TTS, '.venv', 'bin', 'python');
 const ALIGN_MODEL = process.env.VOSK_MODEL ?? join(TTS, 'models', 'vosk-model-small-en-us-0.15');
-const HUB = process.env.LEARN_HUB ?? join(homedir(), 'Coding', 'learn');
+const KOKORO_PY = process.env.KOKORO_PY ?? join(TTS, '.venv', 'bin', 'python');
+const KOKORO_MODEL = process.env.KOKORO_MODEL ?? join(TTS, 'models', 'kokoro-v1.0.int8.onnx');
+// the old sites whose recordings `reuse` cuts lines from (a checkout of the hub from before they were replaced)
+const REUSE_ROOT = process.env.LEARN_REUSE ?? join(homedir(), 'Coding', 'learn-chapters');
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? Number(args[args.indexOf(name) + 1]) : fallback);
 const dry = args.includes('--dry');
 const all = args.includes('--all');
-const maxFish = opt('--max', Infinity);
+const maxClips = opt('--max', Infinity);
 let geminiLeft = opt('--gemini', 0);
+const kokoroOn = args.includes('--kokoro');
+const jobs = Math.max(1, opt('--jobs', 2) || 1);
 const redoArg = args.includes('--redo') ? args[args.indexOf('--redo') + 1] : null;
 const redo = redoArg ? new RegExp(redoArg, 'i') : null;
 const recut = args.includes('--recut');
 const reuseReport = args.includes('--reuse-report');
 const renameArg = args.includes('--rename-voice') ? args[args.indexOf('--rename-voice') + 1] : null;
-const only = args.filter((a, i) => !a.startsWith('--') && !['--max', '--gemini', '--redo', '--rename-voice'].includes(args[i - 1]));
+const only = args.filter((a, i) => !a.startsWith('--') && !['--max', '--gemini', '--jobs', '--redo', '--rename-voice'].includes(args[i - 1]));
 
 const run = promisify(execFile);
 const round = (s) => Math.round(s * 100) / 100;
@@ -155,15 +169,14 @@ async function writeIndex(c) {
   const keep = new Set();
   for (const l of c.lectures) {
     const voice = chosen(c, l);
-    const upgrade = upgradeOf(c.cfg, l.id);
     if (!voice) continue;
     lectures[l.id] = voice;
     l.previous = voice;
+    const keepVoices = keptVoices(c.cfg, l.id, voice, (v) => recorded(c, v, l), l.lines.length);
     for (const { say } of l.lines) {
       const k = clipKey(voice, say);
       if (existsSync(join(c.audio, `${k}.mp3`))) clips[k] = c.durations[k] ??= await duration(join(c.audio, `${k}.mp3`));
-      // keep the lecture's voice and the recordings that may replace it
-      for (const v of [voice, upgrade, voice === upgrade ? null : c.cfg.voice]) if (v) keep.add(clipKey(v, say));
+      for (const v of keepVoices) keep.add(clipKey(v, say));
     }
   }
   // A lecture that failed to load this run keeps its earlier entry and clips (they are still valid, just unread).
@@ -229,6 +242,53 @@ async function fish(voice, say, mp3) {
       throw new Error(`Fish ${res.status}: ${text.slice(0, 300)}`);
     }
   }
+  await toMp3(wav, mp3);
+  unlinkSync(wav);
+}
+
+// ---------- Kokoro ----------
+
+/** One long-lived Kokoro worker (kokoro_say.py): `say(job)` sends a job line and resolves with its one-line reply. */
+function kokoroWorker(threads) {
+  const py = spawn(KOKORO_PY, [join(TTS, 'kokoro_say.py')], {
+    stdio: ['pipe', 'pipe', 'inherit'],
+    env: { ...process.env, KOKORO_MODEL, KOKORO_THREADS: String(threads) },
+  });
+  const waiting = [];
+  createInterface({ input: py.stdout }).on('line', (line) => {
+    let msg;
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      return; // stray library output
+    }
+    waiting.shift()?.[0](msg);
+  });
+  const fail = (e) => waiting.splice(0).forEach(([, rej]) => rej(e));
+  py.on('error', fail);
+  py.on('exit', (code) => fail(new Error(`Kokoro worker exited (${code})`)));
+  const next = () => new Promise((res, rej) => waiting.push([res, rej]));
+  const ready = next();
+  return {
+    ready,
+    async say(job) {
+      await ready;
+      const reply = next();
+      py.stdin.write(`${JSON.stringify(job)}\n`);
+      const r = await reply;
+      if (!r.ok) throw new Error(r.error);
+      return r;
+    },
+    stop: () => py.stdin.end(),
+  };
+}
+
+/** Records one Kokoro clip on `worker`. */
+async function kokoro(worker, voice, say, mp3, where) {
+  const name = VOICES[voice].voice;
+  const wav = join(WORK, `kokoro-${basename(mp3, '.mp3')}.wav`);
+  const job = { out: wav, voice: name, speed: 1, lang: name.startsWith('b') ? 'en-gb' : 'en-us', pieces: pieces(say, { warn: (m) => console.warn(`${where}: ${m}`) }) };
+  await worker.say(job);
   await toMp3(wav, mp3);
   unlinkSync(wav);
 }
@@ -370,7 +430,7 @@ const sources = new Map();
  */
 function reuseSource(folder) {
   if (!sources.has(folder)) {
-    const dir = join(HUB, folder);
+    const dir = join(REUSE_ROOT, folder);
     const raw = (src) => join(dir, 'tts', '.raw', basename(src, '.mp3'));
     let manifests = [];
     try {
@@ -499,37 +559,44 @@ async function main() {
     }
   }
 
-  // What is missing. Fish skips a lecture already playing its upgrade voice (Gemini records its new lines), and a
-  // course without a Fish `voice`.
-  const fishTodo = (c, l) =>
-    c.cfg.voice && recordable(c, l) && chosen(c, l) !== upgradeOf(c.cfg, l.id) ? l.lines.filter((x) => !existsSync(mp3Of(c, c.cfg.voice, x.say))) : [];
+  // What is missing in the course's `voice` (Fish or Kokoro), in the lectures it records (voices.mjs recordsVoice).
+  const engineOf = (c) => (c.cfg.voice ? VOICES[c.cfg.voice].engine : null);
+  const ENGINE = { fish: 'Fish', kokoro: 'Kokoro' };
+  const voiceTodo = (c, l) =>
+    recordable(c, l) && recordsVoice(c.cfg, l.id, chosen(c, l), (v) => recorded(c, v, l), l.lines.length)
+      ? l.lines.filter((x) => !existsSync(mp3Of(c, c.cfg.voice, x.say)))
+      : [];
   for (const c of courses) {
     let fishN = 0;
     let fishChars = 0;
     let gem = 0;
     let kept = 0;
+    const engine = ENGINE[engineOf(c)];
     for (const l of c.lectures) {
-      const todo = fishTodo(c, l);
+      const todo = voiceTodo(c, l);
       const upgrade = upgradeOf(c.cfg, l.id);
       // lines the reuse import will cut need no request
       const runs = recordable(c, l) && upgrade ? groups(c, upgrade, l, c.cfg.reuse ? reusable(c, l, upgrade) : null) : [];
       // a run with its recording saved needs no request (it is cut, or set aside and split)
       const waiting = runs.filter((g) => existsSync(`${geminiBase(upgrade, g)}.wav`)).length;
       fishN += todo.length;
-      fishChars += todo.reduce((t, x) => t + spoken(x.say, { pauses: 'fish' }).length, 0);
+      fishChars += todo.reduce((t, x) => t + spoken(x.say, { pauses: engine === 'Fish' ? 'fish' : 'drop' }).length, 0);
       gem += runs.length - waiting;
       kept += waiting;
-      const fishText = c.cfg.voice ? `; Fish ${todo.length}/${l.lines.length} missing` : '';
+      const fishText = c.cfg.voice ? `; ${engine} ${todo.length}/${l.lines.length} missing` : '';
       const gemini = runs.length ? `; Gemini ${runs.length - waiting} request(s)${waiting ? `, ${waiting} saved recording(s) to cut` : ''}` : '';
       const reuse = c.cfg.reuse && dry ? `; reusable from ${c.cfg.reuse}: ${reuseCounts(c, l).text}` : '';
       if (dry) console.log(`  ${c.slug}/${l.id}: ${chosen(c, l) ?? 'no recording'}${fishText}${gemini}${reuse}`);
     }
     const ready = c.lectures.filter((l) => recordable(c, l)).length;
-    const fishText = c.cfg.voice ? `; Fish ${fishN} clip(s) to make (${fishChars} characters)` : '';
+    const skipped = engine === 'Kokoro' && !kokoroOn && fishN ? ', recorded only with --kokoro' : '';
+    const fishText = c.cfg.voice ? `; ${engine} ${fishN} clip(s) to make (${fishChars} characters${skipped})` : '';
     const gemini = c.cfg.upgrade ? `; Gemini ${gem} request(s) to go${kept ? ` (and ${kept} saved recording(s) to cut)` : ''}` : '';
     console.log(`${c.slug}: ${ready}/${c.lectures.length} lectures ready${fishText}${gemini}`);
   }
   if (dry) return;
+  const kokoroCourses = courses.filter((c) => engineOf(c) === 'kokoro');
+  if (kokoroOn && kokoroCourses.length && !existsSync(KOKORO_MODEL)) throw new Error(`--kokoro: no Kokoro model at ${KOKORO_MODEL} (README.md, "Engines")`);
 
   mkdirSync(join(WORK, 'gemini'), { recursive: true });
   // The lock holds the run's PID. A lock whose process is gone (the Pi rebooted mid-run) is taken over, so one
@@ -558,8 +625,19 @@ async function main() {
     }
   }
   let made = 0;
-  let started = 0; // the --max budget counts requests as they start (FISH_JOBS run at once)
+  let started = 0; // the --max budget counts clips as they start (FISH_JOBS or --jobs at once)
   let failed = null;
+  let workers = []; // Kokoro, started at the first clip it has to make
+  const kokoroWorkers = async () => {
+    if (!workers.length) {
+      const threads = Number(process.env.KOKORO_THREADS) || Math.max(2, Math.floor(cpus().length / jobs));
+      workers = Array.from({ length: jobs }, () => kokoroWorker(threads));
+      const { voices } = await workers[0].ready;
+      for (const c of kokoroCourses) if (!voices.includes(VOICES[c.cfg.voice].voice)) throw new Error(`${c.slug}: Kokoro has no voice ${VOICES[c.cfg.voice].voice}`);
+      console.log(`Kokoro: ${jobs} worker(s) × ${threads} thread(s)`);
+    }
+    return workers;
+  };
   try {
     if (recut) {
       for (const c of courses) {
@@ -579,20 +657,30 @@ async function main() {
     for (const c of courses) {
       mkdirSync(c.audio, { recursive: true });
       for (const l of c.lectures) {
-        // Fish: the lecture's missing lines, FISH_JOBS at a time
-        const queue = fishTodo(c, l);
-        const worker = async () => {
-          for (let x; !failed && started < maxFish && (x = queue.shift()); ) {
+        // the course's voice: the lecture's missing lines, FISH_JOBS Fish requests or --jobs Kokoro workers at a time
+        // (Kokoro only with --kokoro: the Pi's daily run leaves them missing)
+        const engine = engineOf(c);
+        const queue = engine === 'kokoro' && !kokoroOn ? [] : voiceTodo(c, l);
+        const record =
+          engine === 'kokoro'
+            ? (w, x) => kokoro(w, c.cfg.voice, x.say, mp3Of(c, c.cfg.voice, x.say), `${c.slug}/${l.id} ${x.where}`)
+            : (_, x) => fish(c.cfg.voice, x.say, mp3Of(c, c.cfg.voice, x.say));
+        const worker = async (w) => {
+          for (let x; !failed && started < maxClips && (x = queue.shift()); ) {
             started++;
             try {
-              await fish(c.cfg.voice, x.say, mp3Of(c, c.cfg.voice, x.say));
+              await record(w, x);
               made++;
             } catch (e) {
               failed ??= new Error(`${c.slug}/${l.id} ${x.where}: ${e.message}`);
             }
           }
         };
-        await Promise.all(Array.from({ length: FISH_JOBS }, worker));
+        if (queue.length && started < maxClips && !failed) {
+          const pool = engine === 'kokoro' ? await kokoroWorkers() : Array.from({ length: FISH_JOBS }, () => null);
+          await Promise.all(pool.map(worker));
+          if (engine === 'kokoro') console.log(`kokoro ${c.slug}/${l.id}: ${l.lines.length - voiceTodo(c, l).length}/${l.lines.length} recorded`);
+        }
         // Gemini: first what the course's `reuse` recordings hold, then requests while any are left today
         const upgrade = upgradeOf(c.cfg, l.id);
         if (recordable(c, l) && upgrade && !failed) {
@@ -622,9 +710,10 @@ async function main() {
       }
       if (failed) break;
     }
-    console.log(`${made} Fish clip(s) made this run`);
+    console.log(`${made} Fish/Kokoro clip(s) made this run`);
     if (failed) throw failed;
   } finally {
+    for (const w of workers) w.stop();
     closeSync(fd);
     unlinkSync(lock);
   }

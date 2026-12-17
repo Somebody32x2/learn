@@ -24,5 +24,7 @@ export const icon = {
   ask: S('<path d="M2.5 3.25h11v7.5h-6L4.5 13.25v-2.5h-2z"/><path d="M6.6 5.9a1.45 1.45 0 1 1 1.9 1.38c-.32.12-.5.4-.5.74v.18M8 9.6h.01"/>'),
   lab: S('<path d="M6 2h4M6.75 2v4l-3.6 6.3A1.1 1.1 0 0 0 4.1 14h7.8a1.1 1.1 0 0 0 .95-1.7L9.25 6V2M5 10h6"/>'),
   scene: S('<rect x="1.75" y="3" width="12.5" height="10" rx="1.5"/>'),
+  // a stack of question cards, the top one ticked: a practice deck (course home, end card)
+  practice: S('<rect x="4.75" y="1.75" width="9.5" height="10.5" rx="1.5"/><path d="M1.75 4.75v8a1.5 1.5 0 0 0 1.5 1.5h7.5M7.25 7.1l1.6 1.6 3-3.2"/>'),
   dot: S('<circle class="fill" cx="8" cy="8" r="3"/>'),
 };

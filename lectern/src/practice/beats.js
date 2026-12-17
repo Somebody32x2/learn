@@ -13,6 +13,8 @@
  *   workout, explain (and blanks)    → written, carrying the beat: in practice mode the view renders it as the
  *                                      interlude itself (tutor grading and explain-back in private mode, Work on
  *                                      paper), its answers under `wo:` / `cp:review/<section>/<beat>` as before
+ *   written (a bank item, not a beat) → passed through as a practice written item (`parts` with checkable 'answer' /
+ *                                      'choice' parts and parts on paper, `solution`, `rubric`, `hints`), id as above
  * A beat's `type` (optional) names a generator type, so 'More like this' on it makes new ones. `figure(s)` and a
  * generated item's `stage(s)` build a compact Stage; `stageFigure(fn, label)` (the view passes interlude/common.js
  * figureView) turns them into the bank's `figure(host)`.
@@ -23,6 +25,12 @@ import { check, answerTex } from '../core/answer.js';
 export const reviewKey = (section, beat) => `review/${section}/${beat}`;
 
 function itemOf(beat, section, topic) {
+  // a practice-bank written item authored in the section (multi-part problems with checkable parts): passed through
+  // as a bank item, its `figure(s)` a compact Stage like a beat's; no interlude, so its parts are the bank's own
+  if (beat.kind === 'written') {
+    const { figure, ...rest } = beat;
+    return { ...rest, id: `review.${section.id}.${beat.id}`, topic, stage: typeof figure === 'function' ? figure : undefined, source: section.source };
+  }
   const base = {
     id: `review.${section.id}.${beat.id}`,
     topic,

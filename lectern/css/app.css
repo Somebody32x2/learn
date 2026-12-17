@@ -147,6 +147,26 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; color: var(--ink-stron
   text-align: center;
 }
 .lx-top-actions { display: flex; align-items: center; gap: 4px; justify-self: end; }
+.lx-top-page { display: contents; }
+/* queued tutor checks (app.js queueStatus): a quiet link to the bank, before the page's own actions */
+.lx-queue { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; margin-right: 6px; padding: 0 11px; border: 1px solid var(--line); border-radius: 999px; font: 12.5px var(--sans); color: var(--muted); text-decoration: none; white-space: nowrap; -webkit-tap-highlight-color: transparent; transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out), transform 0.16s var(--ease-out); }
+.lx-queue[hidden] { display: none; }
+.lx-queue:active { transform: var(--press); }
+.lx-queue-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; }
+.lx-queue.is-back { color: var(--ink-strong); }
+.lx-queue.is-back .lx-queue-dot { border-color: var(--accent); background: var(--accent); }
+.lx-queue-spin { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--line-strong); border-top-color: var(--ink-strong); animation: lx-queue-spin 800ms linear infinite; }
+@keyframes lx-queue-spin { to { transform: rotate(360deg); } }
+.lx-queue-short { display: none; }
+@media (max-width: 640px) {
+  .lx-queue { min-height: 30px; padding: 0 9px; margin-right: 2px; }
+  .lx-queue-long { display: none; }
+  .lx-queue-short { display: inline; }
+}
+@media (hover: hover) and (pointer: fine) { .lx-queue:hover { border-color: var(--line-strong); color: var(--ink-strong); } }
+@media (prefers-reduced-motion: reduce) { .lx-queue-spin { animation-duration: 2.4s; } }
+/* the queue runner's off-screen cards (tutor/queue.js): laid out (figures, paper) but never seen or reached */
+.lx-queue-host { position: fixed; top: 0; left: -10000px; width: 720px; visibility: hidden; pointer-events: none; contain: layout paint; }
 .lx-pill {
   display: inline-flex;
   align-items: center;
@@ -464,6 +484,36 @@ html:is([data-page='home'], [data-page='bank'], [data-page='review']) .lx-top-ti
 .lx-ring-fill { fill: none; stroke: var(--c); stroke-width: 2.4; stroke-linecap: round; }
 .lx-ring-done { fill: color-mix(in srgb, var(--c) 18%, transparent); stroke: var(--c); stroke-width: 2; }
 .lx-ring-check { fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* course home, practice (CONTRACT.md "Practice links"): a unit's "Practice problems" row ends its list, the icon in
+   the number column; a lecture's own deck is a link under its row, lined up with the title */
+.lx-lec-practice .lx-lec-num { padding-top: 3px; color: var(--c); }
+.lx-lec-practice .lx-lec-num > svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.lx-lecs > li.has-practice { border-bottom: 1px solid var(--line); }
+.lx-lecs > li.has-practice > .lx-lec { border-bottom: 0; padding-bottom: 2px; }
+.lx-lec-practice-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 0 6px 54px;
+  padding: 0 12px 0 8px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  color: var(--c);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 200ms var(--ease-out), transform 160ms var(--ease-out);
+}
+.lx-lec-practice-link > span:first-child { display: inline-flex; }
+.lx-lec-practice-link svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.lx-lec-practice-n { font: 500 12.5px var(--mono); color: var(--chalk-dim); font-variant-numeric: tabular-nums; }
+.lx-lec-practice-link:focus-visible { outline-offset: -2px; }
+.lx-lec-practice-link:active { background: color-mix(in srgb, var(--c) 10%, transparent); transform: var(--press); }
+@media (hover: hover) and (pointer: fine) {
+  .lx-lec-practice-link:hover { background: var(--chalk-wash); }
+}
+@media (max-width: 899px) { .lx-lec-practice-link { margin-left: 44px; } }
+@media (max-width: 720px) { .lx-lec-practice-link { margin-left: 32px; } }
 
 .lx-sources { margin-top: 72px; }
 .lx-sources h2 { margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--chalk-line); font: 400 clamp(23px, 2.2vw, 28px)/1.2 var(--serif); letter-spacing: -0.01em; color: var(--chalk); }
@@ -492,6 +542,7 @@ a.lx-source-title { text-decoration: underline 1px var(--chalk-line); text-under
 .lx-bank-page .ix-bank-title { margin-top: 10px; font: 400 clamp(36px, 4.4vw, 56px)/1.04 var(--serif); letter-spacing: -0.018em; color: var(--chalk); }
 .lx-bank-page .ix-bank-count { font-size: 13px; color: var(--chalk-dim); }
 .lx-bank-page .ix-bank-lead { margin: 14px 0 8px; max-width: 54ch; font-size: 16px; color: var(--chalk-dim); }
+.lx-bank-page .ix-bank-queue { margin: 4px 0 0; max-width: 60ch; font-size: 14.5px; color: var(--chalk); }
 .lx-bank-page .ix-bank-group { margin-top: 36px; }
 .lx-bank-page .ix-bank-lecture { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; row-gap: 2px; align-items: baseline; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--chalk-line); font-size: 21px; color: var(--chalk); }
 .lx-bank-page .ix-bank-num { font: 500 13px var(--mono); color: var(--c); }

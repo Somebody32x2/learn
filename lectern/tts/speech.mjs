@@ -8,6 +8,9 @@
  *                                            LEX applied. `pauses`: 'break' (default) turns pause tags into
  *                                            sentence breaks (Gemini: it would read a tag aloud), 'fish' into Fish
  *                                            Audio's `[break]` / `[long-break]`, 'drop' removes them
+ *   pieces(say, { warn, max }) → [{ text, pause }]   what Kokoro synthesizes: the spoken text between pause tags,
+ *                                            in chunks of at most `max` characters split at sentence boundaries;
+ *                                            `pause` = ms of silence after the chunk (PAUSES)
  *   LEX                                      [regex, replacement] spoken forms of notation and abbreviations
  *
  * Note: clip names hash the raw `say` (core/hash.js clipKey), not the output here. After changing LEX, delete the
@@ -88,6 +91,9 @@ export const LEX = [
 
 const TAG = /<\s*(short pause|long pause|pause)\s*>/gi;
 const FISH_PAUSE = { 'short pause': '[break]', pause: '[break]', 'long pause': '[long-break]' };
+/** Kokoro: the silence (ms) a pause tag becomes. */
+export const PAUSES = { 'short pause': 300, pause: 600, 'long pause': 900 };
+const MAX_CHUNK = 400; // Kokoro truncates long inputs (~510 phonemes); stay well below
 
 /** `$tex${words}` and `\`code\`{words}` → words; leftover `$…$` and bare `\`…\`` handled. */
 function mathToWords(say, warn) {
@@ -129,4 +135,37 @@ export function spoken(say, { warn = console.warn, pauses = 'break' } = {}) {
     else out += ' ';
   }
   return tidy(out);
+}
+
+/** Splits text at sentence boundaries into chunks of at most `max` characters (a longer sentence at spaces). */
+function chunk(text, max) {
+  const sentences = text.match(/.+?(?:[.!?;:]+(?=\s|$)|$)\s*/gs) ?? []; // "3.5" is not a boundary
+  const out = [];
+  let cur = '';
+  const push = (s) => {
+    if (cur && (cur + s).length > max) {
+      out.push(cur.trim());
+      cur = '';
+    }
+    cur += s;
+  };
+  for (const s of sentences) {
+    if (s.length <= max) push(s);
+    else for (const w of s.split(/\s+/)) push(`${w} `);
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+/** What Kokoro synthesizes for a `say` (see the header). Tags never sit inside `$…${…}`, so the raw say splits on them. */
+export function pieces(say, { warn = console.warn, max = MAX_CHUNK } = {}) {
+  const parts = String(say ?? '').split(TAG);
+  const out = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    for (const text of chunk(spoken(parts[i], { warn, pauses: 'drop' }), max)) out.push({ text, pause: 0 });
+    const tag = parts[i + 1]?.toLowerCase().replace(/\s+/g, ' ');
+    if (tag && out.length) out.at(-1).pause += PAUSES[tag];
+  }
+  if (out.length) out.at(-1).pause = 0; // a clip ends on its last word
+  return out;
 }

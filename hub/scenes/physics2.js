@@ -30,7 +30,7 @@ const dipole = {
   id: 'dipole',
   name: 'A test charge rolling down a dipole’s potential',
   tex: 'V = \\frac{kq}{r_1} - \\frac{kq}{r_2}',
-  src: { topic: 'Electric fields' },
+  src: { lecture: 'potential' },
   dur: 10.6,
   still: 5.6,
   mesh: {
@@ -67,7 +67,7 @@ const rc = {
   id: 'rc',
   name: 'A capacitor charging through a resistor',
   tex: 'V_C = \\varepsilon\\,(1 - e^{-t/RC})',
-  src: { topic: 'Circuits' },
+  src: { lecture: 'rc' },
   dur: T0 + 5 * TS + 2.2,
   still: T0 + 5 * TS + 1.4,
   draw(g, t) {
@@ -148,7 +148,7 @@ const helix = {
   id: 'helix',
   name: 'A proton spiralling round B',
   tex: 'r = \\frac{m v_\\perp}{qB}',
-  src: { topic: 'Magnetism' },
+  src: { lecture: 'magnetic-force' },
   dur: 10.4,
   still: 6.4,
   mesh: {
@@ -195,7 +195,7 @@ const slits = {
   id: 'double-slit',
   name: 'Two slits and their fringes',
   tex: 'd\\sin\\theta = m\\lambda',
-  src: { topic: 'Light & optics' },
+  src: { lecture: 'interference' },
   dur: 10.6,
   still: 5.4,
   draw(g, t) {

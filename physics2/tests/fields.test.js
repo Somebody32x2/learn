@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pointField, pointPotential, forceOn, wireField, traceLine, chargeFieldLines, isolines } from '../src/model/fields.js';
+import { pointField, pointPotential, forceOn, wireField, traceLine, chargeFieldLines, isolines } from '../model/fields.js';
 
 test('a positive charge pushes outward with inverse-square strength', () => {
   const E = pointField([{ x: 0, y: 0, q: 1 }]);

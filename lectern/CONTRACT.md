@@ -56,8 +56,9 @@ lectern/
                          course's review as a bank), view.js (the practice view), cards.js, tutor.js (paper and tutor
                          under each card), index.js (for other sites)
   src/progress/store.js  Store
-  src/tutor/             detect.js (getBridge()), thread.js (inline tutor conversations), voice.js (mic, read aloud),
-                         attach.js (images for the tutor), links.js (slide links in replies)
+  src/tutor/             detect.js (getBridge(), tutorMode()), thread.js (inline tutor conversations), voice.js (mic,
+                         read aloud), attach.js (images for the tutor), links.js (slide links in replies), queue.js,
+                         queued-view.js, queue-mount.js (checks queued for later and their runner)
   src/app.js             boot(course): shell and router (the home up front, every other page on demand)
   src/scene-player.js    Player for the tutor's show_scene
   tests/*.test.js        node:test (pure modules and structural checks of every lecture)
@@ -131,7 +132,7 @@ export default {
   course: 'MATH 3300 · WashU',     // code first: the menus show the part before ' · '
   color: '#ecd27e',                // the class's chalk color (see below)
   blurb: '…',                     // the course menu shows its first sentence
-  units: [{ title, supplementary?, note?, lectures: [{ id, title, section, minutes, summary, load: () => import('./lectures/<id>.js') }] }],
+  units: [{ title, supplementary?, note?, practice?, lectures: [{ id, title, section, minutes, summary, practice?, load: () => import('./lectures/<id>.js') }] }],
   review: { title?, note?, sections: [{ id, title, summary?, load: () => import('./review/<id>.js') }] },  // optional
   sources: [...],                 // optional: listed under "Sources" at the bottom of the course home
 };
@@ -152,13 +153,27 @@ a supplementary unit is for.
 string (inline math allowed) or `{ title, url?, detail? }` (title linked when `url` is given, opening in a new tab;
 `detail` underneath). Use it for textbooks, the course syllabus and attribution. Courses without it show nothing.
 
+**Practice links:** a unit or lecture can point into the final review's practice view (needs `review`, below).
+- A lecture's `practice: '<topic id>'` (a topic of a review section; by convention the topic's id is the lecture's
+  id): its row on the course home gets a "Practice problems" link under it (right / questions of that topic), and its
+  end card a "Practice problems" action. Both open `#/review/<topic id>`, a deck on that topic.
+- A unit's `practice: { review: '<section or topic id>', title?, summary? }`: its lecture list on the course home ends
+  with a row of its own (title default "Practice problems", summary default the section's `summary`), showing how
+  many fixed questions the section or topic has, how many stand right (newest answer right: the practice records
+  `pr:<item id>`, else `store.mark`), and a ring of that share. It opens `#/review/<id>`.
+The course home loads the review's section modules for the counts (pages/menu.js `reviewIds`, once); the rows show
+without counts until then. tests/lectures.test.js checks every id exists in the bank (a lecture's must be a topic)
+and has questions.
+
 **Review:** optional `course.review` is the course's final review: the "Final review" tab beside "Lectures" on the
 course home (and the last entry of its unit index) opens it in the practice view (`#/review`, full screen; below),
 never mixed into the lecture list. `review: { title?, note?, exam?, sections: [{ id, title, summary?, load }] }`. Each
 section is a module `<subject>/review/<id>.js` (that path: the tutor reads it as the items' source) whose default
 export is `{ id, title, guide?, items: [...], topics?, generators? }`:
 - `guide`: markdown (a string or paragraphs: what the exam asks, templates, a recap), shown in the view's Guide.
-- `items`: interlude beats (`try`, `blanks`, `workout`, `explain`) without `say`. A `try` with a choice / multi answer
+- `items`: interlude beats (`try`, `blanks`, `workout`, `explain`) without `say`, or practice-bank `written` items (the
+  shape under "Practice banks" below: `parts` with checkable `answer` / `choice` parts and parts on paper; `figure(s)` a
+  compact Stage), passed through as they are. A `try` with a choice / multi answer
   becomes a choice item, a typed `try` a short-answer item (checked by core/answer.js), the rest written items that
   render as the interlude itself (tutor grading, explain-back, Work on paper). Ids are `review.<section>.<beat>` (the
   progress ids) and answers keep their interlude keys (`q:` / `wo:` / `cp:review/<section>/<beat>`), so item ids are
@@ -280,7 +295,7 @@ practice/session.js); `pv:prev` the deck it replaced, same shape; `pr:<item id>`
 hist: [[at, 0|1]], seen, skip, shown, first, last, st, ls, parts? } (records, practice/stats.js; a generator type
 shares one and counts only answers; records from before seen/skipped read through `upgrade`); `pw:<item id>` a
 written problem's rubric ticks and open solution, for the deck (`deck`: its seed) they were made in; `pt:<item id>` its
-tutor conversation. A fixed item's result also goes to `store.mark(id, ok)` (true sticks), and records read that as a
+tutor conversation, and a check queued for later (`queued`, `returned`: "Queued tutor checks" below). A fixed item's result also goes to `store.mark(id, ok)` (true sticks), and records read that as a
 first attempt when an item has none, so progress from the old review pages counts.
 
 ## A lecture (`<subject>/lectures/<id>.js`, default export)
@@ -389,7 +404,9 @@ localStorage, namespace = course slug. Only the three `.v1` keys are synced by t
     everSolved, bankedAt, lastCheck: { ok, why, wrongAt } }`. `everSolved` survives 'New numbers'. `verdict` is the
     newest grade (`verdictFor`: the tutor reply that gave it); `log` entries of a grading carry their `verdict`.
   - `cp:<lecture>/<beat>` `{ status: 'open'|'talking'|'passed', text, thread, since, turns, log: [{ role, text,
-    error }], later, compared, checks: [bool] }` (`log`: the inline conversation's finished messages, capped).
+    error }], later, compared, checks: [bool], tutorPassed }` (`log`: the inline conversation's finished messages,
+    capped; `tutorPassed`: the tutor passed it, as opposed to the written self-check).
+  - `wo:`, `cp:` and `pt:` records also carry `queued` and `returned` ("Queued tutor checks").
 - `<ns>.prefs` `{ rate, captions, sound, autoAdvance }`: device-only.
 
 ```js
@@ -404,9 +421,11 @@ store.prefs(); store.setPrefs(patch)
 
 Writes re-read and merge areas changed elsewhere first (true wins, newest `at` wins). Drafts never write `status`.
 
-`bankItems(store, course?)` (pages/bank-items.js) is the one definition of "in the bank": workouts with status `banked`
-and checkpoints not passed that are `later` or `talking`; with `course`, unknown lectures are dropped. Home, the end
-card and `#/bank` all count with it.
+`bankItems(store, course?)` (pages/bank-items.js) is the one definition of "in the bank": workouts with status `banked`,
+checkpoints not passed that are `later` or `talking`, and every `wo:` / `cp:` / `pt:` record with a tutor check queued or
+come back unread (`queued` / `returned`, whatever its status; lecture `review` for the final review's, kept when the
+course has a review); with `course`, unknown lectures are dropped. `inBank(kind, record)` is the same test for one
+record. Home, the end card and `#/bank` all count with it.
 
 ## Interludes (src/interlude/index.js)
 
@@ -429,7 +448,7 @@ card).
 
 ## Tutor bridge (private side)
 
-`getBridge()` (src/tutor/detect.js, cached) → null unless `window.__tutor` is set, then imports
+`getBridge()` (src/tutor/detect.js, cached) → null unless `window.__tutor.live` is set, then imports
 `<__tutor.root>lectern-tutor/bridge.js` (null on failure). Every AI feature runs **inline**, in the lecture: each
 card conversation is a thread of the tutor's own card chat, never shown in the tutor panel, and the bridge never
 opens the panel (only `open()` does, on the learner's request). API (details in lectern-tutor/bridge.js):
@@ -461,8 +480,9 @@ bridge.voice                            // dictation and spoken replies through 
 Speaking or recording fires `learn:pause-narration` (the player pauses); the player's `narration` event with
 `playing` stops the reading.
 
-`src/tutor/thread.js` `tutorThread({ bridge, kind, context, saved, lead, badge, placeholder, onView, onSave })`
-renders a conversation inside a card (streaming Markdown + math, Stop, errors with Try again, a reply box, a polite
+`src/tutor/thread.js` `tutorThread({ bridge, kind, context, saved, lead, badge, placeholder, background, onView, onSave })`
+renders a conversation inside a card (`background`: off-screen, for the queue runner: no scrolling, focus, announcing or
+reading aloud; streaming Markdown + math, Stop, errors with Try again, a reply box, a polite
 live region). Explain-back runs its whole conversation in the checkpoint card (stored in `cp:` as `thread`,
 `since`, `turns`, `log`); a workout shows grading (each reply's verdict chip, follow-up questions, the newest verdict
 applied to the card) or help (a guided conversation) above its buttons (stored in `wo:` as `chat`); the player's
@@ -512,6 +532,54 @@ Links (`src/tutor/links.js`): tutor replies render Markdown links (`md(text, { l
 links a slide as `lecture:<course>/<lecture>[/<beat>[/<step>]]`, which opens it (a hash change when it is this
 course, else the sibling course's page; a slide without a step at step 1, drawn); `http(s)` links open in a new
 tab; anything else shows as plain text.
+
+## Queued tutor checks (src/tutor/queue.js)
+
+AI checks never have to wait for the network, and are never the only check: every card keeps its references (hints,
+the model solution, the rubric or key ideas) for a self-check. When the tutor can't be reached they can be queued
+and go out later by themselves.
+
+- **When.** `tutorMode()` (tutor/detect.js) is `'public'` (no `window.__tutor`: nothing is queued, nothing shown),
+  `'offline'` (a private page the service worker answered from its cache: no bridge) or `'live'`. Offline the cards
+  offer the queue in place of the AI action; live, a request that fails for want of a network (`networkFailure(view)`:
+  an `error` view with no thread) offers it under the card ("The tutor can't be reached right now").
+  - Workout: **Grade when back online** (after the hints and the model solution); Help me through it is
+    interactive, hidden offline, never queued.
+  - Explain-back: offline the card runs the public written self-check (which passes it and unlocks the lecture),
+    plus **Send it to the tutor when back online**.
+  - Practice view (`practice/tutor.js`, `queue: true` by default): Check my working and Ask a question open their
+    composer as usual (the paper as one attachment that can be taken off; no photos), and its send queues it.
+- **Record** (the card's own synced record, so it survives reloads and follows the learner across devices):
+  `queued: { kind: 'grade'|'explain'|'practice'|'practice-chat', at, id, device, claim: { by, at } | null, tries,
+  paper? }` plus, for the practice view, `text` (note or question), `withQuestion`, `answer` (what the card had:
+  `{ answered, right, text }`) and `order` (the choices as shown). The answer, work and explanation are read from the
+  record when it is sent, the paper as it is then (synced through the tutor); photos are memory-only and never wait
+  (the card says so). `returned: { kind, at, verdict?, passed?, error? }` is set when a check sent in the background
+  came back (or was given up after `MAX_TRIES` refusals), and cleared when the card is shown.
+- **UI.** The card shows the queued state where the reply will be (`tutor/queued-view.js` `queuedBox`: queued with
+  Cancel, sending, or the offer), the top bar a status link to `#/bank` while checks wait or have come back
+  ("2 checks queued for the tutor", "Sending to the tutor…", "2 checks came back"; app.js), and the bank lists them
+  (row: queued / sending / the tutor replied with its verdict; opening it shows the card with its thread, practice
+  questions as their prompt with the practice view's tools). A result shows in the card as a normal thread with its
+  verdict; a verdict is applied as when asked live (a correct one solves the workout, a pass passes the checkpoint;
+  a self-checked checkpoint keeps the conversation open until the tutor passes it).
+- **Sending.** One at a time, never twice. A card with a bridge that shows a queued check sends it itself through its
+  own code path (as if the button was pressed: context, paper images), after `claim(store, key, token, source)` and
+  `confirmClaim` (the claim is flushed, left `CONFIRM_MS` for the tutor's state sync to merge the devices' copies,
+  re-read and checked to be still its own); the thread's first mark clears `queued`, so a reload resumes the thread
+  instead of resending. A claim older than `CLAIM_TTL` is taken as abandoned. On a live page the runner
+  (`queueRunner(store, bridge)`, one per store; app.js registers `wo:` / `cp:` / `pt:` mounts through
+  `tutor/queue-mount.js startCourseQueue`, the practice view registers `pt:` for its bank on any site) picks the oldest
+  claimable check (`pickNext`; one with paper queued on another device waits `PAPER_GRACE` for that ink), mounts its
+  card off-screen (`.lx-queue-host`, inert) with `ctx.sendQueued(result)` / practiceTools `sendQueued`, waits for
+  `{ ok } | { offline } | { skipped }` (at most `REPLY_WAIT`), destroys it and goes on; it stops on `offline`. Cards on
+  screen hold their key (`hold`), so the runner leaves them alone and nudges them instead. It runs on load, on
+  `online`, when something is queued, when the store changes from elsewhere, when the page is shown again, and after a
+  backoff while checks wait. Page-local events (`emitQueue` / `onQueue`: queued, cancel, claim, sent, done, released,
+  seen, nudge, running, idle) keep the cards, the bank and the status line in step.
+- **Offline writes.** With no state shim on an offline page, detect.js adds every synced key the page writes to the
+  shim's `_tutor.pending` list, so the next live page pushes it (merged by the tutor) instead of overwriting it with
+  the server's older copy: the queue (and all other offline progress) survives coming back online.
 
 ## Player and routes
 

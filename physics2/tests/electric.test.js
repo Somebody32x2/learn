@@ -4,8 +4,8 @@ import {
   K, EPS0, E_CHARGE, M_E, M_P, pointE, forceInField, zeroFieldBetween, lineE, sheetE, platesE, sphereE, deflection,
   flux, gaussFlux, pointV, potentialEnergy, uniformDeltaV, accelerate, enclosed, circleCrossings, radialLines,
   conductorSphereField, coulomb, FIG_VOLTS, FIG_FIELD, idealPlates,
-} from '../src/model/electric.js';
-import { pointField, pointPotential, chargeFieldLines } from '../src/model/fields.js';
+} from '../model/electric.js';
+import { pointField, pointPotential, chargeFieldLines } from '../model/fields.js';
 
 const close = (a, b, rel = 1e-3) => Math.abs(a - b) <= rel * Math.abs(b);
 

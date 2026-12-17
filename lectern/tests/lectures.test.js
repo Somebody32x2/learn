@@ -8,7 +8,8 @@
  * their answer; every checkable answer spec accepts its own value; generate(rng(seed)) variants are well-formed and
  * self-check. The #/kit `lab` samples get the same interlude checks. A course's `review` (the final review page):
  * unique section ids, each module's id and title, unique item ids, and every item checked like a lecture interlude
- * (try, blanks, workout, explain), except that it carries no `say` (nothing on the review page is narrated). Also
+ * (try, blanks, workout, explain), except that it carries no `say` (nothing on the review page is narrated). Units'
+ * and lectures' `practice` links must name a topic (a unit's: or section) of the review that has questions. Also
  * unit tests for tts/speech.mjs (narration → spoken words). Subjects without course.js are skipped.
  */
 import { test } from 'node:test';
@@ -275,6 +276,20 @@ for (const slug of SUBJECTS) {
     });
     const ids = entries.map((e) => e.id);
     assert.equal(new Set(ids).size, ids.length, `duplicate lecture ids: ${ids.filter((x, i) => ids.indexOf(x) !== i)}`);
+    // practice links (CONTRACT.md "Practice links"): a lecture's names a review topic, a unit's a topic or section
+    const practice = [
+      ...entries.filter((e) => e.practice !== undefined).map((e) => {
+        assert.ok(nonEmpty(e.practice), `${e.id}: practice must be a review topic id`);
+        return { where: `lecture ${e.id}`, id: e.practice, topicOnly: true };
+      }),
+      ...course.units.filter((u) => u.practice !== undefined).map((u) => {
+        const p = u.practice;
+        assert.ok(p && typeof p === 'object' && nonEmpty(p.review), `unit ${u.title}: practice must be { review, title?, summary? }`);
+        for (const k of ['title', 'summary']) if (p[k] !== undefined) assert.ok(nonEmpty(p[k]), `unit ${u.title}: practice.${k} must be text`);
+        return { where: `unit ${u.title}`, id: p.review, topicOnly: false };
+      }),
+    ];
+    if (practice.length) assert.ok(course.review?.sections?.length, 'practice links need a course review');
 
     for (const entry of entries) {
       await t.test(entry.id, async () => {
@@ -315,8 +330,9 @@ for (const slug of SUBJECTS) {
         assert.equal(new Set(itemIds).size, itemIds.length, `duplicate item ids: ${itemIds.filter((x, i) => itemIds.indexOf(x) !== i)}`);
         for (const beat of mod.items) {
           const where = `${slug}/review/${entry.id}/${beat.id}`;
-          assert.ok(REVIEW_KINDS.includes(beat.kind), `${where}: review items are ${REVIEW_KINDS.join(', ')}`);
-          checkBeat(beat, where, { narrated: false });
+          assert.ok(REVIEW_KINDS.includes(beat.kind) || beat.kind === 'written', `${where}: review items are ${REVIEW_KINDS.join(', ')} or written (bank items)`);
+          // written bank items are checked by validateItem in 'review as a practice bank' below
+          if (beat.kind !== 'written') checkBeat(beat, where, { narrated: false });
         }
       });
     }
@@ -324,6 +340,11 @@ for (const slug of SUBJECTS) {
     await t.test('review as a practice bank', async () => {
       const bank = await loadCourseBank(course);
       assert.ok(bank.items.length > 0, 'the bank has no items');
+      for (const p of practice) {
+        const known = bank.topicById.has(p.id) || (!p.topicOnly && bank.groups.some((g) => g.id === p.id));
+        assert.ok(known, `${slug}: ${p.where}: practice ${p.id} is no ${p.topicOnly ? 'topic' : 'topic or section'} of the review`);
+        assert.ok(bank.items.some((x) => x.topic === p.id || (!p.topicOnly && bank.topicById.get(x.topic)?.group === p.id)), `${slug}: ${p.where}: practice ${p.id} has no questions`);
+      }
       for (const item of bank.items) {
         assert.deepEqual(validateItem(item, bank), [], `${slug}: ${item.id}`);
         if (item.type !== undefined) assert.ok(bank.genByType.has(item.type), `${slug}: ${item.id} names type ${item.type}, which no generator makes`);

@@ -41,6 +41,15 @@
  * Tutor conversations: one per card at a time (a new grading or help request replaces the shown one). `chat` is
  * stored as soon as the message is in the chat (even after leaving), so a reload resumes the same conversation and
  * never resends; each verdict is applied once (`verdictFor` = the id of the tutor reply that gave it).
+ *
+ * Queued grading (tutor/queue.js, CONTRACT.md "Queued tutor checks"): on the private site offline (no bridge,
+ * tutorMode() 'offline') 'Grade when back online' takes the place of the grade button and Help is hidden; a live
+ * grading whose request fails for want of a network offers the same. It stores `queued: { kind: 'grade', paper }`
+ * and shows the queued state with Cancel; the answer, the work and the paper go as they are when it is sent; photos
+ * are memory-only and never wait. The hints, the model solution and the rubric stay right there for a self-check.
+ * With a bridge, a card showing a queued grading sends it itself (claim first); ctx.sendQueued(result) marks the
+ * queue runner's off-screen instance, which sends it the same way, sets `returned` when the reply is finished and
+ * reports { ok } | { offline } | { skipped }.
  */
 import { check } from '../core/answer.js';
 import { el, nextId, reducedMotion } from '../core/dom.js';
@@ -49,8 +58,11 @@ import { rng } from '../core/hash.js';
 import { tutorThread } from '../tutor/thread.js';
 import { micButton, insertText } from '../tutor/voice.js';
 import { imageAttach } from '../tutor/attach.js';
-import { paperSlot, penDevice } from './paper.js';
+import { paperSlot, penDevice, hasPaper } from './paper.js';
 import { materialHtml } from './material.js';
+import { tutorMode } from '../tutor/detect.js';
+import { queuedBox } from '../tutor/queued-view.js';
+import { queuedPatch, releasePatch, failPatch, sendingNow, newToken, claim, confirmClaim, hold, emitQueue, onQueue, canSend, noteOffline, networkFailure, requestFailed, deviceId } from '../tutor/queue.js';
 import { makeCard, button, setLabel, hintView, solutionView, answerInput, emptyValue, responseText, answerMd, deferred, ids, revealIn } from './common.js';
 
 const VERDICT = {
@@ -69,6 +81,26 @@ export function renderWorkout(beat, ctx) {
   let current = null; // { card, destroy() }
   let destroyed = false;
   let chatGen = 0; // bumped when a tutor conversation is replaced: the old one's late saves are dropped
+
+  // ---- queued grading (tutor/queue.js)
+  const bg = typeof ctx.sendQueued === 'function' ? ctx.sendQueued : null; // the queue runner's off-screen instance
+  let reported = false;
+  const report = (result) => {
+    if (!bg || reported) return;
+    reported = true;
+    bg(result);
+  };
+  const queueOn = Boolean(bridge) || tutorMode() === 'offline';
+  const me = {}; // this card: the source of its queue events
+  let sending = null; // { token } while this card sends its queued grading
+  const unhold = bridge && !bg ? hold(woKey) : null;
+  // another instance (the runner's, another page's card) sent or released it: show what it left
+  const offQueue = onQueue((d) => {
+    if (d.type === 'nudge' && d.key === woKey) return current?.kick();
+    if (d.key !== woKey || d.source === me || destroyed || sending || !['claim', 'sent', 'done', 'released', 'cancel', 'queued'].includes(d.type)) return;
+    saved = ctx.store.get(woKey) ?? {};
+    build();
+  });
 
   const put = (patch) => (saved = { ...ctx.store.put(woKey, patch) });
   /** Saves what the learner typed. Never writes `status` (another device may have solved it); only defaults it. */
@@ -102,6 +134,8 @@ export function renderWorkout(beat, ctx) {
     const cleanups = [() => card.destroy()];
     let chat = null; // the shown tutor conversation: { kind, thread }
     cleanups.push(() => chat?.thread.destroy());
+    const queueSlot = el('div', { class: 'ix-queue-slot', hidden: true });
+    let offer = false; // a live grading failed for want of a network: queueing it is offered
 
     const hints = hintView(p.hints ?? (p.hint ? [p.hint] : []));
     const sol = solutionView({ steps: p.solution, answer: answerMd(spec, p.choices ?? []), label: proof ? `A model ${noun}` : 'Solution' });
@@ -116,8 +150,16 @@ export function renderWorkout(beat, ctx) {
     const attach = imageAttach(bridge, { label: 'Add a photo', draw: false });
     if (attach) cleanups.push(() => attach.destroy());
     // work by hand: a stylus, a finger or a mouse
-    const paper = paperSlot({ key: `${I.course}:wo:${I.key}`, prompt: card.prompt.innerHTML, material: () => materialHtml({ title: card.title.innerHTML, prompt: card.prompt, figure: card.figure?.node }), auto: penDevice(), desk: Boolean(ctx.inLecture || ctx.inReview) });
+    const paperKey = `${I.course}:wo:${I.key}`;
+    const paper = paperSlot({ key: paperKey, prompt: card.prompt.innerHTML, material: () => materialHtml({ title: card.title.innerHTML, prompt: card.prompt, figure: card.figure?.node }), auto: penDevice(), desk: !bg && Boolean(ctx.inLecture || ctx.inReview) });
     cleanups.push(() => paper.destroy());
+    /** The paper's pad once its kept pages are shown (it opens by itself when it has ink); null without ink. */
+    const paperReady = async () => {
+      if (!paper.pad && !(await hasPaper(paperKey))) return null;
+      for (let i = 0; i < 60 && !paper.pad && !destroyed; i++) await new Promise((r) => setTimeout(r, 50));
+      await paper.pad?.ready;
+      return paper.pad ?? null;
+    };
     /** The paper's pages ready for the tutor (at most `max`), and the paper's version they show. */
     let paperSent = -1;
     let paperCount = 0;
@@ -200,6 +242,8 @@ export function renderWorkout(beat, ctx) {
     // ---- buttons ----
     const checkBtn = !proof ? button('Check answer', { variant: 'primary', icon: 'check', onclick: () => doCheck() }) : null;
     const gradeBtn = bridge ? button('Have the tutor grade it', { variant: proof ? 'primary' : 'ghost', icon: 'spark', onclick: () => grade() }) : null;
+    // offline on the private site: the grading waits for the network (the model solution stays the primary check)
+    const laterBtn = !bridge && queueOn ? button('Grade when back online', { variant: 'ghost', icon: 'spark', onclick: () => queueGrade() }) : null;
     const compareBtn = proof ? button(`Compare with a model ${noun}`, { variant: bridge ? 'ghost' : 'primary', icon: 'eye', onclick: () => reveal(true) }) : null;
     const hintBtn = hints.count ? button('Hint', { variant: 'ghost', icon: 'hint', onclick: () => showHints((saved.hintsShown ?? 0) + 1, true) }) : null;
     const helpBtn = bridge ? button('Help me through it', { variant: 'ghost', icon: 'chat', onclick: () => help() }) : null;
@@ -209,11 +253,12 @@ export function renderWorkout(beat, ctx) {
     const skipBtn = !ctx.inBank && !ctx.inLecture && !ctx.inReview ? button('Skip for now', { variant: 'quiet', icon: 'skip', onclick: () => bank() }) : null;
     const newBtn = typeof beat.generate === 'function' ? button('New numbers', { variant: 'quiet', icon: 'dice', onclick: () => newNumbers() }) : null;
     card.actions.append(
-      el('div', { class: 'ix-actions-main' }, checkBtn, proof ? gradeBtn : null, compareBtn, hintBtn),
-      el('div', { class: 'ix-actions-more' }, !proof ? gradeBtn : null, helpBtn, solBtn, newBtn, skipBtn),
+      // offline, the references come first: the model solution and the hints are the check that works now
+      el('div', { class: 'ix-actions-main' }, checkBtn, proof ? gradeBtn : null, compareBtn, hintBtn, proof ? laterBtn : null),
+      el('div', { class: 'ix-actions-more' }, !proof ? gradeBtn : null, helpBtn, solBtn, !proof ? laterBtn : null, newBtn, skipBtn),
     );
     // responses sit right above the buttons that asked for them (below them they land off-screen on phones)
-    card.actions.before(tutorSlot, hints.node);
+    card.actions.before(tutorSlot, queueSlot, hints.node);
     card.extra.append(sol.node, rubricBox);
     /** Brings a fresh response into view, clear of the control bar (scroll-margin in CSS). */
     const reveal_ = (node) => node.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
@@ -225,6 +270,108 @@ export function renderWorkout(beat, ctx) {
       if (on) gradeBtn.prepend(el('span', { class: 'ix-spinner', 'aria-hidden': 'true' }));
       setLabel(gradeBtn, on ? 'Grading…' : 'Have the tutor grade it');
     };
+
+    // ---- the queued state
+    const QUEUED_NOTE = `It goes to the tutor by itself once you are back online, with your answer, your work and your paper as they are then; the reply shows up here and in your problem bank. Meanwhile the hints and the model ${proof ? noun : 'solution'} are here to check yourself.`;
+    function paintQueue(note = '') {
+      const q = saved.queued?.kind === 'grade' ? saved.queued : null;
+      const busy = Boolean(q) && (Boolean(sending) || sendingNow(q, Date.now()));
+      if (laterBtn) laterBtn.hidden = Boolean(q);
+      // queued here and not being sent: the grade button sends it now instead (grade() drops the queued copy)
+      if (gradeBtn) gradeBtn.hidden = busy && !sending;
+      if (q) {
+        const cancel = busy ? null : button('Cancel', { variant: 'quiet', icon: 'cross', class: 'ix-queued-cancel', onclick: () => cancelQueue() });
+        queueSlot.replaceChildren(queuedBox({ tone: busy ? 'busy' : 'queued', title: busy ? 'Sending your answer to the tutor…' : 'Queued for the tutor', note: busy ? '' : [note, QUEUED_NOTE].filter(Boolean).join('\n\n'), actions: [cancel] }));
+      } else if (offer) {
+        queueSlot.replaceChildren(queuedBox({
+          tone: 'offer',
+          title: 'The tutor can\u2019t be reached right now',
+          note: 'Queue the grading and it goes out by itself once you are back online.',
+          actions: [button('Grade when back online', { variant: 'primary', icon: 'spark', onclick: () => queueGrade() })],
+        }));
+      } else queueSlot.replaceChildren();
+      queueSlot.hidden = !queueSlot.firstChild;
+    }
+
+    async function queueGrade() {
+      const { value, empty } = attempt();
+      const pad = paper.pad;
+      const ink = pad ? pad.hasInk : await hasPaper(paperKey);
+      if (destroyed || current?.card !== card) return;
+      if (empty && !ink) {
+        card.feedback.show('info', proof ? `Write your ${noun} first (here or on the paper).` : 'Enter your answer first, or work it out on the paper.', { animate: false });
+        return;
+      }
+      const photos = attach?.count ?? 0;
+      if (chat) closeChat(false);
+      offer = false;
+      card.feedback.clear();
+      draft({ answer: value });
+      put(queuedPatch({ kind: 'grade', paper: Boolean(ink) }, { now: Date.now(), device: deviceId() }));
+      emitQueue({ type: 'queued', key: woKey, source: me });
+      paintQueue(photos ? `Photos are not kept, so ${photos === 1 ? 'yours does' : `your ${photos} do`} not wait with it: add ${photos === 1 ? 'it' : 'them'} again later, or put the work on the paper.` : '');
+      revealIn(queueSlot, { animate: true });
+    }
+
+    function cancelQueue() {
+      put({ queued: null });
+      emitQueue({ type: 'cancel', key: woKey, source: me });
+      paintQueue();
+      (laterBtn ?? gradeBtn)?.focus();
+    }
+
+    /** Sends the queued grading (claimed first, so no other page sends it too) through the normal grading path. */
+    async function sendQueued() {
+      const q = saved.queued;
+      if (!bridge || q?.kind !== 'grade' || sending) return report({ skipped: true });
+      const token = newToken();
+      if (!claim(ctx.store, woKey, token, me)) {
+        saved = ctx.store.get(woKey) ?? {};
+        paintQueue();
+        return report({ skipped: true });
+      }
+      sending = { token };
+      saved = ctx.store.get(woKey) ?? {};
+      paintQueue();
+      const mine = await confirmClaim(ctx.store, woKey, token);
+      saved = ctx.store.get(woKey) ?? {};
+      if (mine) await paperReady();
+      if (!mine || destroyed || current?.card !== card) {
+        if (mine) {
+          put(releasePatch(ctx.store.get(woKey)?.queued));
+          emitQueue({ type: 'released', key: woKey, source: me });
+        }
+        sending = null;
+        if (!destroyed && current?.card === card) paintQueue();
+        return report({ skipped: true });
+      }
+      card.feedback.clear();
+      setGrading(true);
+      sending.started = true; // from here the request may be on its way: the claim is kept until it lapses
+      startChat('grade');
+    }
+
+    /** What became of a queued grading being sent: it failed (still queued, or given up) or the reply is finished. */
+    function queueOutcome(v) {
+      if (requestFailed(v) || networkFailure(v)) {
+        const net = networkFailure(v);
+        const q = ctx.store.get(woKey)?.queued;
+        put(net ? releasePatch(q) : failPatch(q, v.error, Date.now()));
+        sending = null;
+        emitQueue({ type: 'released', key: woKey, source: me });
+        if (net) noteOffline();
+        closeChat(false);
+        paintQueue(net ? 'The tutor could not be reached just now.' : `The tutor did not take it (${v.error}); it is tried again later.`);
+        report(net ? { offline: true } : { ok: false });
+        return;
+      }
+      if (!v.thread || (v.status !== 'ready' && v.status !== 'error')) return;
+      sending = null;
+      if (bg) put({ returned: { kind: 'grade', at: Date.now(), verdict: saved.verdict ?? null } });
+      emitQueue({ type: 'done', key: woKey, source: me });
+      paintQueue();
+      report({ ok: true });
+    }
 
     // ---- state painting ----
     const paintStatus = () => {
@@ -325,8 +472,10 @@ export function renderWorkout(beat, ctx) {
       const keep = saved.status === 'banked' ? 'banked' : 'open';
       paper.clear(); // a new problem: a clean sheet
       // everSolved survives new numbers: the solved count never goes down
-      put({ seed, answer: null, work: '', hintsShown: 0, verdict: null, feedback: null, verdictFor: null, chat: null, rubric: null, revealed: false, tries: 0, lastCheck: null, status: keep, everSolved: saved.everSolved === true || saved.status === 'solved' });
+      // a grading queued for the old numbers goes with them
+      put({ seed, answer: null, work: '', hintsShown: 0, verdict: null, feedback: null, verdictFor: null, chat: null, rubric: null, revealed: false, tries: 0, lastCheck: null, status: keep, everSolved: saved.everSolved === true || saved.status === 'solved', ...(saved.queued && !sending ? { queued: null } : {}) });
       chatGen++;
+      emitQueue({ type: 'cancel', key: woKey, source: me });
       build(true);
     }
 
@@ -371,8 +520,17 @@ export function renderWorkout(beat, ctx) {
         badge: kind === 'grade' ? (v, m, i) => VERDICT[m.verdict ?? (i === 0 && m.verdict === undefined ? saved.verdict : null)] ?? null : null,
         placeholder: kind === 'grade' ? 'Ask about this feedback…' : 'Your answer to the tutor…',
         paper: paperFeed,
+        background: Boolean(bg),
         // stored even after leaving the page (a reload resumes it), unless a newer conversation replaced it
-        onSave: (patch) => gen === chatGen && put({ chat: { ...(ctx.store.get(woKey)?.chat ?? {}), ...patch, kind } }),
+        onSave: (patch) => {
+          if (gen !== chatGen) return;
+          put({ chat: { ...(ctx.store.get(woKey)?.chat ?? {}), ...patch, kind } });
+          // a queued grading is out once the chat has it: never sent again
+          if (sending?.started && patch.thread && ctx.store.get(woKey)?.queued) {
+            put({ queued: null });
+            emitQueue({ type: 'sent', key: woKey, source: me });
+          }
+        },
         onView: (v) => !destroyed && current?.card === card && chat?.thread === thread && onChatView(kind, v),
       });
       const close = button('', { variant: 'icon', icon: 'cross', class: 'ix-tutor-close', 'aria-label': 'Close the conversation', onclick: () => closeChat() });
@@ -382,7 +540,7 @@ export function renderWorkout(beat, ctx) {
       return thread;
     }
 
-    function closeChat() {
+    function closeChat(focus = true) {
       chat?.thread.destroy();
       chat = null;
       chatGen++;
@@ -390,12 +548,31 @@ export function renderWorkout(beat, ctx) {
       tutorSlot.hidden = true;
       tutorSlot.replaceChildren();
       setGrading(false);
-      (gradeBtn ?? helpBtn)?.focus();
+      if (focus) (gradeBtn ?? helpBtn)?.focus();
     }
 
     function onChatView(kind, v) {
       if (kind !== 'grade') return;
       setGrading(['sending', 'waiting', 'writing', 'busy'].includes(v.status));
+      // the queued grading's own conversation (a stored one shown before it went out is not)
+      if (sending?.started) {
+        applyVerdict(v);
+        queueOutcome(v);
+        return;
+      }
+      // no network: the grading can wait for it
+      if (queueOn && !sending && networkFailure(v) && !offer) {
+        offer = true;
+        noteOffline();
+        paintQueue();
+      } else if (offer && v.status !== 'error') {
+        offer = false;
+        paintQueue();
+      }
+      applyVerdict(v);
+    }
+
+    function applyVerdict(v) {
       // the newest verdict, once: the first reply's, then each re-grade in a follow-up (verdictFor = its reply id)
       if (!v.verdict || !VERDICT[v.verdict] || saved.verdictFor === v.verdictAt) return;
       const live = performance.now() - builtAt > 600;
@@ -409,7 +586,7 @@ export function renderWorkout(beat, ctx) {
       const gen = chatGen;
       put({ chat: null, ...(kind === 'grade' ? { verdict: null, feedback: null, verdictFor: null } : {}) });
       const thread = openChat(kind);
-      requestAnimationFrame(() => reveal_(tutorSlot));
+      if (!bg) requestAnimationFrame(() => reveal_(tutorSlot));
       // the paper first, then the photos, which stay attached: a second grading (after a fix) sees them too
       const max = bridge.images?.max ?? 6;
       const drawn = await paperImages(max);
@@ -423,6 +600,13 @@ export function renderWorkout(beat, ctx) {
     }
 
     function grade() {
+      // asked again with the tutor there: the queued copy gives way to this one
+      if (saved.queued) {
+        put({ queued: null });
+        emitQueue({ type: 'cancel', key: woKey, source: me });
+        paintQueue();
+      }
+      offer = false;
       const { value, empty } = attempt();
       // a proof may be all in a photo; any answer may be all on the paper
       if (empty && !(proof && attach?.count) && !(paper.pad?.hasInk && bridge.images)) {
@@ -465,17 +649,43 @@ export function renderWorkout(beat, ctx) {
     if (['solved', 'revealed', 'banked'].includes(saved.status)) finish(false);
 
     node.replaceChildren(card.node);
-    current = { card, destroy: () => cleanups.forEach((fn) => fn()) };
+    /** Sends the queued grading from here, when there is one and the tutor can be reached. */
+    const kick = () => {
+      if (saved.queued?.kind === 'grade' && bridge && !sending && !destroyed && current?.card === card && (bg || canSend(bridge))) sendQueued();
+    };
+    current = { card, kick, destroy: () => cleanups.forEach((fn) => fn()) };
     if (focusNew && newBtn) newBtn.focus();
+
+    // ---- queued grading: shown, and sent from here when the tutor is there (the runner's instance always tries)
+    paintQueue();
+    if (saved.queued?.kind === 'grade' && bridge && !sending && (bg || canSend(bridge))) setTimeout(kick, 0);
+    else if (bg && !sending) report({ skipped: true });
+    // a check that came back while the learner was away: seen now
+    if (!bg && saved.returned) {
+      put({ returned: null });
+      emitQueue({ type: 'seen', key: woKey, source: me });
+    }
   }
 
   build();
+  // back online with the card on screen (the runner leaves cards on screen alone): it sends its own
+  const onOnline = () => setTimeout(() => current?.kick(), 400);
+  if (unhold) addEventListener('online', onOnline);
   return {
     node,
     ready: ready.promise,
     destroy() {
       destroyed = true;
+      offQueue();
+      unhold?.();
+      removeEventListener('online', onOnline);
       current?.destroy();
+      // left mid-claim (before anything went out): another page or the runner may send it
+      if (sending && !sending.started && ctx.store.get(woKey)?.queued?.claim?.by === sending.token) {
+        put(releasePatch(ctx.store.get(woKey).queued));
+        emitQueue({ type: 'released', key: woKey, source: me });
+      }
+      report({ skipped: true });
     },
   };
 }

@@ -14,10 +14,18 @@
  *   reviewTitle(course) → string                        'Final review' unless the course names it (`review.title`)
  *   courseCode(course) → 'CSE 2400'                     the course code, `course.course` before its ' · '
  *   plural(n, one, many) → '1 lecture' | '3 lectures'
+ *   practiceOf(entry) → { review, title?, summary? } | null   a lecture's (`practice: '<topic>'`) or unit's
+ *                                                       (`practice: { review, title?, summary? }`) practice deck
+ *   practiceHref(id) → '#/review/<id>'                  the practice view, a deck on that topic or section
+ *   reviewIds(course) → Promise<Map<topic or section id, [item id]> | null>   the review's fixed items by topic and
+ *                                                       section (the section modules, loaded once per course)
+ *   practiceTally(store, ids) → { items, right }        how many of those items stand right (newest answer right:
+ *                                                       the practice records `pr:<item id>`, else the store's mark)
  *
  * The course's chalk color is `course.color` (CONTRACT.md); app.js puts it on the root as --course-c.
  */
 import { el } from '../core/dom.js';
+import { upgrade } from '../practice/stats.js';
 
 export const reviewTitle = (course) => course.review?.title ?? 'Final review';
 export const courseCode = (course) => String(course.course ?? '').split(' \u00b7 ')[0];
@@ -56,6 +64,43 @@ export function hours(lectures) {
 export function firstSentence(text) {
   const s = String(text ?? '').trim();
   return s.match(/^[\s\S]*?[.!?](?=\s+[A-Z]|$)/)?.[0] ?? s;
+}
+
+export function practiceOf(entry) {
+  const p = entry?.practice;
+  if (!p) return null;
+  return typeof p === 'string' ? { review: p } : p;
+}
+
+export const practiceHref = (id) => `#/review/${encodeURIComponent(id)}`;
+
+const reviewIdsP = new WeakMap();
+export function reviewIds(course) {
+  let p = reviewIdsP.get(course);
+  if (p) return p;
+  // item ids as practice/beats.js makes them: review.<section>.<beat>
+  p = Promise.all((course.review?.sections ?? []).map((s) => s.load().then((m) => [s.id, m.default ?? m])))
+    .then((mods) => {
+      const ids = new Map();
+      for (const [section, mod] of mods) {
+        const id = (beat) => `review.${section}.${beat}`;
+        ids.set(section, (mod.items ?? []).map((b) => id(b.id)));
+        for (const t of mod.topics ?? []) ids.set(t.id, t.items.map(id));
+      }
+      return ids;
+    })
+    .catch(() => {
+      reviewIdsP.delete(course);
+      return null;
+    });
+  reviewIdsP.set(course, p);
+  return p;
+}
+
+export function practiceTally(store, ids) {
+  let right = 0;
+  for (const id of ids) if (upgrade(store.get(`pr:${id}`), store.correct(id))?.st === 'right') right++;
+  return { items: ids.length, right };
 }
 
 export function courseTabs(course, current) {

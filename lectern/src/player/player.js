@@ -36,6 +36,7 @@ import { Stage } from '../core/stage.js';
 import { inlineMath } from '../core/mobject.js';
 import { renderInterlude } from '../interlude/index.js';
 import { bankItems } from '../pages/bank-items.js';
+import { practiceOf, practiceHref } from '../pages/menu.js';
 import { Narrator, captionText } from './narrator.js';
 import { Controls, KIND_LABEL, lockHint, isInterlude } from './controls.js';
 import { icon } from './icons.js';
@@ -486,6 +487,8 @@ export class LecturePlayer {
       return this.store.get(`q:${key}`)?.ok || this.store.get(`lab:${key}`)?.ok || wo?.status === 'solved' || wo?.everSolved;
     }).length;
     const goals = this.lecture.goals ?? [];
+    // the lecture's own deck in the final review (course.js `practice`)
+    const deck = practiceOf(this.entry);
     const again = el('button', { class: 'lx-btn quiet', type: 'button', text: 'Watch again' });
     again.addEventListener('click', () => this.start(0, 0));
     const check = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path pathLength="1" d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>';
@@ -504,6 +507,7 @@ export class LecturePlayer {
         this.next
           ? el('a', { class: 'lx-btn', href: `#/l/${encodeURIComponent(this.next.id)}`, html: `<span>Next: ${inlineMath(this.next.title)}</span>${icon.arrow}` })
           : el('a', { class: 'lx-btn', href: '#/', html: `<span>Back to the course</span>${icon.arrow}` }),
+        deck && el('a', { class: 'lx-btn ghost', href: practiceHref(deck.review), html: `${icon.practice}<span>Practice problems</span>` }),
         this.next && el('a', { class: 'lx-btn ghost', href: '#/', text: 'Course home' }),
         again),
     );

@@ -14,7 +14,8 @@
  *                unless it was hidden there: SIDE_PREF)
  *     interlude  lectern sites: { render: renderInterlude, ctx: { store, course, bridge } } (written items with a
  *                `beat` render as that interlude in practice mode)
- *     bridge     the tutor bridge (tutor/detect.js getBridge(), looked up when not given): every question's 'Check my
+ *     bridge     the tutor bridge (tutor/detect.js getBridge(), looked up when not given; it also starts the queue
+ *                runner for practice checks queued offline, tutor/queue.js): every question's 'Check my
  *                working' and 'Ask a question' (practice/tutor.js); null (public): Work on paper only
  *
  * The session (`pv:session`, practice/session.js): the deck, its order, position, topics and mode, every answer, the
@@ -37,6 +38,8 @@ import { recordKey, upgrade, addResult, seenItem, skipItem, revealItem, addParts
 import { SESSION, PREV, DRILL_SIZE, newSession, restoreSession, hasProgress, mergeSession, deckState, setDraft } from './session.js';
 import { renderCard, textHtml } from './cards.js';
 import { getBridge } from '../tutor/detect.js';
+import { queueRunner } from '../tutor/queue.js';
+import { mountQueued } from './tutor.js';
 import { setDeskNext } from '../interlude/desk-next.js';
 import { tabletLayout } from './tablet.js';
 
@@ -100,6 +103,8 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export async function openPractice(host, { bank, store, exit = { href: '../', label: 'Back' }, topic = null, panel = null, interlude = null, bridge: given }) {
   const [, found] = await Promise.all([ensureStyles(), given === undefined ? getBridge().catch(() => null) : given]);
   const bridge = found ?? null;
+  // practice checks queued offline (tutor/queue.js) go out from here too, on any site that opens the view
+  if (bridge) queueRunner(store, bridge).register('pt:', mountQueued({ bank, store, bridge }));
   const kb = { onKey: null };
   // older records and the course's own results (store.correct) read in the current form (stats.js upgrade)
   const recordOf = (item) => upgrade(store.get(recordKey(item)), item.generated ? undefined : store.correct(item.id));

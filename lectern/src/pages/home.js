@@ -9,6 +9,11 @@
  * Lectures / Final review (menu.js courseTabs) above the contents and a Final review link at the end of the index.
  * Re-renders when the store changes in another tab or through the tutor's sync.
  *
+ * Practice (course.js `practice`, CONTRACT.md "Practice links"): a unit with one ends its lecture list with a
+ * "Practice problems" row (its topic or section in the practice view, `#/review/<id>`: questions, how many stand
+ * right, a ring of that share); a lecture with one gets a "Practice problems" link under its row. The counts come
+ * from the review's section modules (menu.js reviewIds, loaded once; the rows show without counts until then).
+ *
  *   renderHome(root, { course, store, bridge, shell }) → { showUnit(n, { instant }?), destroy() }
  *     showUnit: scrolls to unit n (from 1, in course order) and focuses its heading (#/u/<n>, the index links)
  *   allLectures(course) → [{ ...entry, unit, unitIndex, number }]   every lecture in course order
@@ -21,7 +26,7 @@ import { inlineMath } from '../core/mobject.js';
 import { md } from '../core/md.js';
 import { icon } from '../player/icons.js';
 import { bankItems } from './bank-items.js';
-import { progressOf, ring, hours, firstSentence, classMark, labTools, courseTabs, reviewTitle, courseCode, plural } from './menu.js';
+import { progressOf, ring, hours, firstSentence, classMark, labTools, courseTabs, reviewTitle, courseCode, plural, practiceOf, practiceHref, reviewIds, practiceTally } from './menu.js';
 
 export function allLectures(course) {
   let number = 0;
@@ -63,6 +68,19 @@ export function renderHome(root, { course, store, bridge, shell }) {
     labSlot.hidden = false;
     labSlot.replaceChildren(el('a', { href: lab.href }, el('b', { text: String(lab.count) }), ` lab ${lab.count === 1 ? 'tool' : 'tools'}`));
   });
+  // the review's item ids by topic and section, for the practice rows' counts (null until loaded, or offline)
+  let practiceIds = null;
+  let alive = true;
+  if (course.review && (units.some((u) => u.practice) || lectures.some((l) => l.practice))) {
+    reviewIds(course).then((ids) => {
+      practiceIds = ids;
+      if (ids && alive) paint();
+    });
+  }
+  const tallyOf = (id) => {
+    const ids = practiceIds?.get(id);
+    return ids ? practiceTally(store, ids) : null;
+  };
 
   // the current unit (index and jump menu): the last one whose top has passed 30% of the screen
   let frame = 0;
@@ -180,6 +198,27 @@ export function renderHome(root, { course, store, bridge, shell }) {
 
     // ---------- table of contents ----------
     const current = next?.resume ? next.lecture.id : null;
+    // a unit's practice: the last row of its list, a member of it (icon in the number column, counts in the meta)
+    const practiceRow = (unit) => {
+      const p = practiceOf(unit);
+      if (!p) return null;
+      const t = tallyOf(p.review);
+      const summary = p.summary ?? course.review?.sections?.find((s) => s.id === p.review)?.summary;
+      const frac = t?.items ? t.right / t.items : 0;
+      const status = t?.items && t.right === t.items ? 'done' : t?.right ? 'progress' : 'new';
+      return el('li', {},
+        el('a', { class: ['lx-lec', 'lx-lec-practice', `is-${status}`], href: practiceHref(p.review) },
+          el('span', { class: 'lx-lec-num', html: icon.practice }),
+          el('span', { class: 'lx-lec-text' },
+            el('span', { class: 'lx-lec-title', html: inlineMath(p.title ?? 'Practice problems') }),
+            summary && el('span', { class: 'lx-lec-sum', html: inlineMath(summary) })),
+          el('span', { class: 'lx-lec-meta' },
+            el('span', { class: 'lx-lec-min', text: t ? plural(t.items, 'question', 'questions') : reviewTitle(course) }),
+            t && el('span', { class: 'lx-lec-sec', text: `${t.right} right` })),
+          el('span', { class: 'lx-lec-state' },
+            el('span', { class: 'lx-ring-wrap', html: ring(frac, status) }),
+            el('span', { class: 'lx-sr', text: t ? `${t.right} of ${t.items} answered right` : 'Practice problems' }))));
+    };
     const sections = units.map((unit, u) => {
       const list = lectures.filter((l) => l.unitIndex === u);
       const n = list.filter((l) => done.has(l.id)).length;
@@ -197,12 +236,14 @@ export function renderHome(root, { course, store, bridge, shell }) {
           const p = progress.get(l.id);
           const inBank = bankedBy.get(l.id) ?? 0;
           const extra = [p.solved && `${p.solved} solved`, inBank && `${inBank} in your bank`].filter(Boolean).join(' \u00b7 ');
+          const practice = practiceOf(l);
+          const t = practice && tallyOf(practice.review);
           const state = p.status === 'done'
             ? el('span', { class: 'lx-lec-state-text', text: 'Done' })
             : p.status === 'progress'
               ? el('span', { class: 'lx-lec-state-text' }, el('span', { class: 'lx-sr', text: 'In progress, ' }), `${Math.round(p.frac * 100)}%`)
               : el('span', { class: 'lx-sr', text: 'Not started' });
-          return el('li', {},
+          return el('li', { class: practice && 'has-practice' },
             el('a', { class: ['lx-lec', `is-${p.status}`, l.id === current && 'is-current'], href: `#/l/${encodeURIComponent(l.id)}` },
               el('span', { class: 'lx-lec-num', text: String(l.number).padStart(2, '0') }),
               el('span', { class: 'lx-lec-text' },
@@ -212,8 +253,16 @@ export function renderHome(root, { course, store, bridge, shell }) {
                 l.minutes && el('span', { class: 'lx-lec-min', text: `${l.minutes} min` }),
                 l.section && el('span', { class: 'lx-lec-sec', html: inlineMath(l.section) })),
               extra && el('span', { class: 'lx-lec-extra', text: extra }),
-              el('span', { class: 'lx-lec-state' }, el('span', { class: 'lx-ring-wrap', html: ring(p.frac, p.status) }), state)));
-        })));
+              el('span', { class: 'lx-lec-state' }, el('span', { class: 'lx-ring-wrap', html: ring(p.frac, p.status) }), state)),
+            practice && el('a', {
+              class: 'lx-lec-practice-link',
+              href: practiceHref(practice.review),
+              'aria-label': `Practice problems: ${l.title.replace(/\$/g, '')}${t ? `, ${t.right} of ${t.items} answered right` : ''}`,
+            },
+            el('span', { html: icon.practice }),
+            el('span', { text: 'Practice problems' }),
+            t && el('span', { class: 'lx-lec-practice-n', text: `${t.right}/${t.items}` })));
+        }), practiceRow(unit)));
     });
 
     let index = null;
@@ -279,6 +328,7 @@ export function renderHome(root, { course, store, bridge, shell }) {
   return {
     showUnit,
     destroy() {
+      alive = false;
       off?.();
       removeEventListener('scroll', track);
       cancelAnimationFrame(frame);

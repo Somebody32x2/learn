@@ -25,6 +25,8 @@
  * paper: the card's own paper (the workout's), { pending() → it changed since last sent, take(max) → Promise<images> }:
  *   a reply goes out with the paper's pages first whenever it changed (the reply says so, and may then be empty).
  * aside() → text: a line added to the next reply (the practice view: "I've answered it now"), '' for none.
+ * background: the thread is off-screen (a queued check sent by tutor/queue.js's runner): nothing is scrolled into
+ *   view, focused, announced or read aloud.
  *
  * Images (when the bridge has `images`, src/tutor/attach.js): an attach button in the reply box, and pasting or
  * dropping an image on it; the thumbnails wait above the box and go out with the next reply (which may then be
@@ -89,7 +91,7 @@ export function streamSafe(text) {
 const MATH = /\$|\\\(|\\\[/;
 const plain = (text) => String(text ?? '').replace(/\$\$?([^$]*)\$\$?/g, '$1').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
 
-export function tutorThread({ bridge, kind, context, saved = null, lead = null, badge = null, placeholder = 'Reply to the tutor…', paper = null, aside = null, onView, onSave }) {
+export function tutorThread({ bridge, kind, context, saved = null, lead = null, badge = null, placeholder = 'Reply to the tutor…', paper = null, aside = null, background = false, onView, onSave }) {
   const log = el('ol', { class: 'tt-log', 'aria-label': 'Conversation with the tutor' });
   const announcer = el('div', { class: 'ix-sr', 'aria-live': 'polite' });
   const statusText = el('span', { class: 'tt-status-text' });
@@ -164,7 +166,7 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
       r.speech = msg.text ?? '';
       r.body.innerHTML = md(msg.done ? text : streamSafe(text), { link: tutorLink });
       if (!globalThis.katex && MATH.test(text)) needKatex();
-      if (live && msg.done && msg.role === 'tutor' && msg.text) announcer.textContent = `Tutor: ${plain(msg.text).slice(0, 600)}`;
+      if (live && !background && msg.done && msg.role === 'tutor' && msg.text) announcer.textContent = `Tutor: ${plain(msg.text).slice(0, 600)}`;
       r.say?.sync();
     }
     const picsKey = (msg.images ?? []).join('|');
@@ -254,7 +256,7 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
    */
   function readAloud() {
     const messages = view?.messages;
-    if (!voice || !messages?.length) return;
+    if (!voice || background || !messages?.length) return;
     if (!heard) heard = new Set(messages.filter((m) => m.role === 'tutor' && m.done).map((m) => m.id));
     const m = messages.at(-1);
     if (m.role !== 'tutor' || heard.has(m.id)) return;
@@ -299,7 +301,7 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
     input.disabled = !canReply;
     sendBtn.disabled = !canReply;
     form.classList.toggle('is-waiting', !canReply);
-    if (live && s !== lastStatus) {
+    if (live && !background && s !== lastStatus) {
       if (s === 'error' && err) announcer.textContent = err;
       // the learner's turn: back to the reply box, when they were typing in it a moment ago
       // (not on touch screens, where focusing would pop the keyboard over the reply)
@@ -310,7 +312,7 @@ export function tutorThread({ bridge, kind, context, saved = null, lead = null, 
 
   /** Brings a fresh message into view; its scroll-margin (CSS) keeps it clear of the control bar and the gate. */
   function keepInView(target) {
-    if (target?.isConnected) target.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    if (target?.isConnected && !background) target.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
 
   // ---- persistence ----

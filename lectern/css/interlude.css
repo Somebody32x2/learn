@@ -328,6 +328,25 @@
 .ix-spinner { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--ink-strong); animation: ix-spin 800ms linear infinite; }
 @keyframes ix-spin { to { transform: rotate(360deg); } }
 
+/* ---------------------------------------------------------------- queued tutor checks (tutor/queue.js, queued-view.js)
+   Where the tutor's reply will be: the check waits for the network, with Cancel; 'offer' asks to queue one that
+   could not be sent. Quiet (a dashed sunk box), so the card's own references stay the thing to look at. */
+.ix-queue-slot[hidden] { display: none !important; }
+.ix-card > .ix-queue-slot { margin: 14px 18px 0; }
+.ix-queued { display: grid; gap: 6px; padding: 10px 14px 12px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); background: var(--sunk); font-family: var(--sans); font-size: 0.875rem; line-height: 1.5; color: var(--ink); }
+.ix-queued.is-offer { border-style: solid; background: var(--bg); }
+.ix-queued-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.ix-queued-title { font-weight: 600; font-size: 0.9375rem; color: var(--ink-strong); }
+.ix-queued-icon { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.ix-queued.is-offer .ix-queued-icon { color: var(--warn); }
+.ix-queued.is-busy .ix-spinner { width: 14px; height: 14px; }
+.ix-queued-lead { margin: 0; padding-left: 10px; border-left: 2px solid var(--line-strong); color: var(--ink-strong); }
+.ix-queued-lead p, .ix-queued-note p { margin: 0 0 0.3em; }
+.ix-queued-lead > :last-child, .ix-queued-note > :last-child { margin-bottom: 0; }
+.ix-queued-note { color: var(--muted); }
+.ix-queued-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.ix-queued-actions .ix-btn-quiet { margin-left: -8px; }
+
 /* ---------------------------------------------------------------- paper (interlude/paper.js) */
 .ix-worktoggles { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .ix-paperbox { display: grid; gap: 8px; width: 100%; }
@@ -438,6 +457,8 @@
 .ix-bank-prompt { font-size: 0.875rem; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ix-bank-prompt:empty { display: none; }
 .ix-bank-meta { font: 0.75rem var(--mono); color: var(--muted); }
+.ix-bank-row.is-returned .ix-bank-meta { color: var(--accent); }
+.ix-bank-queue { margin: -12px 0 20px; font-size: 0.875rem; line-height: 1.5; color: var(--ink); }
 .ix-bank-chev { flex: none; width: 9px; height: 9px; border-right: 1.8px solid var(--muted); border-bottom: 1.8px solid var(--muted); transform: rotate(45deg) translate(-2px, -2px); transition: transform 200ms var(--ease-out); }
 .ix-bank-item.is-open .ix-bank-chev { transform: rotate(-135deg) translate(-2px, -2px); }
 /* expand / collapse: grid rows 0fr ↔ 1fr (the reveal wrapper clips while the height changes) */
@@ -459,7 +480,7 @@
   .ix-head { padding: 10px 14px; }
   .ix-title, .ix-prompt, .ix-figure, .ix-body, .ix-feedback, .ix-actions { margin-left: 14px; margin-right: 14px; }
   .ix-extra { margin: 0 14px; }
-  .ix-card > .ix-tutor, .ix-card > .ix-hints { margin-left: 14px; margin-right: 14px; }
+  .ix-card > .ix-tutor, .ix-card > .ix-hints, .ix-card > .ix-queue-slot { margin-left: 14px; margin-right: 14px; }
   .ix-lab .ix-body { margin-left: 10px; margin-right: 10px; }
   .ix-actions-more { margin-left: 0; }
   .ix-actions-main { width: 100%; }

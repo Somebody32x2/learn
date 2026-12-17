@@ -29,7 +29,19 @@
  *     (deskReply: { kind, status, verdict, label, text, asked }) go back after every change (deskChanged). The
  *     desk's Next is the view's (interlude/desk-next.js).
  *   mode 'exam' hides the tutor (paper only); answer() → { answered, right, text } as the card has it now.
+ *   queue (default true): on the private site offline (tutor/detect.js tutorMode() 'offline', no bridge) Check my
+ *     working and Ask a question still open their composer, and its send queues the request instead
+ *     (tutor/queue.js): `queued: { kind, text, withQuestion, paper, answer, order }` in the `pt:` record (the paper
+ *     goes as it is when sent; photos are memory-only, so none are offered), shown with Cancel above the thread. A
+ *     live request that fails for want of a network offers the same. With a bridge, a card with a queued request sends
+ *     it itself (claim first) through begin(), as if just sent from the composer; false: never (a card whose tutor is
+ *     off, e.g. an explain-back's paper in the review).
+ *   sendQueued(result): the queue runner's off-screen instance (mountQueued below), which sets `returned` when the
+ *     reply is finished and reports { ok } | { offline } | { skipped }.
  *   tutorContext(…) → the context prompts.js gets (pure apart from text extraction; exported for tests)
+ *   mountQueued({ bank, store, bridge }) → mount(key, entry, { host, done }) for the queue runner (`pt:` records):
+ *     the item (resolve: generated ones are regenerated) as title, prompt and these tools, off-screen, answering with
+ *     what the card had when it was queued.
  */
 import { el, nextId } from '../core/dom.js';
 import { button, setLabel } from '../interlude/common.js';
@@ -37,6 +49,11 @@ import { tutorThread, tutorIcon } from '../tutor/thread.js';
 import { imageAttach } from '../tutor/attach.js';
 import { micButton, insertText } from '../tutor/voice.js';
 import { materialHtml, portableHtml } from '../interlude/material.js';
+import { md } from '../core/md.js';
+import { resolve } from './bank.js';
+import { tutorMode } from '../tutor/detect.js';
+import { queuedBox } from '../tutor/queued-view.js';
+import { queuedPatch, releasePatch, failPatch, sendingNow, newToken, claim, confirmClaim, hold, emitQueue, onQueue, canSend, noteOffline, networkFailure, requestFailed, deviceId } from '../tutor/queue.js';
 
 const PAPER = () => import('../interlude/paper.js');
 const VERDICT = {
@@ -100,11 +117,12 @@ export function tutorContext({ item, bank, shownChoices = item.choices ?? [], an
   };
 }
 
-export function practiceTools({ item, bank, store, bridge = null, mode = 'practice', desk = true, deskAnswer = null, titleHtml = '', promptNode, figureNode = null, shownChoices = item.choices ?? [], choiceHtml = [], answer = () => ({ answered: false }), onVerdict = null }) {
+export function practiceTools({ item, bank, store, bridge = null, mode = 'practice', desk = true, deskAnswer = null, titleHtml = '', promptNode, figureNode = null, shownChoices = item.choices ?? [], choiceHtml = [], answer = () => ({ answered: false }), onVerdict = null, queue = true, sendQueued = null }) {
   const key = `pt:${item.id}`;
   const saved = () => store.get(key) ?? {};
   const paperBox = el('div', { class: 'pv-paper pv-pad' });
   const tutorSlot = el('div', { class: 'ix-tutor-slot pv-pad', hidden: true });
+  const queueSlot = el('div', { class: 'ix-queue-slot pv-pad', hidden: true });
   let slot = null;
   let gone = false;
   let chat = null; // { kind, thread }
@@ -231,9 +249,11 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
   };
 
   const tutorOn = bridge && mode !== 'exam';
+  // offline on the private site: the composer still works, and what it sends waits for the tutor
+  const offline = !bridge && queue && mode !== 'exam' && tutorMode() === 'offline';
   const toolButton = (kind) => button(TOOLS[kind].button, { variant: 'ghost', icon: TOOLS[kind].icon, class: 'pv-tutor-btn', title: TOOLS[kind].title, onclick: () => tool(kind) });
-  const checkBtn = tutorOn ? toolButton('practice') : null;
-  const askBtn = tutorOn ? toolButton('practice-chat') : null;
+  const checkBtn = tutorOn || offline ? toolButton('practice') : null;
+  const askBtn = tutorOn || offline ? toolButton('practice-chat') : null;
   const setBusy = (on) => {
     if (!checkBtn) return;
     checkBtn.disabled = on;
@@ -277,7 +297,16 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
       placeholder: T.reply,
       paper: paperFeed,
       aside,
-      onSave: (patch) => mine === gen && store.put(key, { chat: { ...(saved().chat ?? {}), ...patch, kind } }),
+      background: Boolean(bg),
+      onSave: (patch) => {
+        if (mine !== gen) return;
+        store.put(key, { chat: { ...(saved().chat ?? {}), ...patch, kind } });
+        // a queued request is out once the chat has it: never sent again
+        if (sending?.started && patch.thread && saved().queued) {
+          store.put(key, { queued: null });
+          emitQueue({ type: 'sent', key, source: me });
+        }
+      },
       onView: (v) => !gone && chat?.thread === thread && view(kind, v),
     });
     chat = { kind, thread };
@@ -302,11 +331,140 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
       tutorStatus = v.status;
       deskChanged();
     }
-    if (kind !== 'practice') return;
-    setBusy(['sending', 'waiting', 'writing', 'busy'].includes(v.status));
-    if (!v.verdict || !VERDICT[v.verdict] || saved().verdictFor === v.verdictAt) return;
-    store.put(key, { verdict: v.verdict, verdictFor: v.verdictAt });
-    onVerdict?.(v.verdict, { live: performance.now() - builtAt > 600 });
+    if (kind === 'practice') {
+      setBusy(['sending', 'waiting', 'writing', 'busy'].includes(v.status));
+      if (v.verdict && VERDICT[v.verdict] && saved().verdictFor !== v.verdictAt) {
+        store.put(key, { verdict: v.verdict, verdictFor: v.verdictAt });
+        onVerdict?.(v.verdict, { live: performance.now() - builtAt > 600 });
+      }
+    }
+    // the queued request's own conversation (a stored one shown before it went out is not)
+    if (sending) {
+      if (sending.thread && chat?.thread === sending.thread) queueOutcome(kind, v);
+    } else if (networkFailure(v) && !offer) {
+      // no network: what was sent can wait for it
+      offer = { kind, text: sent.text, withQuestion: sent.withQuestion, paper: paperCount > 0 };
+      noteOffline();
+      paintQueue();
+    } else if (offer && v.status !== 'error') {
+      offer = null;
+      paintQueue();
+    }
+  }
+
+  // ---- queued requests (tutor/queue.js)
+  const bg = typeof sendQueued === 'function' ? sendQueued : null; // the queue runner's off-screen instance
+  let reported = false;
+  const report = (result) => {
+    if (!bg || reported) return;
+    reported = true;
+    bg(result);
+  };
+  const me = {}; // this card: the source of its queue events
+  let sending = null; // { token, started } while this card sends its queued request
+  let offer = null; // a live request failed for want of a network: { kind, text, withQuestion, paper } to queue
+  const unhold = tutorOn && !bg ? hold(key) : null;
+
+  function paintQueue() {
+    const q = saved().queued;
+    const T = TOOLS[q?.kind] ?? null;
+    if (T && (tutorOn || offline)) {
+      const busy = Boolean(sending) || sendingNow(q, Date.now());
+      const cancel = busy ? null : button('Cancel', { variant: 'quiet', icon: 'cross', class: 'ix-queued-cancel', onclick: () => cancelQueue() });
+      const what = q.kind === 'practice' ? 'Check my working' : 'Your question';
+      queueSlot.replaceChildren(queuedBox({
+        tone: busy ? 'busy' : 'queued',
+        title: busy ? `${what}: sending to the tutor\u2026` : `${what}: queued for the tutor`,
+        lead: q.text ?? '',
+        note: busy ? '' : `It goes out by itself once ${offline ? 'you are back online' : 'the tutor can be reached'}${q.paper ? ', with your paper as it is then' : ''}; the reply shows up here.${offline ? ' Meanwhile the hints and the solution are here to check yourself.' : ''}`,
+        actions: [cancel],
+      }));
+    } else if (offer && tutorOn) {
+      queueSlot.replaceChildren(queuedBox({
+        tone: 'offer',
+        title: 'The tutor can\u2019t be reached right now',
+        note: 'Queue it and it goes out by itself once you are back online.',
+        actions: [button('Send when back online', { variant: 'primary', icon: TOOLS[offer.kind].icon, onclick: () => {
+          const o = offer;
+          offer = null;
+          closeChat();
+          queueAsk(o.kind, o);
+        } })],
+      }));
+    } else queueSlot.replaceChildren();
+    queueSlot.hidden = !queueSlot.firstChild;
+  }
+
+  /** Queues what the composer gathered: sent later by begin(), from here or the runner. */
+  function queueAsk(kind, { text = '', withQuestion = true, paper = false }) {
+    const order = item.kind === 'choice' ? shownChoices.map((c) => c.id) : null;
+    store.put(key, queuedPatch({ kind, text, withQuestion, paper: Boolean(paper), answer: answer(), order }, { now: Date.now(), device: deviceId() }));
+    emitQueue({ type: 'queued', key, source: me });
+    paintQueue();
+    requestAnimationFrame(() => queueSlot.scrollIntoView({ block: 'nearest' }));
+  }
+
+  function cancelQueue() {
+    store.put(key, { queued: null });
+    emitQueue({ type: 'cancel', key, source: me });
+    paintQueue();
+    checkBtn?.focus();
+  }
+
+  const release = () => {
+    const q = saved().queued;
+    if (q?.claim?.by !== sending?.token) return;
+    store.put(key, releasePatch(q));
+    emitQueue({ type: 'released', key, source: me });
+  };
+
+  /** Sends the queued request (claimed first, so no other page sends it too) through begin(). */
+  async function sendQueuedNow() {
+    const q = saved().queued;
+    if (!tutorOn || !TOOLS[q?.kind] || sending) return report({ skipped: true });
+    const token = newToken();
+    if (!claim(store, key, token, me)) {
+      paintQueue();
+      return report({ skipped: true });
+    }
+    sending = { token };
+    paintQueue();
+    const mine = await confirmClaim(store, key, token);
+    const pad = mine && !gone && q.paper ? await padReady(true) : null;
+    const images = pad && !gone ? await paperImages(bridge.images?.max ?? 6) : [];
+    if (!mine || gone) {
+      if (mine) release();
+      sending = null;
+      if (!gone) paintQueue();
+      return report({ skipped: true });
+    }
+    composer?.destroy();
+    sending.started = true; // from here the request may be on its way: the claim is kept until it lapses
+    begin(q.kind, { text: q.text ?? '', images, paper: images.length, withQuestion: q.withQuestion !== false }, true);
+    sending.thread = chat?.thread ?? null;
+    paintQueue();
+  }
+
+  /** What became of a queued request being sent: it failed (still queued, or given up) or the reply is finished. */
+  function queueOutcome(kind, v) {
+    if (requestFailed(v) || networkFailure(v)) {
+      const net = networkFailure(v);
+      const q = saved().queued;
+      store.put(key, net ? releasePatch(q) : failPatch(q, v.error, Date.now()));
+      sending = null;
+      emitQueue({ type: 'released', key, source: me });
+      if (net) noteOffline();
+      closeChat();
+      paintQueue();
+      report(net ? { offline: true } : { ok: false });
+      return;
+    }
+    if (!v.thread || (v.status !== 'ready' && v.status !== 'error')) return;
+    sending = null;
+    if (bg) store.put(key, { returned: { kind, at: Date.now(), verdict: kind === 'practice' ? v.verdict ?? null : null } });
+    emitQueue({ type: 'done', key, source: me });
+    paintQueue();
+    report({ ok: true });
   }
 
   function closeChat() {
@@ -321,7 +479,14 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
   }
 
   /** Sends the thread's first message: what the composer (or the desk) gathered. Replaces any thread before it. */
-  function begin(kind, { text = '', images = [], paper = 0, withQuestion = true, spoken = false }) {
+  function begin(kind, { text = '', images = [], paper = 0, withQuestion = true, spoken = false }, fromQueue = false) {
+    // asked with the tutor there: a queued request gives way to this one
+    if (!fromQueue && saved().queued) {
+      store.put(key, { queued: null });
+      emitQueue({ type: 'cancel', key, source: me });
+      paintQueue();
+    }
+    offer = null;
     gen++;
     sent = { text, withQuestion };
     told = answer().answered;
@@ -329,7 +494,7 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
     const lead = kind === 'practice' ? text || TOOLS.practice.lead : text;
     store.put(key, { chat: { kind, lead, withQuestion, answered: told }, ...(kind === 'practice' ? { verdict: null, verdictFor: null } : {}) });
     const thread = open(kind);
-    requestAnimationFrame(() => tutorSlot.scrollIntoView({ block: 'nearest' }));
+    if (!bg) requestAnimationFrame(() => tutorSlot.scrollIntoView({ block: 'nearest' }));
     thread.start({ images, spoken });
   }
 
@@ -354,8 +519,11 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
   function compose(kind) {
     composer?.destroy();
     const T = TOOLS[kind];
-    const max = bridge.images?.max ?? 6;
-    const voice = bridge.voice ?? null;
+    const max = bridge?.images?.max ?? 6;
+    const voice = bridge?.voice ?? null;
+    // offline: the paper goes as one attachment (its pages are made into images when it is sent)
+    let paperInk = false;
+    let paperOn = true;
     let dead = false;
     let sending = false;
     let spoken = false;
@@ -370,8 +538,8 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
     const inputId = nextId('pv-ask');
     const input = el('textarea', { class: 'ix-in tt-input', id: inputId, rows: 1, placeholder: T.placeholder, enterkeyhint: 'send', autocomplete: 'off' });
     const sendBtn = kind === 'practice'
-      ? button(T.button, { variant: 'primary', icon: T.icon, class: 'pv-ask-send', onclick: () => go(input.value) })
-      : el('button', { type: 'button', class: 'ix-btn ix-btn-primary tt-send', 'aria-label': 'Send to the tutor', title: 'Send (Enter)', onclick: () => go(input.value) }, tutorIcon('send'));
+      ? button(offline ? 'Send when back online' : T.button, { variant: 'primary', icon: T.icon, class: 'pv-ask-send', onclick: () => go(input.value) })
+      : el('button', { type: 'button', class: 'ix-btn ix-btn-primary tt-send', 'aria-label': offline ? 'Queue it for the tutor' : 'Send to the tutor', title: offline ? 'Sent when you are back online (Enter)' : 'Send (Enter)', onclick: () => go(input.value) }, tutorIcon('send'));
     const attach = imageAttach(bridge, { draw: false });
     const mic = voice ? micButton(voice, { onText: (text) => {
       insertText(input, text);
@@ -388,7 +556,7 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
     const close = button('', { variant: 'icon', icon: 'cross', class: 'ix-tutor-close', 'aria-label': 'Cancel', onclick: () => cancel() });
     const node = el('div', { class: 'pv-ask' },
       el('div', { class: 'ix-tutor-head' }, el('span', { class: 'ix-label', text: T.head }), close),
-      el('p', { class: 'pv-ask-lede', text: T.lede }),
+      el('p', { class: 'pv-ask-lede', text: offline ? `${T.lede} You are offline: it waits, and goes to the tutor by itself once you are back online.` : T.lede }),
       quick, form, mic?.strip);
 
     const removeBtn = (labelText, onclick) => el('button', { type: 'button', class: 'tt-thumb-remove', 'aria-label': labelText, title: 'Take it off', onclick }, tutorIcon('close'));
@@ -404,6 +572,13 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
         })));
       });
       if (loading && !pages.length) items.push(el('li', { class: 'tt-thumb is-loading', 'aria-label': 'Your paper, loading' }, el('span', { class: 'ix-spinner', 'aria-hidden': 'true' })));
+      if (offline && paperInk && paperOn) {
+        items.push(el('li', { class: 'tt-thumb pv-att-q' }, el('span', { text: 'Your paper' }), removeBtn('Take your paper off', () => {
+          paperOn = false;
+          paint();
+          input.focus({ preventScroll: true });
+        })));
+      }
       if (withQuestion) {
         items.push(el('li', { class: 'tt-thumb pv-att-q' }, el('span', { text: 'The question' }), removeBtn('Take the question off', () => {
           withQuestion = false;
@@ -415,6 +590,7 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
       const offPages = [...off].filter((i) => i < pages.length).sort((a, b) => a - b);
       const puts = [
         ...offPages.map((i) => button(`Put back page ${i + 1}`, { variant: 'quiet', icon: 'plus', onclick: () => (off.delete(i), paint()) })),
+        offline && paperInk && !paperOn && button('Put back your paper', { variant: 'quiet', icon: 'plus', onclick: () => ((paperOn = true), paint()) }),
         !withQuestion && button('Put back the question', { variant: 'quiet', icon: 'plus', onclick: () => ((withQuestion = true), paint()) }),
       ].filter(Boolean);
       back.replaceChildren(...puts);
@@ -424,7 +600,12 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
     /** The paper's pages as they are now (with the question printed at the top), for the thumbnails and the send. */
     async function loadPages() {
       const pad = slot?.pad;
-      if (!pad || !bridge.images) return;
+      if (pad && offline) {
+        paperInk = pad.hasInk;
+        paint();
+        return;
+      }
+      if (!pad || !bridge?.images) return;
       const at = pad.version;
       if (at === pagesAt) return;
       if (!pad.hasInk) {
@@ -462,6 +643,13 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
       // Ask needs words (or a quick prompt); Check goes with or without a note
       if (kind === 'practice-chat' && !text && !attach?.count) {
         input.focus();
+        return;
+      }
+      if (offline) {
+        const q = withQuestion;
+        const ink = paperInk && paperOn;
+        destroy();
+        queueAsk(kind, { text, withQuestion: q, paper: ink });
         return;
       }
       sending = true;
@@ -534,24 +722,78 @@ export function practiceTools({ item, bank, store, bridge = null, mode = 'practi
     });
   }
 
-  if (tutorOn && saved().chat?.thread) {
+  /** The stored conversation, shown and watched again (a reload, another device, or the runner sent it). */
+  function restore() {
     const stored = saved().chat;
+    if (!tutorOn || !stored?.thread) return;
     sent = { text: stored.lead && stored.lead !== TOOLS.practice.lead ? stored.lead : '', withQuestion: stored.withQuestion !== false };
     told = Boolean(stored.answered);
     open(stored.kind === 'practice-chat' ? 'practice-chat' : 'practice', stored);
   }
+  restore();
+
+  // ---- queued: shown, and sent from here when the tutor is there (the runner's instance always tries)
+  const kick = () => {
+    if (TOOLS[saved().queued?.kind] && tutorOn && !sending && !gone && (bg || canSend(bridge))) sendQueuedNow();
+  };
+  paintQueue();
+  if (TOOLS[saved().queued?.kind] && tutorOn && (bg || canSend(bridge))) setTimeout(kick, 0);
+  else if (bg) report({ skipped: true });
+  if (!bg && saved().returned) {
+    store.put(key, { returned: null });
+    emitQueue({ type: 'seen', key, source: me });
+  }
+  // another instance (the runner's, another page's card) claimed, sent or released it: show what it left
+  const offQueue = onQueue((d) => {
+    if (d.type === 'nudge' && d.key === key) return kick();
+    if (d.key !== key || d.source === me || gone || sending) return;
+    if (d.type === 'sent' || d.type === 'done') {
+      composer?.destroy();
+      if (!chat) restore();
+    }
+    paintQueue();
+  });
+  // back online with the card on screen (the runner leaves cards on screen alone): it sends its own
+  const onOnline = () => setTimeout(kick, 400);
+  if (unhold) addEventListener('online', onOnline);
 
   return {
-    node: el('div', { class: 'pv-cardtools' }, paperBox, tutorSlot),
+    node: el('div', { class: 'pv-cardtools' }, paperBox, queueSlot, tutorSlot),
     actions: [paperToggle, checkBtn, askBtn].filter(Boolean),
     deskChanged,
     destroy() {
       gone = true;
+      offQueue();
+      unhold?.();
+      removeEventListener('online', onOnline);
+      if (sending && !sending.started) release();
+      report({ skipped: true });
       clearTimeout(deskTimer);
       deskLink?.close();
       composer?.destroy();
       chat?.thread.destroy();
       slot?.destroy();
     },
+  };
+}
+
+/** The queue runner's mount for `pt:` records (tutor/queue.js): the item's tools off-screen, sending its request. */
+export function mountQueued({ bank, store, bridge }) {
+  return (key, entry, { host, done }) => {
+    const item = resolve(bank, key.slice(3));
+    const q = entry?.queued;
+    if (!item || !q) return null;
+    const html = (text, inline = false) => (bank.format === 'html' ? String(text ?? '') : md(text, { inline }));
+    const titleHtml = item.title ? html(item.title, true) : '';
+    const promptNode = el('div', { class: 'ix-prompt ix-md', html: html(item.prompt) });
+    const byId = new Map((item.choices ?? []).map((c) => [c.id, c]));
+    const shown = Array.isArray(q.order) && q.order.every((id) => byId.has(id)) ? q.order.map((id) => byId.get(id)) : item.choices ?? [];
+    const tools = practiceTools({
+      item, bank, store, bridge, desk: false, titleHtml, promptNode, shownChoices: shown,
+      answer: () => (q.answer && typeof q.answer === 'object' ? q.answer : { answered: false }),
+      sendQueued: done,
+    });
+    host.append(el('section', { class: 'ix-card pv-card' }, el('h3', { class: 'ix-title', html: titleHtml }), promptNode, tools.node));
+    return tools;
   };
 }

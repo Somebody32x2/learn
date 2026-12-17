@@ -5,7 +5,7 @@ import {
   malus, polarizerChain, refract, criticalAngle, reflectance, thinLens, principalRays, mirror, pathDifference, twoWaveI,
   doubleSlitI, brightAngle, fringeSpacing, screenPointForPath, thinFilm, reinforced, cancelled, quarterWave, singleSlitI,
   singleSlitDark, centralWidth, gratingI, doubleSlitFiniteI, missingOrders, rayleigh,
-} from '../src/model/optics.js';
+} from '../model/optics.js';
 
 const near = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 
