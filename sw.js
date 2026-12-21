@@ -147,6 +147,8 @@ async function quiet() {
 
 /** Brings every saved folder up to date when they were last checked CHECK_EVERY_MS ago or more. */
 async function syncSaved() {
+  // offline there is nothing to bring: the next 'learn:online' message tries again
+  if (self.navigator?.onLine === false) return;
   const { saved, sync } = self.LearnOffline;
   const info = await saved(SCOPE.href);
   if (!info.size || Date.now() - Math.min(...[...info.values()].map((d) => d.checked)) < CHECK_EVERY_MS) return;

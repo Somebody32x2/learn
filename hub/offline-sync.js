@@ -116,7 +116,13 @@
       if (!res.ok) throw new Error(`the server has no file list for ${new URL(dir).pathname}`);
       const text = await res.text();
       const saved = await lists.match(dir + LIST);
-      const { wanted: changed, gone, bytes } = changes(saved ? await saved.text() : null, text, dir);
+      const before = saved ? await saved.text() : null;
+      // unchanged since the last check (the usual case): nothing to parse or look up, only the check time moves
+      if (before === text) {
+        plans.push({ dir, text, bytes: Number(saved.headers.get(BYTES)) || 0, wanted: [], gone: [] });
+        continue;
+      }
+      const { wanted: changed, gone, bytes } = changes(before, text, dir);
       const wanted = [];
       for (const f of changed) {
         // already saved at this version by a sync that was stopped halfway (narration clips: under this name)
