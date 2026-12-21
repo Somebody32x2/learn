@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 const ROOT = 'https://site.test/';
 const DIR = `${ROOT}ldm/`;
+const DIR2 = `${ROOT}cs/`;
 const LIST = 'offline-files.txt';
 
 /** Cache Storage in memory; a stored response keeps its body, so it can be matched any number of times. */
@@ -42,16 +43,20 @@ function memoryCaches() {
   };
 }
 
-// The server: path -> body; a list is built from `files` ({ path: [bytes, version] }).
-let files, asked;
-const listText = () => Object.entries(files).map(([path, [bytes, version]]) => `${bytes} ${version} ${path}\n`).join('');
+// The server: path -> body; a list is built from `files` ({ path: [bytes, version] }) for DIR, `other` for DIR2.
+// down: every request but the lists fails as it does without a network.
+let files, other, asked, down;
+const listText = (served = files) => Object.entries(served).map(([path, [bytes, version]]) => `${bytes} ${version} ${path}\n`).join('');
 globalThis.self = globalThis;
 globalThis.fetch = async (url, { signal } = {}) => {
   if (signal?.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
-  const path = String(url).slice(DIR.length) || 'index.html';
-  asked.push(path);
-  if (path === LIST) return new Response(listText());
-  return files[path] ? new Response(`${path}@${files[path][1]}`) : new Response('not found', { status: 404 });
+  url = String(url);
+  const [dir, served, prefix] = url.startsWith(DIR2) ? [DIR2, other, 'cs/'] : [DIR, files, ''];
+  const path = url.slice(dir.length) || 'index.html';
+  asked.push(prefix + path);
+  if (path === LIST) return new Response(listText(served));
+  if (down) throw new TypeError('Failed to fetch');
+  return served[path] ? new Response(`${path}@${served[path][1]}`) : new Response('not found', { status: 404 });
 };
 await import('../offline-sync.js');
 const { sync, pending, changes, saved, OFFLINE } = self.LearnOffline;
@@ -59,7 +64,9 @@ const { sync, pending, changes, saved, OFFLINE } = self.LearnOffline;
 beforeEach(() => {
   globalThis.caches = memoryCaches();
   files = { 'index.html': [100, 'a1'], 'app.js': [2000, 'b1'], 'audio/0123456789ab.mp3': [50000, 'c1'] };
+  other = { 'index.html': [300, 'x1'], 'main.js': [4000, 'y1'], 'style.css': [500, 'z1'] };
   asked = [];
+  down = false;
 });
 
 test('changes: new and changed files are wanted, removed ones are gone, a folder page is keyed by the folder', () => {
@@ -108,4 +115,38 @@ test('a sync stopped halfway does not download again what it already got', async
   await sync([DIR]);
   assert.equal(asked.filter((p) => p !== LIST).length, 1);
   assert.deepEqual(await pending(DIR, listText()), { files: 0, bytes: 0 });
+});
+
+test('a sync stopped in its second folder keeps the first one saved and current', async () => {
+  const controller = new AbortController();
+  let stored = 0;
+  // the queue goes folder by folder: stop after DIR's three files and the first of DIR2's
+  const run = sync([DIR, DIR2], { parallel: 1, signal: controller.signal, onProgress: () => ++stored === 4 && controller.abort() });
+  await assert.rejects(run);
+  const info = await saved(ROOT);
+  assert.deepEqual([...info.keys()], [DIR], 'DIR2 has no list yet');
+  assert.ok(info.get(DIR).checked > 0);
+  assert.deepEqual(await pending(DIR, listText()), { files: 0, bytes: 0 });
+  assert.equal(await pending(DIR2, listText(other)), null);
+  asked = [];
+  await sync([DIR, DIR2]);
+  // the lists, and only what DIR2 still lacked
+  assert.deepEqual(asked.sort(), ['cs/main.js', 'cs/offline-files.txt', 'cs/style.css', LIST]);
+  assert.deepEqual(await pending(DIR2, listText(other)), { files: 0, bytes: 0 });
+});
+
+test('offline, a failed download stops the sync at once instead of retrying', async () => {
+  const had = Object.getOwnPropertyDescriptor(navigator, 'onLine');
+  Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+  try {
+    down = true;
+    const started = Date.now();
+    await assert.rejects(sync([DIR, DIR2], { parallel: 2 }), TypeError);
+    assert.ok(Date.now() - started < 500, 'no backoff between attempts');
+    assert.equal(asked.filter((p) => !p.endsWith(LIST)).length, 2, 'one attempt per worker, nothing more taken');
+    assert.equal((await saved(ROOT)).size, 0);
+  } finally {
+    if (had) Object.defineProperty(navigator, 'onLine', had);
+    else delete navigator.onLine;
+  }
 });
