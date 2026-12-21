@@ -11,6 +11,17 @@ const narrow = matchMedia('(max-width: 900px)'); // the figure sticks to the top
 const $ = (s, r = document) => r.querySelector(s);
 const arrow = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>';
 
+/** Runs fn once the next frame is on screen: work the class list doesn't need waits until the list shows. */
+const afterPaint = (fn) => requestAnimationFrame(() => setTimeout(fn, 0));
+
+// KaTeX only writes the board's line of maths: index.html preloads it (#katex-js) and it runs after the list shows.
+const katexReady = new Promise((resolve) => {
+  const script = document.createElement('script');
+  script.src = $('#katex-js').href;
+  script.onload = script.onerror = resolve;
+  afterPaint(() => document.head.append(script));
+});
+
 /* ---------- continue where you left off ---------- */
 
 /** "2 h ago" for a time in ms. */
@@ -97,12 +108,12 @@ const next = subjects.map(() => 0);
 let active = -1, scene = 0, current = null, tourAt = 0, holding = false;
 let token = 0, pending = false; // the latest show() call, and whether it is still waiting for its scenes
 
-// Every class's scenes start loading now; a row shows the mark of its next scene once they arrive.
-subjects.forEach((s, i) => {
+// Every class's scenes start loading once the list shows; a row shows the mark of its next scene when they arrive.
+afterPaint(() => subjects.forEach((s, i) => {
   loadScenes(s).then((list) => {
     if (i !== active && list.length) setMark(rows.children[i], list[next[i] % list.length].mark ?? '');
   });
-});
+}));
 
 async function show(i, k = next[i], { at } = {}) {
   const s = subjects[i];
@@ -115,6 +126,7 @@ async function show(i, k = next[i], { at } = {}) {
   const sc = list[k];
   // a scene drawn from a lecture names it: the lecture list comes from the course's manifest
   const course = sc.src?.lecture ? await loadCourse(s) : null;
+  if (!window.katex) await katexReady;
   if (mine !== token) return;
   pending = false;
   active = i; scene = k; current = sc;

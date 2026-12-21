@@ -45,7 +45,7 @@ const pascal = {
 };
 
 /* ---------- 2. pigeonhole: thirteen birthdays, twelve months ---------- */
-const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2001, m, 1).toLocaleString('en', { month: 'narrow' }));
+const MONTHS = [...'JFMAMJJASOND']; // the months' narrow names (a date formatter costs more than the whole scene file)
 const PEOPLE = Array.from({ length: 13 }, (_, i) => (5 * i + 3) % 12); // the first twelve all differ (5 is coprime to 12)
 const dropAt = (t) => clamp(Math.floor((t - 1.2) / 0.55) + 1, 0, PEOPLE.length);
 const pigeon = {
