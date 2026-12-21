@@ -12,8 +12,10 @@
  * download, or that it is up to date, from the server's lists compared with the saved ones.
  *
  * What is saved is recorded per device in localStorage (`learn.offline.v1`), for the rows to read synchronously;
- * the cache's saved file lists are the truth, and the record is brought in line with them on load and after the
- * worker has synced.
+ * the cache's saved file lists are the truth, and the record is brought in line with them once the page has loaded
+ * (when the browser is idle, so the hub's first paint doesn't wait on Cache Storage) and after the worker has synced.
+ * Nothing here asks the server on load: the lists (sizes, updates) are fetched only when a sheet shows them, and
+ * not at all while the device is offline.
  *
  *   mountOffline(el, s, { compact }) → { destroy() }   Save / Update / Remove controls for class `s`;
  *                                                       compact: the short form, one row of the Downloads sheet
@@ -101,7 +103,9 @@ async function reconcile() {
   notify(null);
 }
 if (supported) {
-  reconcile();
+  // the rows read the records synchronously meanwhile; reconcile only corrects them, so it can wait for first paint
+  if (self.requestIdleCallback) requestIdleCallback(reconcile, { timeout: 3000 });
+  else setTimeout(reconcile, 500);
   // the worker brought the saved classes up to date (sw.js): the server may have changed since this page asked
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data?.type !== 'learn-offline-synced') return;
@@ -225,10 +229,12 @@ async function remove(slug) {
 /* ---------- what the server has: sizes before saving, updates after ---------- */
 
 // A folder's offline-files.txt (`<bytes> <version> <path>` lines) as the server has it, fetched once per page (and
-// again after the worker has synced); null offline or where the site doesn't serve the folder.
+// again after the worker has synced); null offline or where the site doesn't serve the folder. While the device says
+// it is offline nothing is asked (nor remembered, so the sheet asks once it is back online).
 const listed = new Map();
 function listOf(dir) {
   if (!listed.has(dir)) {
+    if (navigator.onLine === false) return Promise.resolve(null);
     listed.set(
       dir,
       fetch(`${dir}offline-files.txt`, { cache: 'no-cache', headers: { 'Learn-Save': '1' } })
@@ -253,8 +259,10 @@ async function bytesToSave(slugs) {
 // slug -> Promise of what Update would change for a saved class: { files, bytes } (files to download or delete,
 // bytes to download) over its folders and the shared ones; null when the server can't be asked (offline).
 const updates = new Map();
+const OFFLINE_UPDATE = Promise.resolve(null); // one promise, so a row asks again only once the answer may differ
 function updateOf(slug) {
   if (!updates.has(slug)) {
+    if (navigator.onLine === false) return OFFLINE_UPDATE;
     updates.set(slug, (async () => {
       const dirs = [...SHARED, ...dirsOf(slug)];
       const lists = await Promise.all(dirs.map(listOf));

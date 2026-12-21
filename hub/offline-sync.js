@@ -7,12 +7,15 @@
  * (`<bytes> <version> <path>` lines; the version changes whenever the file does): offline-files.mjs writes them,
  * the private tutor generates them. A saved folder's files live in OFFLINE; the list it was saved from lives in
  * LISTS, stamped with its total size and when it was checked, so finding out what is saved reads a handful of small
- * entries instead of every saved file. Syncing a folder fetches its current list, downloads only what is new or
- * changed since (by version), deletes what is gone, then stores the new list. Each saved file carries the version it
- * was saved at, so a sync stopped halfway (the worker ended, the page closed) doesn't download again what it got.
+ * entries instead of every saved file. Syncing fetches the folders' current lists (all at once: each is a round
+ * trip), then downloads only what is new or changed since (by version), folder by folder; as soon as a folder's
+ * files are all in, its gone files are deleted and its new list stored, so a sync stopped later still leaves the
+ * folders it finished current. Each saved file carries the version it was saved at, so a sync stopped halfway (the
+ * worker ended, the page closed, the network went) doesn't download again what it got.
  *
  *   LearnOffline.sync(dirs, { optional, signal, onTotal, onProgress, parallel, priority, idle }) → { fetched, deleted }
- *     idle: awaited before each request, so a background sync can wait for pages to finish loading
+ *     idle: awaited before the lists are asked for and before each download, so a background sync can wait for
+ *     pages to finish loading. Rejects at the first failure (no retries once the device says it is offline).
  *   LearnOffline.pending(dir, text) → what syncing a saved folder to the list `text` would change, { files, bytes }
  *     (files to download or delete, bytes to download); null when the folder isn't saved
  *   LearnOffline.changes(before, now, dir) → { wanted: [{ url, bytes, version }], gone: [url], bytes } between two
@@ -99,7 +102,8 @@
         await cache.put(url, new Response(res.body, { status: 200, statusText: res.statusText, headers }));
         return;
       } catch (err) {
-        if (signal?.aborted || attempt === 3) throw err;
+        // offline, every other file would fail too: stop the whole sync now rather than retry each one
+        if (signal?.aborted || attempt === 3 || self.navigator?.onLine === false) throw err;
         await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
       }
     }
@@ -108,15 +112,25 @@
   async function sync(dirs, { optional = [], signal, onTotal, onProgress, parallel = 6, priority, idle } = {}) {
     await ready();
     const [cache, lists] = await Promise.all([caches.open(OFFLINE), caches.open(LISTS)]);
-    const plans = [];
-    for (const dir of dirs) {
-      await idle?.();
+    await idle?.();
+    const texts = await Promise.all(dirs.map(async (dir) => {
       const res = await get(dir + LIST, signal, priority);
-      if (res.status === 404 && optional.includes(dir)) continue;
+      if (res.status === 404 && optional.includes(dir)) return null;
       if (!res.ok) throw new Error(`the server has no file list for ${new URL(dir).pathname}`);
-      const text = await res.text();
+      return res.text();
+    }));
+    const plans = [];
+    for (const [i, dir] of dirs.entries()) {
+      const text = texts[i];
+      if (text === null) continue;
       const saved = await lists.match(dir + LIST);
-      const { wanted: changed, gone, bytes } = changes(saved ? await saved.text() : null, text, dir);
+      const before = saved ? await saved.text() : null;
+      // unchanged since the last check (the usual case): nothing to parse or look up, only the check time moves
+      if (before === text) {
+        plans.push({ dir, text, bytes: Number(saved.headers.get(BYTES)) || 0, wanted: [], gone: [], left: 0 });
+        continue;
+      }
+      const { wanted: changed, gone, bytes } = changes(before, text, dir);
       const wanted = [];
       for (const f of changed) {
         // already saved at this version by a sync that was stopped halfway (narration clips: under this name)
@@ -124,29 +138,38 @@
         if (have && (have.headers.get(VERSION) === f.version || HASHED_AUDIO.test(f.url))) continue;
         wanted.push(f);
       }
-      plans.push({ dir, text, bytes, wanted, gone });
+      plans.push({ dir, text, bytes, wanted, gone, left: wanted.length });
     }
 
-    const queue = plans.flatMap((p) => p.wanted);
-    await onTotal?.(queue.reduce((sum, f) => sum + f.bytes, 0));
-    let next = 0;
+    // Only once every file of a folder is in does it lose its gone files and get its new list: a folder stopped
+    // halfway is planned again next time (from its old list), one that finished is current.
+    let deleted = 0;
+    const commit = async (plan) => {
+      for (const url of plan.gone) if (await cache.delete(url)) deleted++;
+      await lists.put(plan.dir + LIST, stamped(plan.text, plan.bytes, Date.now()));
+    };
+    await onTotal?.(plans.reduce((sum, p) => p.wanted.reduce((s, f) => s + f.bytes, sum), 0));
+    for (const plan of plans) if (!plan.left) await commit(plan);
+
+    // folder by folder, so the first folders finish (and are committed) early
+    const queue = plans.flatMap((plan) => plan.wanted.map((file) => ({ plan, file })));
+    let next = 0, failed = false;
     const worker = async () => {
-      while (next < queue.length) {
+      while (next < queue.length && !failed) {
         await idle?.();
-        if (next >= queue.length) return;
-        const f = queue[next++];
-        await store(cache, f, signal, priority);
-        onProgress?.(f.bytes);
+        if (next >= queue.length || failed) return;
+        const { plan, file } = queue[next++];
+        try {
+          await store(cache, file, signal, priority);
+        } catch (err) {
+          failed = true; // the other workers take nothing new
+          throw err;
+        }
+        onProgress?.(file.bytes);
+        if (!--plan.left) await commit(plan);
       }
     };
     await Promise.all(Array.from({ length: parallel }, worker));
-
-    // Only now that every file is in: a sync stopped halfway runs again in full next time.
-    let deleted = 0;
-    for (const plan of plans) {
-      for (const url of plan.gone) if (await cache.delete(url)) deleted++;
-      await lists.put(plan.dir + LIST, stamped(plan.text, plan.bytes, Date.now()));
-    }
     return { fetched: queue.length, deleted };
   }
 

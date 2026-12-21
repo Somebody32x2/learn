@@ -5,21 +5,32 @@
  *
  * Pages (navigations) and everything else not listed below are network-first (nothing has hashed file names, so
  * the network is the source of truth) with the cache as the offline fallback; a navigation uses the navigation
- * preload request, so it doesn't wait for this worker to start. A response is written to the cache only when it
- * differs from the copy there (ETag, Last-Modified).
+ * preload request, so it doesn't wait for this worker to start. The cached copy is looked up (saved copy first, both
+ * caches at once) while the network is asked, and it answers:
+ *   - at once when the device says it is offline (navigator.onLine false), or when the network has just failed or
+ *     timed out (lie-fi) and no response has come from it since;
+ *   - after CACHED_TIMEOUT_MS when the network is slower than that;
+ *   - when the network fails.
+ * Either way the network keeps going and updates the copy for next time. With no cached copy a page waits up to
+ * NETWORK_TIMEOUT_MS before the offline page; anything else waits for the network. A response is written to the cache
+ * only when it differs from the copy there (ETag, Last-Modified).
  *
  * Scripts, styles, fonts and images (STATIC) are cache-first while their folder is unchanged. Each top-level folder
  * (and the root) has an `offline-files.txt` that the server writes anew whenever a file in it changes (see
  * hub/offline-sync.js), so its ETag or Last-Modified is the folder's stamp: once per page load the worker asks for
  * the stamp of each folder the page uses (a HEAD request), and a cached copy stored under that same stamp answers
- * without a request. Any change to a folder (a deploy) shows on the next page load. When the server can't be reached
- * a cached copy answers at once. Where the list has no stamp, and on development servers (localhost, whose lists are
- * written once at start), they stay network-first.
+ * without a request. Any change to a folder (a deploy) shows on the next page load. A cached copy whose stamp hasn't
+ * come STAMP_TIMEOUT_MS after it was asked (or when offline as above) answers anyway, and is replaced in the background
+ * if the stamp then shows it changed; one whose stamp has come and differs is fetched, network-first with the full
+ * NETWORK_TIMEOUT_MS. When the server can't be reached a cached copy answers at once. Where the list has no stamp, and
+ * on development servers (localhost, whose lists are written once at start), they stay network-first.
  *
- * Google Fonts are stale-while-revalidate. `_tutor/` requests (live endpoints when the site is served by the
- * private tutor, some of them long polls) go straight to the network, except the tutor's copies of each site's
- * files (`_tutor/site/`), which are cached like any page; its scripts give up after NETWORK_TIMEOUT_MS so an
- * unreachable tutor can't hold a cached page's parsing.
+ * Google Fonts are stale-while-revalidate; with no cached copy they fail at once when offline (as above), and after
+ * NETWORK_TIMEOUT_MS on a hanging network, so a render-blocking font stylesheet can't hold the page. `_tutor/`
+ * requests (live endpoints when the site is served by the private tutor, some of them long polls) go straight to the
+ * network, except the tutor's copies of each site's files (`_tutor/site/`), which are cached like any page; its
+ * scripts (never cached: offline the page must see the tutor as unreachable) fail at once when offline, and give up
+ * after NETWORK_TIMEOUT_MS otherwise, so an unreachable tutor can't hold a cached page's parsing.
  *
  * Classes saved for offline use (hub/offline.js) live in OFFLINE (their lists in LISTS), which survive new
  * versions; a saved file is refreshed there whenever the network answers for it. The hub's own downloads carry a
@@ -68,8 +79,15 @@ const SHELL = [
   'icons/icon-512.png',
   'icons/apple-touch-icon.png',
 ];
-// A slow network (not just no network) falls back to the cache after this long, if there is a cached copy.
+// A slow network (not just no network) gives up after this long where there is no cached copy (a page then shows the
+// offline page), and a stamp request gives up after it.
 const NETWORK_TIMEOUT_MS = 4000;
+// Where there is a cached copy it answers after this long: a page opened before shows promptly on a slow or hanging
+// network, while a working network's first byte nearly always comes sooner.
+const CACHED_TIMEOUT_MS = 1200;
+// A cached STATIC file waits at most this long after its folder's stamp was asked (with the page) before answering
+// without it; a HEAD of a small file answers well within it on a working network.
+const STAMP_TIMEOUT_MS = 700;
 const SCOPE = new URL(self.registration.scope);
 const LIST = 'offline-files.txt';
 const STATIC = /\.(?:js|mjs|css|woff2?|svg|png)$/;
@@ -97,6 +115,26 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// The network has just failed, or taken too long, and nothing has come from it since (lie-fi): cached copies answer
+// at once, while the network is still asked (its answer updates them and clears this).
+let unreachable = false;
+const offline = () => unreachable || self.navigator.onLine === false;
+const delay = (ms, value) => new Promise((resolve) => setTimeout(resolve, ms, value));
+
+// This worker's cache, opened once: only a newer worker deletes it. OFFLINE is looked up by name every time, as the
+// hub deletes it when everything saved is forgotten, which would leave an opened copy holding the deleted one.
+let own = null;
+const ownCache = () => (own ??= caches.open(CACHE));
+
+/** The cached copy of a request: the saved one first (it is the one kept up to date), both looked up at once. */
+async function cachedCopy(request, ignoreSearch = false) {
+  const [saved, copy] = await Promise.all([
+    caches.match(request, { cacheName: OFFLINE, ignoreSearch }),
+    ownCache().then((cache) => cache.match(request, { ignoreSearch })),
+  ]);
+  return saved ?? copy;
+}
+
 let syncing = null;
 self.addEventListener('message', (event) => {
   if (event.data !== 'learn:online') return;
@@ -111,6 +149,8 @@ async function quiet() {
 
 /** Brings every saved folder up to date when they were last checked CHECK_EVERY_MS ago or more. */
 async function syncSaved() {
+  // offline there is nothing to bring: the next 'learn:online' message tries again
+  if (self.navigator?.onLine === false) return;
   const { saved, sync } = self.LearnOffline;
   const info = await saved(SCOPE.href);
   if (!info.size || Date.now() - Math.min(...[...info.values()].map((d) => d.checked)) < CHECK_EVERY_MS) return;
@@ -134,7 +174,7 @@ self.addEventListener('fetch', (event) => {
   if (request.headers.has('Learn-Save')) return;
   if (url.pathname.includes('/_tutor/') && !url.pathname.includes('/_tutor/site/')) {
     if (request.mode === 'navigate') event.respondWith(preloaded(event));
-    else if (request.destination === 'script') event.respondWith(withTimeout(request));
+    else if (request.destination === 'script') event.respondWith(offline() ? Response.error() : withTimeout(request));
     return;
   }
   pagesBusyUntil = Date.now() + QUIET_MS;
@@ -152,8 +192,8 @@ self.addEventListener('fetch', (event) => {
 
 /* ---------- folder stamps ---------- */
 
-// folder URL -> Promise of its stamp (null: the folder has none; false: the server didn't answer), until the next
-// navigation
+// folder URL -> { stamp, soon }, until the next navigation: a promise of its stamp (null: the folder has none; false:
+// the server didn't answer), and one of the stamp or, if it hasn't come STAMP_TIMEOUT_MS after it was asked, undefined
 const stamps = new Map();
 /** The top-level folder a URL is in ('' the root), as an absolute URL ending in '/'. */
 function folderOf(url) {
@@ -162,27 +202,36 @@ function folderOf(url) {
   return SCOPE.href + (slash < 0 ? '' : rest.slice(0, slash + 1));
 }
 function stampOf(dir) {
-  let stamp = stamps.get(dir);
-  if (!stamp) {
-    stamp = withTimeout(new Request(dir + LIST, { method: 'HEAD', cache: 'no-cache' })).then((res) =>
+  let entry = stamps.get(dir);
+  if (!entry) {
+    const stamp = withTimeout(new Request(dir + LIST, { method: 'HEAD', cache: 'no-cache' })).then((res) =>
       res.type === 'error' ? false : res.ok ? res.headers.get('ETag') ?? res.headers.get('Last-Modified') : null,
     );
-    stamps.set(dir, stamp);
+    entry = { stamp, soon: Promise.race([stamp, delay(STAMP_TIMEOUT_MS)]) };
+    stamps.set(dir, entry);
   }
-  return stamp;
+  return entry;
 }
 
 async function stampedFirst(request, event, url) {
-  const stamp = stampOf(folderOf(url));
-  // a saved copy first: it is the one networkFirst keeps up to date
-  const hit = (await caches.match(request, { cacheName: OFFLINE })) ?? (await caches.match(request, { cacheName: CACHE }));
+  const { stamp, soon } = stampOf(folderOf(url));
+  const hit = await cachedCopy(request);
   // with nothing cached there is nothing to wait for: the network answers, and the copy is stored with the stamp
-  if (hit) {
-    const now = await stamp;
-    // offline (or the server too slow to say): the copy there is, without waiting on the network a second time
-    if (now === false || (now && hit.headers.get(STAMP) === now)) return hit;
+  if (!hit) return networkFirst(request, event, stamp);
+  // stored under the folder's stamp, or the server didn't answer it (offline): the copy there is, without waiting on
+  // the network a second time
+  const current = (now) => now === false || (now && hit.headers.get(STAMP) === now);
+  // offline: a stamp already in still counts, but none is waited for
+  const now = await (offline() ? Promise.race([stamp, undefined]) : soon);
+  if (now === undefined) {
+    // the stamp is slow to come: the copy answers now, and is replaced in the background if the stamp shows it changed
+    event.waitUntil(stamp.then((now) => current(now) || fromNetwork(request, event, stamp)).catch(() => {}));
+    return hit;
   }
-  return networkFirst(request, event, stamp);
+  if (current(now)) return hit;
+  // known to have changed: the network has its full time before the old copy answers (a folder without a stamp is
+  // merely network-first)
+  return networkFirst(request, event, stamp, now === null ? CACHED_TIMEOUT_MS : NETWORK_TIMEOUT_MS);
 }
 
 /* ---------- network first ---------- */
@@ -211,59 +260,100 @@ function withStamp(response, stamp) {
 const preloaded = (event) => Promise.resolve(event.preloadResponse).then((res) => res ?? fetch(event.request));
 
 /**
- * `stamp`: a promise of the folder stamp to store the copy with (STATIC files only). Such a copy is asked of the
- * server, not of the HTTP cache, which may still hold the file from before the folder changed.
+ * The network's answer, stored when it is a whole file that differs from the cached copy. `stamp`: a promise of the
+ * folder stamp to store the copy with (STATIC files only). Such a copy is asked of the server, not of the HTTP cache,
+ * which may still hold the file from before the folder changed.
  */
-async function networkFirst(request, event, stamp = null) {
-  const [cache, saved] = await Promise.all([caches.open(CACHE), caches.open(OFFLINE)]);
+function fromNetwork(request, event, stamp = null) {
   const asked = request.mode === 'navigate' ? preloaded(event) : stamp ? fetch(request, { cache: 'no-cache' }) : fetch(request);
-  const network = asked.then((response) => {
-    // 200 only: a ranged 206 (audio) can't be stored
-    if (response.status === 200 && response.type === 'basic') {
-      const clone = response.clone();
-      event.waitUntil(
-        (async () => {
-          const copy = withStamp(clone, (await stamp) || null);
-          const savedCopy = await saved.match(request);
-          const old = savedCopy ?? (await cache.match(request));
-          if (!old || !same(old, copy)) await (savedCopy ? saved : cache).put(request, copy);
-        })(),
-      );
-    }
-    return response;
-  });
-  network.catch(() => {}); // a failure after the cache has already answered is not an error
+  const network = asked.then(
+    (response) => {
+      unreachable = false;
+      // 200 only: a ranged 206 (audio) can't be stored
+      if (response.status === 200 && response.type === 'basic') {
+        const clone = response.clone();
+        event.waitUntil(
+          (async () => {
+            const copy = withStamp(clone, (await stamp) || null);
+            const savedCopy = await caches.match(request, { cacheName: OFFLINE });
+            const cache = await ownCache();
+            const old = savedCopy ?? (await cache.match(request));
+            if (!old || !same(old, copy)) await (savedCopy ? await caches.open(OFFLINE) : cache).put(request, copy);
+          })(),
+        );
+      }
+      return response;
+    },
+    (err) => {
+      unreachable = true;
+      throw err;
+    },
+  );
+  // a failure after the cache has already answered is not an error; and the worker stays up until the network has
+  // answered, so a late answer still updates the copy
+  event.waitUntil(network.catch(() => {}));
+  return network;
+}
 
-  const options = { ignoreSearch: request.mode === 'navigate' };
-  const cached = async () => (await cache.match(request, options)) ?? saved.match(request, options);
-  const timeout = new Promise((resolve) => setTimeout(resolve, NETWORK_TIMEOUT_MS));
+/**
+ * The network, or the cached copy: at once when offline, or once the network has taken `wait` (with no copy a page
+ * waits NETWORK_TIMEOUT_MS for the offline page, anything else waits for the network).
+ */
+async function networkFirst(request, event, stamp = null, wait = CACHED_TIMEOUT_MS) {
+  const navigate = request.mode === 'navigate';
+  const network = fromNetwork(request, event, stamp);
+  const cached = cachedCopy(request, navigate);
   try {
-    // Whichever comes first: the network, or (after the timeout) a cached copy if there is one.
-    return await Promise.race([network, timeout.then(cached).then((hit) => hit ?? network)]);
-  } catch {
-    const hit = await cached();
+    const hit = offline() && (await cached);
     if (hit) return hit;
-    if (request.mode === 'navigate') return offlinePage();
-    return Response.error();
+    // Whichever comes first: the network, or the timeout (null).
+    const first = await Promise.race([network, cached.then((hit) => delay(hit ? wait : NETWORK_TIMEOUT_MS, null))]);
+    if (first) return first;
+    unreachable = true;
+    return (await cached) ?? (navigate ? offlinePage() : await network);
+  } catch {
+    return (await cached) ?? (navigate ? offlinePage() : Response.error());
   }
 }
 
-/** The network, or a network error once it has taken NETWORK_TIMEOUT_MS to answer. */
-function withTimeout(request) {
-  const timeout = new Promise((_, reject) => setTimeout(reject, NETWORK_TIMEOUT_MS));
-  return Promise.race([fetch(request), timeout]).catch(() => Response.error());
+/**
+ * The network (`network`, by default asked for `request`), or a network error once it has failed or taken
+ * NETWORK_TIMEOUT_MS to answer. A failure or timeout marks the network unreachable; any answer, even a late one,
+ * clears that.
+ */
+function withTimeout(request, network = fetch(request)) {
+  const answered = network.then(
+    (response) => {
+      unreachable = false;
+      return response;
+    },
+    (err) => {
+      unreachable = true;
+      throw err;
+    },
+  );
+  return Promise.race([answered, delay(NETWORK_TIMEOUT_MS, null)]).then(
+    (response) => {
+      if (response) return response;
+      unreachable = true;
+      return Response.error();
+    },
+    () => Response.error(),
+  );
 }
 
+/** The cached copy at once, refreshed in the background; with none, the network (failing at once when offline). */
 async function staleWhileRevalidate(request, name) {
   const cache = await caches.open(name);
   const hit = await cache.match(request);
-  const network = fetch(request)
-    .then((response) => {
-      if (response.ok || response.type === 'opaque') cache.put(request, response.clone());
-      return response;
-    })
-    .catch(() => hit ?? Response.error());
-  return hit ?? network;
+  if (!hit && offline()) return Response.error();
+  const network = fetch(request).then((response) => {
+    if (response.ok || response.type === 'opaque') cache.put(request, response.clone());
+    return response;
+  });
+  if (!hit) return withTimeout(request, network);
+  network.catch(() => {});
+  return hit;
 }
 
 function offlinePage() {

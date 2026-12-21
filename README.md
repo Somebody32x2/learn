@@ -33,10 +33,13 @@ that a reverse proxy strips. Each `index.html` adds the trailing slash it needs,
 folder indexes itself instead of redirecting (a redirect would lose the stripped prefix).
 
 The service worker's scope is the hub's folder, so it covers every subject: installing the hub installs
-them all, and any page you have opened works offline afterwards. Pages are network-first, with the cache only
-as the offline fallback. Scripts, styles, fonts and images come from the cache while their top-level folder is
-unchanged: the worker checks each folder's `offline-files.txt` (its ETag) once per page load, so a deploy shows
-on the next load. On `localhost` they stay network-first, since `npm start` writes the lists only once.
+them all, and any page you have opened works offline afterwards. Pages are network-first, with the cache as the
+fallback: with the device offline a saved page opens at once, and when the network hangs a saved page opens after
+1.2 s (4 s for a page with no copy, then the "You're offline" page); after a failed or timed-out request, copies
+answer at once until the network answers again. Scripts, styles, fonts and images come from the cache while their
+top-level folder is unchanged: the worker checks each folder's `offline-files.txt` (its ETag) once per page load,
+waiting at most 0.7 s for it, so a deploy shows on the next load. On `localhost` they stay network-first, since
+`npm start` writes the lists only once.
 
 A class's details sheet on the hub (its size on the row) can also save the whole class for offline use,
 narration included (`hub/offline.js`): it downloads the hub, `lectern/`, `lab/`, the class's folder and any

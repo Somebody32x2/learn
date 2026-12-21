@@ -21,8 +21,19 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400..500&display=swap" />
     <link rel="stylesheet" href="lectern/vendor/katex/katex.min.css" />
     <link rel="stylesheet" href="styles.css" />
-    <script defer src="lectern/vendor/katex/katex.min.js"></script>
+    <!-- main.js's imports (and the first scene's) are fetched alongside it, not one import after another; KaTeX, which
+         writes the board's line of maths, is fetched now and run by main.js once the class list shows. -->
     <script type="module" src="main.js"></script>
+    <link rel="modulepreload" href="subjects.js" />
+    <link rel="modulepreload" href="hub/board.js" />
+    <link rel="modulepreload" href="hub/classes.js" />
+    <link rel="modulepreload" href="hub/list.js" />
+    <link rel="modulepreload" href="hub/offline.js" />
+    <link rel="modulepreload" href="hub/offline-sync.js" />
+    <link rel="modulepreload" href="hub/study.js" />
+    <link rel="modulepreload" href="hub/kit.js" />
+    <link rel="modulepreload" href="hub/scenes/calc3.js" />
+    <link rel="preload" as="script" fetchpriority="low" id="katex-js" href="lectern/vendor/katex/katex.min.js" />
   </head>
   <body>
     <!-- Chalk: one grain filter for everything written on the board in HTML (the maths and the row marks). -->
