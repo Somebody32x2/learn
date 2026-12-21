@@ -99,8 +99,12 @@ function load() {
 }
 
 /** Dispatches a GET; `done` tells whether the worker has answered yet. */
-function get(url, { navigate = false } = {}) {
-  const request = navigate ? { url, method: 'GET', mode: 'navigate', headers: new Headers(), destination: 'document' } : new Request(url);
+function get(url, { navigate = false, destination = null } = {}) {
+  const request = navigate
+    ? { url, method: 'GET', mode: 'navigate', headers: new Headers(), destination: 'document' }
+    : destination
+      ? { url, method: 'GET', mode: 'no-cors', headers: new Headers(), destination }
+      : new Request(url);
   const waits = [];
   let response;
   const out = { waits, done: false, value: undefined };
@@ -268,4 +272,94 @@ test('a slow stamp that then shows a change replaces the copy in the background'
   const stored = await caches.match(SCRIPT, { cacheName: sw.CACHE });
   assert.equal(stored.headers.get('Learn-Stamp'), '"s2"');
   assert.equal(await stored.text(), 'new script');
+});
+
+const TUTOR_SHIM = `${ROOT}_tutor/state-shim.js`;
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Geist';
+const unreachable = () => vm.runInContext('unreachable', sw.scope);
+
+test('a tutor script on a hanging network fails after the full timeout, and the next one at once', async () => {
+  const shim = get(TUTOR_SHIM, { destination: 'script' });
+  await advance(3900);
+  assert.ok(!shim.done, 'the tutor gets its chance');
+  await advance(200);
+  assert.ok(shim.done);
+  assert.equal(shim.value.type, 'error');
+  assert.ok(unreachable());
+
+  const next = get(TUTOR_SHIM, { destination: 'script' });
+  await flush();
+  assert.ok(next.done, 'the network just hung: no second wait');
+  assert.equal(next.value.type, 'error');
+});
+
+test('a tutor script fails at once offline, and never comes from the cache', async () => {
+  await seed(sw.CACHE, TUTOR_SHIM, 'stale shim');
+  sw.scope.navigator.onLine = false;
+  const shim = get(TUTOR_SHIM, { destination: 'script' });
+  await flush();
+  assert.ok(shim.done);
+  assert.equal(shim.value.type, 'error');
+});
+
+test('a tutor script that answers clears the unreachable network', async () => {
+  answer = async () => {
+    throw new TypeError('Failed to fetch');
+  };
+  await get(PAGE, { navigate: true }).response;
+  assert.ok(unreachable());
+  sw.scope.navigator.onLine = true;
+  answer = async (url) => (url === TUTOR_SHIM ? basic('shim') : hang());
+  // unreachable: the shim fails at once without asking
+  assert.equal((await get(TUTOR_SHIM, { destination: 'script' }).response).type, 'error');
+  assert.ok(!asked.some((a) => a.url === TUTOR_SHIM));
+  // any other network answer clears it, and the shim is asked again
+  answer = async (url) => (url === TUTOR_SHIM ? basic('shim') : basic('page'));
+  await get(PAGE, { navigate: true }).response;
+  assert.ok(!unreachable());
+  assert.equal(await (await get(TUTOR_SHIM, { destination: 'script' }).response).text(), 'shim');
+  assert.ok(!unreachable());
+});
+
+test('fonts with no copy on a hanging network fail after the full timeout, and the next ones at once', async () => {
+  const css = get(FONT_CSS);
+  await advance(3900);
+  assert.ok(!css.done);
+  await advance(200);
+  assert.ok(css.done);
+  assert.equal(css.value.type, 'error');
+  assert.ok(unreachable());
+
+  const next = get(`${FONT_CSS}:wght@400`);
+  await flush();
+  assert.ok(next.done, 'the network just hung: no second wait');
+  assert.equal(next.value.type, 'error');
+});
+
+test('fonts with no copy fail at once offline; a working network answers and stores them', async () => {
+  sw.scope.navigator.onLine = false;
+  const css = get(FONT_CSS);
+  await flush();
+  assert.ok(css.done);
+  assert.equal(css.value.type, 'error');
+
+  sw.scope.navigator.onLine = true;
+  answer = async () => new Response('@font-face {}');
+  assert.equal(await (await get(FONT_CSS).response).text(), '@font-face {}');
+  await flush();
+  assert.equal(await (await caches.match(FONT_CSS, { cacheName: 'learn-fonts' })).text(), '@font-face {}');
+});
+
+test('fonts with a copy answer at once on a hanging network and when unreachable', async () => {
+  await seed('learn-fonts', FONT_CSS, 'cached fonts');
+  const css = get(FONT_CSS);
+  await flush();
+  assert.ok(css.done);
+  assert.equal(await css.value.text(), 'cached fonts');
+
+  vm.runInContext('unreachable = true', sw.scope);
+  const again = get(FONT_CSS);
+  await flush();
+  assert.ok(again.done);
+  assert.equal(await again.value.text(), 'cached fonts');
 });

@@ -25,10 +25,12 @@
  * NETWORK_TIMEOUT_MS. When the server can't be reached a cached copy answers at once. Where the list has no stamp, and
  * on development servers (localhost, whose lists are written once at start), they stay network-first.
  *
- * Google Fonts are stale-while-revalidate. `_tutor/` requests (live endpoints when the site is served by the
- * private tutor, some of them long polls) go straight to the network, except the tutor's copies of each site's
- * files (`_tutor/site/`), which are cached like any page; its scripts give up after NETWORK_TIMEOUT_MS so an
- * unreachable tutor can't hold a cached page's parsing.
+ * Google Fonts are stale-while-revalidate; with no cached copy they fail at once when offline (as above), and after
+ * NETWORK_TIMEOUT_MS on a hanging network, so a render-blocking font stylesheet can't hold the page. `_tutor/`
+ * requests (live endpoints when the site is served by the private tutor, some of them long polls) go straight to the
+ * network, except the tutor's copies of each site's files (`_tutor/site/`), which are cached like any page; its
+ * scripts (never cached: offline the page must see the tutor as unreachable) fail at once when offline, and give up
+ * after NETWORK_TIMEOUT_MS otherwise, so an unreachable tutor can't hold a cached page's parsing.
  *
  * Classes saved for offline use (hub/offline.js) live in OFFLINE (their lists in LISTS), which survive new
  * versions; a saved file is refreshed there whenever the network answers for it. The hub's own downloads carry a
@@ -172,7 +174,7 @@ self.addEventListener('fetch', (event) => {
   if (request.headers.has('Learn-Save')) return;
   if (url.pathname.includes('/_tutor/') && !url.pathname.includes('/_tutor/site/')) {
     if (request.mode === 'navigate') event.respondWith(preloaded(event));
-    else if (request.destination === 'script') event.respondWith(withTimeout(request));
+    else if (request.destination === 'script') event.respondWith(offline() ? Response.error() : withTimeout(request));
     return;
   }
   pagesBusyUntil = Date.now() + QUIET_MS;
@@ -202,10 +204,9 @@ function folderOf(url) {
 function stampOf(dir) {
   let entry = stamps.get(dir);
   if (!entry) {
-    const stamp = withTimeout(new Request(dir + LIST, { method: 'HEAD', cache: 'no-cache' })).then((res) => {
-      unreachable = res.type === 'error';
-      return unreachable ? false : res.ok ? res.headers.get('ETag') ?? res.headers.get('Last-Modified') : null;
-    });
+    const stamp = withTimeout(new Request(dir + LIST, { method: 'HEAD', cache: 'no-cache' })).then((res) =>
+      res.type === 'error' ? false : res.ok ? res.headers.get('ETag') ?? res.headers.get('Last-Modified') : null,
+    );
     entry = { stamp, soon: Promise.race([stamp, delay(STAMP_TIMEOUT_MS)]) };
     stamps.set(dir, entry);
   }
@@ -315,22 +316,44 @@ async function networkFirst(request, event, stamp = null, wait = CACHED_TIMEOUT_
   }
 }
 
-/** The network, or a network error once it has taken NETWORK_TIMEOUT_MS to answer. */
-function withTimeout(request) {
-  const timeout = new Promise((_, reject) => setTimeout(reject, NETWORK_TIMEOUT_MS));
-  return Promise.race([fetch(request), timeout]).catch(() => Response.error());
+/**
+ * The network (`network`, by default asked for `request`), or a network error once it has failed or taken
+ * NETWORK_TIMEOUT_MS to answer. A failure or timeout marks the network unreachable; any answer, even a late one,
+ * clears that.
+ */
+function withTimeout(request, network = fetch(request)) {
+  const answered = network.then(
+    (response) => {
+      unreachable = false;
+      return response;
+    },
+    (err) => {
+      unreachable = true;
+      throw err;
+    },
+  );
+  return Promise.race([answered, delay(NETWORK_TIMEOUT_MS, null)]).then(
+    (response) => {
+      if (response) return response;
+      unreachable = true;
+      return Response.error();
+    },
+    () => Response.error(),
+  );
 }
 
+/** The cached copy at once, refreshed in the background; with none, the network (failing at once when offline). */
 async function staleWhileRevalidate(request, name) {
   const cache = await caches.open(name);
   const hit = await cache.match(request);
-  const network = fetch(request)
-    .then((response) => {
-      if (response.ok || response.type === 'opaque') cache.put(request, response.clone());
-      return response;
-    })
-    .catch(() => hit ?? Response.error());
-  return hit ?? network;
+  if (!hit && offline()) return Response.error();
+  const network = fetch(request).then((response) => {
+    if (response.ok || response.type === 'opaque') cache.put(request, response.clone());
+    return response;
+  });
+  if (!hit) return withTimeout(request, network);
+  network.catch(() => {});
+  return hit;
 }
 
 function offlinePage() {
