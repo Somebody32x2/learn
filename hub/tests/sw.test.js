@@ -302,6 +302,38 @@ test('a tutor script fails at once offline, and never comes from the cache', asy
   assert.equal(shim.value.type, 'error');
 });
 
+test('the tutor stylesheet fails like its scripts: after the full timeout, then at once', async () => {
+  const OVERLAY_CSS = `${ROOT}_tutor/overlay.css?v=1`;
+  const css = get(OVERLAY_CSS, { destination: 'style' });
+  await advance(3900);
+  assert.ok(!css.done, 'the tutor gets its chance');
+  await advance(200);
+  assert.ok(css.done, 'a pending stylesheet would hold the page parsing');
+  assert.equal(css.value.type, 'error');
+
+  const next = get(OVERLAY_CSS, { destination: 'style' });
+  await flush();
+  assert.ok(next.done, 'the network just hung: no second wait');
+  assert.equal(next.value.type, 'error');
+});
+
+test('a tutor page whose network fails gets the offline page, not a network error', async () => {
+  answer = async () => {
+    throw new TypeError('Failed to fetch');
+  };
+  const page = get(`${ROOT}_tutor/chat/`, { navigate: true });
+  await flush();
+  assert.ok(page.done);
+  assert.equal(page.value.status, 503);
+  assert.match(await page.value.text(), /You're offline/);
+});
+
+test('a tutor page answers from the network, never from a cache', async () => {
+  await seed(sw.CACHE, `${ROOT}_tutor/chat/`, 'stale chat');
+  answer = async () => basic('chat');
+  assert.equal(await (await get(`${ROOT}_tutor/chat/`, { navigate: true }).response).text(), 'chat');
+});
+
 test('a tutor script that answers clears the unreachable network', async () => {
   answer = async () => {
     throw new TypeError('Failed to fetch');

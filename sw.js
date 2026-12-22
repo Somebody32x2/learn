@@ -29,8 +29,9 @@
  * NETWORK_TIMEOUT_MS on a hanging network, so a render-blocking font stylesheet can't hold the page. `_tutor/`
  * requests (live endpoints when the site is served by the private tutor, some of them long polls) go straight to the
  * network, except the tutor's copies of each site's files (`_tutor/site/`), which are cached like any page; its
- * scripts (never cached: offline the page must see the tutor as unreachable) fail at once when offline, and give up
- * after NETWORK_TIMEOUT_MS otherwise, so an unreachable tutor can't hold a cached page's parsing.
+ * scripts and stylesheet (never cached: offline the page must see the tutor as unreachable) fail at once when offline,
+ * and give up after NETWORK_TIMEOUT_MS otherwise, so an unreachable tutor can't hold a cached page's parsing (a
+ * pending stylesheet holds the scripts after it).
  *
  * Classes saved for offline use (hub/offline.js) live in OFFLINE (their lists in LISTS), which survive new
  * versions; a saved file is refreshed there whenever the network answers for it. The hub's own downloads carry a
@@ -173,8 +174,10 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== location.origin || !url.pathname.startsWith(SCOPE.pathname)) return;
   if (request.headers.has('Learn-Save')) return;
   if (url.pathname.includes('/_tutor/') && !url.pathname.includes('/_tutor/site/')) {
-    if (request.mode === 'navigate') event.respondWith(preloaded(event));
-    else if (request.destination === 'script') event.respondWith(offline() ? Response.error() : withTimeout(request));
+    if (request.mode === 'navigate') event.respondWith(tutorPage(request, event));
+    else if (request.destination === 'script' || request.destination === 'style') {
+      event.respondWith(offline() ? Response.error() : withTimeout(request));
+    }
     return;
   }
   pagesBusyUntil = Date.now() + QUIET_MS;
@@ -258,6 +261,14 @@ function withStamp(response, stamp) {
 
 /** The navigation preload response (or a plain request when there is none). */
 const preloaded = (event) => Promise.resolve(event.preloadResponse).then((res) => res ?? fetch(event.request));
+
+/**
+ * A tutor page (chat, progress: never cached), or the offline page once the network has failed or taken
+ * NETWORK_TIMEOUT_MS: a failed navigation would leave the browser's own error page (the app only catches failures
+ * of navigations its worker doesn't answer).
+ */
+const tutorPage = (request, event) =>
+  withTimeout(request, preloaded(event)).then((res) => (res.type === 'error' ? offlinePage() : res));
 
 /**
  * The network's answer, stored when it is a whole file that differs from the cached copy. `stamp`: a promise of the
