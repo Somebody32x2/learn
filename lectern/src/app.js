@@ -15,8 +15,11 @@
  *   #/audit[/<lecture>]   layout audit for authors (pages/audit.js, on demand, not linked; report in window.__audit)
  * Each page renders into <main> and returns something with an optional destroy(); document.title follows.
  * Only the home is loaded up front. Every other page imports its module on demand, together with the stage
- * components (viz/index.js) and the web fonts (a Stage measures text), behind a loading line; once the home has
- * rendered, the player is fetched in idle time so a lecture opens without waiting for it.
+ * components (viz/index.js) and the web fonts (a Stage measures text; KaTeX's main faces are asked for too), behind a
+ * loading line; once the home has rendered, the player is fetched in idle time so a lecture opens without waiting for
+ * it. What a page waits for starts loading at once and side by side (prefetch): a lecture's own module and its clip
+ * list (audio/index.json) with the player, the review's sections with the review, and on the first page all of it
+ * while KaTeX and the tutor bridge are still being waited for.
  * The root element carries `data-page` (home, bank, review, lecture, kit, audit): app.css puts the menu pages (home,
  * bank and review) on the hub's graphite board, in the course's chalk color `course.color` (root variable --course-c).
  *
@@ -79,13 +82,48 @@ async function katexReady() {
   while (!globalThis.katex && performance.now() - t0 < 5000) await sleep(25);
 }
 
-/** The web fonts, at most 2.5 s: what a page with a Stage waits for before it lays out text. */
-const fontsReady = () => Promise.race([document.fonts?.ready, sleep(2500)]).catch(() => {});
+// KaTeX's faces load only once math is laid out (font-display: block, so it stays invisible until then): the two
+// that nearly all math uses are asked for up front
+const KATEX_FACES = ['1em KaTeX_Main', 'italic 1em KaTeX_Math'];
+
+/** The web fonts, at most 2.5 s: what a page with a Stage waits for before it lays out (and measures) text. */
+function fontsReady() {
+  const fonts = document.fonts;
+  if (!fonts) return Promise.resolve();
+  const katex = Promise.allSettled(KATEX_FACES.map((face) => fonts.load(face)));
+  return Promise.race([katex.then(() => fonts.ready), sleep(2500)]).catch(() => {});
+}
 
 /** What every page but the home needs besides its own module: the stage components and the fonts. */
 const stageReady = () => Promise.all([import('./viz/index.js'), fontsReady()]);
 
 const whenIdle = (fn) => (globalThis.requestIdleCallback ?? ((f) => setTimeout(f, 1000)))(fn);
+
+/** The module of each page but the home (imported on demand; a second import of one is the same module). */
+const PAGES = {
+  lecture: () => import('./player/player.js'),
+  bank: () => import('./pages/bank.js'),
+  review: () => import('./pages/review.js'),
+  kit: () => import('./pages/kit.js'),
+  audit: () => import('./pages/audit.js'),
+};
+
+/**
+ * Starts fetching what route `r` will wait for (its page module, the stage components and fonts; a lecture's own
+ * module and its narration's clip list; the review's sections), so that all of it loads side by side instead of one
+ * after the other. Errors surface where it is used.
+ */
+function prefetch(r, course, lectures) {
+  const quiet = (p) => p?.catch(() => {});
+  if (!PAGES[r.kind]) return;
+  quiet(PAGES[r.kind]());
+  quiet(stageReady());
+  if (r.kind === 'review') for (const section of course.review?.sections ?? []) quiet(section.load());
+  const entry = r.kind === 'lecture' ? lectures.find((l) => l.id === r.id) : null;
+  if (!entry) return;
+  quiet(entry.load());
+  quiet(import('./player/narrator.js').then((m) => m.prefetchIndex()));
+}
 
 function parse(hash) {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map((p) => {
@@ -107,9 +145,13 @@ function parse(hash) {
 export async function boot(course) {
   const app = document.getElementById('app') ?? document.body.appendChild(el('div', { id: 'app' }));
   app.replaceChildren(el('p', { class: 'lx-loading lx-boot', text: 'Loading…' }));
+  const lectures = allLectures(course);
+  // the first page's code loads while KaTeX and the tutor bridge are waited for
+  prefetch(parse(location.hash), course, lectures);
+  const bridgeReady = getBridge();
   await katexReady();
   const store = new Store(course.slug);
-  const bridge = await getBridge();
+  const bridge = await bridgeReady;
   document.documentElement.classList.toggle('lx-private', Boolean(bridge));
   if (course.color) document.documentElement.style.setProperty('--course-c', course.color);
   // the browser's chrome follows the graphite board on the menu pages
@@ -143,7 +185,6 @@ export async function boot(course) {
   };
 
   // ---------- router ----------
-  const lectures = allLectures(course);
   let current = null; // { kind, id?, page }
   let token = 0;
 
@@ -184,6 +225,7 @@ export async function boot(course) {
       return;
     }
     const my = ++token;
+    prefetch(r, course, lectures); // what the new page waits for, side by side
     try {
       current?.page?.destroy?.();
     } catch (err) {
@@ -206,7 +248,7 @@ export async function boot(course) {
       const entry = lectures[i];
       document.title = `${entry.title.replace(/\$/g, '')} · ${course.title}`;
       shell.setTop({ back: { href: '#/', label: course.title }, title: entry.title });
-      const mod = await loadPage(my, () => import('./player/player.js'));
+      const mod = await loadPage(my, PAGES.lecture);
       if (!mod) return;
       const page = new mod.LecturePlayer(main, { course, entry, next: lectures[i + 1] ?? null, store, bridge, shell });
       current = { kind: 'lecture', id: r.id, page };
@@ -216,7 +258,7 @@ export async function boot(course) {
     if (r.kind === 'bank') {
       document.title = `Problem bank · ${course.title}`;
       shell.setTop({ trail: [{ href: '#/', label: course.title }, { label: 'Problem bank' }] });
-      const mod = await loadPage(my, () => import('./pages/bank.js'));
+      const mod = await loadPage(my, PAGES.bank);
       if (!mod) return;
       const root = el('article', { class: 'page lx-bank-page' });
       main.append(root);
@@ -232,7 +274,7 @@ export async function boot(course) {
       const label = reviewTitle(course);
       document.title = `${label} · ${course.title}`;
       shell.setTop({ trail: [{ href: '#/', label: course.title }, { label }] });
-      const mod = await loadPage(my, () => import('./pages/review.js'));
+      const mod = await loadPage(my, PAGES.review);
       if (!mod) return;
       const root = el('div', { class: 'lx-review-host' });
       main.append(root);
@@ -245,7 +287,7 @@ export async function boot(course) {
     if (r.kind === 'kit') {
       document.title = `Kit · ${course.title}`;
       shell.setTop({ back: { href: '#/', label: course.title }, title: 'Authoring kit' });
-      const mod = await loadPage(my, () => import('./pages/kit.js'));
+      const mod = await loadPage(my, PAGES.kit);
       if (mod) current = { kind: 'kit', page: mod.renderKit(main, { course, store, bridge, shell }) };
       return;
     }
@@ -253,7 +295,7 @@ export async function boot(course) {
       // dev tool, not linked from the UI: layout audit of every scene beat after every step
       document.title = `Audit · ${course.title}`;
       shell.setTop({ back: { href: '#/', label: course.title }, title: 'Layout audit' });
-      const mod = await loadPage(my, () => import('./pages/audit.js'));
+      const mod = await loadPage(my, PAGES.audit);
       if (mod) current = { kind: 'audit', page: mod.renderAudit(main, { course, lectureId: r.id, shell }) };
       return;
     }
@@ -265,7 +307,7 @@ export async function boot(course) {
   addEventListener('hashchange', () => route().catch((err) => console.error(err)));
   await route();
   // most visits go on to a lecture: fetch the player while the learner reads the page
-  whenIdle(() => Promise.all([import('./player/player.js'), stageReady()]).catch(() => {}));
+  whenIdle(() => Promise.all([PAGES.lecture(), stageReady()]).catch(() => {}));
   // tutor checks queued offline (here or on another device) go out one at a time, in the background
   if (bridge) {
     whenIdle(() => import('./tutor/queue-mount.js').then((m) => {

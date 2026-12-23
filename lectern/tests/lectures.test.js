@@ -146,6 +146,11 @@ function checkBeat(beat, where, { narrated = true } = {}) {
       assert.ok(step.do === undefined || typeof step.do === 'function', `${where} step ${i + 1}: do must be a function`);
       // a pause in ms after the step (CONTRACT.md); seconds by mistake (3) or a stray string would silently do nothing useful
       assert.ok(step.hold === undefined || (Number.isFinite(step.hold) && (step.hold === 0 || (step.hold >= 300 && step.hold <= 8000))), `${where} step ${i + 1}: hold must be 0 or 300–8000 ms`);
+      if (step.more !== undefined) {
+        assert.ok(isObj(step.more) && nonEmpty(step.more.title), `${where} step ${i + 1}: more needs a title`);
+        assertParas(step.more.body, `${where} step ${i + 1} more`, 'body');
+        assert.ok(step.more.figure === undefined || typeof step.more.figure === 'function', `${where} step ${i + 1}: more.figure must be a function`);
+      }
     });
     return;
   }

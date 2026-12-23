@@ -312,6 +312,12 @@ first attempt when an item has none, so progress from the old review pages count
 - Then the player holds the finished step for a moment before the next one starts: 1.2 s, 2 s after a beat's last
   step (at 1×; scaled by the speed, paused with the lecture). `hold` (ms) replaces that for one step: longer after a
   step that puts a lot on stage at once (a full integral setup, a table), 0 for a step that flows straight on.
+- `more: { title, body: [md], figure?(s) }` on a step: the prepared explanation of a conclusion or move a first-time
+  reader could not see for themselves (why the square, where the algebra goes, why a field cancels). Without a tutor
+  (public site, offline) the player shows **Why?** beside the step count for that step and the rest of its slide;
+  it opens a box under the caption with the title, the drawing (`figure` builds a static compact stage, as for
+  interludes; audited as `<beat>~why<step>`) and `body` as numbered-feeling steps. Never narrated. With the tutor
+  live, Ask takes its place.
 
 **Interlude beats** (`kind`: try, blanks, workout, explain, lab) share `{ id, kind, title, say?, prompt, figure?(s) }`
 (`prompt`, hints and solutions are Markdown + `$math$`; `figure` builds a small static stage).

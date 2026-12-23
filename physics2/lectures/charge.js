@@ -1,5 +1,5 @@
 import { C } from '../../lectern/src/core/stage.js';
-import { K, E_CHARGE, coulomb, forceRatio, netCoulomb, zeroFieldBetween, chargeCount } from '../model/electric.js';
+import { K, E_CHARGE, G_EARTH, coulomb, forceRatio, netCoulomb, zeroFieldBetween, chargeCount } from '../model/electric.js';
 import { forceOn } from '../model/fields.js';
 import { pointCharge, chargeTex, chargeRadius, vector, distance } from '../lib/phys.js';
 
@@ -162,6 +162,169 @@ function pickFigure(s) {
   });
 }
 
+// ---------------------------------------------------------------- Why? (prepared explanations, CONTRACT.md "Scene beat")
+
+// "a few electrons": a 1 nC static charge against the electrons in one gram of water (10 per molecule, 18.015 g/mol)
+const PER_NC = 1e-9 / E_CHARGE;
+const WATER_ELECTRONS = (1 / 18.015) * 10 * 6.022e23;
+const ONE_IN = WATER_ELECTRONS / PER_NC;
+// two 1 C charges 1 m apart: k newtons, as a weight in tonnes
+const K_TONNES = Math.round(K / G_EARTH / 1000 / 1e4) * 1e4;
+const thousands = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\\,');
+
+const WHY = {
+  electrons: {
+    title: 'What moves when something gets charged, and how little',
+    figure(s) {
+      s.rect(90, 170, 330, 230, { color: C.muted, width: 3 });
+      s.rect(540, 170, 330, 230, { color: C.muted, width: 3 });
+      const protons = [[150, 230], [255, 230], [360, 230], [150, 340], [255, 340], [360, 340]];
+      protons.forEach(([x, y]) => {
+        pointCharge(s, x, y, 1, { r: 17, visible: true });
+        pointCharge(s, x + 450, y, 1, { r: 17, visible: true });
+      });
+      // 4 electrons left (6 − 4 = +2e), 8 right (6 − 8 = −2e)
+      [[130, 285], [205, 285], [280, 285], [355, 285]].forEach(([x, y]) => pointCharge(s, x, y, -1, { r: 15, visible: true }));
+      [[580, 285], [655, 285], [730, 285], [805, 285], [652, 190], [757, 190], [652, 382], [757, 382]]
+        .forEach(([x, y]) => pointCharge(s, x, y, -1, { r: 15, visible: true }));
+      s.arrow(330, 120, 630, 120, { color: C.blue, width: 3 });
+      s.tex('\\text{2 electrons move}', { x: 480, y: 80, size: 30, color: C.blue });
+      s.tex('6 - 4 = +2e', { x: 255, y: 450, size: 34, color: C.red });
+      s.tex('6 - 8 = -2e', { x: 705, y: 450, size: 34, color: C.blue });
+      s.tex('\\text{total } (+2e) + (-2e) = 0', { x: 480, y: 535, size: 32, color: C.muted });
+    },
+    body: [
+      '**Neutral is balanced, not empty.** Every atom has as many electrons ($-e$ each) as protons ($+e$ each). An ordinary object is full of both kinds of charge; they just add to zero. In the drawing each block has $6$ protons and started with $6$ electrons.',
+      '**Only electrons move.** Protons sit inside nuclei, held by the strong nuclear force. The outer electrons of an atom are held loosely, so rubbing, touching or a wire moves *electrons*. Two electrons going from the left block to the right one leave the left block with $6 - 4 = +2e$ and the right with $6 - 8 = -2e$.',
+      '**Conservation.** Nothing was created: the $+2e$ and the $-2e$ add to zero, the total you started with. Charging by rubbing always makes equal and opposite charges, like a balloon and the hair it was rubbed on.',
+      `**"A few."** A typical static charge is about $1\\ \\text{nC}$: $10^{-9}/(1.602\\times 10^{-19}) \\approx ${fx(PER_NC / 1e9, 1)}$ billion electrons. One gram of water holds about $${sci(WATER_ELECTRONS, 1)}$ electrons, so that is roughly one electron in $${fx(ONE_IN / 1e12, 0)}$ trillion. Charging something barely touches its electrons.`,
+    ],
+  },
+  square: {
+    title: 'Why the distance is squared',
+    figure(s) {
+      const cx = 290;
+      const cy = 300;
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI) / 6 + Math.PI / 12;
+        s.line(cx + 38 * Math.cos(a), cy + 38 * Math.sin(a), cx + 250 * Math.cos(a), cy + 250 * Math.sin(a), { color: C.orange, width: 2.5 });
+      }
+      s.circle(cx, cy, 110, { color: C.muted, width: 2.5, dash: '9 7' });
+      s.circle(cx, cy, 220, { color: C.muted, width: 2.5, dash: '9 7' });
+      pointCharge(s, cx, cy, 1, { visible: true });
+      // radius labels on a patch of background, so the lines pass behind them
+      for (const [t, r] of [['r', 110], ['2r', 220]]) {
+        s.rect(cx + r - 22, cy - 20, 44, 40, { color: C.bg, width: 0, fill: C.bg });
+        s.tex(t, { x: cx + r, y: cy, size: 32, color: C.muted });
+      }
+      s.tex('r:\\ \\ 4\\pi r^2', { x: 760, y: 170, size: 34 });
+      s.tex('2r:\\ \\ 4 \\times 4\\pi r^2', { x: 760, y: 280, size: 34 });
+      s.tex('F \\to \\tfrac14 F', { x: 760, y: 400, size: 40, color: C.orange });
+    },
+    body: [
+      '**Picture the influence spreading.** A charge acts equally in every direction, like light leaving a bulb. Whatever it does at a distance $r$ is shared over a sphere of radius $r$, whose area is $4\\pi r^2$.',
+      '**Twice as far, four times the area.** At $2r$ the sphere has area $4\\pi(2r)^2 = 4 \\times 4\\pi r^2$. The same total influence spread over four times the area leaves each spot a quarter of it, so a charge sitting there feels a quarter of the force: $F \\propto 1/r^2$.',
+      '**Same reason elsewhere.** Anything spreading from a point into three-dimensional space thins out this way: the brightness of a bulb, the loudness of a speaker, gravity. That is why Coulomb\u2019s law looks like Newton\u2019s.',
+      '**A picture, backed by measurement.** The square is measured, not assumed (Coulomb used a torsion balance; modern experiments confirm the power is $2$ to extraordinary precision). This same spreading picture becomes Gauss\u2019s law in the third lecture.',
+    ],
+  },
+  k: {
+    title: 'What $k$ does, and why it is so big',
+    figure(s) {
+      pointCharge(s, 300, 250, 1, { label: '+1\\ \\text{C}', labelAt: 'above', visible: true });
+      pointCharge(s, 660, 250, 1, { label: '+1\\ \\text{C}', labelAt: 'above', visible: true });
+      vector(s, 266, 250, 160, 250, { label: false, visible: true });
+      vector(s, 694, 250, 800, 250, { label: false, visible: true });
+      distance(s, 300, 320, 660, 320, { label: '1\\ \\text{m}', visible: true });
+      s.tex('F = 8.99\\times 10^{9}\\ \\text{N}', { x: 480, y: 440, size: 40 });
+      s.tex(`\\approx \\text{the weight of } ${thousands(K_TONNES)}\\ \\text{tonnes}`, { x: 480, y: 525, size: 32, color: C.muted });
+    },
+    body: [
+      '**Units.** $|q_1||q_2|/r^2$ is in $\\text{C}^2/\\text{m}^2$, and a force must come out in newtons. $k$, in $\\text{N·m}^2/\\text{C}^2$, cancels the $\\text{C}^2$ and the $\\text{m}^2$ and leaves N.',
+      `**Its size is about the coulomb.** Put $q_1 = q_2 = 1\\ \\text{C}$ and $r = 1\\ \\text{m}$: $F = k = 8.99\\times 10^{9}\\ \\text{N}$, the weight of about $${thousands(K_TONNES)}$ tonnes. So a coulomb is an enormous amount of charge, and real static charges are nanocoulombs to microcoulombs.`,
+      '**Two spellings.** $k = \\dfrac{1}{4\\pi\\varepsilon_0}$ with $\\varepsilon_0 = 8.85\\times 10^{-12}\\ \\text{C}^2/(\\text{N·m}^2)$. The $4\\pi$ is the $4\\pi r^2$ of a sphere from the previous explanation; $\\varepsilon_0$ is the form that shows up in Gauss\u2019s law and capacitors.',
+    ],
+  },
+  quarter: {
+    title: 'Twice as far, a quarter: the arithmetic',
+    figure(s) {
+      s.tex('F = \\dfrac{k|q_1||q_2|}{r^2}', { x: 480, y: 110, size: 42 });
+      s.tex('r \\to 2r:\\quad \\dfrac{k|q_1||q_2|}{(2r)^2} = \\dfrac{k|q_1||q_2|}{4r^2} = \\dfrac{F}{4}', { x: 480, y: 290, size: 36 });
+      s.tex('r \\to \\tfrac12 r:\\quad \\dfrac{k|q_1||q_2|}{(r/2)^2} = \\dfrac{k|q_1||q_2|}{r^2/4} = 4F', { x: 480, y: 470, size: 36, color: C.orange });
+    },
+    body: [
+      '**Only $r$ changes.** The charges and $k$ stay the same, so compare the bottoms of the fraction.',
+      '**Double it.** $(2r)^2 = 4r^2$: the bottom is four times bigger, so the force is a quarter, $F/4$. In general, $r \\to nr$ makes the bottom $n^2r^2$ and divides $F$ by $n^2$.',
+      '**Halve it.** $n = \\tfrac12$ gives $n^2 = \\tfrac14$, and dividing by $\\tfrac14$ is multiplying by $4$. Closer always means stronger, by the square of the factor.',
+    ],
+  },
+  thirdLaw: {
+    title: 'Why the small charge pushes the big one just as hard',
+    figure(s) {
+      pointCharge(s, 330, 220, 3, { label: '+3q', labelAt: 'above', visible: true });
+      pointCharge(s, 630, 220, 1, { label: '+q', labelAt: 'above', visible: true });
+      vector(s, 284, 220, 164, 220, { label: '\\vec F', visible: true });
+      vector(s, 662, 220, 782, 220, { label: '\\vec F', visible: true });
+      s.tex('F_{\\text{on } 3q} = \\dfrac{k\\,(q)(3q)}{r^2}', { x: 250, y: 390, size: 34 });
+      s.tex('F_{\\text{on } q} = \\dfrac{k\\,(3q)(q)}{r^2}', { x: 710, y: 390, size: 34 });
+      s.tex('\\text{same product, same } r \\Rightarrow \\text{same size}', { x: 480, y: 520, size: 32, color: C.muted });
+    },
+    body: [
+      '**One number for both.** Coulomb\u2019s law uses the product $|q_1||q_2|$. The force on the $+3q$ and the force on the $+q$ use the same product, $3q^2$, and the same $r$. There is only one size to compute, so the two arrows are equal: Newton\u2019s third law, built into the formula.',
+      '**Where intuition slips.** "Bigger charge, bigger push" is half right: the $+3q$ pushes three times harder on anything than a $+q$ would. But what it pushes on here is only a $+q$, a third as much charge to push. Three times the pusher, a third the target, the same as the other way round.',
+      '**What does differ is the motion.** $a = F/m$: if the $+q$ is the lighter object, it flies off faster. Equal forces, unequal accelerations.',
+    ],
+  },
+  twelve: {
+    title: 'Why it is twelve: chaining the factors',
+    figure(s) {
+      s.tex('F_0 = \\dfrac{k|q_1||q_2|}{r_0^2}', { x: 480, y: 100, size: 40 });
+      s.tex('q_1 \\to 3q_1:\\quad \\text{top} \\times 3', { x: 480, y: 230, size: 36, color: C.red });
+      s.tex('r \\to \\tfrac12 r_0:\\quad r^2 \\to \\tfrac14 r_0^2,\\ \\ F \\times 4', { x: 480, y: 340, size: 36, color: C.muted });
+      s.tex('F = 3 \\times 4 \\times F_0 = 12F_0', { x: 480, y: 480, size: 42, color: C.orange });
+    },
+    body: [
+      '**Each change touches one part of the formula.** Tripling $q_1$ triples the top of $\\dfrac{k|q_1||q_2|}{r^2}$: $\\times 3$.',
+      '**Halving $r$** makes the bottom $(\\tfrac12 r_0)^2 = \\tfrac14 r_0^2$, and dividing by a quarter multiplies by $4$.',
+      '**Independent factors multiply**, in any order: $3 \\times 4 = 12$, so $F = 12F_0$. Written out: $\\dfrac{k(3|q_1|)|q_2|}{r_0^2/4} = 12\\,\\dfrac{k|q_1||q_2|}{r_0^2}$.',
+    ],
+  },
+  vectorSum: {
+    title: 'Why the pieces simply add, and how to add them',
+    figure(s) {
+      TRIO.forEach((c) => pointCharge(s, c.x, c.y, c.q, { label: qTex(c.q), labelAt: c.q < 0 ? 'right' : 'below', visible: true }));
+      // the +2's two pieces, head to tail, scaled up so the longer one is 200 px (one scale, so they still add)
+      const c = TRIO[0];
+      const [p1, p2] = TRIO_PART[0].filter(Boolean);
+      const sc = 200 / Math.max(Math.hypot(...p1), Math.hypot(...p2));
+      const h1 = [c.x + p1[0] * sc, c.y + p1[1] * sc];
+      const h2 = [h1[0] + p2[0] * sc, h1[1] + p2[1] * sc];
+      s.arrow(c.x, c.y, ...h1, { color: C.ink, width: 3, dash: '8 6' });
+      s.arrow(...h1, ...h2, { color: C.muted, width: 3, dash: '8 6' });
+      vector(s, c.x, c.y, ...h2, { label: false, visible: true });
+      // each label just off the middle of its arrow, on the side away from the triangle
+      const mid = [(c.x + h1[0] + h2[0]) / 3, (c.y + h1[1] + h2[1]) / 3];
+      const tag = (a, b, tex, color, off = 44) => {
+        const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        let n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L];
+        if (n[0] * (m[0] - mid[0]) + n[1] * (m[1] - mid[1]) < 0) n = [-n[0], -n[1]];
+        s.tex(tex, { x: m[0] + n[0] * off, y: m[1] + n[1] * off, size: 30, color });
+      };
+      tag([c.x, c.y], h1, '\\vec F_{\\text{from } -1}', C.ink);
+      tag(h1, h2, '\\vec F_{\\text{from } +1}', C.muted, 60);
+      tag([c.x, c.y], h2, '\\vec F_{\\text{net}}', C.ink);
+      s.tex('\\vec F_{\\text{net}} = \\vec F_{\\text{from } -1} + \\vec F_{\\text{from } +1}', { x: 480, y: 60, size: 34 });
+    },
+    body: [
+      '**An experimental fact.** The force between two charges is the same whether or not other charges are nearby: a third charge does not shield or change it. So each pair force is plain Coulomb\u2019s law, worked out as if the others were absent.',
+      '**List the pieces.** For the $+2$ on the left: the $-1$ pulls it toward the $-1$ (unlike signs), and the $+1$ pushes it away from the $+1$ (like signs). Each piece has its own size $k|q_i||q_j|/r^2$ and points along the line joining the pair. (The arrows are drawn larger than on the slide, to the same scale as each other.)',
+      '**Add head to tail.** Put the tail of the second piece (grey dashed) at the head of the first (dark dashed); the net force runs from the first tail to the last head (solid). With numbers, add the $x$ components and the $y$ components separately.',
+      '**The size of the sum is not the sum of the sizes**, unless the pieces happen to point the same way. Here they point in different directions, so the net is shorter than the two pieces laid end to end in a straight line.',
+    ],
+  },
+};
+
 // ---------------------------------------------------------------- lab
 
 const forceLab = {
@@ -263,7 +426,7 @@ export default {
             await o.pe.fadeIn();
           },
         },
-        { say: 'Ordinary objects are neutral, so "charging" something just means moving a few electrons on or off it.', do: () => {} },
+        { say: 'Ordinary objects are neutral, so "charging" something just means moving a few electrons on or off it.', do: () => {}, more: WHY.electrons },
       ],
     },
     {
@@ -310,10 +473,11 @@ export default {
         },
         { say: '$F = k|q_1||q_2|/r^2${F equals k, times the size of q one, times the size of q two, all over r squared}.', do: (s, o) => o.law.write() },
         {
-          say: 'So the force grows with each charge, and falls off with the square of the distance between them. It acts along the line joining the charges: repulsive for like signs, attractive for unlike.',
+          say: 'So the force grows with each charge, and falls off with the square of the distance between them, because its influence spreads over the surface of ever bigger spheres. It acts along the line joining the charges: repulsive for like signs, attractive for unlike.',
           do: (s, o) => s.all(o.fa.draw(), o.fb.draw()),
+          more: WHY.square,
         },
-        { say: 'The constant k is about nine times ten to the nine, and it\'s really just there to make the units work.', do: (s, o) => o.k.write() },
+        { say: 'The constant k is about nine times ten to the nine, and it\'s really just there to make the units work.', do: (s, o) => o.k.write(), more: WHY.k },
       ],
     },
     {
@@ -335,13 +499,15 @@ export default {
           'Let\'s see how that force scales. Here are two equal positive charges, a distance $r_0${r naught} apart. Call the force on each one $F_0${F naught}. Like charges repel, so each arrow points away from the other charge.',
           'Double the distance, and the force drops to a quarter of F naught, not a half. Distance is squared in the denominator, so twice as far means two squared, four times weaker.',
           'Back to r naught, and the force returns to F naught.',
-          'Now triple the left charge. The force on both charges triples, to three F naught. Notice the arrows stay equal: Newton\'s third law holds, even though one charge is bigger.',
+          'Now triple the left charge. The force on both charges triples, to three F naught. Notice the arrows stay equal: the formula only uses the product of the two charges, so Newton\'s third law holds even though one charge is bigger.',
           'Halve the distance as well. That\'s three, times two squared: twelve F naught. The factors just multiply.',
           'Finally, go back to two single charges at r naught, and make the right one negative. Same size force as at the start, but now it\'s attractive, so each arrow points toward the other charge.',
         ];
         const rTex = ['r = r_0', 'r = 2r_0', 'r = r_0', 'r = r_0', 'r = \\tfrac12 r_0', 'r = r_0'][i];
+        const more = [null, WHY.quarter, null, WHY.thirdLaw, WHY.twelve, null][i];
         return {
           say: says[i],
+          ...(more && { more }),
           do: async (s, o) => {
             const g = pairGeom(f);
             if (i === 0) {
@@ -522,6 +688,7 @@ export default {
             await o.tails[0].draw();
             await o.nets[0].draw();
           },
+          more: WHY.vectorSum,
         },
         {
           say: 'The same goes for every charge: dashed arrows are the pieces, solid arrows the net.',

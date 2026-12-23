@@ -22,6 +22,8 @@ export const icon = {
   workout: S('<path d="M4 1.75h5.5L12.5 4.75v9.5H4z"/><path d="M9.25 1.75v3.25h3.25M6 8.5h4.5M6 11h3"/>'),
   explain: S('<path d="M2.5 3.25h11v7.5h-6L4.5 13.25v-2.5h-2z"/>'),
   ask: S('<path d="M2.5 3.25h11v7.5h-6L4.5 13.25v-2.5h-2z"/><path d="M6.6 5.9a1.45 1.45 0 1 1 1.9 1.38c-.32.12-.5.4-.5.74v.18M8 9.6h.01"/>'),
+  // a question mark in a circle: Why? (a step's prepared explanation)
+  why: S('<circle cx="8" cy="8" r="6.25"/><path d="M6.35 6.2a1.7 1.7 0 1 1 2.3 1.6c-.4.15-.65.5-.65.9v.35M8 11.2h.01"/>'),
   lab: S('<path d="M6 2h4M6.75 2v4l-3.6 6.3A1.1 1.1 0 0 0 4.1 14h7.8a1.1 1.1 0 0 0 .95-1.7L9.25 6V2M5 10h6"/>'),
   scene: S('<rect x="1.75" y="3" width="12.5" height="10" rx="1.5"/>'),
   // a stack of question cards, the top one ticked: a practice deck (course home, end card)

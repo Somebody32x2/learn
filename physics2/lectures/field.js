@@ -1,7 +1,7 @@
 import { C } from '../../lectern/src/core/stage.js';
 import { K, E_CHARGE, M_E, M_P, G_EARTH, pointE, forceInField, zeroFieldBetween, deflection } from '../model/electric.js';
 import { pointField } from '../model/fields.js';
-import { pointCharge, vector, fieldLines, plates, distance } from '../lib/phys.js';
+import { pointCharge, vector, fieldLines, fieldGrid, plates, distance } from '../lib/phys.js';
 
 // ---------------------------------------------------------------- data (every number from the model)
 
@@ -124,6 +124,273 @@ function zeroFigure(s) {
   });
 }
 
+// ---------------------------------------------------------------- Why? (prepared explanations, CONTRACT.md "Scene beat")
+
+/** An ellipse outline (a circle seen at a slant: the ends of a cylinder). */
+const ellipse = (s, cx, cy, rx, ry, opts) =>
+  s.path(`M${cx - rx} ${cy}A${rx} ${ry} 0 1 0 ${cx + rx} ${cy}A${rx} ${ry} 0 1 0 ${cx - rx} ${cy}`, opts);
+// the zero between +q and +4q (scene numbers): both fields at d/3, in units of kq/d²
+const ZERO_E1 = 1 / ZERO_X ** 2;
+const ZERO_E2 = 4 / (1 - ZERO_X) ** 2;
+// the electron through the plates: the force across them
+const DEF_F = E_CHARGE * DEF.E;
+// dipole: the angle each piece makes with the axis at P
+const DIP_TH = Math.atan2(DIP[0].y - DP.y, DP.x - DIP[0].x);
+
+const WHY = {
+  dropCharge: {
+    title: 'From Coulomb\u2019s law to $E = k|q|/r^2$',
+    figure(s) {
+      pointCharge(s, 220, 300, 1, { label: '+q', labelAt: 'above', visible: true });
+      pointCharge(s, 600, 300, 0.5, { label: 'q_0', labelAt: 'above', visible: true });
+      vector(s, 632, 300, 760, 300, { label: '\\vec F', visible: true });
+      distance(s, 220, 360, 600, 360, { label: 'r', visible: true });
+      s.tex('F = \\dfrac{k|q|\\,q_0}{r^2}', { x: 480, y: 110, size: 40 });
+      s.tex('E = \\dfrac{F}{q_0} = \\dfrac{k|q|}{r^2}', { x: 480, y: 490, size: 40, color: C.orange });
+    },
+    body: [
+      '**Start from the force.** Put a small positive test charge $q_0$ a distance $r$ from the source $q$. Coulomb\u2019s law: $F = k|q|q_0/r^2$.',
+      '**Divide by the test charge**, as the definition $E = F/q_0$ says. The $q_0$ on top cancels: $E = k|q|/r^2$.',
+      '**What is left** depends only on the source $q$ and the distance $r$, not on what you used to probe it. That is the sense in which the field belongs to the source.',
+    ],
+  },
+  whyField: {
+    title: 'Why invent a field at all?',
+    figure(s) {
+      fieldGrid(s, [{ x: 270, y: 300, q: 2 }], { x: 40, y: 40, w: 480, h: 520, step: 80, skip: 50, visible: true });
+      pointCharge(s, 270, 300, 2, { label: '+Q', labelAt: 'below', visible: true });
+      s.tex('\\vec E \\text{ at each point}', { x: 760, y: 150, size: 34, color: C.orange });
+      s.tex('q \\text{ there: } \\vec F = q\\vec E', { x: 760, y: 280, size: 34 });
+      s.tex('2q \\text{ there: } \\vec F = 2q\\vec E', { x: 760, y: 380, size: 34 });
+      s.tex('\\text{no new Coulomb sum}', { x: 760, y: 490, size: 30, color: C.muted });
+    },
+    body: [
+      '**The force a charge feels at a point is its own charge times something.** Put $q$ there and measure $\\vec F$; put $2q$ there and the force doubles. The charge is only a multiplier.',
+      '**Divide the multiplier out.** $\\vec E = \\vec F/q_0$ is what stays the same whatever you put there. It depends only on the source charges and on the point, so you work it out once (one arrow per point, as drawn) and then any charge $q$ at that point feels $q\\vec E$.',
+      '**Why the test charge is "small":** so that it does not push the source charges around and change the very field it is measuring.',
+      '**More than bookkeeping.** The field is there with no test charge at all. Later in the course it stores energy (capacitors) and travels on its own as light, so it is a real thing, not just a shortcut.',
+    ],
+  },
+  units: {
+    title: 'Why newtons per coulomb are volts per meter',
+    figure(s) {
+      s.tex('1\\ \\text{V} = 1\\ \\text{J/C}\\quad (\\text{energy per charge})', { x: 480, y: 110, size: 36 });
+      s.tex('1\\ \\text{J} = 1\\ \\text{N·m}\\quad (\\text{force} \\times \\text{distance})', { x: 480, y: 230, size: 36 });
+      s.tex('\\dfrac{\\text{V}}{\\text{m}} = \\dfrac{\\text{J}}{\\text{C·m}} = \\dfrac{\\text{N·m}}{\\text{C·m}} = \\dfrac{\\text{N}}{\\text{C}}', { x: 480, y: 400, size: 42, color: C.orange });
+    },
+    body: [
+      '**A volt is a joule per coulomb**: the energy each coulomb of charge gains or loses. You will meet it properly in the Electric potential lecture; for now it is just a unit.',
+      '**A joule is a newton-meter**: work is force times distance.',
+      '**Substitute and cancel:** $\\text{V/m} = \\text{J}/(\\text{C·m}) = \\text{N·m}/(\\text{C·m}) = \\text{N/C}$. The meters cancel, so the two are the same unit.',
+      '**Why both are used:** between charged plates it is far easier to measure the voltage and the gap than a force, so fields are usually quoted in V/m. The deflection example at the end of this lecture does exactly that.',
+    ],
+  },
+  direction: {
+    title: 'Why the field points away from a positive charge',
+    figure(s) {
+      pointCharge(s, 200, 180, 1, { label: '+q', labelAt: 'left', visible: true });
+      pointCharge(s, 420, 180, 0.5, { label: 'q_0 > 0', labelAt: 'above', visible: true });
+      vector(s, 452, 180, 572, 180, { kind: 'E', label: '\\vec E', visible: true });
+      s.tex('\\text{pushed away}', { x: 790, y: 180, size: 32, color: C.muted });
+      pointCharge(s, 200, 420, -1, { label: '-q', labelAt: 'left', visible: true });
+      pointCharge(s, 420, 420, 0.5, { label: 'q_0 > 0', labelAt: 'above', visible: true });
+      vector(s, 388, 420, 268, 420, { kind: 'E', label: false, visible: true });
+      s.tex('\\vec E', { x: 300, y: 380, size: 32, color: C.orange });
+      s.tex('\\text{pulled toward}', { x: 790, y: 420, size: 32, color: C.muted });
+    },
+    body: [
+      '**The direction is defined by a positive test charge.** $\\vec E = \\vec F/q_0$ with $q_0 > 0$, so $\\vec E$ points the same way as the force on a positive charge.',
+      '**Near $+q$:** a positive test charge is repelled (like signs), pushed away. So $\\vec E$ points away from $+q$, in every direction around it.',
+      '**Near $-q$:** a positive test charge is attracted, pulled toward it. So $\\vec E$ points toward $-q$.',
+      '**A negative charge** placed in either spot feels $q\\vec E$ with $q < 0$: opposite to the arrow. The arrow describes the field, not every charge in it.',
+    ],
+  },
+  density: {
+    title: 'Why crowded lines mean a strong field',
+    figure(s) {
+      const cx = 290;
+      const cy = 300;
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI) / 8 + Math.PI / 16;
+        s.line(cx + 34 * Math.cos(a), cy + 34 * Math.sin(a), cx + 240 * Math.cos(a), cy + 240 * Math.sin(a), { color: C.orange, width: 2.5 });
+      }
+      s.circle(cx, cy, 100, { color: C.muted, width: 2.5, dash: '9 7' });
+      s.circle(cx, cy, 200, { color: C.muted, width: 2.5, dash: '9 7' });
+      pointCharge(s, cx, cy, 1, { visible: true });
+      // radius labels on a patch of background, so the lines pass behind them
+      for (const [t, r] of [['r', 100], ['2r', 200]]) {
+        s.rect(cx + r - 22, cy - 20, 44, 40, { color: C.bg, width: 0, fill: C.bg });
+        s.tex(t, { x: cx + r, y: cy, size: 32, color: C.muted });
+      }
+      s.tex('N \\text{ lines in all}', { x: 730, y: 130, size: 32 });
+      s.tex('r:\\ \\ \\dfrac{N}{4\\pi r^2}', { x: 730, y: 250, size: 34 });
+      s.tex('2r:\\ \\ \\dfrac{N}{4\\pi (2r)^2} = \\tfrac14', { x: 730, y: 390, size: 34 });
+      s.tex('\\text{like } E \\propto 1/r^2', { x: 730, y: 510, size: 32, color: C.orange });
+    },
+    body: [
+      '**Fix the number of lines.** Draw $N$ lines leaving the charge (more for a bigger charge). Lines never start or stop in empty space, so all $N$ cross every sphere around the charge.',
+      '**Count per area.** At radius $r$ they cross a sphere of area $4\\pi r^2$: $N/(4\\pi r^2)$ lines per square meter. At $2r$ the same $N$ lines cross four times the area: a quarter as many per square meter.',
+      '**That is exactly how the field falls**, $E = k|q|/r^2$: a quarter at twice the distance. So "how crowded the lines are" and "how strong the field is" go up and down together, which is why the picture can show strength.',
+      '**A caution about flat drawings.** On a slide you see a slice of the 3-D picture, where lines thin out only as $1/r$. Read a drawing for "denser = stronger", not for exact ratios.',
+    ],
+  },
+  dipoleMid: {
+    title: 'Why the up and down parts cancel above a dipole',
+    figure(s) {
+      s.line(DIP[0].x, DIP[0].y, DP.x, DP.y, { color: C.muted, width: 2, dash: '8 6' });
+      s.line(DIP[1].x, DIP[1].y, DP.x, DP.y, { color: C.muted, width: 2, dash: '8 6' });
+      pointCharge(s, DIP[0].x, DIP[0].y, 1, { label: '+q', labelAt: 'below', visible: true });
+      pointCharge(s, DIP[1].x, DIP[1].y, -1, { label: '-q', labelAt: 'below', visible: true });
+      s.dot(DP.x, DP.y, { r: 8, color: C.ink });
+      s.tex('P', { x: DP.x - 32, y: DP.y - 12, size: 34 });
+      const [e1x, e1y] = E1P;
+      const [e2x, e2y] = E2P;
+      s.line(DP.x + e1x, DP.y, DP.x + e1x, DP.y + e1y, { color: C.orange, width: 2, dash: '6 6' });
+      s.line(DP.x + e2x, DP.y, DP.x + e2x, DP.y + e2y, { color: C.orange, width: 2, dash: '6 6' });
+      vector(s, DP.x, DP.y, DP.x + e1x, DP.y + e1y, { kind: 'E', label: false, visible: true });
+      vector(s, DP.x, DP.y, DP.x + e2x, DP.y + e2y, { kind: 'E', label: false, visible: true });
+      // labels beside the tips, clear of the dashed parts and the line to −q
+      s.tex('\\vec E_1', { x: DP.x + e1x - 42, y: DP.y + e1y - 24, size: 32, color: C.orange });
+      s.tex('\\vec E_2', { x: DP.x + e2x - 42, y: DP.y + e2y + 26, size: 32, color: C.orange });
+      vector(s, DP.x, DP.y, DP.x + e1x + e2x, DP.y, { kind: 'F', label: '\\vec E', visible: true });
+      s.tex('\\theta', { x: DIP[0].x + 70, y: DIP[0].y - 22, size: 30, color: C.muted });
+      s.tex('\\text{up-part of } \\vec E_1 = \\text{down-part of } \\vec E_2', { x: 480, y: 520, size: 32, color: C.muted });
+    },
+    body: [
+      '**Equal sizes.** P is the same distance $r$ from both charges, and both have size $q$, so $|\\vec E_1| = |\\vec E_2| = kq/r^2$.',
+      '**Directions.** $\\vec E_1$ points away from $+q$, along the line from $+q$ through P: up and to the right. $\\vec E_2$ points toward $-q$, along the line from P to $-q$: down and to the right.',
+      '**Mirror images.** The two lines make the same angle $\\theta$ with the axis. Split each arrow into a sideways part and an up/down part (dashed): the up-part of $\\vec E_1$ and the down-part of $\\vec E_2$ are equal and opposite, so they cancel; the two rightward parts are equal and add.',
+      `**Result:** $E = 2\\,\\dfrac{kq}{r^2}\\cos\\theta$, parallel to the axis, from $+$ toward $-$ (here $\\theta \\approx ${fx((DIP_TH * 180) / Math.PI, 0)}^\\circ$). Off the midline the distances differ and the cancelling is no longer exact.`,
+    ],
+  },
+  zeroAlgebra: {
+    title: 'The zero point, step by step',
+    figure(s) {
+      const y = 230;
+      const xa = 100;
+      const xb = 860;
+      const xz = xa + ZERO_X * (xb - xa);
+      s.line(xa, y, xb, y, { color: C.muted, width: 2 });
+      pointCharge(s, xa, y, 1, { label: '+q', labelAt: 'below', visible: true });
+      pointCharge(s, xb, y, 4, { label: '+4q', labelAt: 'below', visible: true });
+      vector(s, 190, y - 60, 270, y - 60, { kind: 'E', label: false, visible: true });
+      s.dot(xz, y, { r: 9, color: C.ink });
+      s.tex('E = 0', { x: xz, y: y - 60, size: 30 });
+      vector(s, 640, y - 60, 520, y - 60, { kind: 'E', label: false, visible: true });
+      distance(s, xa, y + 85, xz, y + 85, { label: 'x', visible: true });
+      s.tex('\\dfrac{kq}{x^2} = \\dfrac{k(4q)}{(d-x)^2}\\ \\Rightarrow\\ (d-x)^2 = 4x^2', { x: 480, y: 435, size: 32 });
+      s.tex('d - x = 2x\\ \\Rightarrow\\ x = \\dfrac{d}{3}', { x: 480, y: 530, size: 34, color: C.orange });
+    },
+    body: [
+      '**Name the distances.** Let $x$ be the distance from $+q$ to the point; then the distance to $+4q$ is $d - x$. The two field sizes there are $$E_q = \\frac{kq}{x^2}, \\qquad E_{4q} = \\frac{k(4q)}{(d-x)^2}.$$',
+      '**Set them equal and cancel.** $k$ and $q$ appear on both sides, so they cancel: $$\\frac{1}{x^2} = \\frac{4}{(d-x)^2}.$$ Cross-multiply: $(d-x)^2 = 4x^2$.',
+      '**Take square roots.** Both $d - x$ and $x$ are distances between the charges, so both are positive and we take the positive roots: $d - x = 2x$. (The negative root would put the point outside the pair, where the fields cannot cancel.)',
+      `**Solve and check.** $d = 3x$, so $x = d/3$. At $d/3$ the two sizes are $$\\frac{kq}{(d/3)^2} = ${fx(ZERO_E1, 0)}\\,\\frac{kq}{d^2}, \\qquad \\frac{4kq}{(2d/3)^2} = ${fx(ZERO_E2, 0)}\\,\\frac{kq}{d^2}:$$ equal.`,
+      '**Read the arrows.** Left of the zero the $+q$ is closer and wins (net field to the right, toward $+4q$); right of it the $+4q$ wins (net to the left). Outside the pair both fields point the same way, so there is no zero there at all.',
+    ],
+  },
+  lineField: {
+    title: 'Why a line\u2019s field falls as $1/r$, not $1/r^2$',
+    figure(s) {
+      s.circle(230, 330, 80, { color: C.muted, width: 2.5, dash: '9 7' });
+      s.circle(230, 330, 160, { color: C.muted, width: 2.5, dash: '9 7' });
+      pointCharge(s, 230, 330, 1, { visible: true });
+      s.tex('\\text{point: spheres}', { x: 230, y: 90, size: 32 });
+      s.tex('\\propto r^2 \\Rightarrow 1/r^2', { x: 230, y: 140, size: 32, color: C.orange });
+      const x = 690;
+      s.line(x, 210, x, 560, { color: C.red, width: 6 });
+      for (const r of [70, 140]) {
+        ellipse(s, x, 270, r, r * 0.28, { color: C.muted, width: 2.5, dash: '9 7' });
+        ellipse(s, x, 500, r, r * 0.28, { color: C.muted, width: 2.5, dash: '9 7' });
+        s.line(x - r, 270, x - r, 500, { color: C.muted, width: 2.5, dash: '9 7' });
+        s.line(x + r, 270, x + r, 500, { color: C.muted, width: 2.5, dash: '9 7' });
+      }
+      s.tex('\\text{line: cylinders}', { x, y: 90, size: 32 });
+      s.tex('2\\pi r L \\propto r \\Rightarrow 1/r', { x, y: 140, size: 32, color: C.orange });
+    },
+    body: [
+      '**The same spreading picture as Coulomb\u2019s law.** A point charge\u2019s field spreads out over spheres, whose area grows as $r^2$: hence $1/r^2$.',
+      '**A long line can only spread sideways.** By symmetry its field points straight out from the line, so it spreads over cylinders around the line. A cylinder of length $L$ and radius $r$ has side area $2\\pi rL$, which grows only as $r$.',
+      '**Twice as far, twice the area, half the field:** $E \\propto 1/r$. The exact result, $E = 2k\\lambda/r$ ($\\lambda$ = charge per meter), comes out in two lines with Gauss\u2019s law in the next lecture.',
+      '**"Long" matters.** This holds while you are close compared to the line\u2019s length. Far from a short rod, it looks like a point and falls as $1/r^2$ again.',
+    ],
+  },
+  sheet: {
+    title: 'Why a sheet\u2019s field does not weaken with distance',
+    figure(s) {
+      const y = 430;
+      const P = [480, 220];
+      s.line(70, y, 890, y, { color: C.red, width: 6 });
+      for (let x = 110; x <= 850; x += 80) s.tex('+', { x, y: y + 34, size: 30, color: C.red });
+      for (const px of [200, 480, 760]) {
+        s.line(px, y, P[0], P[1], { color: C.muted, width: 2, dash: '8 6' });
+        s.dot(px, y, { r: 8, color: C.red });
+        const dx = P[0] - px;
+        const dy = P[1] - y;
+        const m = Math.hypot(dx, dy);
+        vector(s, P[0], P[1], P[0] + (dx / m) * 110, P[1] + (dy / m) * 110, { kind: 'E', label: false, visible: true });
+      }
+      s.dot(P[0], P[1], { r: 8, color: C.ink });
+      s.tex('P', { x: P[0] - 34, y: P[1] + 14, size: 34 });
+      s.tex('\\text{sideways parts cancel in pairs; the up-parts add}', { x: 480, y: 50, size: 30, color: C.muted });
+      s.tex('E = \\dfrac{\\sigma}{2\\varepsilon_0}\\ \\text{at any height}', { x: 480, y: 535, size: 32, color: C.orange });
+    },
+    body: [
+      '**Chop the sheet into small patches.** Each patch acts like a point charge: at P its field points away from the patch and falls as $1/r^2$.',
+      '**Pairs cancel sideways.** The patch straight below P pushes straight up. A patch off to the left pushes up and to the right; its mirror patch on the right pushes up and to the left. Their sideways parts cancel, so only the up-parts count.',
+      '**Backing away: two effects.** Move P higher and every patch is farther, so each push is weaker. But the patches over a wider area now point more upward and less sideways, so more of the sheet pushes usefully. For a sheet that goes on and on, the two effects cancel exactly: $E = \\sigma/(2\\varepsilon_0)$ at every height ($\\sigma$ = charge per square meter).',
+      '**"Large" matters.** Real sheets end. This holds while you are close compared to the sheet\u2019s size; far away a finite sheet looks like a point charge and falls as $1/r^2$. Gauss\u2019s law, next lecture, gives $\\sigma/(2\\varepsilon_0)$ in two lines.',
+    ],
+  },
+  plates: {
+    title: 'Why the plates\u2019 fields add inside and cancel outside',
+    figure(s) {
+      s.rect(372, 120, 16, 320, { color: C.red, width: 3, fill: C.red });
+      s.rect(572, 120, 16, 320, { color: C.blue, width: 3, fill: C.blue });
+      s.tex('+\\sigma', { x: 380, y: 475, size: 32, color: C.red });
+      s.tex('-\\sigma', { x: 580, y: 475, size: 32, color: C.blue });
+      const arrow = (x1, x2, y, color) => s.arrow(x1, y, x2, y, { color, width: 4 });
+      // from +σ: away from it on both sides; from −σ: toward it on both sides
+      arrow(250, 160, 200, C.red); arrow(440, 520, 200, C.red); arrow(720, 810, 200, C.red);
+      arrow(160, 250, 280, C.blue); arrow(440, 520, 280, C.blue); arrow(810, 720, 280, C.blue);
+      s.tex('0', { x: 205, y: 375, size: 38 });
+      s.arrow(420, 375, 540, 375, { color: C.orange, width: 6 });
+      s.tex('0', { x: 765, y: 375, size: 38 });
+      s.tex('\\col{red}{\\text{from } +\\sigma}\\qquad \\col{blue}{\\text{from } -\\sigma}\\qquad \\text{each } \\dfrac{\\sigma}{2\\varepsilon_0}', { x: 480, y: 60, size: 30 });
+      s.tex('\\text{inside: } \\dfrac{\\sigma}{2\\varepsilon_0} + \\dfrac{\\sigma}{2\\varepsilon_0} = \\dfrac{\\sigma}{\\varepsilon_0}', { x: 480, y: 540, size: 30, color: C.orange });
+    },
+    body: [
+      '**Each plate is a sheet**, with a field of size $\\sigma/(2\\varepsilon_0)$ on both of its sides. The $+\\sigma$ plate\u2019s field points **away** from it on both sides (red); the $-\\sigma$ plate\u2019s points **toward** it on both sides (blue).',
+      '**Between the plates** both point the same way, from $+$ toward $-$. They add: $\\sigma/(2\\varepsilon_0) + \\sigma/(2\\varepsilon_0) = \\sigma/\\varepsilon_0$.',
+      '**Outside, on either side,** one points left and the other right, with the same size. They cancel: zero.',
+      '**Uniform inside.** Each sheet\u2019s field is the same at every distance, so their sum is the same everywhere between the plates: one constant arrow. That constant field is why a charge between plates moves like a thrown ball.',
+    ],
+  },
+  plateNumbers: {
+    title: 'Where the numbers between the plates come from',
+    figure(s) {
+      s.rect(220, 80, 400, 14, { color: C.red, width: 3, fill: C.red });
+      s.rect(220, 250, 400, 14, { color: C.blue, width: 3, fill: C.blue });
+      s.tex('+', { x: 190, y: 87, size: 34, color: C.red });
+      s.tex('-', { x: 190, y: 257, size: 34, color: C.blue });
+      pointCharge(s, 130, 172, -1, { r: 12, visible: true });
+      vector(s, 146, 172, 216, 172, { kind: 'v', label: 'v_0', visible: true });
+      distance(s, 220, 295, 620, 295, { label: 'L = 5\\ \\text{cm}', visible: true });
+      distance(s, 660, 94, 660, 250, { label: null, side: -1, visible: true });
+      s.tex('d = 2\\ \\text{cm}', { x: 770, y: 172, size: 32, color: C.muted });
+      s.tex(`E = \\dfrac{V}{d} = \\dfrac{300\\ \\text{V}}{0.02\\ \\text{m}} = ${fx(DEF.E, 0)}\\ \\text{V/m}`, { x: 480, y: 415, size: 32, color: C.orange });
+      s.tex(`t = \\dfrac{L}{v_0} = \\dfrac{0.05\\ \\text{m}}{2.5\\times 10^{7}\\ \\text{m/s}} = ${fx(DEF.t * 1e9, 1)}\\ \\text{ns}`, { x: 480, y: 515, size: 30 });
+    },
+    body: [
+      `**The field: voltage over gap.** Between parallel plates the field is uniform, and its size is the voltage across them divided by their separation, $E = V/d$. (Why: a volt is a joule per coulomb, and in a uniform field the energy per coulomb gained across the gap is $E \\times d$; the Electric potential lecture shows it properly.) Here $E = 300\\ \\text{V}/0.02\\ \\text{m} = ${fx(DEF.E, 0)}\\ \\text{V/m}$, which is also $${fx(DEF.E, 0)}\\ \\text{N/C}$.`,
+      `**The time: no force along the plates.** The force is across the plates only, so the electron keeps its entry speed $v_0 = 2.5\\times 10^{7}\\ \\text{m/s}$ along them. It is inside for $t = L/v_0 = 0.05/(2.5\\times 10^{7}) = ${sci(DEF.t, 1)}\\ \\text{s}$, about $${fx(DEF.t * 1e9, 1)}$ ns.`,
+      `**The acceleration across.** Force $F = eE = (1.602\\times 10^{-19}\\ \\text{C})(${fx(DEF.E, 0)}\\ \\text{N/C}) = ${sci(DEF_F, 2)}\\ \\text{N}$, so $a = F/m_e = ${sci(DEF_F, 2)}/(9.109\\times 10^{-31}) = ${sci(DEF.a, 2)}\\ \\text{m/s}^2$.`,
+      `**Against gravity:** $a/g = ${sci(DEF.a, 2)}/9.8 \\approx ${sci(DEF.a / G_EARTH, 1)}$. The electric force is about $10^{14}$ times the electron\u2019s weight, so gravity can be ignored.`,
+      `**The sideways drift** while inside: $y = \\tfrac12 a t^2 = \\tfrac12(${sci(DEF.a, 2)})(${sci(DEF.t, 1)})^2 = ${fx(DEF.y * 1000, 2)}\\ \\text{mm}$ toward the $+$ plate, less than the $${fx(PL.d * 500, 0)}$ mm to it, so the electron gets out.`,
+    ],
+  },
+};
+
 // ---------------------------------------------------------------- lecture
 
 export default {
@@ -168,6 +435,7 @@ export default {
         {
           say: 'The field is an arrow at every point: the force a charge would feel there, per coulomb.',
           do: (s, o) => o.law.write(),
+          more: WHY.whyField,
         },
       ],
     },
@@ -191,7 +459,7 @@ export default {
           say: 'In symbols: the field E is the force F on a small test charge, divided by that charge, q naught. Turn it around, and a charge q in a field feels a force q times E.',
           do: (s, o) => o.law.write(),
         },
-        { say: 'Field is measured in newtons per coulomb, which is the same as volts per meter.', do: (s, o) => o.units.fadeIn() },
+        { say: 'Field is measured in newtons per coulomb, which, once you meet voltage, turns out to be the same as volts per meter.', do: (s, o) => o.units.fadeIn(), more: WHY.units },
         {
           say: 'One difference from gravity: charge has a sign. So a negative charge feels a force opposite to the field.',
           do: (s, o) => o.neg.write(),
@@ -240,6 +508,7 @@ export default {
             await o.q.fadeIn();
             await o.law.write();
           },
+          more: WHY.dropCharge,
         },
         {
           say: 'So the field grows with the source charge, and falls off as one over r squared. Twice as far, a quarter as strong.',
@@ -253,12 +522,13 @@ export default {
           do: (s, o) => o.nums.fadeIn(),
         },
         {
-          say: 'And the direction is away from a positive charge, and toward a negative one.',
+          say: 'And the direction is the way a positive test charge would be pushed: away from a positive charge, and toward a negative one.',
           do: async (s, o) => {
             await o.q.fadeOut();
             await o.neg.fadeIn();
             await s.all(o.near.pointTo(540, 300, 360, 300), o.far.pointTo(725, 300, 680, 300));
           },
+          more: WHY.direction,
         },
       ],
     },
@@ -312,6 +582,7 @@ export default {
             await o.qa.fadeIn();
             await o.lone.fadeIn();
           },
+          more: WHY.density,
         },
         {
           say: 'With several charges, each one makes its own field, and the fields add as vectors. Add an equal negative charge: the lines now start on the plus charge and end on the minus.',
@@ -333,6 +604,7 @@ export default {
         {
           say: 'On the midline, the two pieces are mirror images. Their up and down parts cancel, so the net field points parallel to the axis, from plus toward minus.',
           do: (s, o) => s.all(o.e1.fadeOut(), o.e2.fadeOut()),
+          more: WHY.dipoleMid,
         },
       ],
     },
@@ -486,11 +758,12 @@ export default {
           },
         },
         {
-          say: 'Set the two sizes equal. The square roots give d minus x equals two x, so the zero sits a third of the way from the smaller charge.',
+          say: 'Set the two sizes equal, and k and q cancel. Take the square root of both sides: d minus x equals two x, so x is d over three. The zero sits a third of the way from the smaller charge.',
           do: async (s, o) => {
             await o.eqn.write();
             await o.mark.fadeIn();
           },
+          more: WHY.zeroAlgebra,
         },
         { say: 'The weaker charge has to be nearer, to keep up with the stronger one.' },
       ],
@@ -570,11 +843,20 @@ export default {
           say: 'Real objects carry charge spread over lines, surfaces, and volumes. The recipe is still superposition: chop the object into little pieces, treat each one as a point charge, and add up the field of every piece.',
           do: (s, o) => o.sup.fadeIn(),
         },
-        { say: 'Next to a long line of charge, the field points straight out from the line and falls off as one over r, more slowly than for a point charge.', do: (s, o) => o.line.write() },
-        { say: 'Next to a large flat sheet, the field is the same at every distance: sigma over two epsilon naught, where sigma is the charge per area.', do: (s, o) => o.sheet.write() },
+        {
+          say: 'Next to a long line of charge, the field points straight out from the line and falls off as one over r, more slowly than for a point charge, because it can only spread out sideways, over cylinders instead of spheres.',
+          do: (s, o) => o.line.write(),
+          more: WHY.lineField,
+        },
+        {
+          say: 'Next to a large flat sheet, the field is the same at every distance: sigma over two epsilon naught, where sigma is the charge per area. Backing away weakens each piece\'s push, but more of the sheet ends up pushing straight out, and the two effects cancel.',
+          do: (s, o) => o.sheet.write(),
+          more: WHY.sheet,
+        },
         {
           say: 'And between two oppositely charged parallel plates, the sheets\' fields add up inside and cancel outside. So between the plates the field is uniform: sigma over epsilon naught, pointing from plus to minus.',
           do: (s, o) => o.pl.write(),
+          more: WHY.plates,
         },
       ],
     },
@@ -616,8 +898,9 @@ export default {
           },
         },
         {
-          say: 'Here, an electron flies between plates five centimeters long and two centimeters apart. At three hundred volts the field is fifteen thousand volts per meter, and the electron crosses in about two nanoseconds.',
+          say: 'Here, an electron flies between plates five centimeters long and two centimeters apart. Between plates, the field is the voltage divided by the gap, so three hundred volts across two centimeters gives fifteen thousand volts per meter. The electron crosses in about two nanoseconds.',
           do: (s, o) => o.nums.fadeIn(),
+          more: WHY.plateNumbers,
         },
         {
           say: 'The acceleration is around ten to the fifteen meters per second squared, so gravity is completely negligible for electrons and ions in any realistic field.',

@@ -110,6 +110,11 @@ export function renderAudit(root, { course, lectureId = null, shell = null }) {
           if (isInterlude(beat)) continue;
           lr.beats++;
           await auditBeat(stage, entry.id, beat, lr);
+          // the steps' Why? drawings (`more.figure`), each as a step-less beat `<beat>~why<step>`
+          for (const [k, step] of (beat.steps ?? []).entries()) {
+            if (typeof step.more?.figure !== 'function') continue;
+            await auditBeat(stage, entry.id, { id: `${beat.id}~why${k + 1}`, scene: (s) => (step.more.figure(s), {}) }, lr);
+          }
           await frame(); // keep the page responsive
         }
       } catch (err) {

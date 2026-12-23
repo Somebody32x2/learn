@@ -20,6 +20,11 @@
  * (an inline tutor thread about the slide and step on screen; narration pauses; images can be pasted, dropped or
  * attached to the question), `closeAsk()` removes it.
  *
+ * Without a tutor (public site, offline) a step's prepared explanation stands in for Ask: when the step on screen (or
+ * an earlier step of the same slide) has `more` ({ title, body: [md], figure?(s) }), a **Why?** button beside the
+ * count opens `section.lx-more-box` under the caption: the explanation step by step with its drawing (narration
+ * pauses). `openMore()` / `closeMore()`; the box closes when the slide changes.
+ *
  * Positions: b = beat index (-1 = title card, beats.length = end card); n = steps of beat b already done, which is
  * also the index of the step that runs next (or is running). An interlude counts as one step. Seeking rebuilds a
  * fresh Stage for the beat, runs `scene(s)` and steps < n with `clock.instant = true`, then turns instant off;
@@ -35,6 +40,8 @@ import { el, frame, reducedMotion, replay } from '../core/dom.js';
 import { Stage } from '../core/stage.js';
 import { inlineMath } from '../core/mobject.js';
 import { renderInterlude } from '../interlude/index.js';
+import { figureView } from '../interlude/common.js';
+import { md } from '../core/md.js';
 import { bankItems } from '../pages/bank-items.js';
 import { practiceOf, practiceHref } from '../pages/menu.js';
 import { Narrator, captionText } from './narrator.js';
@@ -82,12 +89,19 @@ export class LecturePlayer {
       if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === ' ') && !e.ctrlKey && !e.metaKey && !e.altKey) this.earlyKey = e;
     };
     addEventListener('keydown', this.onEarlyKey);
+    const prefs = this.store.prefs() ?? {};
+    this.rate = Number(prefs.rate) || 1;
+    this.captions = prefs.captions !== false;
+    this.sound = prefs.sound !== false;
+    // the narration's clip list comes alongside the lecture's module (destroy() takes the narrator down meanwhile)
+    this.narrator = new Narrator({ lecture: this.id, base: 'audio/', rate: this.rate, sound: this.sound });
     let mod;
     try {
-      mod = await this.entry.load();
+      [mod] = await Promise.all([this.entry.load(), this.narrator.load()]);
     } catch (err) {
       console.error(err);
       if (this.destroyed) return;
+      this.narrator.destroy();
       this.article.replaceChildren(
         el('div', { class: 'lx-error' },
           el('h1', { text: 'This lecture did not load' }),
@@ -100,14 +114,6 @@ export class LecturePlayer {
     this.lecture = mod.default ?? mod;
     this.beats = this.lecture.beats ?? [];
 
-    const prefs = this.store.prefs() ?? {};
-    this.rate = Number(prefs.rate) || 1;
-    this.captions = prefs.captions !== false;
-    this.sound = prefs.sound !== false;
-    this.narrator = new Narrator({ lecture: this.id, base: 'audio/', rate: this.rate, sound: this.sound });
-    await this.narrator.load();
-    if (this.destroyed) return this.narrator.destroy();
-
     this.title = el('h2', { class: 'fig-title', tabindex: '-1' });
     this.screen = el('div', { class: 'lx-screen' });
     this.caption = el('p', { class: 'caption', 'aria-live': 'polite' });
@@ -118,7 +124,13 @@ export class LecturePlayer {
       ? el('button', { class: 'lx-ask-btn', type: 'button', 'aria-expanded': 'false', 'aria-label': 'Ask the tutor about this slide', title: 'Ask the tutor about this slide', html: `${icon.ask}<span>Ask</span>` })
       : null;
     this.askBtn?.addEventListener('click', () => (this.ask ? this.closeAsk() : this.openAsk()));
-    const side = this.askBtn ? el('div', { class: 'lx-player-side' }, this.count, this.askBtn) : this.count;
+    // no tutor: the steps' prepared explanations (`more`) instead, when the lecture has any
+    this.moreBtn = !this.askBtn && this.beats.some((b) => b.steps?.some((st) => st.more))
+      ? el('button', { class: 'lx-ask-btn lx-more-btn', type: 'button', hidden: true, 'aria-expanded': 'false', html: `${icon.why}<span>Why?</span>` })
+      : null;
+    this.moreBtn?.addEventListener('click', () => (this.more ? this.closeMore() : this.openMore()));
+    const extra = this.askBtn ?? this.moreBtn;
+    const side = extra ? el('div', { class: 'lx-player-side' }, this.count, extra) : this.count;
     this.figure = el('figure', { class: ['lx-figure', !this.captions && 'captions-off'] },
       this.title, this.screen, el('div', { class: 'player' }, this.caption, side));
     this.article.replaceChildren(this.figure);
@@ -268,6 +280,8 @@ export class LecturePlayer {
     this.figure.dataset.mode = this.mode;
     // the Ask box belongs under a slide; it stays while the lecture moves on (the learner may still be reading)
     if (this.ask && this.mode !== 'scene') this.closeAsk({ focus: false });
+    // a prepared explanation is about its own slide
+    if (this.more && (this.mode !== 'scene' || this.more.b !== this.b)) this.closeMore({ focus: false });
     this.title.innerHTML = inlineMath(
       this.mode === 'title' ? this.lecture.title : this.mode === 'end' ? 'Lecture complete' : beat.title ?? KIND_LABEL[beat.kind] ?? '',
     );
@@ -541,6 +555,13 @@ export class LecturePlayer {
     this.caption.classList.toggle('upcoming', upcoming);
     this.caption.scrollTop = 0;
     this.count.textContent = count;
+    if (this.moreBtn) {
+      const at = this.moreAt();
+      this.moreBtn.hidden = !at;
+      const label = at ? `Why? ${at.more.title}` : 'Why?';
+      this.moreBtn.setAttribute('aria-label', label);
+      this.moreBtn.title = label;
+    }
     this.markScroll();
     // a beat at its finished state: the paused play hint stays out of the way of what is on the stage
     this.figure.classList.toggle('is-finished', this.mode === 'scene' && !this.running && this.n >= this.stepsOf(this.b));
@@ -555,6 +576,62 @@ export class LecturePlayer {
       c.classList.toggle('scrolls', more);
       c.classList.toggle('at-end', !more || c.scrollTop + c.clientHeight >= c.scrollHeight - 2);
     });
+  }
+
+  // ---------- prepared explanations (no tutor) ----------
+
+  /** The explanation for the slide on screen: the latest step up to the one shown that has `more` → { k, more } | null. */
+  moreAt() {
+    if (this.mode !== 'scene') return null;
+    const steps = this.beats[this.b]?.steps ?? [];
+    for (let k = Math.min(steps.length - 1, Math.max(0, this.state.shown)); k >= 0; k--) {
+      if (steps[k].more) return { k, more: steps[k].more };
+    }
+    return null;
+  }
+
+  /** Opens the Why? box under the caption: the explanation's title, its drawing and its steps. Narration pauses. */
+  openMore() {
+    const at = this.moreAt();
+    if (this.more || !this.moreBtn || !at) return;
+    this.pause();
+    const beat = this.beats[this.b];
+    const { k, more } = at;
+    const steps = beat.steps.length;
+    const fig = typeof more.figure === 'function' ? figureView(more.figure, more.title || 'Figure') : null;
+    const close = el('button', { class: 'ix-btn ix-btn-icon lx-ask-close', type: 'button', 'aria-label': 'Close', title: 'Close (Esc)' }, tutorIcon('close'));
+    close.addEventListener('click', () => this.closeMore());
+    const where = [beat.title, steps > 1 ? `Step ${k + 1} of ${steps}` : ''].filter(Boolean).join(' · ');
+    const id = `lx-more-${this.id}`;
+    const node = el('section', { class: 'lx-ask-box lx-more-box', id, tabindex: '-1', 'aria-label': `In more detail: ${more.title}` },
+      el('div', { class: 'lx-ask-head' },
+        el('span', { class: 'lx-ask-title' }, el('span', { class: 'ix-label', text: 'In more detail' }), el('span', { class: 'lx-ask-where', html: inlineMath(where) })),
+        close),
+      el('h3', { class: 'lx-more-title', html: inlineMath(more.title) }),
+      fig?.node,
+      el('div', { class: 'lx-more-steps' }, [more.body].flat().map((p) => el('div', { class: 'ix-step ix-md', html: md(p) }))));
+    node.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault();
+        this.closeMore();
+      }
+    });
+    this.figure.append(node);
+    this.more = { node, fig, b: this.b };
+    this.moreBtn.setAttribute('aria-expanded', 'true');
+    this.moreBtn.setAttribute('aria-controls', id);
+    if (!reducedMotion()) replay(node, 'lx-ask-in');
+    node.focus({ preventScroll: true });
+    requestAnimationFrame(() => node.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }));
+  }
+
+  closeMore({ focus = true } = {}) {
+    if (!this.more) return;
+    this.more.fig?.destroy();
+    this.more.node.remove();
+    this.more = null;
+    this.moreBtn?.setAttribute('aria-expanded', 'false');
+    if (focus) this.moreBtn?.focus({ preventScroll: true });
   }
 
   // ---------- ask the tutor (private mode) ----------
@@ -892,6 +969,7 @@ export class LecturePlayer {
     this.ask?.thread.destroy();
     this.ask?.mic?.destroy();
     this.ask?.attach?.destroy();
+    this.more?.fig?.destroy();
     removeEventListener('keydown', this.onEarlyKey);
     if (this.figure) this.leave(false);
     this.controls?.destroy();

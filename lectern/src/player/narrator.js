@@ -8,8 +8,13 @@
  * speechSynthesis (English voice, sound on) until it fails to start once, then timed captions.
  * Sound off is always timed captions.
  * Clips play through one reused <audio> element (playbackRate, preservesPitch); the next clip is fetched ahead
- * as a blob (preload), so the service worker caches it and playback starts without a gap.
+ * as a blob (preload), so the service worker caches it and playback starts without a gap. A clip that has not
+ * become playable within CLIP_START_MS of playing time (lie-fi: its download hangs) is captioned like a missing one
+ * (offline, a clip the browser has nowhere errors at once and is captioned the same way; one in its HTTP cache still
+ * plays). Its download is left running, not repeated, so a clip that arrives late plays next time.
  *
+ *   prefetchIndex(base)                    starts fetching index.json for the next load() (the router, while the
+ *                                          player's code loads)
  *   const n = new Narrator({ lecture, base: 'audio/', rate, sound });
  *   await n.load();                        index.json (never throws): the lecture's voice and the clips
  *   n.say(text) → Promise<boolean>         true when heard to the end, false when stopped (seek, new say)
@@ -30,6 +35,7 @@ import { clipKey } from '../core/hash.js';
 
 const WPS = 2.7;
 const SPEECH_START_MS = 2500; // speechSynthesis that has not started by then is not coming
+const CLIP_START_MS = 6000; // a clip not playable by then is not coming soon (lie-fi): captions instead
 const BLOB_CACHE = 8;
 // A few samples of silence: played inside a click, it unlocks the audio element for the clips that follow (iOS).
 const SILENCE = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAACAgICA';
@@ -58,6 +64,18 @@ export function timedMs(text, rate = 1) {
   return (words / WPS / rate) * 1000 + 400;
 }
 
+/** index.json's data, or null (no recordings, or offline and never fetched). */
+const fetchIndex = (url) =>
+  fetch(url, { cache: 'no-cache' })
+    .then((res) => (res.ok ? res.json() : null))
+    .catch(() => null);
+const early = new Map(); // index.json URL → its prefetchIndex() fetch, taken by the next load()
+
+export function prefetchIndex(base = 'audio/') {
+  const url = new URL(`${base}index.json`, document.baseURI).href;
+  if (!early.has(url)) early.set(url, fetchIndex(url));
+}
+
 export class Narrator {
   constructor({ lecture = '', base = 'audio/', rate = 1, sound = true } = {}) {
     this.lecture = lecture;
@@ -79,6 +97,13 @@ export class Narrator {
       this.audio.addEventListener('playing', () => {
         if (this.job?.mode === 'clip') this.job.audioPlaying = true;
       });
+      const playable = () => {
+        const job = this.job;
+        if (job?.mode !== 'clip' || !job.src || job.ready) return;
+        job.ready = true;
+        clearTimeout(job.startTimer);
+      };
+      for (const type of ['loadeddata', 'canplay', 'playing']) this.audio.addEventListener(type, playable);
       this.audio.addEventListener('pause', () => {
         const job = this.job;
         // our own pauses set `paused` first (pause) or end / re-mode the job first (stop, silence, toTimed)
@@ -94,17 +119,15 @@ export class Narrator {
   }
 
   async load() {
-    try {
-      const res = await fetch(`${this.base}index.json`, { cache: 'no-cache' });
-      if (!res.ok) return;
-      const data = await res.json();
-      const voice = data?.lectures?.[this.lecture];
-      if (voice && typeof data.clips === 'object') {
-        this.voice = voice;
-        this.clips = data.clips;
-      }
-    } catch {
-      /* no recordings (or offline and never fetched): speech or timed captions */
+    const url = new URL(`${this.base}index.json`, document.baseURI).href;
+    const pending = early.get(url);
+    early.delete(url);
+    const data = await (pending ?? fetchIndex(url));
+    // no recordings (or offline and never fetched): speech or timed captions
+    const voice = data?.lectures?.[this.lecture];
+    if (voice && data.clips && typeof data.clips === 'object') {
+      this.voice = voice;
+      this.clips = data.clips;
     }
   }
 
@@ -153,13 +176,11 @@ export class Narrator {
     if (!text || !this._sound) return;
     const key = clipKey(this.voice, text);
     if (this.clips[key] == null || this.blobs.has(key)) return;
-    this.blobs.set(
-      key,
-      fetch(this.url(key))
-        .then((res) => (res.ok ? res.blob() : null))
-        .then((blob) => (blob ? URL.createObjectURL(blob) : null))
-        .catch(() => null),
-    );
+    const pending = fetch(this.url(key))
+      .then((res) => (res.ok ? res.blob() : null))
+      .then((blob) => (blob ? URL.createObjectURL(blob) : null))
+      .catch(() => null);
+    this.blobs.set(key, pending);
     while (this.blobs.size > BLOB_CACHE) {
       const [oldest, url] = this.blobs.entries().next().value;
       this.blobs.delete(oldest);
@@ -215,20 +236,36 @@ export class Narrator {
   async clip(job, key) {
     job.mode = 'clip';
     const a = this.audio;
+    if (!this.paused) this.watchClip(job);
     const blob = this.blobs.get(key);
     let src = this.url(key);
     if (blob) {
       const u = await blob;
-      if (this.job !== job) return;
+      if (this.job !== job || job.mode !== 'clip') return; // stopped, or captioned meanwhile (deadline, sound off)
       if (u) src = u;
     }
     a.onended = () => this.finish(job, true);
     a.onerror = () => this.job === job && job.mode === 'clip' && this.toTimed(job);
+    job.src = src;
     a.src = src;
     a.playbackRate = this._rate;
     a.preservesPitch = true;
     if (this.paused) return; // resume() plays it
     this.playAudio(job);
+  }
+
+  /**
+   * Captions instead of a clip that has not become playable after CLIP_START_MS of playing time (its download hangs):
+   * the rest of the sentence's reading time. The download goes on; the element or the blob keeps it for next time.
+   */
+  watchClip(job) {
+    clearTimeout(job.startTimer);
+    if (job.ready) return;
+    job.startTimer = setTimeout(() => {
+      if (this.job !== job || job.mode !== 'clip' || job.ready || this.paused) return;
+      this.silence(job);
+      this.timed(job, Math.max(400, timedMs(job.text, this._rate) - CLIP_START_MS));
+    }, CLIP_START_MS);
   }
 
   playAudio(job) {
@@ -335,8 +372,10 @@ export class Narrator {
     this.paused = true;
     const job = this.job;
     if (!job || job.pending) return;
-    if (job.mode === 'clip') this.audio.pause();
-    else if (job.mode === 'speech') {
+    if (job.mode === 'clip') {
+      clearTimeout(job.startTimer); // paused time doesn't count towards CLIP_START_MS
+      this.audio.pause();
+    } else if (job.mode === 'speech') {
       // speechSynthesis.pause() is unreliable (Android, Linux): cancel and say the sentence again on resume
       job.utter = null;
       clearTimeout(job.startTimer);
@@ -353,8 +392,10 @@ export class Narrator {
     const job = this.job;
     if (!job) return;
     if (job.pending) return this.begin(job);
-    if (job.mode === 'clip') this.playAudio(job);
-    else if (job.mode === 'speech') {
+    if (job.mode === 'clip') {
+      this.watchClip(job);
+      if (job.src) this.playAudio(job); // else clip() is still waiting for its blob and plays it
+    } else if (job.mode === 'speech') {
       if (this._sound) this.speak(job);
       else this.timed(job, timedMs(job.text, this._rate));
     } else if (job.mode === 'timed') this.armTimer(job);

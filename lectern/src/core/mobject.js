@@ -255,6 +255,11 @@ export class Mob {
   }
 }
 
+// KaTeX's HTML per formula, least recently used first: every step of a lecture rebuilds its slide's scene and every
+// caption is rendered anew, so the same math comes back again and again
+const texCache = new Map();
+const TEX_CACHE = 500;
+
 /**
  * Renders TeX with the vendored KaTeX (window.katex, loaded by the subject's index.html).
  * Extensions: \col{blue}{…} colors with a stage color (ink, muted, blue, red, green, yellow, purple, teal, orange;
@@ -264,7 +269,14 @@ export function katexHtml(latex, { display = true } = {}) {
   const katex = globalThis.katex;
   if (!katex) return `<span class="lx-tex-fallback">${latex.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)}</span>`;
   const src = latex.replace(/\\col\{(\w+)\}/g, '\\htmlClass{lx-c-$1}').replace(/\\part\{([\w-]+)\}/g, '\\htmlClass{p-$1}');
-  return katex.renderToString(src, { displayMode: display, throwOnError: false, trust: (ctx) => ctx.command === '\\htmlClass' || ctx.command === '\\htmlId', strict: 'ignore', output: 'html' });
+  const key = `${display ? 'D' : 'I'}${src}`;
+  let html = texCache.get(key);
+  if (html === undefined) {
+    html = katex.renderToString(src, { displayMode: display, throwOnError: false, trust: (ctx) => ctx.command === '\\htmlClass' || ctx.command === '\\htmlId', strict: 'ignore', output: 'html' });
+    if (texCache.size >= TEX_CACHE) texCache.delete(texCache.keys().next().value);
+  } else texCache.delete(key);
+  texCache.set(key, html); // most recently used last
+  return html;
 }
 
 let katexLoading = null;
