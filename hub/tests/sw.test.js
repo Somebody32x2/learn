@@ -160,6 +160,13 @@ test('offline: a saved page answers from the cache at once, whatever the query',
   assert.equal(await nav.value.text(), 'saved page');
 });
 
+test('offline: the exact page wins over an older copy with a query', async () => {
+  await seed(sw.CACHE, `${PAGE}?a=1`, 'older');
+  await seed(sw.CACHE, PAGE, 'newer');
+  sw.scope.navigator.onLine = false;
+  assert.equal(await (await get(PAGE, { navigate: true }).response).text(), 'newer');
+});
+
 test('a hanging network: a cached page answers after the short timeout, and the next one at once', async () => {
   await seed(sw.CACHE, PAGE, 'cached page');
   const nav = get(PAGE, { navigate: true });
@@ -278,7 +285,7 @@ const TUTOR_SHIM = `${ROOT}_tutor/state-shim.js`;
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Geist';
 const unreachable = () => vm.runInContext('unreachable', sw.scope);
 
-test('a tutor script on a hanging network fails after the full timeout, and the next one at once', async () => {
+test('a tutor script on a hanging network fails after the full timeout, and the next one after the short one', async () => {
   const shim = get(TUTOR_SHIM, { destination: 'script' });
   await advance(3900);
   assert.ok(!shim.done, 'the tutor gets its chance');
@@ -288,8 +295,10 @@ test('a tutor script on a hanging network fails after the full timeout, and the 
   assert.ok(unreachable());
 
   const next = get(TUTOR_SHIM, { destination: 'script' });
-  await flush();
-  assert.ok(next.done, 'the network just hung: no second wait');
+  await advance(1100);
+  assert.ok(!next.done, 'the network may be back: it is asked');
+  await advance(200);
+  assert.ok(next.done, 'the network just hung: a short wait');
   assert.equal(next.value.type, 'error');
 });
 
@@ -302,7 +311,7 @@ test('a tutor script fails at once offline, and never comes from the cache', asy
   assert.equal(shim.value.type, 'error');
 });
 
-test('the tutor stylesheet fails like its scripts: after the full timeout, then at once', async () => {
+test('the tutor stylesheet fails like its scripts: after the full timeout, then the short one', async () => {
   const OVERLAY_CSS = `${ROOT}_tutor/overlay.css?v=1`;
   const css = get(OVERLAY_CSS, { destination: 'style' });
   await advance(3900);
@@ -312,8 +321,10 @@ test('the tutor stylesheet fails like its scripts: after the full timeout, then 
   assert.equal(css.value.type, 'error');
 
   const next = get(OVERLAY_CSS, { destination: 'style' });
-  await flush();
-  assert.ok(next.done, 'the network just hung: no second wait');
+  await advance(1100);
+  assert.ok(!next.done, 'the network may be back: it is asked');
+  await advance(200);
+  assert.ok(next.done, 'the network just hung: a short wait');
   assert.equal(next.value.type, 'error');
 });
 
@@ -334,38 +345,38 @@ test('a tutor page answers from the network, never from a cache', async () => {
   assert.equal(await (await get(`${ROOT}_tutor/chat/`, { navigate: true }).response).text(), 'chat');
 });
 
-test('a tutor script that answers clears the unreachable network', async () => {
+test('the first page after a dead network gets its tutor scripts, which clear the unreachable network', async () => {
   answer = async () => {
     throw new TypeError('Failed to fetch');
   };
   await get(PAGE, { navigate: true }).response;
   assert.ok(unreachable());
   sw.scope.navigator.onLine = true;
+  // the network is back, but nothing has answered yet: the shim is asked, so the page has its tutor
   answer = async (url) => (url === TUTOR_SHIM ? basic('shim') : hang());
-  // unreachable: the shim fails at once without asking
-  assert.equal((await get(TUTOR_SHIM, { destination: 'script' }).response).type, 'error');
-  assert.ok(!asked.some((a) => a.url === TUTOR_SHIM));
-  // any other network answer clears it, and the shim is asked again
-  answer = async (url) => (url === TUTOR_SHIM ? basic('shim') : basic('page'));
-  await get(PAGE, { navigate: true }).response;
-  assert.ok(!unreachable());
   assert.equal(await (await get(TUTOR_SHIM, { destination: 'script' }).response).text(), 'shim');
   assert.ok(!unreachable());
 });
 
-test('fonts with no copy on a hanging network fail after the full timeout, and the next ones at once', async () => {
+test('fonts with no copy on a hanging network fail after the full timeout, and say nothing about the site', async () => {
   const css = get(FONT_CSS);
   await advance(3900);
   assert.ok(!css.done);
   await advance(200);
   assert.ok(css.done);
   assert.equal(css.value.type, 'error');
-  assert.ok(unreachable());
+  assert.ok(!unreachable());
+});
 
-  const next = get(`${FONT_CSS}:wght@400`);
-  await flush();
-  assert.ok(next.done, 'the network just hung: no second wait');
-  assert.equal(next.value.type, 'error');
+test('blocked fonts do not make a working site answer from its cache', async () => {
+  await seed(sw.CACHE, PAGE, 'old', { ETag: '1' });
+  answer = async (url) => {
+    if (url.startsWith('https://fonts.')) throw new TypeError('blocked');
+    return basic(url === TUTOR_SHIM ? 'shim' : 'new', { ETag: '2' });
+  };
+  assert.equal((await get(FONT_CSS).response).type, 'error');
+  assert.equal(await (await get(PAGE, { navigate: true }).response).text(), 'new');
+  assert.equal(await (await get(TUTOR_SHIM, { destination: 'script' }).response).text(), 'shim');
 });
 
 test('fonts with no copy fail at once offline; a working network answers and stores them', async () => {

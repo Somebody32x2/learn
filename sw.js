@@ -30,7 +30,7 @@
  * requests (live endpoints when the site is served by the private tutor, some of them long polls) go straight to the
  * network, except the tutor's copies of each site's files (`_tutor/site/`), which are cached like any page; its
  * scripts and stylesheet (never cached: offline the page must see the tutor as unreachable) fail at once when offline,
- * and give up after NETWORK_TIMEOUT_MS otherwise, so an unreachable tutor can't hold a cached page's parsing (a
+ * and give up after NETWORK_TIMEOUT_MS otherwise (CACHED_TIMEOUT_MS when the network was last seen unreachable), so an unreachable tutor can't hold a cached page's parsing (a
  * pending stylesheet holds the scripts after it).
  *
  * Classes saved for offline use (hub/offline.js) live in OFFLINE (their lists in LISTS), which survive new
@@ -127,13 +127,19 @@ const delay = (ms, value) => new Promise((resolve) => setTimeout(resolve, ms, va
 let own = null;
 const ownCache = () => (own ??= caches.open(CACHE));
 
-/** The cached copy of a request: the saved one first (it is the one kept up to date), both looked up at once. */
+/**
+ * The cached copy of a request: the saved one first (it is the one kept up to date), both looked up at once. With
+ * `ignoreSearch`, a copy under another query answers only when there is none for the exact URL.
+ */
 async function cachedCopy(request, ignoreSearch = false) {
-  const [saved, copy] = await Promise.all([
-    caches.match(request, { cacheName: OFFLINE, ignoreSearch }),
-    ownCache().then((cache) => cache.match(request, { ignoreSearch })),
-  ]);
-  return saved ?? copy;
+  const find = async (options) => {
+    const [saved, copy] = await Promise.all([
+      caches.match(request, { cacheName: OFFLINE, ...options }),
+      ownCache().then((cache) => cache.match(request, options)),
+    ]);
+    return saved ?? copy;
+  };
+  return (await find()) ?? (ignoreSearch ? find({ ignoreSearch }) : undefined);
 }
 
 let syncing = null;
@@ -176,7 +182,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.includes('/_tutor/') && !url.pathname.includes('/_tutor/site/')) {
     if (request.mode === 'navigate') event.respondWith(tutorPage(request, event));
     else if (request.destination === 'script' || request.destination === 'style') {
-      event.respondWith(offline() ? Response.error() : withTimeout(request));
+      event.respondWith(tutorFile(request));
     }
     return;
   }
@@ -271,6 +277,17 @@ const tutorPage = (request, event) =>
   withTimeout(request, preloaded(event)).then((res) => (res.type === 'error' ? offlinePage() : res));
 
 /**
+ * A tutor script or stylesheet, never cached. When the network was last seen unreachable it is still asked (it may be
+ * back, and a page without these runs without its tutor), but holds the page only CACHED_TIMEOUT_MS.
+ */
+async function tutorFile(request) {
+  if (self.navigator.onLine === false) return Response.error();
+  const answer = withTimeout(request);
+  if (!unreachable) return answer;
+  return (await Promise.race([answer, delay(CACHED_TIMEOUT_MS)])) ?? Response.error();
+}
+
+/**
  * The network's answer, stored when it is a whole file that differs from the cached copy. `stamp`: a promise of the
  * folder stamp to store the copy with (STATIC files only). Such a copy is asked of the server, not of the HTTP cache,
  * which may still hold the file from before the folder changed.
@@ -362,7 +379,10 @@ async function staleWhileRevalidate(request, name) {
     if (response.ok || response.type === 'opaque') cache.put(request, response.clone());
     return response;
   });
-  if (!hit) return withTimeout(request, network);
+  if (!hit) {
+    // not withTimeout: a blocked or slow font host says nothing about whether this site can be reached
+    return Promise.race([network, delay(NETWORK_TIMEOUT_MS)]).then((res) => res ?? Response.error(), () => Response.error());
+  }
   network.catch(() => {});
   return hit;
 }
